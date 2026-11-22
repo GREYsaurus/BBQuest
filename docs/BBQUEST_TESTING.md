@@ -113,6 +113,11 @@ Done so far (2026-11-22):
   pick-up, the countdown ("44:58 left", orange), Finding the Antidote on the same clock with the countdown, and the
   timed quest first after a reload in Orgrimmar (once nearby pick-ups no longer came first). The red last 5 minutes
   and the turn-in order were not reported. The "Work" step label now reads "Objectives" in game.
+* 0.4.0 / 0.4.1 (2026-11-22): the tester reports in game: dungeon suggestions (Ragefire Chasm at level 16, "Route it"
+  follows its quests); the flight point reminder (Orgrimmar, gone after talking to the flight master) and the home
+  reminder (Innkeeper Grosk, the Sepulcher, gone after making it home) (check 31); the elite and group warnings
+  (check 32); no more ADDON_ACTION_BLOCKED from a re-plan during combat; the red last 5 minutes of a timed quest
+  (check 30); the setup's welcome page and all five steps, with the Travel page's reminder note (check 21).
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
