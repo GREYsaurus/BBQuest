@@ -569,7 +569,9 @@ function P.WorkTargets(s)
       .. (t.obj.name or "?")
     local e = byLabel[label]
     if not e then e = { label = label, counts = {} }; byLabel[label] = e; order[#order + 1] = e end
-    if t.have and t.need then e.counts[#e.counts + 1] = { t.have, t.need } end
+    -- one count per quest: a quest's log line shows once even when several of its objectives match it
+    e.quests = e.quests or {}
+    if t.have and t.need and not e.quests[t.quest] then e.quests[t.quest] = true; e.counts[#e.counts + 1] = { t.have, t.need } end
   end
   return order
 end

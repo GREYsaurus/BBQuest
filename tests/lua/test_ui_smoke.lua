@@ -437,3 +437,23 @@ T("use item: the next-step frame offers the quest-starting item in your bags, ne
   C_Item, InCombatLockdown = nil, nil
   R.dirty = true; R.Update()
 end)
+
+T("TomTom: the waypoint follows the step when its place moves but its key stays", function()
+  local added, removed = {}, 0
+  TomTom = { AddWaypoint = function(_, map, x, y, o) added[#added + 1] = { map, x, y, o.title }; return #added end,
+             RemoveWaypoint = function() removed = removed + 1 end }
+  local saved = R.route
+  local step = { kind = "work", key = "work:91294@1420", quests = { 4641 }, loc = { map = 1420, x = 22.7, y = 44.7 }, why = {} }
+  R.route = { steps = { step }, keys = { step.key } }
+  BBQ.MapPins.uidKey = nil
+  BBQ.MapPins.TomTom()
+  H.eq(#added, 1, "first point")
+  BBQ.MapPins.TomTom()
+  H.eq(#added, 1, "unchanged: not re-added")
+  step.loc = { map = 1420, x = 30.0, y = 52.0 }
+  BBQ.MapPins.TomTom()
+  H.eq(#added, 2, "same key, new place: a new point")
+  H.eq(added[2][2], 0.30, "at the new place"); H.eq(removed, 1, "the old point removed")
+  R.route, TomTom = saved, nil
+  BBQ.MapPins.TomTom()
+end)

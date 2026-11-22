@@ -135,3 +135,10 @@ T("creatures to talk to are marked (Questie's talk icon), and the step says talk
   local t = BBQ.Planner.StepText(LM, step)
   H.ok(t:find("talk to Jorin Croge", 1, true) and not t:find("kill", 1, true), t)
 end)
+
+T("kill credit lists each NPC once (The Tarnished: the root NPC is also credited)", function()
+  local q = LM:Quest(91317)
+  local seen, dup = {}, false
+  for _, n in ipairs(q and q.objectives.k or {}) do if seen[n] then dup = true end; seen[n] = true end
+  H.ok(q and q.objectives.k and not dup, "no repeats in k")
+end)
