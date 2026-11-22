@@ -141,7 +141,7 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
    * places a star marker there (a click removes it);
    * prints the coordinates.
 
-   TomTom (optional) gets one waypoint, and its arrow points there without changing any setting.
+   TomTom (required since 0.4.4) gets one waypoint, and its arrow points there without changing any setting.
 8. **Next-step frame.** Drag it, reload: the position is kept. "Ignore" hides the quest, and Ignored → click restores
    it. Right-clicking the minimap button switches the frame off and on.
 9. **Minimap button.** Drag it around the minimap, reload: the position is kept. `/bbq minimap off` hides it, and
