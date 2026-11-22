@@ -4,7 +4,7 @@ BB Quest is a lightweight quest-completionist guide for **WoW Forever** (Interfa
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **beta (0.3.0-beta.3).** The logic is tested offline. In game
+Status: **beta (0.3.0-beta.4).** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -114,7 +114,8 @@ simulation:
      When the item comes out of another item, the places that container drops or lies count, and the step adds "it
      comes out of ..." (unless the container is itself a random drop). When the item is only a quest reward, there is
      no place to send you: the note names the quest. With the item in your bags, the step is "use it from your bags";
-   * work areas: clusters of open objectives of quests in the simulated log;
+   * work areas: clusters of open objectives of quests in the simulated log. For quests already in your log, each
+     target shows its progress from the log ("kill Mottled Boar 3/8"; one count per quest when quests share a target);
    * turn-ins.
 2. Each candidate gets a cost (`Score.lua`). Every term is normalized to 0..1 and can be tested on its own:
    `cost = wL·level + wT·travel + wD·difficulty + unknown − wS·shared − wB·batch − wC·chain − wSt·stability`.

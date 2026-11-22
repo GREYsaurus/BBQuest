@@ -97,6 +97,25 @@ function NA.Create()
   return f
 end
 
+-- The step for the frame. A work step gets one line per target under the quest names, its progress in colour:
+-- "Work on A and B" / "  kill Mottled Boar   3/8" (accent while open, green once done).
+function NA.StepText(step)
+  local Pl = BBQ.Planner
+  if step.kind ~= "work" or not step.cluster then return Pl.StepText(R.model, step) end
+  local Wg = ns.UI.W
+  local lines = { Pl.WorkHeading(R.model, step) }
+  for _, e in ipairs(Pl.WorkTargets(step)) do
+    local line = "  " .. e.label:sub(1, 1):upper() .. e.label:sub(2)
+    if #e.counts > 0 then
+      local done = true
+      for _, c in ipairs(e.counts) do if c[1] < c[2] then done = false end end
+      line = line .. "   " .. Wg.Hex(done and Wg.THEME.good or Wg.THEME.accent) .. Pl.CountText(e.counts) .. "|r"
+    end
+    lines[#lines + 1] = line
+  end
+  return table.concat(lines, "\n")
+end
+
 function NA.Refresh(route)
   local s = Store.Settings()
   if not s.nextAction or not Store.account then if NA.frame then NA.frame:Hide() end return end
@@ -130,7 +149,7 @@ function NA.Refresh(route)
   else
     icon = Wg.STEP_ICON[step.kind] or icon
     f.head:SetText(string.format("BB Quest  %s%s%s|r", muted, L[KIND[step.kind]], step.now and "" or (" " .. L["(after earlier steps)"])))
-    f.text:SetText(BBQ.Planner.StepText(R.model, step))
+    f.text:SetText(NA.StepText(step))
     f.why:SetText(table.concat(step.why or {}, "\n"))
   end
   f.icon:SetTexture(icon)

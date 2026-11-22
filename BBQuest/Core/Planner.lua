@@ -166,7 +166,8 @@ function Sim:Tasks(notes)
           any = true
           local spot = O.Spot(self.model, self.travel, o, self.pos)
           if spot and self:InScope(spot.map) and not excluded then
-            tasks[#tasks + 1] = { quest = id, obj = o, spot = spot }
+            local have, need = self.ctx.progress:ObjectiveCount(id, o.name)
+            tasks[#tasks + 1] = { quest = id, obj = o, spot = spot, have = have, need = need }
             placed = true
           elseif notes then
             notes[id] = notes[id] or (excluded and ("in your log, but " .. (BBQ.KIND_TEXT[kind] or kind) .. " quests are excluded")
@@ -547,13 +548,39 @@ function P.ItemNotes(model, s)
   return out
 end
 
--- Text for a step ("Pick up X from Y", "Work on A and B: kill Mottled Boar ...", "Turn in X at Y").
-function P.StepText(model, s)
-  local function names(ids)
-    local out = {}
-    for _, id in ipairs(ids) do local q = model:Quest(id); out[#out + 1] = q and q.name or ("quest " .. id) end
-    return U.Join(out)
+local function questNames(model, ids)
+  local out = {}
+  for _, id in ipairs(ids) do local q = model:Quest(id); out[#out + 1] = q and q.name or ("quest " .. id) end
+  return U.Join(out)
+end
+
+-- The targets of a work step, one per target: { label = "kill Mottled Boar", counts = { {have, need}, ... } }, with
+-- progress from the quest log (one count per quest when quests share a target; none when the log has no count).
+function P.WorkTargets(s)
+  local order, byLabel = {}, {}
+  for _, t in ipairs(s.cluster and s.cluster.tasks or EMPTY) do
+    local label = (t.obj.kind == "kill" and "kill " or t.obj.kind == "object" and "use " or t.obj.kind == "item" and "collect " or "explore ")
+      .. (t.obj.name or "?")
+    local e = byLabel[label]
+    if not e then e = { label = label, counts = {} }; byLabel[label] = e; order[#order + 1] = e end
+    if t.have and t.need then e.counts[#e.counts + 1] = { t.have, t.need } end
   end
+  return order
+end
+
+-- "3/8" or "3/8 + 0/4"
+function P.CountText(counts)
+  local out = {}
+  for _, c in ipairs(counts) do out[#out + 1] = c[1] .. "/" .. c[2] end
+  return table.concat(out, " + ")
+end
+
+-- Heading of a work step, without its targets: "Work on A and B".
+function P.WorkHeading(model, s) return "Work on " .. questNames(model, s.quests) end
+
+-- Text for a step ("Pick up X from Y", "Work on A and B: kill Mottled Boar 3/8, ...", "Turn in X at Y").
+function P.StepText(model, s)
+  local function names(ids) return questNames(model, ids) end
   if s.kind == "getitem" then
     local it = model:Item(s.starter)
     local item = it and it.name or "the item"
@@ -577,11 +604,9 @@ function P.StepText(model, s)
   elseif s.kind == "turnin" then
     return string.format("Turn in %s at %s", names(s.quests), s.who or "?")
   end
-  local what, seen = {}, {}
-  for _, t in ipairs(s.cluster.tasks) do
-    local label = (t.obj.kind == "kill" and "kill " or t.obj.kind == "object" and "use " or t.obj.kind == "item" and "collect " or "explore ")
-      .. (t.obj.name or "?")
-    if not seen[label] then seen[label] = true; what[#what + 1] = label end
+  local what = {}
+  for _, e in ipairs(P.WorkTargets(s)) do
+    what[#what + 1] = #e.counts > 0 and (e.label .. " " .. P.CountText(e.counts)) or e.label
   end
   return string.format("Work on %s: %s", names(s.quests), table.concat(what, ", "))
 end

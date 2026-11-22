@@ -24,6 +24,7 @@ coverage.
 | `test_flights.lua` | Flight paths: a long trip between discovered points is flown; undiscovered points, the other faction and routes through undiscovered points are not used; walking wins when it is shorter |
 | `test_upcoming.lua` | "Coming up": the next two levels, sooner first then nearer; not listed when available now, too far ahead, on another continent or not for this character; the cap keeps the total; no distance without a position |
 | `test_hearth.lua` | Hearthstone: far from home with the stone ready, the route hearths to the inn; only once per plan; near the step or without the stone, it walks |
+| `test_counts.lua` | Objective progress in work steps: counts from the log text or the client's numbers, one per quest when quests share a target, the plain label without a count |
 | `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, the quest log through the classic calls, through `C_QuestLog` only, by quest ID, and under a collapsed header (`/bbq log`), flight points read from a mock flight map (Crossroads to Orgrimmar is then flown), setting the home at an innkeeper (Crossroads), the report popup and `/bbq report`, and zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
 
 ## 2. Static validation (run)
@@ -53,7 +54,10 @@ Done so far (2026-11-22):
   quests already in it. WoW Forever has no `GetNumQuestLogEntries` / `GetQuestLogTitle`, only `C_QuestLog`
   (`GetNumQuestLogEntries`, `GetInfo`, `GetQuestObjectives`, `IsOnQuest`, `IsComplete`, `GetMaxNumQuestsCanAccept`).
   Fixed in beta.3: `/bbq log` then read all 11 quests with their objectives, log size 40, every quest ID in QuestieDB.
-  Before beta.3 the quest log could not be read on Forever, so the earlier "check 4 (events) works" is open again.
+  Before beta.3 the quest log could not be read on Forever. On beta.3, check 4 (events) works again, as reported by
+  the tester: accepting, finishing the objectives and turning in each move the step on.
+* 0.3.0-beta.4: work steps show each target on its own line with its count from the quest log
+  ("Kill Dark Neophyte 1/8"); the tester reports the counts are right and readable.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 

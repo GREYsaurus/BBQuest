@@ -7,7 +7,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: beta (0.3.0-beta.3).** Tested offline, and the main in-game checks pass on three characters (see
+**Status: beta (0.3.0-beta.4).** Tested offline, and the main in-game checks pass on three characters (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Not every check has been run in game.
 
 ## Install
@@ -21,7 +21,7 @@ BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-l
 ## Use
 
 * `/bbq`, or the minimap button, opens the quest window. It has five views:
-  * Route: the next steps, and why each one was chosen.
+  * Route: the next steps, and why each one was chosen. Work steps show your progress, for example "kill Dark Neophyte 3/8".
   * Zones: totals for each zone.
   * Missing here: open quests in the current zone, with the reason each isn't done.
   * Ignored
