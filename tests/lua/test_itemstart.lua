@@ -1,0 +1,121 @@
+-- Quests that start from an item: the route sends the player where the item drops (naming the creatures to kill) or
+-- lies (naming the object to pick it from), then says to use the item from the bags to start the quest.
+local BBQ = NS.BBQ
+
+-- Quest 10 starts from item 500, has a kill objective (npc 901) and is turned in at npc 101.
+local function world(item)
+  local d = H.Data()
+  H.Npc(d, 101, "Turn-in Keeper", { [1] = { { 20, 20 } } })
+  H.Npc(d, 901, "Kobold", { [1] = { { 40, 40 } } })
+  H.Quest(d, 10, { name = "Strange Letter", level = 5, startItems = { 500 }, endNpcs = { 101 }, objectives = { c = { 901 } } })
+  item(d)
+  return d
+end
+
+local function plan(d, o)
+  o = o or {}
+  local m = H.Model(d)
+  local p = H.Progress({})
+  p:SetLog({})
+  local route = H.Plan(m, p, { level = 5, pos = o.pos or { map = 1, x = 50, y = 50 }, hasItem = o.hasItem, scope = o.scope })
+  return route, m
+end
+
+T("I1 an item dropped by creatures: go there, kill them, then use the item", function()
+  local route, m = plan(world(function(d)
+    H.Npc(d, 900, "Gnoll Scout", { [1] = { { 70, 70 }, { 72, 70 } } })
+    H.Item(d, 500, "Torn Letter", { 900 })
+  end))
+  local i = H.StepIndex(route, "getitem", 10)
+  H.eq(i, 1, "first step: " .. H.Describe(m, route))
+  local s = route.steps[i]
+  H.eq(s.loc.map, 1, "map")
+  H.ok(math.abs(s.loc.x - 71) < 0.01 and math.abs(s.loc.y - 70) < 0.01, "at the drop spot")
+  H.eq(BBQ.Planner.StepText(m, s), "Get Torn Letter to start Strange Letter: kill Gnoll Scout")
+  local why = table.concat(s.why, " | ")
+  H.ok(why:find("Torn Letter drops from Gnoll Scout; the drop chance is not in the data", 1, true), why)
+  H.ok(why:find("then right-click Torn Letter in your bags to start Strange Letter", 1, true), why)
+  H.ok(s.now, "doable now")
+  H.no(H.StepIndex(route, "pickup", 10), "no separate pick-up step: getting the item starts the quest")
+  H.ok(H.StepIndex(route, "work", 10), "its objectives follow")
+  H.ok(H.StepIndex(route, "turnin", 10), "and its turn-in")
+end)
+
+T("I2 with the item in the bags: use it now (no trip)", function()
+  local route, m = plan(world(function(d)
+    H.Npc(d, 900, "Gnoll Scout", { [1] = { { 70, 70 } } })
+    H.Item(d, 500, "Torn Letter", { 900 })
+  end), { hasItem = function(id) return id == 500 end })
+  H.eq(H.StepIndex(route, "getitem", 10), nil, "no trip to the droppers")
+  local i = H.StepIndex(route, "pickup", 10)
+  H.eq(i, 1, H.Describe(m, route))
+  H.eq(BBQ.Planner.StepText(m, route.steps[i]), "Start Strange Letter: use Torn Letter from your bags")
+end)
+
+T("I3 an item lying in the world: pick it up from the object", function()
+  local route, m = plan(world(function(d)
+    H.Object(d, 700, "Waterlogged Satchel", { [1] = { { 60, 30 } } })
+    H.Item(d, 500, "Torn Letter", {}, { 700 })
+  end))
+  local i = H.StepIndex(route, "getitem", 10)
+  H.ok(i, H.Describe(m, route))
+  local s = route.steps[i]
+  H.eq(BBQ.Planner.StepText(m, s), "Get Torn Letter to start Strange Letter: pick it up from Waterlogged Satchel")
+  H.ok(table.concat(s.why, " | "):find("Torn Letter is found in Waterlogged Satchel; click it to pick the item up", 1, true))
+end)
+
+T("I4 rare and elite droppers are marked; only those near the spot are named", function()
+  local route, m = plan(world(function(d)
+    H.Npc(d, 900, "Gnoll Scout", { [1] = { { 70, 70 } } })
+    H.Npc(d, 902, "Gnoll Brute", { [1] = { { 71, 71 } } }, { rank = 1 })
+    H.Npc(d, 903, "Old Fang", { [1] = { { 69, 70 } } }, { rank = 4 })
+    H.Npc(d, 904, "Distant Gnoll", { [2] = { { 50, 50 } } })
+    H.Item(d, 500, "Torn Letter", { 900, 902, 903, 904 })
+  end))
+  local s = route.steps[H.StepIndex(route, "getitem", 10)]
+  -- O.Droppers keeps the ordinary mobs near the quest's level when there are any
+  local text = BBQ.Planner.StepText(m, s)
+  H.ok(text:find("Gnoll Scout", 1, true), text)
+  H.no(text:find("Distant Gnoll", 1, true), "a dropper on another map is not named: " .. text)
+  local src = BBQ.Objectives.ItemSource(m, 500, 5)
+  src.droppers = { 900, 902, 903 }
+  local names = BBQ.Objectives.SourceNames(m, src, { map = 1, x = 70, y = 70 })
+  local d = { (function() local x = {} for _, n in ipairs(names.npcs) do x[#x + 1] = n.name end return table.concat(x, ",") end)() }
+  H.eq(d[1], "Gnoll Scout,Gnoll Brute,Old Fang")
+  local notes = BBQ.Planner.ItemNotes(m, { starter = 500, quests = { 10 }, source = names })
+  H.ok(notes[1]:find("Gnoll Scout, Gnoll Brute (elite) or Old Fang (rare)", 1, true), notes[1])
+end)
+
+T("I5 a random world drop, an unknown source, or a source outside the zones: a note, no step", function()
+  local route = plan(world(function(d)
+    local ids = {}
+    for k = 1, 25 do H.Npc(d, 1000 + k, "Mob " .. k, { [1] = { { 10 + k, 60 } } }); ids[k] = 1000 + k end
+    H.Item(d, 500, "Torn Letter", ids)
+  end))
+  H.eq(H.StepIndex(route, "getitem", 10), nil, "not routed")
+  H.ok(route.notes[10]:find("random", 1, true), route.notes[10])
+
+  route = plan(world(function(d) H.Item(d, 500, "Torn Letter", {}) end))
+  H.eq(H.StepIndex(route, "getitem", 10), nil)
+  H.ok(route.notes[10]:find("not in the data", 1, true), route.notes[10])
+
+  route = plan(world(function(d)
+    H.Npc(d, 900, "Gnoll Scout", { [2] = { { 70, 70 } } })
+    H.Item(d, 500, "Torn Letter", { 900 })
+  end), { scope = { [1] = true } })
+  H.eq(H.StepIndex(route, "getitem", 10), nil)
+  H.ok(route.notes[10]:find("outside the selected zones", 1, true), route.notes[10])
+end)
+
+T("I6 the shortened name list", function()
+  H.eq(BBQ.Planner.ShortList({ "A", "B" }), "A or B")
+  H.eq(BBQ.Planner.ShortList({ "A", "B", "C", "D" }), "A, B, C or D")
+  H.eq(BBQ.Planner.ShortList({ "A", "B", "C", "D", "E" }), "A, B, C or 2 more")
+end)
+
+T("I7 equal costs: a get-item step sorts after pick-ups and before work", function()
+  local mk = function(kind, key) return { kind = kind, key = key, cost = 1 } end
+  local l = { mk("work", "a"), mk("getitem", "b"), mk("pickup", "c"), mk("turnin", "d") }
+  table.sort(l, BBQ.Score.Before)
+  H.eq(l[1].kind .. "," .. l[2].kind .. "," .. l[3].kind .. "," .. l[4].kind, "turnin,pickup,getitem,work")
+end)

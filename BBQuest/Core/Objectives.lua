@@ -37,6 +37,62 @@ function O.Droppers(model, itemId, questLevel)
   return all
 end
 
+-- Where an item comes from, as an objective: { kind = "item", id, name, targets, points, droppers = {npc ids},
+-- objects = {object ids}, allDroppers = number of NPCs the data says drop it }. Used for quest items and for the
+-- items that start a quest.
+function O.ItemSource(model, itemId, questLevel)
+  local it = model:Item(itemId)
+  local e = { kind = "item", id = itemId, name = it and it.name, targets = {}, points = {},
+              droppers = O.Droppers(model, itemId, questLevel), objects = {}, allDroppers = #(it and it.npcDrops or EMPTY) }
+  for _, n in ipairs(e.droppers) do e.targets["npc:" .. n] = true; model:NpcPoints(n, e.points) end
+  for _, o in ipairs(it and it.objectDrops or EMPTY) do
+    e.objects[#e.objects + 1] = o
+    e.targets["object:" .. o] = true
+    model:ObjectPoints(o, e.points)
+  end
+  return e
+end
+
+O.WORLD_DROP = 20   -- an item that more NPCs than this drop is a random drop: no place to send the player
+O.NAMES_NEAR = 400  -- yards: the creatures / objects named for a spot are those with a spawn this close to it
+
+-- The names of an item source's creatures and objects at a spot (those with a spawn within NAMES_NEAR of it; all of
+-- them when the spot is unknown or none is that close): { npcs = { {name, rank} }, objects = { name } }, unique names.
+function O.SourceNames(model, src, spot)
+  local function near(points)
+    if not spot then return true end
+    for _, p in ipairs(points) do
+      if p.map == spot.map then
+        local d = BBQ.Geo.Straight(model, spot, p)
+        if d and d <= O.NAMES_NEAR then return true end
+      end
+    end
+    return false
+  end
+  local function collect(ids, rec, pts, all)
+    local out, seen = {}, {}
+    for _, id in ipairs(ids) do
+      local r = rec(id)
+      if r and r.name and not seen[r.name] and (all or near(pts(id))) then
+        seen[r.name] = true
+        out[#out + 1] = { name = r.name, rank = r.rank }
+      end
+    end
+    return out
+  end
+  local npc = function(id) return model:Npc(id) end
+  local obj = function(id) return model:Object(id) end
+  local npcPts = function(id) return model:NpcPoints(id) end
+  local objPts = function(id) return model:ObjectPoints(id) end
+  local npcs, objects = collect(src.droppers, npc, npcPts), collect(src.objects, obj, objPts)
+  if #npcs == 0 and #objects == 0 then
+    npcs, objects = collect(src.droppers, npc, npcPts, true), collect(src.objects, obj, objPts, true)
+  end
+  local names = {}
+  for _, o in ipairs(objects) do names[#names + 1] = o.name end
+  return { npcs = npcs, objects = names }
+end
+
 -- List of objectives: { idx, kind, id, name, targets = { "npc:3098", ... } (set), points = { {map,x,y,src} },
 -- droppers = {npc ids} (item), objects = {object ids} (item from objects) }.
 function O.For(model, q)
@@ -55,17 +111,7 @@ function O.For(model, q)
     local o = model:Object(id)
     add({ kind = "object", id = id, name = o and o.name, targets = { ["object:" .. id] = true }, points = model:ObjectPoints(id) })
   end
-  for _, id in ipairs(obj.i or EMPTY) do
-    local it = model:Item(id)
-    local e = { kind = "item", id = id, name = it and it.name, targets = {}, points = {}, droppers = O.Droppers(model, id, q.level), objects = {} }
-    for _, n in ipairs(e.droppers) do e.targets["npc:" .. n] = true; model:NpcPoints(n, e.points) end
-    for _, o in ipairs(it and it.objectDrops or EMPTY) do
-      e.objects[#e.objects + 1] = o
-      e.targets["object:" .. o] = true
-      model:ObjectPoints(o, e.points)
-    end
-    add(e)
-  end
+  for _, id in ipairs(obj.i or EMPTY) do add(O.ItemSource(model, id, q.level)) end
   if obj.t then
     local e = { kind = "explore", name = obj.t[1], targets = {}, points = {} }
     for _, map in ipairs(U.SortedKeys(obj.t[2])) do

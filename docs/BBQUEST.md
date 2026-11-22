@@ -4,9 +4,10 @@ BB Quest is a lightweight quest-completionist guide for **WoW Forever** (Interfa
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: by default the user's installed QuestieDB addon, read live.
 
-Status: **alpha (0.2.0-alpha.2).** The logic is tested offline. In-game testing has started: 0.2.0-alpha.1 loaded and
+Status: **alpha (0.2.0-alpha.3).** The logic is tested offline. In-game testing has started: 0.2.0-alpha.1 loaded and
 planned a route for a level-10 undead in Undercity, which exposed the "quests not offered" bug fixed in alpha.2. Most
-in-game checks are still open.
+in-game checks are still open; alpha.2 fixed quests showing at the wrong place (confirmed in game). Alpha.3 adds routing
+to the item that starts a quest and Questwarden's look; neither has been checked in game yet.
 See [BBQUEST_TESTING.md](BBQUEST_TESTING.md).
 
 ## 1. History and decisions
@@ -52,7 +53,7 @@ BBQuest/
     ZoneTransitions.lua    zone crossing points (Carbonite)
     Dungeons.lua           dungeon / raid quest lists
   Runtime.lua        client glue: data source choice, events, debounce, position watcher, /bbq commands
-  UI/Widgets.lua     button / font string helpers
+  UI/Widgets.lua     the look (Questwarden's flat dark theme, one accent colour) and the widgets built from it
   UI/QuestPanel.lua  the window's content: Route, Zones, Missing here, Ignored, Settings, quest details
   UI/NextAction.lua  the next-step frame
   UI/MapPins.lua     numbered route markers, the "show on map" target, optional TomTom waypoint
@@ -94,12 +95,18 @@ six capital innkeepers but is a promotion quest. The full Questie addon keeps th
 
 ## 4. Routing
 
-The route is a list of **actions**: pick up, work (a cluster of open objectives), and turn in. Travel is implicit
+The route is a list of **actions**: pick up, get item (for a quest that starts from an item), work (a cluster of open
+objectives), and turn in. Travel is implicit
 between them. A follow-up appears as soon as the plan turns in its prerequisite. The planner is a deterministic greedy
 simulation:
 
 1. Candidates:
    * pickups: available quests inside the level band, while the log has room;
+   * get item: an available quest that starts from an item not in your bags. The step goes to the nearest place the
+     item drops (`Objectives.ItemSource`: the same dropper rule as quest items) or lies (an object), names the
+     creatures or objects there (elite and rare marked), and says to right-click the item to start the quest. The drop
+     chance is not in the data, so the step says it may take several kills. Items that more than 20 creatures drop
+     are random drops: they get a note, not a step. With the item in your bags, the step is "use it from your bags";
    * work areas: clusters of open objectives of quests in the simulated log;
    * turn-ins.
 2. Each candidate gets a cost (`Score.lua`). Every term is normalized to 0..1 and can be tested on its own:
@@ -109,7 +116,7 @@ simulation:
 4. The chosen action is applied to the simulation: log, objectives, turn-ins, newly opened follow-ups.
 
 Hard rules: no pickup before its prerequisites are turned in; no work before its pickup; ineligible quests never become
-steps; the quest-log capacity is respected (minus a reserve). Ties break on cost, then turn-in < pickup < work, then
+steps; the quest-log capacity is respected (minus a reserve). Ties break on cost, then turn-in < pickup < get item < work, then
 key. **Stability:** the previous first step stays while it costs at most 0.10 more than the best candidate.
 
 | Preset | Level band | Character |
@@ -207,7 +214,9 @@ The older form `/bbq quests <command>` still works.
   a fresh character sees a short route.
 * **No flight paths in routing yet.** The data is packaged in `travel.flights`, but costs use walking plus boats and
   zeppelins only.
-* **Item-started quests are routed only while the item is in your bags.**
+* **Item-started quests are routed only when the data says where the item comes from.** Of 371 such quests in
+  QuestieDB 1.1.4 (after the hidden list), the place to get the item is known for 81. The others come from earlier quest
+  rewards, vendors or random drops, or their source has no spawn positions; the Route view notes say which.
 * **Objective progress is matched by name** (quest-log text against NPC, object and item names). Translated clients
   may not match, which leaves an objective "open" until the quest is complete.
 * **Distances are straight lines** (approx.). No terrain, walls, cliffs or swimming are modelled.

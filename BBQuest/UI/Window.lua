@@ -17,8 +17,8 @@ end
 
 function UI.Create()
   if UI.frame then return UI.frame end
-  local f = CreateFrame("Frame", "BBQuestFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  f:SetSize(W, H)
+  local Wg = UI.W
+  local f = Wg.Panel("BBQuestFrame", UIParent, W, H)
   f:SetFrameStrata("HIGH")
   f:SetToplevel(true)
   f:SetClampedToScreen(true)
@@ -27,19 +27,11 @@ function UI.Create()
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos(self) end)
-  if f.SetBackdrop then
-    f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-                    tile = true, tileSize = 32, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } })
-    f:SetBackdropColor(0.06, 0.06, 0.07, 0.96)
-  end
   local pos = BBQuestDB.ui.window
   if type(pos) == "table" and type(pos[1]) == "string" then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER") end
 
-  local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  title:SetPoint("TOPLEFT", 14, -11)
-  title:SetText("BB Quest  |cff888888" .. ns.VERSION .. "|r")
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT", -2, -2)
+  Wg.TitleBar(f, "BB Quest  " .. Wg.Hex(Wg.THEME.muted) .. "Version " .. ns.VERSION .. "|r", Wg.ICON)
+  Wg.CloseButton(f)
   -- Escape closes it
   if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestFrame") end
 
@@ -55,6 +47,7 @@ end
 function UI.Open()
   local f = UI.Create()
   f:Show()
+  UI.W.FadeIn(f, 0.15)
   if UI.panel then UI.panel:Show(); UI.panel:Refresh() end
 end
 

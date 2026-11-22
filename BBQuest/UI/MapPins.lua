@@ -12,7 +12,7 @@ local R, Store = BBQ.Runtime, BBQ.Store
 local Pins = { pool = {} }
 BBQ.MapPins = Pins
 
-local COLORS = { pickup = { 1, 0.82, 0.2 }, work = { 0.4, 0.8, 1 }, turnin = { 0.4, 1, 0.4 } }
+local COLORS = { pickup = { 1, 0.82, 0.2 }, getitem = { 1, 0.55, 0.15 }, work = { 0.4, 0.8, 1 }, turnin = { 0.4, 1, 0.4 } }
 local L = ns.L
 
 local function canvas()
