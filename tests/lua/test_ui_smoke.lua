@@ -388,6 +388,10 @@ T("the quest log through C_QuestLog only (no classic calls), and by quest ID wit
   H.ok(R.Progress():InLog(374), "in the log")
   for _, s in ipairs(R.route.steps) do H.ok(s.key ~= "pickup:374", "no pickup for a quest in the log") end
   BBQ.Command("log")
+  local before = #messages
+  BBQ.Command("log 374")
+  local said = table.concat(messages, "\n", before + 1)
+  H.ok(said:find("Scarlet Insignia Ring: 4/10", 1, true) and said:find("data: ", 1, true), "objective lines and the data:\n" .. said)
   -- a work step in the next-step frame: the quest names, then one line per target with its count
   for _, s in ipairs(R.route.steps) do
     if s.kind == "work" then

@@ -26,6 +26,7 @@ coverage.
 | `test_hearth.lua` | Hearthstone: far from home with the stone ready, the route hearths to the inn; only once per plan; near the step or without the stone, it walks |
 | `test_counts.lua` | Objective progress in work steps: counts from the log text or the client's numbers, one per quest when quests share a target, the plain label without a count |
 | `test_samequest.lua` | A quest's own objectives in one place are one work step (regression: Rear Guard Patrol's Bleeding Horror was split off); far apart, each still gets a step |
+| `test_counts.lua` (C7, C8) | "Talk to" for creatures marked as talk; an objective the game's quest does not list is left out only when every log line is matched |
 | `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, the quest log through the classic calls, through `C_QuestLog` only, by quest ID, and under a collapsed header (`/bbq log`), flight points read from a mock flight map (Crossroads to Orgrimmar is then flown), setting the home at an innkeeper (Crossroads), the report popup and `/bbq report`, and zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
 
 ## 2. Static validation (run)
@@ -65,6 +66,10 @@ Done so far (2026-11-22):
   Horror and Wandering Spirit); checked in game.
 * 0.3.0-beta.7: an item in the bags is seen (the step changed to "use it from your bags"), and
   the "Use item" button shows and starts the quest (A Letter Undelivered); checked in game (check 20).
+* 0.3.0-beta.8: the next-step frame grows to fit a long work step (three quests, three targets) without the buttons
+  covering the notes. Creatures to talk to read "Talk to" (Touring the Grounds), and a resident the data lists but the
+  game's quest does not (Danitha Morr) is left out. `/bbq log 91294` showed the game's three objective lines. Checked
+  in game.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 

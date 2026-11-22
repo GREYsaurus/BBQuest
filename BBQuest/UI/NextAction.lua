@@ -181,6 +181,16 @@ function NA.UsableItem(step)
   return n and n > 0 and id or nil
 end
 
+-- Height to fit the step text and the notes above the buttons. The texts get an explicit width first, so their
+-- wrapped height is known when measured (anchors alone may not be resolved yet).
+NA.MAX_H = 480
+function NA.Fit(f)
+  local w = (f:GetWidth() or 320) - (PAD + 2 + 16 + 6) - PAD
+  f.text:SetWidth(w); f.why:SetWidth(w)
+  local h = HEAD_H + PAD + f.text:GetStringHeight() + 4 + f.why:GetStringHeight() + PAD + 34
+  f:SetHeight(math.max(96, math.min(NA.MAX_H, math.ceil(h))))
+end
+
 function NA.Refresh(route)
   local s = Store.Settings()
   if not s.nextAction or not Store.account then if NA.frame then NA.frame:Hide() end return end
@@ -219,9 +229,10 @@ function NA.Refresh(route)
   end
   f.icon:SetTexture(icon)
   NA.SetUseItem(NA.UsableItem(step))
-  local h = HEAD_H + PAD + f.text:GetStringHeight() + 4 + f.why:GetStringHeight() + PAD + 34
-  f:SetHeight(math.max(96, math.min(300, h)))
+  NA.Fit(f)
   f:Show()
+  -- the game can settle text wrapping a frame later; measure again then
+  if C_Timer and C_Timer.After then C_Timer.After(0, function() NA.Fit(f) end) end
   if step and step.key ~= prevKey then Wg.FadeIn(f, 0.25) end
 end
 

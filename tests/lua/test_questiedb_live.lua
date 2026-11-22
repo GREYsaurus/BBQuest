@@ -122,3 +122,16 @@ T("live: how many item-started quests can be routed", function()
   H.note(string.format("%d quests start from an item; a place to get it is known for %d (drops and objects alone: %d; "
     .. "with a vendor: %d; out of another item: %d; only a quest reward, noted: %d)", n, placed, drops, vendors, containers, rewards))
 end)
+
+T("creatures to talk to are marked (Questie's talk icon), and the step says talk to", function()
+  -- Touring the Grounds (91294): speak to four residents of Bandarion Keep
+  local q = LM:Quest(91294)
+  H.ok(q and q.objectives.cv, "talk marks on the record")
+  local verbs = {}
+  for _, o in ipairs(BBQ.Objectives.For(LM, q)) do verbs[#verbs + 1] = tostring(o.verb) end
+  H.eq(table.concat(verbs, ","), "talk,talk,talk,talk", "all four residents")
+  local step = { kind = "work", quests = { 91294 }, cluster = { tasks = {} } }
+  for _, o in ipairs(BBQ.Objectives.For(LM, q)) do step.cluster.tasks[#step.cluster.tasks + 1] = { quest = 91294, obj = o } end
+  local t = BBQ.Planner.StepText(LM, step)
+  H.ok(t:find("talk to Jorin Croge", 1, true) and not t:find("kill", 1, true), t)
+end)

@@ -601,7 +601,7 @@ local HELP = {
   "/bbq - open or close the quest window",
   "/bbq next - print the next steps",
   "/bbq why <id> - state of a quest and why",
-  "/bbq log - what BB Quest reads from your quest log",
+  "/bbq log [id] - what BB Quest reads from your quest log (with an id: that quest's objective lines)",
   "/bbq report [id] - a text about a quest (default: the next step's) to paste into a CurseForge comment",
   "/bbq preset strict|balanced|travel",
   "/bbq scope zone|continent|all",
@@ -695,6 +695,19 @@ function BBQ.Command(cmd)
       for _, o in ipairs(e.objectives) do if o.finished then done = done + 1 end end
       msg(string.format("  %d %s: %s, objectives %d/%d%s%s", e.id, tostring(e.title), e.complete and "complete" or "open", done,
         #e.objectives, e.byId and ", found by ID" or "", R.model and not R.model:Quest(e.id) and ", NOT IN THE DATA" or ""))
+      -- /bbq log <id>: that quest's objective lines as the game gives them, and what the data expects
+      if id and e.id == id then
+        for _, o in ipairs(e.objectives) do
+          msg(string.format("      \"%s\" (%s)%s%s", tostring(o.text), tostring(o.type), o.finished and " done" or "",
+            o.have and o.need and string.format(" %s/%s", tostring(o.have), tostring(o.need)) or ""))
+        end
+        local q = R.model and R.model:Quest(id)
+        if q then
+          local names = {}
+          for _, o in ipairs(BBQ.Objectives.For(R.model, q)) do names[#names + 1] = (o.verb or o.kind) .. " " .. tostring(o.name) end
+          msg("      data: " .. table.concat(names, "; "))
+        end
+      end
     end
     R.dirty = true; R.Update()
   elseif sub == "report" then

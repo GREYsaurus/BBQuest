@@ -106,6 +106,13 @@ local function objectives(obj, trigger, mapOf, stats)
     end
     if #lst > 0 then out[key] = lst; any = true end
   end
+  -- creatures to talk to, not kill: Questie's icon type 5 (ICON_TYPE_TALK) as the entry's third value -> cv[id] = "talk"
+  for _, e in ipairs(type(obj[1]) == "table" and obj[1] or EMPTY) do
+    if type(e) == "table" and type(e[1]) == "number" and e[3] == 5 then
+      out.cv = out.cv or {}
+      out.cv[e[1]] = "talk"
+    end
+  end
   local kc = {}
   for _, e in ipairs(type(obj[5]) == "table" and obj[5] or EMPTY) do
     if type(e) == "table" then

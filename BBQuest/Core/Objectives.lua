@@ -132,7 +132,9 @@ function O.For(model, q)
   local function add(o) o.idx = #out + 1; o.quest = q.id; out[#out + 1] = o end
   for _, id in ipairs(obj.c or EMPTY) do
     local n = model:Npc(id)
-    add({ kind = "kill", id = id, name = n and n.name, targets = { ["npc:" .. id] = true }, points = model:NpcPoints(id) })
+    -- verb: "talk" for creatures the data marks as ones to talk to (the kind stays "kill": same NPC, same place)
+    add({ kind = "kill", verb = (obj.cv or EMPTY)[id], id = id, name = n and n.name, targets = { ["npc:" .. id] = true },
+          points = model:NpcPoints(id) })
   end
   for _, id in ipairs(obj.k or EMPTY) do
     local n = model:Npc(id)
@@ -151,6 +153,30 @@ function O.For(model, q)
     add(e)
   end
   return out
+end
+
+-- Objectives the data has but the game's quest does not: { [idx] = true }, or nil when that cannot be told. Only when
+-- the quest is in the log and EVERY objective line of the log matches one of the data's objectives by name are the
+-- data's objectives without a line left out (e.g. Touring the Grounds: the data names four residents, the game
+-- three). One unmatched log line (a translated client, a differently worded line) and nothing is left out.
+function O.Unlisted(progress, questId, objs)
+  local e = progress:Entry(questId)
+  local lines = e and e.objectives or EMPTY
+  if #lines == 0 then return nil end
+  local function has(text, name) return type(text) == "string" and type(name) == "string" and name ~= ""
+    and text:lower():find(name:lower(), 1, true) ~= nil end
+  for _, l in ipairs(lines) do
+    local matched = false
+    for _, o in ipairs(objs) do if has(l.text, o.name) then matched = true break end end
+    if not matched then return nil end
+  end
+  local out, any = {}, false
+  for _, o in ipairs(objs) do
+    local found = false
+    for _, l in ipairs(lines) do if has(l.text, o.name) then found = true break end end
+    if not found and o.name then out[o.idx] = true; any = true end
+  end
+  return any and out or nil
 end
 
 -- Is this objective done according to the quest log? true / false / nil (unknown: no matching log line).
