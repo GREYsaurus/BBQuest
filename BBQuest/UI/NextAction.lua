@@ -161,6 +161,26 @@ function NA.StepText(step)
   return table.concat(lines, "\n")
 end
 
+-- The escort quests of a pickup or work step (names), or nil. A turn-in needs no warning.
+function NA.EscortNames(step)
+  if not (step and R.model) or (step.kind ~= "pickup" and step.kind ~= "work") then return nil end
+  local names = {}
+  for _, id in ipairs(step.quests or {}) do
+    local q = R.model:Quest(id)
+    if q and R.model:IsEscort(q) then names[#names + 1] = q.name end
+  end
+  return #names > 0 and names or nil
+end
+
+-- A red warning for a step with an escort quest, or nil.
+function NA.EscortWarning(step)
+  local names = NA.EscortNames(step)
+  if not names then return nil end
+  local Wg = ns.UI.W
+  return Wg.Hex(Wg.THEME.bad) .. string.format(L["Escort quest: %s. Stay close and keep them alive, or the quest fails. Easier in a group."],
+    table.concat(names, ", ")) .. "|r"
+end
+
 -- Shows "Use item" for an item id, or hides it (nil). Deferred to the end of combat when needed.
 function NA.SetUseItem(id)
   local f = NA.frame
@@ -247,7 +267,10 @@ function NA.Refresh(route)
     f.head:SetText(string.format("BB's Tour Guide  %s%s%s%s|r", muted, L[KIND[step.kind]], step.now and "" or (" " .. L["(after earlier steps)"]),
       run and ("  -  " .. run.dungeon[1]) or ""))
     f.text:SetText(NA.StepText(step))
-    f.why:SetText(table.concat(step.why or {}, "\n"))
+    local why = table.concat(step.why or {}, "\n")
+    local warn = NA.EscortWarning(step)
+    if warn then why = warn .. (why ~= "" and ("\n" .. why) or "") end
+    f.why:SetText(why)
   end
   f.icon:SetTexture(icon)
   NA.SetUseItem(NA.UsableItem(step))

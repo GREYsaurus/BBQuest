@@ -668,3 +668,28 @@ T("size grip: dragging scales the next-step frame from its top-left corner; righ
   GetCursorPosition = cursor
   UIParent.GetWidth, UIParent.GetHeight = nil, nil
 end)
+
+T("escort quests: a red warning on their pickup and work steps, none on the turn-in or other quests", function()
+  R.dirty = true; R.Update()
+  H.ok(R.model:IsEscort(R.model:Quest(99123)), "Lost in the Shadows: \"Escort Pal'juh out of Kolkar Crag.\"")
+  H.ok(R.model:IsEscort(R.model:Quest(4322)), "Jail Break! by id")
+  H.ok(not R.model:IsEscort(R.model:Quest(28)), "Trial of the Lake: party-accept flag only, no escort")
+  local warn = BBQ.NextAction.EscortWarning({ kind = "pickup", quests = { 99123 } })
+  H.ok(warn and warn:find("Escort quest: Lost in the Shadows", 1, true) and warn:find("^|cff"), tostring(warn))
+  H.eq(BBQ.NextAction.EscortWarning({ kind = "turnin", quests = { 99123 } }), nil, "no warning on the turn-in")
+  H.eq(BBQ.NextAction.EscortWarning({ kind = "pickup", quests = { 28 } }), nil, "none for other quests")
+end)
+
+T("world events: Questie's live answer closes quests of events that are not running", function()
+  local old = rawget(_G, "QuestieLoader")
+  local QE = { activeQuests = { [7] = true }, eventQuests = {} }
+  function QE.IsEventQuest(id) return id == 7 or id == 8 end
+  function QE.IsEventActiveForQuest(id) return QE.activeQuests[id] == true end
+  _G.QuestieLoader = { ImportModule = function(_, name) return name == "QuestieEvent" and QE or {} end }
+  R.dirty = true; R.Update()
+  H.eq(R.EventState(7), "active"); H.eq(R.EventState(8), "inactive"); H.eq(R.EventState(1), nil, "not an event quest")
+  H.eq(R.eventsKey, "loading:1", "Questie still working out the events")
+  QE.eventQuests = nil
+  H.eq(R.EventsKey(), "loaded:1", "done: the key changes, so the next check evaluates again")
+  _G.QuestieLoader = old
+end)

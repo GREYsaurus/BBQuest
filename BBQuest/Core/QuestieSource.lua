@@ -161,6 +161,7 @@ function QS.Build(lib, base, info)
     -- time limits are not in QuestieDB: BB Quest's own table (Data/Timers.lua, CMaNGOS via Questwarden)
     rec[QPOS.timeLimit] = base.timers and base.timers[id] or nil
     rec[QPOS.text] = text
+    rec[QPOS.trigger] = type(v[23]) == "table" and type(v[23][1]) == "string" and v[23][1] or nil
     return rec
   end
 

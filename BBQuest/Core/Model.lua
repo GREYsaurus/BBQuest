@@ -322,6 +322,24 @@ function Model:Special(q, faction)
   return kind, flags
 end
 
+-- Escort quests: the event objective's wording ("Escort Miran to the excavation site", "Protect Kinelory", "Help Volcor
+-- to the road", "Lead Mist safely to ...", "Take Shay Leafrunner to ...", "Erland must reach Rane Yorick"). QuestieDB has
+-- no escort flag; the "party accept" quest flag also marks scripted events, trials and duels, and WoW Forever's own
+-- escorts lack it, so the text decides.
+Model.ESCORT_WORDS = { "escort", "protect", "defend", "^help ", "^lead ", "^take .+ to ", "must reach", "rescue",
+                       "escape" }
+-- escorts whose objective says otherwise: Jail Break! (Marshal Windsor), The Great Masquerade (Reginald Windsor),
+-- Corrupted Sabers (the corrupted cat)
+Model.ESCORT_IDS = { [4322] = true, [6403] = true, [4506] = true }
+function Model:IsEscort(q)
+  if q and Model.ESCORT_IDS[q.id] then return true end
+  local t = q and q.trigger
+  if type(t) ~= "string" then return false end
+  t = t:lower()
+  for _, w in ipairs(Model.ESCORT_WORDS) do if t:find(w) then return true end end
+  return false
+end
+
 -- The profession a quest needs: skill line id and minimum rank (nil rank: any), from QuestieDB's requiredSkill or the
 -- quest's profession QuestSort. nil when it names none.
 function Model:ProfessionSkill(q)

@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **beta (0.4.0-beta.4).** The logic is tested offline. In game
+Status: **beta (0.4.0-beta.5).** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -115,8 +115,13 @@ six capital innkeepers but is a promotion quest. The full Questie addon keeps th
 * **What it does:** such a quest is `unavailable`, unless you completed it or it is in your log. Quests that need it
   close too.
 * **What stays:**
-  * World-event quests on the list keep their seasonal / event category, which is off by default. Questie hides them
-    only while their event isn't running, and BB's Tour Guide can't tell when that is.
+  * World-event quests are offered only while their event runs, whatever the seasonal / event settings. With the
+    Questie addon loaded, BB's Tour Guide asks it per quest (`QuestieEvent.IsEventActiveForQuest`: Questie's event
+    dates, and the calendar for the Darkmoon Faire); a quest of an event that is not running is "unavailable: its
+    world event is not running now". Questie works the events out a few seconds after login; BB's Tour Guide checks
+    every 30 s and evaluates again when that answer changes. Without Questie, a seasonal or event quest on the hidden
+    list counts as not running. A quest already in the log is always routed. The dates are Questie's; WoW Forever
+    may run events on other days.
   * Questie's "hide on map" entries are real quests and stay routable.
 
 ## 4. Routing
@@ -310,6 +315,14 @@ character, which a new character starts from. The display settings are the accou
 migrated by copying the account's values to the character, so nothing changes until a character chooses something
 else. The setup wizard opens about four seconds after login on a character whose data has no `setup` mark; Finish and
 Skip set the mark, closing it with the X asks again at the next login.
+
+**Escort quests.** QuestieDB has no escort marker, and the "party accept" quest flag also marks trials, duels and
+scripted events while WoW Forever's own escorts lack it. `Model:IsEscort` reads the quest's event objective
+(triggerEnd, kept as `trigger`): "escort", "protect", "defend", "rescue", "escape", "must reach", or starting "Help",
+"Lead" or "Take ... to". On QuestieDB 1.1.4 that finds 49 quests, all escort or protect-the-NPC quests; three more are
+listed by id (Jail Break!, The Great Masquerade, Corrupted Sabers). Escorts with other wording are missed. Pick-up and
+work steps of an escort show a red warning on the next-step frame, the Route view marks them "(escort)", and the quest
+details add a red line.
 
 **Frame size.** A grip in the bottom-right corner of the next-step frame and of the main window (UI/Widgets.lua
 `W.ScaleGrip`) sets the frame's scale, 0.6 to 2 and never larger than the screen, keeping its top-left corner; a
