@@ -1,0 +1,106 @@
+# Publishes each GitHub release's add-on zip to CurseForge (adapted from Questwarden's workflow).
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Uploads exactly the BBQuest-<version>.zip attached to the release (the `BBQuest` folder, as installed); nothing is
+# rebuilt here. A tag with "alpha" goes up as CurseForge "alpha", other GitHub pre-releases as "beta", normal releases
+# as "release". The file lists QuestieDB as a required dependency, Questie and TomTom as optional ones.
+#
+# One-time setup (see docs/CURSEFORGE.md):
+#   - repository secret CF_API_KEY = a CurseForge API token (CurseForge for Authors > API tokens)
+# Optional repository variables:
+#   - CURSEFORGE_PROJECT_ID    (default 1823317, BB Quest)
+#   - CURSEFORGE_GAME_VERSIONS (default "1.60.1", WoW Forever): comma-separated, each matched by exact name
+# Without the secret the workflow skips the upload instead of failing.
+#
+# Re-run for an existing release: Actions > "Publish to CurseForge" > Run workflow > tag, e.g. v0.3.0-beta.2.
+
+name: Publish to CurseForge
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to upload (e.g. v0.3.0-beta.2)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      CF_PROJECT: ${{ vars.CURSEFORGE_PROJECT_ID || '1823317' }}
+      CF_GAME_VERSIONS: ${{ vars.CURSEFORGE_GAME_VERSIONS || '1.60.1' }}
+      CF_HOST: https://wow.curseforge.com
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      ADDON: BBQuest
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -z "$CF_API_KEY" ]; then
+            echo "::notice::CurseForge upload skipped: set the CF_API_KEY repository secret (docs/CURSEFORGE.md)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download release zip and notes
+        if: steps.cfg.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "${ADDON}-${VERSION}.zip" --dir dist
+          test -s "dist/${ADDON}-${VERSION}.zip"
+          # the zip must hold the add-on folder with a TOC of the same version
+          unzip -p "dist/${ADDON}-${VERSION}.zip" "${ADDON}/${ADDON}.toc" | tr -d '\r' | grep -qx "## Version: ${VERSION}" \
+            || { echo "::error::${ADDON}/${ADDON}.toc in the zip does not say '## Version: ${VERSION}'."; exit 1; }
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body,isPrerelease,name > release.json
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Resolve CurseForge game versions
+        if: steps.cfg.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          curl -sSf -H "X-Api-Token: $CF_API_KEY" "$CF_HOST/api/game/versions" > versions.json
+          IDS="[]"
+          IFS=',' read -ra WANT <<< "$CF_GAME_VERSIONS"
+          for v in "${WANT[@]}"; do
+            ONE=$(jq -c --arg n "$v" '[.[] | select(.name == $n) | .id]' versions.json)
+            echo "Game versions named $v: $ONE"
+            if [ "$(jq length <<< "$ONE")" -ne 1 ]; then
+              echo "::error::Expected exactly one CurseForge game version named '$v', found $ONE. Set CURSEFORGE_GAME_VERSIONS to the right names."
+              jq -c --arg n "$v" '.[] | select(.name | startswith($n[0:3]))' versions.json | head -20
+              exit 1
+            fi
+            IDS=$(jq -c --argjson a "$IDS" --argjson b "$ONE" -n '$a + $b')
+          done
+          echo "GAME_VERSION_IDS=$IDS" >> "$GITHUB_ENV"
+
+      - name: Upload to CurseForge
+        if: steps.cfg.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          jq -n \
+            --arg name "BB Quest $VERSION" \
+            --arg tag "$TAG" \
+            --argjson versions "$GAME_VERSION_IDS" \
+            --slurpfile rel release.json \
+            '{displayName: $name,
+              changelog: $rel[0].body,
+              changelogType: "markdown",
+              gameVersions: $versions,
+              releaseType: (if ($tag | test("alpha")) then "alpha" elif $rel[0].isPrerelease then "beta" else "release" end),
+              relations: {projects: [
+                {slug: "questiedb", type: "requiredDependency"},
+                {slug: "questie", type: "optionalDependency"},
+                {slug: "tomtom", type: "optionalDependency"}]}}' > metadata.json
+          jq 'del(.changelog)' metadata.json
+          curl -sSf -H "X-Api-Token: $CF_API_KEY" \
+            -F "metadata=<metadata.json" \
+            -F "file=@dist/${ADDON}-${VERSION}.zip" \
+            "$CF_HOST/api/projects/$CF_PROJECT/upload-file" | tee response.json
+          echo "::notice::Uploaded BB Quest $VERSION to CurseForge (file id $(jq -r .id response.json)). New files go through CurseForge moderation before they are public."
