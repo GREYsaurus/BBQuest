@@ -109,12 +109,6 @@ function Model:Npc(id) return view(self, "npc", id) end
 function Model:Object(id) return view(self, "object", id) end
 function Model:Item(id) return view(self, "item", id) end
 
--- Forget cached views (after a layer changed).
-function Model:Invalidate()
-  self.cache = { quest = {}, npc = {}, object = {}, item = {} }
-  self.index = {}
-end
-
 function Model:QuestIds()
   local ids = self.index.questIds
   if ids then return ids end
@@ -253,20 +247,11 @@ end
 function Model:BuildIndexes()
   if self.index.built then return self.index end
   local ix = self.index
-  ix.requiredBy, ix.byKillNpc, ix.byItem, ix.byObject, ix.byDropper, ix.byHomeMap, ix.exclusiveOf = {}, {}, {}, {}, {}, {}, {}
+  ix.requiredBy, ix.byHomeMap, ix.exclusiveOf = {}, {}, {}
   for _, id in ipairs(self:QuestIds()) do
     local q = self:Quest(id)
     for _, p in ipairs(q.preAll or EMPTY) do addTo(ix.requiredBy, p, id) end
     for _, p in ipairs(q.preAny or EMPTY) do addTo(ix.requiredBy, p, id) end
-    local obj = q.objectives or EMPTY
-    for _, n in ipairs(obj.c or EMPTY) do addTo(ix.byKillNpc, n, id) end
-    for _, n in ipairs(obj.k or EMPTY) do addTo(ix.byKillNpc, n, id) end
-    for _, o in ipairs(obj.o or EMPTY) do addTo(ix.byObject, o, id) end
-    for _, it in ipairs(obj.i or EMPTY) do
-      addTo(ix.byItem, it, id)
-      local item = self:Item(it)
-      for _, n in ipairs(item and item.npcDrops or EMPTY) do addTo(ix.byDropper, n, id) end
-    end
     local home = self:HomeMap(q)
     if home then addTo(ix.byHomeMap, home, id) end
     -- exclusivity counts both ways: the data may list it on one side only
@@ -282,8 +267,6 @@ end
 function Model:RequiredBy(id) return self:BuildIndexes().requiredBy[id] or EMPTY end
 function Model:ExclusiveOf(id) return self:BuildIndexes().exclusiveOf[id] or EMPTY end
 function Model:QuestsOnMap(map) return self:BuildIndexes().byHomeMap[map] or EMPTY end
-function Model:QuestsKilling(npc) return self:BuildIndexes().byKillNpc[npc] or EMPTY end
-function Model:QuestsLootingFrom(npc) return self:BuildIndexes().byDropper[npc] or EMPTY end
 
 -- Special kinds ----------------------------------------------------------------------------------------------------
 
@@ -296,6 +279,14 @@ local function hostileElite(self, npcId, faction)
   return letter ~= nil and not f:find(letter, 1, true)
 end
 
+-- Whether a quest's kill targets include an elite hostile to you.
+local function hasHostileElite(self, q, faction)
+  local obj = q.objectives or EMPTY
+  for _, n in ipairs(obj.c or EMPTY) do if hostileElite(self, n, faction) then return true end end
+  for _, n in ipairs(obj.k or EMPTY) do if hostileElite(self, n, faction) then return true end end
+  return false
+end
+
 -- The routing kind of a quest (nil for an ordinary quest) and flags { escort, timed, elite, dungeon = info }.
 -- Adapted from Questwarden's Completionist:Special(); dungeon and raid membership comes from Data/Dungeons.lua
 -- (OneForAll's lists of QuestieDB Forever quest ids), since the trimmed spawn data has no instance interiors.
@@ -305,9 +296,7 @@ function Model:Special(q, faction)
   if q.timeLimit then flags.timed = q.timeLimit end
   local d = self.dungeonQuests[q.id]
   if d then flags.dungeon = d end
-  local obj = q.objectives or EMPTY
-  for _, n in ipairs(obj.c or EMPTY) do if hostileElite(self, n, faction) then flags.elite = true end end
-  for _, n in ipairs(obj.k or EMPTY) do if hostileElite(self, n, faction) then flags.elite = true end end
+  if hasHostileElite(self, q, faction) then flags.elite = true end
   local sort = q.sort or 0
   local kind
   if S.SORT_PVP[sort] or S.PVP_AREAS[sort] then kind = "pvp"
@@ -329,11 +318,7 @@ function Model:IsHostileElite(npcId, faction) return hostileElite(self, npcId, f
 -- include an elite hostile to you (rank elite, rare elite or boss in QuestieDB). The game's own "Group" tag is only
 -- known for quests in your log (Runtime reads the suggested group size there).
 function Model:IsEliteQuest(q, faction)
-  if not q or self.dungeonQuests[q.id] then return false end
-  local obj = q.objectives or EMPTY
-  for _, n in ipairs(obj.c or EMPTY) do if hostileElite(self, n, faction) then return true end end
-  for _, n in ipairs(obj.k or EMPTY) do if hostileElite(self, n, faction) then return true end end
-  return false
+  return q ~= nil and not self.dungeonQuests[q.id] and hasHostileElite(self, q, faction)
 end
 
 -- Escort quests: the event objective's wording ("Escort Miran to the excavation site", "Protect Kinelory", "Help Volcor

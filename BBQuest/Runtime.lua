@@ -4,7 +4,7 @@
 -- Everything in Core/ is pure Lua (tested offline). This file connects it to the client:
 --   * reads quest records from the installed QuestieDB addon (required, see BBQuest.toc); maps, travel and timers are
 --     part of BB Quest itself (Data/);
---   * builds the model (base data + Forever overrides + the user's overrides), the travel graph and the context
+--   * builds the model (base data + Forever overrides), the travel graph and the context
 --     (level, race and class ids, faction, quest log, position);
 --   * is event driven: quest events mark the evaluation dirty; position changes only re-plan; both are debounced and
 --     coalesced (one evaluation per burst of QUEST_LOG_UPDATE); nothing polls the quest database on a timer;
@@ -83,7 +83,7 @@ function R.EnsureData()
     R.dataError = L["QuestieDB could not be read: "] .. tostring(data)
     return false, R.dataError
   end
-  local layers = { { "forever", BBQ.FOREVER_OVERRIDES or {} }, { "user", Store.account and Store.account.overrides or {} } }
+  local layers = { { "forever", BBQ.FOREVER_OVERRIDES or {} } }
   local hidden, hiddenSource = R.HiddenQuests()
   R.hiddenSource = hiddenSource
   R.model = BBQ.Model.New(data, layers, { dungeonQuests = dungeonQuests(), hidden = hidden, hiddenSource = hiddenSource })
@@ -92,14 +92,6 @@ function R.EnsureData()
   R.model.dropRates = okDrops and drops or nil
   R.travel = nil
   return true
-end
-
--- Rebuild after the override layers changed (the base data stays loaded).
-function R.ReloadModel()
-  R.model = nil
-  R.dirty = true
-  local ok = R.EnsureData()
-  if ok then R.Schedule() end
 end
 
 -- Context ------------------------------------------------------------------------------------------------------------

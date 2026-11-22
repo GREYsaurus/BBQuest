@@ -51,7 +51,7 @@ local ACCOUNT_STEPS = {
     U.FillMissing(a.settings, Store.DEFAULTS)
     a.settings.include = a.settings.include or {}
     U.FillMissing(a.settings.include, Store.DEFAULT_INCLUDE)
-    a.overrides = a.overrides or {}
+    -- a.overrides: a never-used layer of the player's own data corrections (removed in 0.4.2); kept if present
   end,
   -- 2: "levelBand" (an alpha setting) became the preset choice; old value kept under legacy
   [2] = function(a)
@@ -251,24 +251,4 @@ function Store.SetInclude(kind, on)
   if c and c.settings and c.settings.include then c.settings.include[kind] = on and true or false end
   a.touchedKinds = a.touchedKinds or {}
   a.touchedKinds[kind] = true
-end
-
--- User override layer ----------------------------------------------------------------------------------------------
-
--- entry = { kind, id, field, value, source, reason }; source is required ("me, in game" is fine).
-function Store.AddOverride(entry)
-  local list = Store.account.overrides
-  for i, e in ipairs(list) do
-    if e.kind == entry.kind and e.id == entry.id and e.field == entry.field then list[i] = entry; return "replaced" end
-  end
-  list[#list + 1] = entry
-  return "added"
-end
-function Store.RemoveOverride(kind, id, field)
-  local list = Store.account.overrides
-  for i = #list, 1, -1 do
-    local e = list[i]
-    if e.kind == kind and e.id == id and e.field == field then table.remove(list, i); return true end
-  end
-  return false
 end
