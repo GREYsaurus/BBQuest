@@ -82,3 +82,32 @@ T("12f Questwarden import fills only what the user has not set", function()
   H.ok(Store.ImportQuestwarden(G2, "Name - Realm", true), "per-character layout read too")
   H.eq(Store.ImportQuestwarden({}, "x", true), nil, "no Questwarden data: nothing happens")
 end)
+
+T("12g route settings and quest kinds are per character, starting from the account's last choice", function()
+  local acc = { completionist = { schema = 3, settings = { preset = "strict", scope = "continent", ahead = 5, flights = false,
+                                                         hearth = true, nextAction = true, include = { dungeon = true } },
+                                  overrides = {} } }
+  local charA = { completionist = { schema = 3 } }
+  Store.Load(acc, charA)
+  local a, ca = acc.completionist, charA.completionist
+  H.eq(ca.settings.preset, "strict", "existing character keeps the preset it had"); H.eq(ca.settings.scope, "continent", "scope")
+  H.eq(ca.settings.ahead, 5, "levels above"); H.eq(ca.settings.flights, false, "flights")
+  H.eq(ca.settings.include.dungeon, true, "quest kinds copied")
+  H.eq(ca.setup, nil, "the wizard has not run on it yet")
+  local s = Store.Settings()
+  s.preset = "travel"; Store.SetInclude("raid", true); Store.Set("nextAction", false)
+  H.eq(ca.settings.preset, "travel", "character changed"); H.eq(ca.settings.nextAction, nil, "shared keys stay on the account")
+  H.eq(a.settings.nextAction, false, "shared key written to the account")
+  -- a second character: starts from the account's last values, then changes stay its own
+  local charB = { completionist = {} }
+  Store.Load(acc, charB)
+  local cb = charB.completionist
+  H.eq(Store.Settings().preset, "travel", "new character starts from the last choice")
+  H.eq(Store.Settings().include.raid, true, "and the last kinds")
+  Store.Set("preset", "balanced"); Store.SetInclude("dungeon", false); Store.Set("scope", "zone")
+  H.eq(cb.settings.preset, "balanced", "B's own preset")
+  Store.Load(acc, charA)
+  H.eq(Store.Settings().preset, "travel", "A keeps its preset"); H.eq(Store.Settings().include.dungeon, true, "A keeps its kinds")
+  H.eq(Store.Settings().scope, "continent", "A keeps its scope")
+  H.eq(Store.Settings().nextAction, false, "shared setting seen by every character")
+end)

@@ -370,7 +370,9 @@ local function createPanel(frame)
 
   local function fillSettings()
     local s = Store.Settings()
-    section(L["Route"])
+    section(L["Route (this character)"])
+    add(L["Run the setup again"], nil, nil, function() if BBQ.Setup then BBQ.Setup.Show() end end,
+      { L["Setup"], L["Route style, area, quest kinds and travel for this character, one page at a time."] })
     add(L["Route preset: "] .. BBQ.Score.PRESET_TEXT[s.preset], L["click: change"], nil, function() R.SetSetting("preset", nextOf(PRESETS, s.preset)) end,
       { L["Strict: lowest levels first, narrow level band."], L["Balanced: lower levels first, nearby work within the band wins over long trips."], L["Travel-efficient: wider band, distance weighs most."] })
     add(L["Route scope: "] .. s.scope, L["click: change"], nil, function() R.SetSetting("scope", nextOf(SCOPES, s.scope)) end,
@@ -388,7 +390,7 @@ local function createPanel(frame)
       { toggle = s.hearth and true or false })
     add(string.format(L["Quests up to %d levels above you"], s.ahead), L["left +1 / right -1"], nil, function(btn)
       R.SetSetting("ahead", math.max(0, math.min(10, s.ahead + (btn == "RightButton" and -1 or 1)))) end)
-    section(L["Display"])
+    section(L["Display (all characters)"])
     add(L["Next-step frame"], nil, nil, function() R.SetSetting("nextAction", not s.nextAction) end, nil, { toggle = s.nextAction and true or false })
     add(L["World map markers"], nil, nil, function() R.SetSetting("pins", not s.pins) end, nil, { toggle = s.pins and true or false })
     local mm = BBQuestDB.ui.minimap
@@ -396,7 +398,7 @@ local function createPanel(frame)
       { toggle = not (mm and mm.hide) })
     add(L["TomTom waypoint for the next step"] .. (TomTom and "" or (" " .. Wg.Hex(TH.muted) .. L["(TomTom not loaded)"] .. "|r")), nil, nil,
       function() R.SetSetting("tomtom", not s.tomtom) end, nil, { toggle = s.tomtom and true or false })
-    section(L["Route these kinds (always counted)"])
+    section(L["Route these kinds (this character; always counted)"])
     for _, k in ipairs(BBQ.KINDS) do
       add(L[BBQ.KIND_TEXT[k]], nil, nil, function() R.SetInclude(k, not s.include[k]) end, nil, { toggle = s.include[k] and true or false })
     end
