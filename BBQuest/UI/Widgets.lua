@@ -278,6 +278,85 @@ W.STEP_ICON = {
 }
 W.ICON = "Interface\\Icons\\INV_Misc_Book_08" -- BB Quest's icon (minimap button, title bars)
 
+-- Size grip ------------------------------------------------------------------------------------------------------
+
+-- A grip in a frame's bottom-right corner that scales the whole frame, text and buttons included (for big screens and
+-- TVs): drag it to grow or shrink, right-click for normal size. The frame keeps its top-left corner while it scales.
+-- get() returns the saved scale (nil = normal); set(scale) saves it (nil for normal); moved(frame) runs after each
+-- change so the caller can save the new position. The scale never makes the frame larger than the screen.
+W.SCALE_MIN, W.SCALE_MAX = 0.6, 2.0
+W.GRIP = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-"
+
+function W.ClampScale(f, s)
+  s = math.max(W.SCALE_MIN, math.min(W.SCALE_MAX, tonumber(s) or 1))
+  local pw, ph, fw, fh = UIParent:GetWidth(), UIParent:GetHeight(), f:GetWidth(), f:GetHeight()
+  if pw and fw and fw > 0 then s = math.min(s, pw * 0.98 / fw) end
+  if ph and fh and fh > 0 then s = math.min(s, ph * 0.98 / fh) end
+  return math.max(W.SCALE_MIN, s)
+end
+
+-- Sets the scale and keeps the frame's top-left corner where it is on screen.
+function W.SetScaleKeepCorner(f, s)
+  local old = f:GetScale() or 1
+  local left, top = f:GetLeft(), f:GetTop()
+  f:SetScale(s)
+  if left and top then
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * old / s, top * old / s)
+  end
+end
+
+function W.ScaleGrip(f, get, set, moved)
+  local g = CreateFrame("Button", nil, f)
+  g:SetSize(14, 14)
+  g:SetPoint("BOTTOMRIGHT", -2, 2)
+  g:SetFrameLevel((f:GetFrameLevel() or 1) + 10)
+  g:SetNormalTexture(W.GRIP .. "Up")
+  g:SetHighlightTexture(W.GRIP .. "Highlight")
+  g:SetPushedTexture(W.GRIP .. "Down")
+  g:RegisterForClicks("RightButtonUp")
+  local function done()
+    local s = f:GetScale() or 1
+    if math.abs(s - 1) < 0.02 then s = 1 end
+    set(s ~= 1 and s or nil)
+    if moved then moved(f) end
+  end
+  g:SetScript("OnMouseDown", function(self, button)
+    if button ~= "LeftButton" then return end
+    W.SetScaleKeepCorner(f, f:GetScale() or 1) -- anchor at the top-left corner first
+    self:SetScript("OnUpdate", function()
+      local cx = GetCursorPosition()
+      local ui = UIParent:GetEffectiveScale() or 1
+      local left = (f:GetLeft() or 0) * (f:GetScale() or 1) -- in UIParent units
+      local w = f:GetWidth() or 0
+      if not cx or w <= 0 then return end
+      local s = W.ClampScale(f, (cx / ui - left) / w)
+      if math.abs(s - (f:GetScale() or 1)) > 0.005 then W.SetScaleKeepCorner(f, s) end
+    end)
+  end)
+  g:SetScript("OnMouseUp", function(self, button)
+    if button ~= "LeftButton" then return end
+    self:SetScript("OnUpdate", nil)
+    done()
+  end)
+  g:SetScript("OnClick", function() -- right-click: normal size
+    W.SetScaleKeepCorner(f, 1)
+    done()
+  end)
+  g:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(ns.L["Drag to resize"], 1, 1, 1)
+    GameTooltip:AddLine(ns.L["Right-click: normal size"], 0.8, 0.8, 0.8)
+    GameTooltip:Show()
+  end)
+  g:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  g.Save = done -- saves the frame's current scale and position (/bbq size)
+  local s = get()
+  if s then f:SetScale(W.ClampScale(f, s)) end
+  f.grip = g
+  return g
+end
+
 -- Older helpers, kept for callers -------------------------------------------------------------------------------
 
 -- A flat button; `b._label` is its font string.

@@ -858,6 +858,20 @@ local function questLabel(id)
   return string.format("%s (%d)", q and q.name or "?", id)
 end
 
+-- /bbq size: one size for the next-step frame and the main window (1 = normal).
+function R.SetSize(sc)
+  local W, st = ns.UI.W, Store.account.settings
+  sc = math.max(W.SCALE_MIN, math.min(W.SCALE_MAX, sc or 1))
+  if math.abs(sc - 1) < 0.02 then sc = 1 end
+  st.nextScale = sc ~= 1 and sc or nil
+  st.windowScale = st.nextScale
+  for _, f in ipairs({ BBQ.NextAction and BBQ.NextAction.frame, ns.UI.frame }) do
+    if f then W.SetScaleKeepCorner(f, W.ClampScale(f, sc)); if f.grip then f.grip.Save() end end
+  end
+  if BBQ.DungeonOffer then BBQ.DungeonOffer.Place() end
+  msg(string.format(L["Size: %d%%"], math.floor(sc * 100 + 0.5)))
+end
+
 local HELP = {
   "/bbq - open or close the quest window",
   "/bbq next - print the next steps",
@@ -875,6 +889,7 @@ local HELP = {
   "/bbq frame on|off - the next-step frame;  /bbq minimap on|off - the minimap button",
   "/bbq refresh | validate | reset | undo | errors",
   "/bbq perf - how long recent updates took (for stutter reports)",
+  "/bbq size <0.6-2> | reset - the size of the guide's frames (or drag the corner grip; right-click it for normal)",
   "/bbq import questwarden",
 }
 
@@ -1042,6 +1057,8 @@ function BBQ.Command(cmd)
     R.SetManual(id, sub); msg(questLabel(id) .. ": " .. L["marked by you"])
   elseif sub == "clear" and id then
     R.SetManual(id, nil); msg(questLabel(id) .. ": " .. L["your mark removed"])
+  elseif sub == "size" and (arg == "reset" or tonumber(arg)) then
+    R.SetSize(arg == "reset" and 1 or tonumber(arg))
   elseif sub == "refresh" then
     R.Refresh(); msg(L["Quest state refreshed."])
   elseif sub == "reset" then

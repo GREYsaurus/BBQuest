@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: beta (0.4.0-beta.3).** Tested offline, and the main in-game checks pass on three characters (see
+**Status: beta (0.4.0-beta.4).** Tested offline, and the main in-game checks pass on three characters (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Flight paths, the hearthstone,
 "coming up", problem reports and library books work in game too. Not every check has been run in game.
 
@@ -86,6 +86,9 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 * The world map shows numbered markers for the next steps. If TomTom is installed, its arrow points to the next step, labelled briefly ("Work: Proof of Demise"); on by default, switch it off in Settings.
 * `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `setup`, `dungeon`, `preset`, `scope`, `include`, `ignore`, `done`,
   `source`, `frame`, `minimap` and the rest.
+* **Bigger frames for a TV.** Drag the grip in the bottom-right corner of the next-step frame or the main window to
+  make it (text and buttons included) bigger or smaller; right-click the grip for normal size. `/bbq size 1.5` sets
+  both at once, `/bbq size reset` puts them back. The sizes are remembered.
 * **Smooth play.** Route updates are spread over several frames, and quest-log or bag events that change nothing are
   skipped. If the game still stutters, `/bbq perf` lists how long recent updates took; paste it in a report.
 

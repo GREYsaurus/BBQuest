@@ -624,3 +624,47 @@ T("drop chances: read from QuestieDB's drop tables and shown in gray on collect 
   local text = BBQ.NextAction.StepText(step)
   H.ok(text:find("Collect Durotar Tiger Fur |c", 1, true) and text:find("(35%)|r", 1, true), text)
 end)
+
+T("size grip: dragging scales the next-step frame from its top-left corner; right-click and /bbq size reset it", function()
+  local f = BBQ.NextAction.Create()
+  local st = BBQ.Store.account.settings
+  -- a frame whose top-left corner sits at screen (100, 500), whatever its scale
+  local sc, pt = 1, nil
+  f.SetScale = function(_, s) sc = s end
+  f.GetScale = function() return sc end
+  f.GetLeft = function() return 100 / sc end
+  f.GetTop = function() return 500 / sc end
+  f.SetPoint = function(_, p, _, rp, x, y) pt = { p, rp, x, y } end
+  f.GetPoint = function() return pt[1], UIParent, pt[2], pt[3], pt[4] end
+  UIParent.GetWidth = function() return 1920 end
+  UIParent.GetHeight = function() return 1080 end
+  local cursor = GetCursorPosition
+  GetCursorPosition = function() return 740, 300 end
+  local g = f.grip
+  H.ok(g, "the frame has a grip")
+  g._scripts.OnMouseDown(g, "LeftButton")
+  g._scripts.OnUpdate(g)
+  g._scripts.OnMouseUp(g, "LeftButton")
+  H.eq(math.floor(sc * 100 + 0.5), 160, "right edge follows the cursor: 640 / 400 wide")
+  H.eq(math.floor(st.nextScale * 100 + 0.5), 160, "size saved")
+  H.eq(pt[1] .. " " .. pt[2], "TOPLEFT BOTTOMLEFT", "anchored at the top-left corner")
+  H.eq(math.floor(pt[3] * sc + 0.5) .. " " .. math.floor(pt[4] * sc + 0.5), "100 500", "corner stays put")
+  H.eq(st.nextPos[1], "TOPLEFT", "position saved with it")
+  GetCursorPosition = function() return 5000, 300 end
+  g._scripts.OnMouseDown(g, "LeftButton"); g._scripts.OnUpdate(g); g._scripts.OnMouseUp(g, "LeftButton")
+  H.eq(sc, 2, "never more than twice")
+  g._scripts.OnClick(g, "RightButton")
+  H.eq(sc, 1, "right-click: normal size"); H.eq(st.nextScale, nil, "normal size not saved")
+
+  local main, msc = NS.UI.Create(), 1
+  main.SetScale = function(_, s) msc = s end
+  main.GetScale = function() return msc end
+  slash("size 1.5")
+  H.eq(msc, 1.5, "main window scaled")
+  H.eq(sc, 1.5, "/bbq size 1.5"); H.eq(st.nextScale, 1.5); H.eq(st.windowScale, 1.5, "the main window too")
+  H.ok(messages[#messages]:find("150%", 1, true), messages[#messages])
+  slash("size reset")
+  H.eq(sc, 1, "/bbq size reset"); H.eq(st.nextScale, nil); H.eq(st.windowScale, nil)
+  GetCursorPosition = cursor
+  UIParent.GetWidth, UIParent.GetHeight = nil, nil
+end)
