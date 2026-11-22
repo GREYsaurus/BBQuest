@@ -113,7 +113,17 @@ function Model:QuestIds()
   if ids then return ids end
   local seen = {}
   ids = {}
-  for id in pairs(self.data.quests) do seen[id] = true; ids[#ids + 1] = id end
+  -- a live source (QuestieSource.lua) converts records lazily and lists its ids, since pairs() cannot see them
+  if self.data.questIds then
+    -- only ids that resolve to a usable record (a source may list ids without a name); the rest are counted
+    local skipped = 0
+    for _, id in ipairs(self.data.questIds) do
+      if self.data.quests[id] then seen[id] = true; ids[#ids + 1] = id else skipped = skipped + 1 end
+    end
+    self.skippedIds = skipped
+  else
+    for id in pairs(self.data.quests) do seen[id] = true; ids[#ids + 1] = id end
+  end
   for id, slot in pairs(self.ov.quest or EMPTY) do
     if slot.record and not seen[id] then ids[#ids + 1] = id end
   end
@@ -282,6 +292,9 @@ function Model:Validate()
   local out = {}
   for _, p in ipairs(self.problems) do out[#out + 1] = "override: " .. p end
   local ids = self:QuestIds()
+  if (self.skippedIds or 0) > 0 then
+    out[#out + 1] = string.format("%d quest ids of the source have no usable record (no name) and are left out", self.skippedIds)
+  end
   local known = U.Set(ids)
   for _, id in ipairs(ids) do
     local q = self:Quest(id)

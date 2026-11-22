@@ -133,8 +133,15 @@ given a distance.
   missing objective NPCs, 183 quests with no giver, and 3 prerequisites not in the data
   (`docs/generated/questdata-report.md`). Forever-only content is partly missing. Example: "Wayward Weapons" (97279)
   has an item with no known source, so the route says "objective location unknown".
-* **QuestieDB 1.1.4's NPC, object and item correction layers are not applied.** Questwarden's importer reads quest
-  corrections only.
+* **The packaged copy is older than the live source.** With the QuestieDB addon installed (the default "auto"
+  source), BB Quest reads it live, with all of QuestieDB's correction layers. Without it, the packaged copy is used,
+  and that copy has two known problems:
+  * QuestieDB 1.1.4's NPC, object and item corrections are missing.
+  * Its race masks predate Forever's new races (bits 33 and 34), so characters of those races see most faction quests
+    as "not for this character". Fix: install QuestieDB, or rebuild the packaged data from a newer import.
+* **Live-source cost in game is unmeasured.** The first evaluation converts every quest record (6,079 with QuestieDB
+  1.1.4). Offline this took about 0.3 s, but there CBOR decoding ran in Python, so the number does not carry over.
+  Check for a stutter when the Quests tab first opens.
 * **The plan does not project level-ups.** Quests above your level stay out of the route until you reach the level, so
   a fresh character sees a short route.
 * **No flight paths in routing yet.** The data is packaged in `travel.flights`, but costs use walking plus boats and

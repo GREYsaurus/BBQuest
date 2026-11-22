@@ -1,0 +1,78 @@
+-- The live QuestieDB adapter against the REAL installed QuestieDB addon, loaded offline (tests/questiedb_env.py).
+-- Compares it with the packaged data (QuestieDB 1.0.10 via Questwarden). Differences are expected (newer QuestieDB,
+-- its NPC/object/item corrections); the test checks the adapter reads correctly and reports the differences.
+local BBQ = FLT.BBQ
+local QS = BBQ.QuestieSource
+for _, f in ipairs({ "Meta.lua", "Maps.lua", "Quests.lua", "Npcs.lua", "Objects.lua", "Items.lua", "Travel.lua" }) do LoadDataFile(f) end
+LoadAddonFile("Data/ZoneTransitions.lua")
+local packaged = BBQuestQuestData
+local lib = LibQuestieDB
+
+T("contract check", function()
+  H.ok(QS.Check(lib), "QuestieDB " .. tostring(QDB_INFO.version) .. " accepted")
+  H.no(QS.Check(nil), "nothing installed")
+  H.no((QS.Check({ RequireContract = function() return false, "too new" end })), "contract mismatch refused")
+end)
+
+local live = QS.Build(lib, packaged, { version = QDB_INFO.version, commit = QDB_INFO.commit })
+local LM = BBQ.Model.New(live, {}, {})
+
+T("live records have the packaged layout", function()
+  local ids = LM:QuestIds()
+  H.ok(#ids > 1000, "quest ids listed: " .. #ids)
+  local q = LM:Quest(788)
+  H.eq(q.name, "Cutting Teeth", "quest 788 name")
+  H.eq(q.level, 2, "level"); H.eq(q.reqLevel, 1, "required level")
+  H.ok(q.startNpcs[1] and q.endNpcs[1], "giver and turn-in")
+  H.ok(q.objectives.c and #q.objectives.c > 0, "kill objective")
+  local n = LM:Npc(q.objectives.c[1])
+  H.ok(n and n.spawns and n.spawns[1411] and #n.spawns[1411] > 0, "objective NPC has Durotar spawns (area -> uiMap worked)")
+  H.ok(H.contains(LM:QuestIds(), 4641), "4641 listed")
+  H.eq(live.stats.errors, nil, "no conversion errors: " .. tostring(live.stats.lastError))
+end)
+
+T("live vs packaged: same quests agree on the essentials", function()
+  local PM = BBQ.Model.New(packaged, {}, {})
+  local liveSet, onlyLive, onlyPack, diffs, same = {}, 0, 0, {}, 0
+  for _, id in ipairs(LM:QuestIds()) do liveSet[id] = true end
+  for _, id in ipairs(PM:QuestIds()) do if not liveSet[id] then onlyPack = onlyPack + 1 end end
+  local packSet = {}
+  for _, id in ipairs(PM:QuestIds()) do packSet[id] = true end
+  local checked = 0
+  for _, id in ipairs(LM:QuestIds()) do
+    if not packSet[id] then onlyLive = onlyLive + 1
+    else
+      local a, b = LM:Quest(id), PM:Quest(id)
+      checked = checked + 1
+      local fields = {}
+      for _, f in ipairs({ "name", "level", "reqLevel", "races", "classes" }) do
+        if a[f] ~= b[f] then fields[#fields + 1] = f end
+      end
+      if #(a.startNpcs or {}) ~= #(b.startNpcs or {}) then fields[#fields + 1] = "startNpcs" end
+      if #(a.preAll or {}) ~= #(b.preAll or {}) or #(a.preAny or {}) ~= #(b.preAny or {}) then fields[#fields + 1] = "prerequisites" end
+      if #fields > 0 then for _, f in ipairs(fields) do diffs[f] = (diffs[f] or 0) + 1 end else same = same + 1 end
+    end
+  end
+  local parts = {}
+  for f, n in pairs(diffs) do parts[#parts + 1] = f .. " " .. n end
+  table.sort(parts)
+  H.note(string.format("QuestieDB %s live: %d quests (%d only live, %d only in the packaged copy); of %d shared, %d identical on name/level/restrictions/givers/prerequisites; differing: %s",
+    tostring(QDB_INFO.version), #LM:QuestIds(), onlyLive, onlyPack, checked, same, #parts > 0 and table.concat(parts, ", ") or "none"))
+  H.ok(checked > 1000 and same / checked > 0.8, "most shared quests agree (" .. same .. "/" .. checked .. ")")
+end)
+
+T("Valley of Trials route on live data", function()
+  local p = H.Progress({})
+  p:SetLog({})
+  local ctx = H.Ctx(LM, p, { level = 1, raceId = 2, classId = 1, faction = "Horde", pos = { map = 1411, x = 43.3, y = 68.5 },
+    transitions = FLT.ZONE_TRANSITIONS, transports = packaged.travel.transports, scope = { [1411] = true } })
+  local t0 = os.clock()
+  local route = BBQ.Planner.Plan(LM, ctx)
+  local secs = os.clock() - t0
+  H.ok(#route.steps > 0, "a route exists")
+  H.eq(route.steps[1].loc.map, 1411, "starts in Durotar")
+  local lines = {}
+  for i = 1, math.min(8, #route.steps) do lines[#lines + 1] = i .. ". " .. BBQ.Planner.StepText(LM, route.steps[i]) end
+  H.note("live route:\n         " .. table.concat(lines, "\n         "))
+  H.note(string.format("live first plan incl. lazy conversion of %d quests: %.0f ms offline (CBOR decoding runs in Python here; in-game cost unmeasured)", live.stats.converted, secs * 1000))
+end)

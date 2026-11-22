@@ -38,6 +38,7 @@ Store.DEFAULTS = {
   nextAction = true,   -- the small "next step" frame
   tomtom = false,      -- also set a TomTom waypoint for the next step (when TomTom is loaded)
   maxSteps = 30,
+  dataSource = "auto", -- quest records: "auto" (installed QuestieDB when compatible, else packaged), "questiedb", "packaged"
   logReserve = 1,
 }
 

@@ -54,11 +54,29 @@ validates references. It writes `BBQuest_QuestData/*.lua` with input hashes in `
 
 WoW addons cannot reach the internet. Every update happens outside the game. Options, in order of value:
 
-1. **Live adapter (recommended next step).** QuestieDB 1.1.4 is itself an addon with a public, versioned in-game
-   API: `LibQuestieDB` contract v4, with `RequireContract`, `QuestDB.Get(id, key)`, `GetAllIds`, `GetProvenance` and
-   `RegisterCorrection`. Its own Forever corrections are already applied. When the QuestieDB addon is installed, an
-   adapter could read it at runtime and use the packaged `BBQuest_QuestData` only as a fallback. Updating QuestieDB in
-   the CurseForge or Wago app would then update BB Quest's data with no BB Quest release. This is not built yet.
-2. **Automated rebuild.** A scheduled job (for example GitHub Actions) watches QuestieDB releases, runs the import and
+1. **Live adapter (built, the default).** `Completionist/Core/QuestieSource.lua` reads the installed QuestieDB addon
+   through its public in-game API: `LibQuestieDB`, contract v4. QuestieDB's own correction layers, Forever fixes
+   included, are already applied. Updating QuestieDB in the CurseForge or Wago app therefore updates BB Quest's quest
+   data with no BB Quest release.
+   * Setting: Quests tab → Settings → "Quest data", or `/bbq quests source auto|questiedb|packaged`.
+     * `auto` (default): the installed QuestieDB when it is present and its contract is compatible, else the
+       packaged copy.
+     * `questiedb`: QuestieDB only; the reason is shown when it can't be used.
+     * `packaged`: always the packaged copy.
+   * Settings shows which source is in use, and why when it fell back.
+   * QuestieDB records are converted lazily into the same layout the packaged converter writes. Kill-credit groups
+     are flattened the same way as Questwarden's import. Spawns are mapped area → uiMap through the packaged area
+     table, then QuestieDB's ZoneDB tables, walking subzone parents.
+   * Still from the packaged data: map rectangles, boats and zeppelins, flight nodes, quest time limits.
+     QuestieDB has none of these.
+   * A newer QuestieDB that drops contract 4 is refused, and the packaged copy is used instead.
+   * Measured offline against QuestieDB 1.1.4 (`tests/lua/test_questiedb_live.lua`):
+     * 6,079 quests, 847 more than the packaged copy and none fewer.
+     * Of 5,232 shared quests, 4,354 match on name, level, restrictions, givers and prerequisites.
+     * Most differences are race masks (714). QuestieDB 1.1.4 uses Forever's masks (bits 33 and 34 for the new
+       races), where the packaged copy has older masks that leave those races out. Other differences: prerequisites
+       174, start NPCs 136, required level 62, level 54.
+     * The live data also locates objectives the packaged copy can't, such as "Wayward Weapons".
+2. **Automated rebuild of the packaged fallback.** A scheduled job (for example GitHub Actions) watches QuestieDB releases, runs the import and
    `build_questdata.py`, and opens a pull request with the report diff for review.
 3. **Manual rebuild** with the command above.
