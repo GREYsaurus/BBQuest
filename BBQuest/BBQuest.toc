@@ -6,7 +6,7 @@
 ## Version: 0.1.0-alpha.1
 ## X-Upstream: OneForAll 6.2.13 (7e1466f), Questwarden 0fa8ef0
 ## IconTexture: Interface\AddOns\BBQuest\Assets\minimap_icon
-## OptionalDeps: Baganator, OneForAll, Questwarden, TomTom
+## OptionalDeps: Baganator, OneForAll, Questwarden, QuestieDB, TomTom
 ## SavedVariables: BBQuestDB
 ## SavedVariablesPerCharacter: BBQuestCharDB
 
@@ -171,6 +171,7 @@ Completionist\Core\Score.lua
 Completionist\Core\Planner.lua
 Completionist\Core\Summary.lua
 Completionist\Core\Store.lua
+Completionist\Core\QuestieSource.lua
 Completionist\Data\ForeverOverrides.lua
 Completionist\Runtime.lua
 Completionist\UI\MapPins.lua

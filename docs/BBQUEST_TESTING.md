@@ -18,6 +18,7 @@ coverage.
 | `test_scenarios.lua` | Acceptance scenarios 1-11 and 13-17: shared mobs, nearby objectives, level vs distance (balanced vs strict), prerequisite chains, pickup before travel, map correctness, character restrictions (including race bits above 32), completion uncertainty, shared-drop limits, dynamic updates, route stability, overrides, exclusive branches, many spawns, missing travel data, quest-log capacity |
 | `test_store.lua` | Scenario 12: fresh install; migration from schema 1 keeps progress and is idempotent; data from a newer version is untouched; reset and undo; OneForAll import (copy once, source untouched); Questwarden import |
 | `test_realdata.lua` | Vertical slice on the real packaged data: a level-1 Orc Warrior in the Valley of Trials. Checks the route's properties, Durotar totals, and travel across zones and continents |
+| `test_questiedb_live.lua` | The live QuestieDB adapter against the **real installed QuestieDB addon**, loaded offline by `tests/questiedb_env.py`, which emulates TOC metadata, base64, zlib and CBOR. Covers the contract check, record layout, live vs packaged comparison, and a Valley of Trials route on live data. Skipped when no QuestieDB folder is found; set `BBQ_QUESTIEDB` to point at one. The emulator is not the client. |
 | `test_ui_smoke.lua` | Runtime, MapPins, NextAction and QuestPanel loaded against a **mock** client: login, data loading, quest events, every command, map-pin filtering. Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
 
 ## 2. Static validation (run)
@@ -40,6 +41,9 @@ character is best.
 1. **Load.** No Lua errors at login (`/bbq errors`). The "Quests" tab appears. If OneForAll is also installed, BB
    Quest's settings start as a copy of it and OneForAll still works unchanged.
 2. **Data.** `/bbq quests` loads `BBQuest_QuestData` (on demand). Settings shows the data line and the route time.
+   With QuestieDB installed, "In use" should say "installed QuestieDB". Switch with `/bbq quests source packaged` and
+   back with `/bbq quests source auto`, and watch for a stutter on the first open (the live records are converted
+   then).
 3. **Valley of Trials (orc or troll).** The first step is "Pick up Your Place In The World from Kaltunk", and the route
    matches the offline slice (`python tests/run.py realdata`).
 4. **Events.** Accept a quest: the route moves to its work. Finish the objectives: the turn-in comes next. Abandon:

@@ -25,16 +25,19 @@ DATA = ROOT / "BBQuest_QuestData"
 TESTS = ROOT / "tests" / "lua"
 
 CORE = ["Schema", "Util", "Model", "Geo", "Progress", "Eligibility", "Objectives", "Cluster", "Score", "Planner",
-        "Summary", "Store"]
+        "Summary", "Store", "QuestieSource"]
 
 
-def new_state():
-    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+def new_state(raw_bytes=False):
+    # raw_bytes: strings cross the Python/Lua boundary byte for byte (latin-1), needed when binary data (QuestieDB's
+    # compressed CBOR) passes through Python; Lua itself still sees the files' UTF-8 bytes unchanged
+    enc = "latin-1" if raw_bytes else "UTF-8"
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True, encoding=enc)
     g = lua.globals()
     g.ROOT = str(ROOT).replace("\\", "/")
 
     def load_file(path, *args):
-        src = Path(path).read_text(encoding="utf-8")
+        src = Path(path).read_bytes().decode(enc if raw_bytes else "utf-8")
         fn = lua.eval("function(src, name) local f, err = loadstring(src, '@' .. name); if not f then error(err, 0) end return f end")(src, Path(path).name)
         return fn(*args)
 
@@ -75,8 +78,25 @@ def main(argv):
     files = sorted(p for p in TESTS.glob("test_*.lua") if not filt or any(f in p.name for f in filt))
     total = failed = 0
     for path in files:
-        lua, g = new_state()
+        live = "questiedb" in path.name
+        lua, g = new_state(raw_bytes=live)
         t0 = time.perf_counter()
+        if live:
+            import questiedb_env
+            qdir = questiedb_env.find_questiedb()
+            if not qdir:
+                print(f"[skip] {path.name}: no installed QuestieDB found (set BBQ_QUESTIEDB to its folder)")
+                continue
+            try:
+                info = questiedb_env.install(lua, qdir)
+            except Exception as e:
+                print(f"[FAIL] {path.name}: QuestieDB did not load offline: {e}")
+                failed += 1
+                total += 1
+                continue
+            g.QDB_INFO = lua.table_from(info)
+            print(f"       QuestieDB {info['version']} loaded offline ({info['files']} files, "
+                  f"{(time.perf_counter() - t0):.1f} s)")
         try:
             g.LoadTestFile(path.name)
         except Exception as e:  # a file that fails to load counts as one failure

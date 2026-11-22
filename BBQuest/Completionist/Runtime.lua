@@ -68,6 +68,23 @@ function R.EnsureData()
     end
   end
   local data = BBQuestQuestData
+  -- quest records: the installed QuestieDB addon when it is there and compatible (setting "auto"), else the packaged
+  -- copy; maps, travel and timers always come from the packaged data (QuestieSource.lua)
+  R.source, R.sourceNote = "packaged", nil
+  local want = Store.Settings().dataSource or "auto"
+  if want ~= "packaged" then
+    local lib = rawget(_G, "LibQuestieDB")
+    local ok, why = BBQ.QuestieSource.Check(lib)
+    if ok then
+      local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+      local info = meta and { version = meta("QuestieDB", "Version"), commit = meta("QuestieDB", "X-BUILD-COMMIT") } or {}
+      local built, live = pcall(BBQ.QuestieSource.Build, lib, BBQuestQuestData, info)
+      if built then data, R.source = live, "questiedb"
+      else R.sourceNote = L["QuestieDB could not be read, using the packaged data: "] .. tostring(live) end
+    else
+      R.sourceNote = (want == "questiedb" and L["QuestieDB was chosen but is not usable: "] or L["Using the packaged data: "]) .. tostring(why)
+    end
+  end
   local base = BBQ.Model.New(data, {}, {}) -- for the map names the dungeon index needs
   local layers = { { "forever", BBQ.FOREVER_OVERRIDES or {} }, { "user", Store.account and Store.account.overrides or {} } }
   R.model = BBQ.Model.New(data, layers, { dungeonQuests = dungeonQuests(base) })
@@ -340,9 +357,16 @@ local HELP = {
   "/bbq quests include <kind> on|off  (dungeon raid group pvp repeatable seasonal event profession reputation)",
   "/bbq quests ignore|restore <id>",
   "/bbq quests done|notdone|clear <id> - your own completion mark",
+  "/bbq quests source auto|questiedb|packaged - where quest records come from",
   "/bbq quests refresh | validate | reset | undo",
   "/bbq import oneforall | questwarden",
 }
+
+-- Switch the quest-record source and rebuild the model (the evaluation follows).
+function R.SetSource(src)
+  Store.account.settings.dataSource = src
+  R.ReloadModel()
+end
 
 function BBQ.Command(cmd)
   local words = {}
@@ -367,6 +391,13 @@ function BBQ.Command(cmd)
     return
   end
   if sub == "help" then for _, l in ipairs(HELP) do msg(l) end return end
+  if sub == "source" and (arg == "auto" or arg == "questiedb" or arg == "packaged") then
+    R.SetSource(arg)
+    local m = R.model and R.model:Meta()
+    msg(string.format(L["Quest data: %s (%d quests)."], R.source == "questiedb" and L["installed QuestieDB"] or L["packaged copy"],
+      m and m.counts and m.counts.quests or 0) .. (R.sourceNote and (" " .. R.sourceNote) or ""))
+    return
+  end
   local ok, why = R.EnsureData()
   if not ok then msg(why) return end
   local id = tonumber(arg)

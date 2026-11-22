@@ -267,6 +267,15 @@ local function createPanel(frame)
       add("  " .. L[BBQ.KIND_TEXT[k]] .. ": " .. onoff(s.include[k]), nil, nil, function() R.SetInclude(k, not s.include[k]) end)
     end
     add(" ", nil)
+    local SOURCES = { "auto", "questiedb", "packaged" }
+    local SOURCE_TEXT = { auto = L["installed QuestieDB, else packaged"], questiedb = L["installed QuestieDB only"], packaged = L["packaged copy only"] }
+    add(L["Quest data: "] .. SOURCE_TEXT[s.dataSource or "auto"], L["click: change"], nil,
+      function() BBQ.Command("quests source " .. nextOf(SOURCES, s.dataSource or "auto")) end,
+      { L["The installed QuestieDB addon updates with the CurseForge / Wago app, so BB Quest's quest data does too."],
+        L["Maps, boats and timers always come from BB Quest's packaged data."] })
+    add(L["In use: "] .. (R.source == "questiedb" and L["installed QuestieDB"] or L["packaged copy"]), nil, { 0.6, 0.6, 0.6 },
+      nil, R.sourceNote and { R.sourceNote } or nil)
+    if R.sourceNote then add("  " .. R.sourceNote, nil, { 0.8, 0.6, 0.4 }) end
     add(L["Import settings from Questwarden"], nil, nil, function() BBQ.Command("import questwarden") end)
     add(L["Check the quest data for problems"], nil, nil, function() BBQ.Command("quests validate") end)
     add(L["Reset this character's marks, ignore list and route"], L["undo: /bbq quests undo"], { 1, 0.5, 0.4 }, function() R.ResetChar() end)

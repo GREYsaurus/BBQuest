@@ -17,7 +17,9 @@ text is in [LICENSE](LICENSE).
   QuestieDB's license file states that the project is GPL-3.0 and that forks may use it under GPL-3.0. It also notes
   that some historic content may be "all rights reserved" by its original contributors. Before any public release,
   confirm with the QuestieDB maintainers that redistributing the converted Forever data is fine. Until then, treat
-  `BBQuest_QuestData` as **for personal use**.
+  `BBQuest_QuestData` as **for personal use**. BB Quest can also read the user's own installed QuestieDB addon at
+  runtime (`Completionist/Core/QuestieSource.lua`), which redistributes nothing. A public build could ship only the map
+  and travel tables and require QuestieDB for quest records.
 * **Map geometry and travel nodes** come from the WoW Forever client tables, through Questwarden. They are used only
   to compute positions.
 * **Zone crossings** come from Carbonite (GPL-3.0-or-later), through OneForAll.
