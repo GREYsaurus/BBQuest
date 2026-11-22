@@ -4,7 +4,7 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 --
 -- Layers, lowest first (later layers win field by field; no layer ever modifies another):
---   1. base: the packaged upstream data (BBQuest_QuestData: QuestieDB Forever via Questwarden, see its Meta.lua);
+--   1. base: the installed QuestieDB addon's records (QuestieSource.lua) with BB Quest's maps and travel data;
 --   2. "forever": hand-maintained WoW Forever corrections (Data/ForeverOverrides.lua);
 --   3. "user": the player's own corrections, if any.
 -- Every override entry carries its source; Quest(id).src[field] says where a value came from.
@@ -50,7 +50,7 @@ local function compile(layerName, entries, out, problems)
   end
 end
 
--- data: the packaged data table (BBQuestQuestData or a test fixture); layers: list of { name, entries }.
+-- data: the data table (QuestieSource.Build's result or a test fixture); layers: list of { name, entries }.
 -- opts.dungeonQuests: [questID] = { name, raid = bool, min = level } (Data/Dungeons.lua).
 -- opts.hidden: [questID] = true for quests the game does not offer (Questie's list; Data/Hidden.lua or Questie live);
 -- opts.hiddenSource: where that list came from (shown in the reason).

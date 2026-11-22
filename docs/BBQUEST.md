@@ -2,13 +2,13 @@
 
 BB Quest is a lightweight quest-completionist guide for **WoW Forever** (Interface 16001, client 1.60.1, Lua 5.1). It
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
-comes from **QuestieDB**: by default the user's installed QuestieDB addon, read live.
+comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **alpha (0.2.0-alpha.4).** The logic is tested offline. In-game testing has started: 0.2.0-alpha.1 loaded and
-planned a route for a level-10 undead in Undercity, which exposed the "quests not offered" bug fixed in alpha.2. Most
-in-game checks are still open; alpha.2 fixed quests showing at the wrong place (confirmed in game). Alpha.3 adds routing
-to the item that starts a quest and Questwarden's look (reported working in game). Alpha.4 turns the TomTom arrow on by
-default.
+Status: **beta (0.3.0-beta.1).** The logic is tested offline. In game
+(2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
+quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
+"quests not offered" fix. 0.3.0 makes QuestieDB required and drops
+the packaged quest copy.
 See [BBQUEST_TESTING.md](BBQUEST_TESTING.md).
 
 ## 1. History and decisions
@@ -20,9 +20,9 @@ See [BBQUEST_TESTING.md](BBQUEST_TESTING.md).
   * A single window, a minimap button and a world-map target marker.
   * Two data tables taken once from OneForAll: zone crossings (from Carbonite) and the dungeon quest lists.
 * **License:** GPL-3.0-only, because Questwarden's code is GPL-3.0-only.
-* **QuestieDB first.** Quest records are read from the installed QuestieDB addon through its public API
-  (`LibQuestieDB`, contract v4). `BBQuest_QuestData` is an optional, older packaged copy. It is loaded on demand,
-  only when QuestieDB is missing or `/bbq source packaged` is chosen.
+* **QuestieDB only.** Quest records are read from the installed QuestieDB addon through its public API
+  (`LibQuestieDB`, contract v4). QuestieDB is a required dependency (`## Dependencies` in the TOC). The older
+  packaged copy (`BBQuest_QuestData`) was removed in 0.3.0: it lagged QuestieDB and left Forever's new races out.
 * **Geometry is BB Quest's own:** map rectangles, area-to-map table, boats and zeppelins, flight nodes and time limits
   are in `BBQuest/Data`, about 70 KB. QuestieDB has none of these.
 * **Questwarden import.** Excluded categories and skipped item pickups are copied once. A kind the user already set
@@ -60,7 +60,6 @@ BBQuest/
   UI/MapPins.lua     numbered route markers, the "show on map" target, optional TomTom waypoint
   UI/Window.lua      the main window and ns.ShowOnMap
   UI/MinimapButton.lua
-BBQuest_QuestData/   optional packaged quest records, load on demand (tools/data/build_questdata.py)
 ```
 
 ## 3. States
@@ -163,8 +162,8 @@ ranks the other zones where this character has work waiting.
     estimates.
   * Arriving in the zone clears the target.
   * `/bbq suggest stop` clears it by hand.
-* **Offline results on the packaged data:**
-  * A level-1 orc in Durotar gets Orgrimmar, then Mulgore, then Tirisfal Glades.
+* **Offline results on real data (QuestieDB 1.1.4):**
+  * A level-1 orc in Durotar gets Orgrimmar, then Undercity, then Stranglethorn Vale.
   * A level-22 orc in the Barrens who has done everything up to level 14 gets Orgrimmar, Undercity and Thunder Bluff
     (quests of level 15-25 whose givers stand in the capitals).
 
@@ -186,7 +185,6 @@ ranks the other zones where this character has work waiting.
 * `next`, `suggest`, `suggest <n>`, `suggest stop`, `why <id>`
 * `preset`, `scope`, `include <kind> on|off`
 * `ignore|restore <id>`, `done|notdone|clear <id>`
-* `source auto|questiedb|packaged`
 * `frame on|off`, `minimap on|off`
 * `refresh`, `validate`, `reset`, `undo`, `errors`
 * `import questwarden`
@@ -195,25 +193,16 @@ The older form `/bbq quests <command>` still works.
 
 ## 7. Limitations (known, not hidden)
 
-* **No in-game verification yet.** Everything below "tested" means offline tests (see BBQUEST_TESTING.md). The new
-  window, minimap button and map target (0.2.0) have only run against a mock client.
-* **Coverage is the data's.** QuestieDB's Forever data, through Questwarden's import: 5,232 quests. The build report
-  lists 442 quests whose turn-in NPC is missing, 483 whose start NPC is missing, 482 missing objective items, 148
-  missing objective NPCs, 183 quests with no giver, and 3 prerequisites not in the data
-  (`docs/generated/questdata-report.md`). Forever-only content is partly missing. Example: "Wayward Weapons" (97279)
+* **In-game verification is partial.** The checks listed as done in BBQUEST_TESTING.md passed on three characters
+  (2026-11-22). The rest, and every claim marked "tested" here, rests on offline tests.
+* **Coverage is the data's.** QuestieDB 1.1.4 has 6,079 quests. Some lack a giver, a turn-in NPC or an objective's
+  place, and such steps say "location unknown". (The older Questwarden import, validated in
+  `docs/generated/questdata-report.md`, had hundreds of such gaps; the live data has not been counted the same way.)
+  Forever-only content is partly missing. Example: "Wayward Weapons" (97279)
   has an item with no known source, so the route says "objective location unknown".
-* **The packaged copy is older than the live source.** With the QuestieDB addon installed (the default "auto"
-  source), BB Quest reads it live, with all of QuestieDB's correction layers. Without it, the packaged copy is used,
-  and that copy has two known problems:
-  * QuestieDB 1.1.4's NPC, object and item corrections are missing.
-  * Its race masks predate Forever's new races (bits 33 and 34), so characters of those races see most faction quests
-    as "not for this character". Fix: install QuestieDB, or rebuild the packaged data from a newer import.
-* **Live-source cost in game is unmeasured.** The first evaluation converts every quest record (6,079 with QuestieDB
-  1.1.4). Offline this took about 0.3 s, but there CBOR decoding ran in Python, so the number does not carry over.
-  Check for a stutter when the window first opens.
 * **The plan does not project level-ups.** Quests above your level stay out of the route until you reach the level, so
   a fresh character sees a short route.
-* **No flight paths in routing yet.** The data is packaged in `travel.flights`, but costs use walking plus boats and
+* **No flight paths in routing yet.** The data is in `travel.flights`, but costs use walking plus boats and
   zeppelins only.
 * **Item-started quests are routed only when the data says where the item comes from.** Of 371 such quests in
   QuestieDB 1.1.4 (after the hidden list), the place to get the item is known for 81. The others come from earlier quest

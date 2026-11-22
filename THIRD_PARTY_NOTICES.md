@@ -18,12 +18,9 @@ from it; they are listed below.
 
 * **QuestieDB** (github.com/Questie/QuestieDB). The license file says the project is GPL-3.0 and that forks may use it
   under GPL-3.0. It also notes that some historic content may be "all rights reserved" by its original contributors.
-  * **Default use:** BB Quest reads the user's own installed QuestieDB addon at runtime
-    (`BBQuest/Core/QuestieSource.lua`). Nothing is redistributed.
-  * **`BBQuest_QuestData`** is an optional packaged copy of QuestieDB's Forever data, converted through Questwarden's
-    import. Before you publish this folder, ask the QuestieDB maintainers to confirm that redistributing the converted
-    data is fine. Until then, treat it as **for personal use**. A public release can ship `BBQuest` alone, since it
-    works with QuestieDB alone.
+  * BB Quest reads the user's own installed QuestieDB addon at runtime (`BBQuest/Core/QuestieSource.lua`), a required
+    dependency. No QuestieDB quest, NPC, object or item records are redistributed. (Until 0.2.0-alpha.4 an optional
+    packaged copy, `BBQuest_QuestData`, existed for personal use; it was removed in 0.3.0.)
 * **Map geometry and travel nodes** (`BBQuest/Data/Maps.lua`, `Travel.lua`) come from the WoW Forever client tables,
   through Questwarden. They are used only to compute positions.
 * **Quest time limits** (`BBQuest/Data/Timers.lua`) come from CMaNGOS classic-db through Questwarden (GPL).

@@ -21,7 +21,6 @@ except ImportError:  # pragma: no cover
 
 ROOT = Path(__file__).resolve().parents[1]
 ADDON = ROOT / "BBQuest"
-DATA = ROOT / "BBQuest_QuestData"
 TESTS = ROOT / "tests" / "lua"
 
 CORE = ["Schema", "Util", "Model", "Geo", "Progress", "Eligibility", "Objectives", "Cluster", "Score", "Planner",
@@ -45,13 +44,19 @@ def new_state(raw_bytes=False):
     lua.execute("""
       NS = {}
       function LoadAddonFile(rel) return py_load(ROOT .. '/BBQuest/' .. rel, 'BBQuest', NS) end
-      function LoadDataFile(rel) return py_load(ROOT .. '/BBQuest_QuestData/' .. rel) end
       function LoadTestFile(rel) return py_load(ROOT .. '/tests/lua/' .. rel) end
-      -- all packaged data as the game has it with the fallback addon loaded: BB Quest's own geometry (BBQuest/Data)
-      -- plus the optional quest records (BBQuest_QuestData)
+      -- BB Quest's own data as the game has it: maps, travel, timers, zone crossings (BBQuest/Data)
       function LoadAllData()
         for _, f in ipairs({ 'Data/Maps.lua', 'Data/Travel.lua', 'Data/Timers.lua', 'Data/ZoneTransitions.lua' }) do LoadAddonFile(f) end
-        for _, f in ipairs({ 'Meta.lua', 'Quests.lua', 'Npcs.lua', 'Objects.lua', 'Items.lua' }) do LoadDataFile(f) end
+      end
+      -- the data the game builds: the installed QuestieDB's records (loaded offline, files marked "needs: QuestieDB")
+      -- with BB Quest's own data; built once per test file
+      function LiveData()
+        if not LIVE_DATA then
+          LoadAllData()
+          LIVE_DATA = NS.BBQ.QuestieSource.Build(LibQuestieDB, BBQuestQuestData, { version = QDB_INFO and QDB_INFO.version })
+        end
+        return LIVE_DATA
       end
     """)
     for name in CORE:
@@ -64,7 +69,7 @@ def new_state(raw_bytes=False):
 def compile_all():
     lua = lupa.LuaRuntime()
     check = lua.eval("function(src, name) local f, err = loadstring(src, '@' .. name); return err end")
-    files = sorted(list(ADDON.rglob("*.lua")) + list(DATA.glob("*.lua")) + list(TESTS.glob("*.lua")))
+    files = sorted(list(ADDON.rglob("*.lua")) + list(TESTS.glob("*.lua")))
     bad = []
     for f in files:
         err = check(f.read_text(encoding="utf-8", errors="replace"), str(f.relative_to(ROOT)))
@@ -84,7 +89,8 @@ def main(argv):
     files = sorted(p for p in TESTS.glob("test_*.lua") if not filt or any(f in p.name for f in filt))
     total = failed = 0
     for path in files:
-        live = "questiedb" in path.name
+        # test files that read real quest data need the installed QuestieDB (first line: "-- needs: QuestieDB")
+        live = "questiedb" in path.name or "needs: QuestieDB" in path.read_text(encoding="utf-8").split("\n", 1)[0]
         lua, g = new_state(raw_bytes=live)
         t0 = time.perf_counter()
         if live:

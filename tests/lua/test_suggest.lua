@@ -1,4 +1,5 @@
--- Next-zone suggestions (Core/Suggest.lua) on SYNTHETIC fixtures, and once on the real packaged data.
+-- needs: QuestieDB (S5, S6; the synthetic tests do not)
+-- Next-zone suggestions (Core/Suggest.lua) on SYNTHETIC fixtures, and on real data (installed QuestieDB, offline).
 local BBQ = NS.BBQ
 local Suggest = BBQ.Suggest
 
@@ -94,8 +95,7 @@ T("S4 no position: still ranked, distances unknown, nothing invented", function(
 end)
 
 T("S5 real data: a level-1 orc in Durotar gets Horde zones with level-appropriate quests", function()
-  LoadAllData()
-  local data = BBQuestQuestData
+  local data = LiveData()
   local m = BBQ.Model.New(data, { { "forever", BBQ.FOREVER_OVERRIDES } }, {})
   local p = H.Progress({})
   p:SetLog({})
@@ -118,7 +118,7 @@ T("S5 real data: a level-1 orc in Durotar gets Horde zones with level-appropriat
 end)
 
 T("S6 real data: a level-22 orc who has been playing gets zones near level 22", function()
-  local data = BBQuestQuestData
+  local data = LiveData()
   local m = BBQ.Model.New(data, { { "forever", BBQ.FOREVER_OVERRIDES } }, {})
   -- has done every quest up to level 14 (a character that played before installing BB Quest)
   local done = {}

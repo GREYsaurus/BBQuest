@@ -243,7 +243,7 @@ local function createPanel(frame)
       local over = {}
       for field, src in pairs(q.src) do if src ~= "upstream" then over[#over + 1] = field .. ": " .. src end end
       lines[#lines + 1] = " "
-      lines[#lines + 1] = (R.source == "questiedb" and L["Data: installed QuestieDB"] or L["Data: packaged copy (QuestieDB Forever via Questwarden)"]) .. (#over > 0 and ("; " .. L["overridden: "] .. table.concat(over, "; ")) or "")
+      lines[#lines + 1] = L["Data: installed QuestieDB"] .. (#over > 0 and ("; " .. L["overridden: "] .. table.concat(over, "; ")) or "")
     end
     local fu = model:RequiredBy(id)
     if #fu > 0 then
@@ -366,16 +366,12 @@ local function createPanel(frame)
       add(L[BBQ.KIND_TEXT[k]], nil, nil, function() R.SetInclude(k, not s.include[k]) end, nil, { toggle = s.include[k] and true or false })
     end
     section(L["Quest data"])
-    local SOURCES = { "auto", "questiedb", "packaged" }
-    local SOURCE_TEXT = { auto = L["installed QuestieDB, else packaged"], questiedb = L["installed QuestieDB only"], packaged = L["packaged copy only"] }
-    add(L["Quest data: "] .. SOURCE_TEXT[s.dataSource or "auto"], L["click: change"], nil,
-      function() BBQ.Command("quests source " .. nextOf(SOURCES, s.dataSource or "auto")) end,
-      { L["The installed QuestieDB addon updates with the CurseForge / Wago app, so BB Quest's quest data does too."],
-        L["Packaged copy: the optional BBQuest_QuestData addon, used when QuestieDB is missing."],
-        L["Maps, boats and timers always come from BB Quest itself."] })
-    add(L["In use: "] .. (R.source == "questiedb" and L["installed QuestieDB"] or L["packaged copy"]), nil, TH.muted,
-      nil, R.sourceNote and { R.sourceNote } or nil)
-    if R.sourceNote then add(R.sourceNote, nil, TH.warn) end
+    local qmeta = R.model and R.model:Meta()
+    local qdb = qmeta and qmeta.questiedb
+    add(L["Quest data: installed QuestieDB"] .. (qdb and qdb.version and (" " .. qdb.version) or ""), nil, TH.text, nil,
+      { L["Quest data"], L["The installed QuestieDB addon updates with the CurseForge / Wago app, so BB Quest's quest data does too."],
+        L["Maps, boats and timers come from BB Quest itself."] })
+    if R.dataError then add(R.dataError, nil, TH.bad) end
     if R.hiddenSource then
       add(L["Quests not offered in this game: "] .. R.hiddenSource, nil, TH.muted, nil,
         { L["Promotions, removed and duplicate quests that QuestieDB still lists. Taken from the Questie addon when it is installed, else from BB Quest's copy of its list."] })

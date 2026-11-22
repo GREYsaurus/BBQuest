@@ -2,9 +2,8 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 --
 -- Everything in Core/ is pure Lua (tested offline). This file connects it to the client:
---   * reads quest records from the installed QuestieDB addon (default), or loads the optional packaged copy
---     (BBQuest_QuestData, load on demand) when QuestieDB is missing or not wanted; maps, travel and timers are part
---     of BB Quest itself (Data/);
+--   * reads quest records from the installed QuestieDB addon (required, see BBQuest.toc); maps, travel and timers are
+--     part of BB Quest itself (Data/);
 --   * builds the model (base data + Forever overrides + the user's overrides), the travel graph and the context
 --     (level, race and class ids, faction, quest log, position);
 --   * is event driven: quest events mark the evaluation dirty; position changes only re-plan; both are debounced and
@@ -19,7 +18,6 @@ local EMPTY = U.EMPTY
 local R = { listeners = {}, dirty = true }
 BBQ.Runtime = R
 
-R.DATA_ADDON = "BBQuest_QuestData"
 R.DEBOUNCE = 0.4      -- seconds: quest events within this window are one update
 R.MOVE_YARDS = 40     -- re-plan after moving this far (or changing map)
 R.POS_TICK = 2        -- seconds between position checks (cheap: two API calls)
@@ -34,13 +32,6 @@ local function notify()
 end
 
 -- Data ---------------------------------------------------------------------------------------------------------------
-
-local function loadAddOn(name)
-  local f = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
-  if not f then return false, "no LoadAddOn" end
-  local ok, reason = f(name)
-  return ok and true or false, reason
-end
 
 -- Dungeon / raid quest membership (Data/Dungeons.lua): [questID] = { name, raid, min }.
 local function dungeonQuests()
@@ -70,44 +61,25 @@ function R.HiddenQuests()
   return set, (snap and snap.source) or "Questie's list"
 end
 
--- Picks the quest-record source and builds the model. Returns true, or false and why.
---   * "auto" (default): the installed QuestieDB addon when it is there and its contract is compatible, else the
---     packaged copy; "questiedb": QuestieDB only; "packaged": the packaged copy only.
---   * The packaged copy is the optional load-on-demand addon BBQuest_QuestData; it is loaded only when used.
---   * Maps, travel and timers are always BB Quest's own (Data/Maps.lua, Travel.lua, Timers.lua).
+-- Reads the installed QuestieDB addon and builds the model. Returns true, or false and why.
+--   * QuestieDB is required (## Dependencies in BBQuest.toc), so the game does not load BB Quest without it. It can
+--     still be unusable (an incompatible contract after an update), which is reported, not worked around.
+--   * Maps, travel and timers are BB Quest's own (Data/Maps.lua, Travel.lua, Timers.lua).
 function R.EnsureData()
   if R.model then return true end
-  local base = BBQuestQuestData or {}
-  local data
-  R.source, R.sourceNote, R.dataError = "packaged", nil, nil
-  local want = Store.Settings().dataSource or "auto"
-  if want ~= "packaged" then
-    local lib = rawget(_G, "LibQuestieDB")
-    local ok, why = BBQ.QuestieSource.Check(lib)
-    if ok then
-      local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-      local info = meta and { version = meta("QuestieDB", "Version"), commit = meta("QuestieDB", "X-BUILD-COMMIT") } or {}
-      local built, live = pcall(BBQ.QuestieSource.Build, lib, base, info)
-      if built then data, R.source = live, "questiedb"
-      else R.sourceNote = L["QuestieDB could not be read: "] .. tostring(live) end
-    else
-      R.sourceNote = (want == "questiedb" and L["QuestieDB was chosen but is not usable: "] or L["QuestieDB not used: "]) .. tostring(why)
-    end
-    if not data and want == "questiedb" then
-      R.dataError = R.sourceNote
-      return false, R.dataError
-    end
+  R.source, R.dataError = "questiedb", nil
+  local lib = rawget(_G, "LibQuestieDB")
+  local ok, why = BBQ.QuestieSource.Check(lib)
+  if not ok then
+    R.dataError = L["BB Quest needs the QuestieDB addon: "] .. tostring(why)
+    return false, R.dataError
   end
-  if not data then
-    if not base.quests then
-      local ok, reason = loadAddOn(R.DATA_ADDON)
-      if not ok or not (BBQuestQuestData and BBQuestQuestData.quests) then
-        R.dataError = string.format(L["No quest data: install the QuestieDB addon, or enable %s (%s)."], R.DATA_ADDON, tostring(reason or "missing"))
-          .. (R.sourceNote and (" " .. R.sourceNote) or "")
-        return false, R.dataError
-      end
-    end
-    data = BBQuestQuestData
+  local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local info = meta and { version = meta("QuestieDB", "Version"), commit = meta("QuestieDB", "X-BUILD-COMMIT") } or {}
+  local built, data = pcall(BBQ.QuestieSource.Build, lib, BBQuestQuestData or {}, info)
+  if not built then
+    R.dataError = L["QuestieDB could not be read: "] .. tostring(data)
+    return false, R.dataError
   end
   local layers = { { "forever", BBQ.FOREVER_OVERRIDES or {} }, { "user", Store.account and Store.account.overrides or {} } }
   local hidden, hiddenSource = R.HiddenQuests()
@@ -411,18 +383,11 @@ local HELP = {
   "/bbq include <kind> on|off  (dungeon raid group pvp repeatable seasonal event profession reputation)",
   "/bbq ignore|restore <id>",
   "/bbq done|notdone|clear <id> - your own completion mark",
-  "/bbq source auto|questiedb|packaged - where quest records come from",
   "/bbq suggest - zones worth going to next;  /bbq suggest <n> - route there;  /bbq suggest stop",
   "/bbq frame on|off - the next-step frame;  /bbq minimap on|off - the minimap button",
   "/bbq refresh | validate | reset | undo | errors",
   "/bbq import questwarden",
 }
-
--- Switch the quest-record source and rebuild the model (the evaluation follows).
-function R.SetSource(src)
-  Store.account.settings.dataSource = src
-  R.ReloadModel()
-end
 
 -- /bbq <sub> [args]. "quests" in front is accepted too (/bbq quests next), the form of earlier versions.
 function BBQ.Command(cmd)
@@ -452,11 +417,11 @@ function BBQ.Command(cmd)
     R.SetSetting("nextAction", arg == "on"); msg(L["Next-step frame: "] .. (arg == "on" and L["on"] or L["off"]))
     return
   end
-  if sub == "source" and (arg == "auto" or arg == "questiedb" or arg == "packaged") then
-    R.SetSource(arg)
+  if sub == "source" then
+    -- earlier versions could switch to a packaged copy; there is only QuestieDB now
+    local ok, why = R.EnsureData()
     local m = R.model and R.model:Meta()
-    msg(string.format(L["Quest data: %s (%d quests)."], R.source == "questiedb" and L["installed QuestieDB"] or L["packaged copy"],
-      m and m.counts and m.counts.quests or 0) .. (R.sourceNote and (" " .. R.sourceNote) or ""))
+    msg(ok and string.format(L["Quest data: installed QuestieDB (%d quests)."], m and m.counts and m.counts.quests or 0) or why)
     return
   end
   local ok, why = R.EnsureData()
