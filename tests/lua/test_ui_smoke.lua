@@ -22,6 +22,8 @@ local function mock(kind)
     if k == "IsShown" or k == "IsVisible" or k == "IsEnabled" then return function(self) return self._shown end end
     if k == "SetText" then return function(self, s) self._text = s end end
     if k == "GetText" then return function(self) return self._text end end
+    if k == "SetAttribute" then return function(self, a, v) local t = rawget(self, "_attr") or {}; rawset(self, "_attr", t); t[a] = v end end
+    if k == "GetAttribute" then return function(self, a) local t = rawget(self, "_attr"); return t and t[a] end end
     if k == "GetPoint" then return function() return "TOP", nil, "TOP", 0, 0 end end
     if k == "GetCenter" then return function() return 100, 100 end end
     if k == "GetFont" then return function() return nil end end
@@ -403,5 +405,31 @@ T("the quest log through C_QuestLog only (no classic calls), and by quest ID wit
   H.ok(#log == 1 and log[1].id == 374 and log[1].byId, "found by ID")
   GetNumQuestLogEntries, GetQuestLogTitle, GetNumQuestLeaderBoards, GetQuestLogLeaderBoard = oldNum, oldTitle, oldBoards, oldLB
   C_QuestLog.IsOnQuest, C_QuestLog.GetQuestObjectives, C_QuestLog.IsComplete = nil, nil, nil
+  R.dirty = true; R.Update()
+end)
+
+T("use item: the next-step frame offers the quest-starting item in your bags, never changed during combat", function()
+  local count, combat = 0, false
+  C_Item = { GetItemCount = function(id) return id == 4881 and count or 0 end, GetItemIconByID = function() return 134939 end }
+  InCombatLockdown = function() return combat end
+  local step = { kind = "pickup", starter = 4881, quests = { 4641 }, key = "pickup:4641", why = {}, now = true }
+  local route = { steps = { step }, keys = { step.key } }
+  BBQ.NextAction.Refresh(route)
+  local use = _G.BBQuestUseItem
+  H.ok(use and not use:IsShown(), "not in the bags: no button")
+  count = 1
+  BBQ.NextAction.Refresh(route)
+  H.ok(use:IsShown(), "in the bags: the button shows")
+  H.eq(use:GetAttribute("type"), "item"); H.eq(use:GetAttribute("item"), "item:4881", "uses that item")
+  H.eq(R.ItemCount(4881), 1, "bag count through C_Item")
+  combat, count = true, 0
+  BBQ.NextAction.Refresh(route)
+  H.ok(use:IsShown(), "in combat: left as it is")
+  combat = false
+  BBQ.NextAction.frame.useWait._scripts.OnEvent(BBQ.NextAction.frame.useWait, "PLAYER_REGEN_ENABLED")
+  H.ok(not use:IsShown(), "after combat: hidden")
+  BBQ.NextAction.Refresh({ steps = { { kind = "work", quests = { 4641 }, key = "w", why = {}, cluster = { tasks = {} } } }, keys = { "w" } })
+  H.ok(not use:IsShown(), "other steps: no button")
+  C_Item, InCombatLockdown = nil, nil
   R.dirty = true; R.Update()
 end)

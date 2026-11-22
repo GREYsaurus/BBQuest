@@ -7,7 +7,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: beta (0.3.0-beta.6).** Tested offline, and the main in-game checks pass on three characters (see
+**Status: beta (0.3.0-beta.7).** Tested offline, and the main in-game checks pass on three characters (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Not every check has been run in game.
 
 ## Install
@@ -38,7 +38,8 @@ BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-l
   top three other zones, and `/bbq suggest` prints them.
 * **Quests that start from an item.** The route sends you where the item drops or lies, names the creatures to kill
   or the object to pick it from, or the vendor that sells it, and tells you to right-click the item in your bags to
-  start the quest. When the item comes out of another item (a box, a bag), the step says so; when it is an earlier
+  start the quest. Once the item is in your bags, the next-step frame shows a **Use item** button that starts the
+  quest with one click. When the item comes out of another item (a box, a bag), the step says so; when it is an earlier
   quest's reward, the route notes say which quest. The quest's details say where its item comes from.
 * **Flight paths.** Travel estimates count flights between the flight points this character has discovered. BB Quest
   learns them when you open a flight master's map, so talk to one once per character. Settings shows how many it knows.

@@ -150,7 +150,7 @@ end
 R.HEARTHSTONE = 6948
 
 function R.HearthReady()
-  if GetItemCount and GetItemCount(R.HEARTHSTONE) == 0 then return false end
+  if R.ItemCount(R.HEARTHSTONE) == 0 then return false end
   local cd = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
   if cd and GetTime then
     local start, dur = cd(R.HEARTHSTONE)
@@ -297,8 +297,31 @@ local function isFlagged(id)
   if IsQuestFlaggedCompleted then return IsQuestFlaggedCompleted(id) and true or false end
   return nil
 end
+-- How many of an item are in your bags, with whichever API the client has: C_Item.GetItemCount, GetItemCount, or
+-- a scan of the bags (C_Container or the older container calls). nil when none of them exists.
+function R.ItemCount(id)
+  if C_Item and C_Item.GetItemCount then return C_Item.GetItemCount(id) or 0 end
+  if GetItemCount then return GetItemCount(id) or 0 end
+  local C = C_Container or EMPTY
+  local slots = C.GetContainerNumSlots or GetContainerNumSlots
+  local itemId = C.GetContainerItemID or GetContainerItemID
+  if not (slots and itemId) then return nil end
+  local info = C.GetContainerItemInfo
+  local n = 0
+  for bag = 0, (NUM_BAG_SLOTS or 4) do
+    for slot = 1, slots(bag) or 0 do
+      if itemId(bag, slot) == id then
+        local count = 1
+        if info then local i = info(bag, slot); count = type(i) == "table" and i.stackCount or count end
+        n = n + count
+      end
+    end
+  end
+  return n
+end
+
 local function hasItem(id)
-  local n = GetItemCount and GetItemCount(id)
+  local n = R.ItemCount(id)
   return n ~= nil and n > 0
 end
 
@@ -656,9 +679,11 @@ function BBQ.Command(cmd)
     -- what BB Quest reads from the quest log, and through which API (for problem reports)
     local C = C_QuestLog or EMPTY
     local has = {}
-    for _, f in ipairs({ "GetNumQuestLogEntries", "GetQuestLogTitle", "GetQuestLogLeaderBoard", "IsQuestComplete" }) do
+    for _, f in ipairs({ "GetNumQuestLogEntries", "GetQuestLogTitle", "GetQuestLogLeaderBoard", "IsQuestComplete", "GetItemCount" }) do
       if _G[f] then has[#has + 1] = f end
     end
+    if C_Item and C_Item.GetItemCount then has[#has + 1] = "C_Item.GetItemCount" end
+    if C_Container and C_Container.GetContainerItemID then has[#has + 1] = "C_Container.GetContainerItemID" end
     for _, f in ipairs({ "GetNumQuestLogEntries", "GetInfo", "GetQuestObjectives", "IsOnQuest", "IsComplete", "GetMaxNumQuestsCanAccept" }) do
       if C[f] then has[#has + 1] = "C_QuestLog." .. f end
     end

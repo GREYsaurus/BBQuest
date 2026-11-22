@@ -92,6 +92,40 @@ function NA.Create()
   end)
   f.skip:SetScript("OnLeave", function() GameTooltip:Hide() end)
   f.open:SetScript("OnClick", function() ns.UI.Open() end)
+
+  -- "Use item": for a quest that starts from an item already in your bags. A secure action button, so your click uses
+  -- the item (the game allows that only for a click by you, and it cannot be changed during combat).
+  local tpl = "SecureActionButtonTemplate" .. (Wg.BACKDROP_TEMPLATE and (", " .. Wg.BACKDROP_TEMPLATE) or "")
+  local use = CreateFrame("Button", "BBQuestUseItem", f, tpl)
+  use:SetSize(92, 20); use:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+  Wg.Skin(use, "raised")
+  if use.SetBackdropBorderColor then use:SetBackdropBorderColor(TH.accent[1], TH.accent[2], TH.accent[3], 1) end
+  use:RegisterForClicks("AnyUp", "AnyDown")
+  use:SetAttribute("type", "item")
+  use.icon = use:CreateTexture(nil, "ARTWORK")
+  use.icon:SetSize(14, 14); use.icon:SetPoint("LEFT", 4, 0)
+  use.label = use:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  use.label:SetPoint("LEFT", use.icon, "RIGHT", 4, 0); use.label:SetPoint("RIGHT", -4, 0)
+  use.label:SetText(L["Use item"])
+  local hl = use:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetPoint("TOPLEFT", 1, -1); hl:SetPoint("BOTTOMRIGHT", -1, 1)
+  Wg.Color(hl, TH.hover, 0.6)
+  use:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    if self.itemId and GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.itemId) end
+    GameTooltip:AddLine(L["Click to use it and start the quest."], 0.3, 0.72, 0.98, true)
+    GameTooltip:Show()
+  end)
+  use:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  use:Hide()
+  f.use = use
+  -- changes to the secure button wait for the end of combat
+  local wait = CreateFrame("Frame")
+  wait:SetScript("OnEvent", function(self)
+    self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    if NA.pendingUse ~= nil then local id = NA.pendingUse; NA.pendingUse = nil; NA.SetUseItem(id or nil) end
+  end)
+  f.useWait = wait
   f:Hide()
   NA.frame = f
   return f
@@ -114,6 +148,37 @@ function NA.StepText(step)
     lines[#lines + 1] = line
   end
   return table.concat(lines, "\n")
+end
+
+-- Shows "Use item" for an item id, or hides it (nil). Deferred to the end of combat when needed.
+function NA.SetUseItem(id)
+  local f = NA.frame
+  if not f or not f.use then return end
+  local use = f.use
+  if use.itemId == id and (id ~= nil) == (use:IsShown() and true or false) then return end
+  if InCombatLockdown and InCombatLockdown() then
+    NA.pendingUse = id or false
+    f.useWait:RegisterEvent("PLAYER_REGEN_ENABLED")
+    return
+  end
+  use.itemId = id
+  if id then
+    use:SetAttribute("item", "item:" .. id)
+    local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or (GetItemIcon and GetItemIcon(id))
+    use.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_Note_01")
+    use:Show()
+  else
+    use:SetAttribute("item", nil)
+    use:Hide()
+  end
+end
+
+-- The item to offer under "Use item": the step's quest-starting item, when it is in your bags.
+function NA.UsableItem(step)
+  local id = step and step.starter
+  if not id or (step.kind ~= "pickup" and step.kind ~= "getitem") then return nil end
+  local n = R.ItemCount(id)
+  return n and n > 0 and id or nil
 end
 
 function NA.Refresh(route)
@@ -153,6 +218,7 @@ function NA.Refresh(route)
     f.why:SetText(table.concat(step.why or {}, "\n"))
   end
   f.icon:SetTexture(icon)
+  NA.SetUseItem(NA.UsableItem(step))
   local h = HEAD_H + PAD + f.text:GetStringHeight() + 4 + f.why:GetStringHeight() + PAD + 34
   f:SetHeight(math.max(96, math.min(300, h)))
   f:Show()

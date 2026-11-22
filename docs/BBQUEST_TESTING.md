@@ -63,6 +63,8 @@ Done so far (2026-11-22):
   checked in game.
 * 0.3.0-beta.6: a quest's own objectives in one place share a step (Rear Guard Patrol: Bleeding
   Horror and Wandering Spirit); checked in game.
+* 0.3.0-beta.7: an item in the bags is seen (the step changed to "use it from your bags"), and
+  the "Use item" button shows and starts the quest (A Letter Undelivered); checked in game (check 20).
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -119,5 +121,9 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
 19. **Report a problem.** The note icon on the next-step frame, "Report a problem" in the quest details and
     `/bbq report` open the popup with the text selected; Ctrl+C copies it; typing does not change it; Escape closes
     it. The text has no character name or realm.
+
+20. **Use item.** With a quest-starting item in your bags, the next-step frame shows "Use item" with the item's icon;
+    clicking it starts the quest. In combat the button does not change until combat ends. `/bbq log` lists the bag
+    functions found (`GetItemCount`, `C_Item.GetItemCount`, `C_Container.GetContainerItemID`).
 
 Record findings with the client build, and any data errors as overrides with their source.
