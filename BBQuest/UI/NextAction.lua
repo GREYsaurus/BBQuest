@@ -66,7 +66,7 @@ function NA.Create()
   f.why:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -4); f.why:SetPoint("RIGHT", -PAD, 0)
   Wg.TextColor(f.why, TH.muted)
 
-  f.report = Wg.IconButton(f, "Interface\\Icons\\INV_Misc_Note_01", 14, L["Report a problem with this step"],
+  f.report = Wg.IconButton(f, "Interface\\Icons\\Spell_Nature_InsectSwarm", 14, L["Report a problem with this step"],
     function() ns.UI.ShowReport() end)
   f.report:SetPoint("RIGHT", strip, "RIGHT", -6, 0)
   f.head:SetPoint("RIGHT", f.report, "LEFT", -6, 0)
@@ -82,11 +82,13 @@ function NA.Create()
   f.skip:SetScript("OnClick", function()
     local s, z = NA.cur.step, NA.cur.zone
     if s then R.SetIgnored(s.quests[1], true)
-    elseif z then R.SetTargetZone(z.map) end
+    elseif z then R.SetTargetZone(z.map)
+    elseif NA.cur.run then R.StopRun() end
   end)
   f.skip:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine(NA.cur.zone and not NA.cur.step and L["Route to this zone until you arrive (stop: /bbq suggest stop)"]
+      or NA.cur.run and not NA.cur.step and L["Stop the dungeon run: the route goes back to your area and level band"]
       or L["Ignore this quest (restore it in the quest window)"], 1, 1, 1, true)
     GameTooltip:Show()
   end)
@@ -204,6 +206,15 @@ function NA.Refresh(route)
   local icon = Wg.STEP_ICON.none
   if not R.model then
     f.head:SetText("BB Quest"); f.text:SetText(R.dataError or L["Quest data not loaded."]); f.why:SetText("")
+  elseif not step and R.RunFocus() then
+    -- a dungeon run with nothing left outside the dungeon
+    local run = R.RunFocus()
+    NA.cur.run = run
+    icon = Wg.STEP_ICON.zone
+    f.skip:SetText(L["Stop run"])
+    f.head:SetText("BB Quest  " .. muted .. L["dungeon run"] .. "|r")
+    f.text:SetText(string.format(L["Run %s"], run.dungeon[1]))
+    f.why:SetText(string.format(L["%d of its quests are in your log or left; their objectives are inside the dungeon."], #run.own))
   elseif not step then
     local waiting = route and route.waitingForRoom or 0
     -- nothing left where the route looks: suggest the next zone (not when the log is just full)
@@ -223,7 +234,9 @@ function NA.Refresh(route)
     end
   else
     icon = Wg.STEP_ICON[step.kind] or icon
-    f.head:SetText(string.format("BB Quest  %s%s%s|r", muted, L[KIND[step.kind]], step.now and "" or (" " .. L["(after earlier steps)"])))
+    local run = R.RunFocus()
+    f.head:SetText(string.format("BB Quest  %s%s%s%s|r", muted, L[KIND[step.kind]], step.now and "" or (" " .. L["(after earlier steps)"]),
+      run and ("  -  " .. run.dungeon[1]) or ""))
     f.text:SetText(NA.StepText(step))
     f.why:SetText(table.concat(step.why or {}, "\n"))
   end

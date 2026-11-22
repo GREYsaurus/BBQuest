@@ -484,3 +484,49 @@ T("setup wizard: opens once on a new character, choices are this character's, Fi
   R.SetInclude("dungeon", before.dungeon)
   R.dirty = true; R.Update()
 end)
+
+T("dungeon run: offered only with dungeons on, Route it follows the chain, stop ends it", function()
+  local level = UnitLevel
+  UnitLevel = function() return 20 end
+  local wasOn = BBQ.Store.Settings().include.dungeon
+  R.SetInclude("dungeon", false)
+  R.dirty = true; R.Update()
+  H.eq(#R.DungeonSuggestions(), 0, "dungeon quests off: nothing offered")
+  H.ok(not (_G.BBQuestDungeonOffer and _G.BBQuestDungeonOffer:IsShown()), "no popup")
+  R.SetInclude("dungeon", true)
+  R.dirty = true; R.Update()
+  local list = R.DungeonSuggestions()
+  local names = {}
+  for _, e in ipairs(list) do names[#names + 1] = e.name .. " (" .. table.concat(e.why, "; ") .. ")" end
+  H.note("level 20 orc: " .. table.concat(names, " | "))
+  H.ok(#list > 0, "something to offer at level 20")
+  local f = _G.BBQuestDungeonOffer
+  H.ok(f and f:IsShown() and f.entry, "popup shown")
+  local name = f.entry.name
+  f.later._scripts.OnClick()
+  H.ok(not f:IsShown(), "Not now hides it"); H.ok(R.DungeonOffer() == nil or R.DungeonOffer().name ~= name, "not offered again at this level")
+  R.snoozed = {}
+  R.dirty = true; R.Update()
+  H.ok(f:IsShown() and f.entry.name == name, "offered again (next level / login)")
+  f.go._scripts.OnClick()
+  H.eq(BBQuestCharDB.completionist.dungeonRun, name, "run started")
+  local run = R.RunFocus()
+  H.ok(run and next(run.set), "run has quests")
+  for _, s in ipairs(R.route.steps) do
+    for _, id in ipairs(s.quests) do H.ok(run.set[id], "every step is part of the run: " .. BBQ.Planner.StepText(R.model, s)) end
+  end
+  H.note("run route: " .. (R.route.steps[1] and BBQ.Planner.StepText(R.model, R.route.steps[1]) or "no step") .. " (" .. #R.route.steps .. " steps)")
+  H.ok(BBQ.NextAction.frame.head._text:find(name, 1, true) or #R.route.steps == 0, "next-step frame names the run")
+  slash("dungeon")
+  slash("dungeon stop")
+  H.eq(BBQuestCharDB.completionist.dungeonRun, nil, "stopped")
+  BBQ.DungeonOffer.frame.no._scripts.OnClick()
+  H.ok(BBQuestCharDB.completionist.dungeonDeclined[name], "No thanks remembered for this character")
+  slash("dungeon " .. name:lower())
+  H.eq(BBQuestCharDB.completionist.dungeonRun, name, "/bbq dungeon <name> still starts it")
+  R.StopRun(true)
+  BBQuestCharDB.completionist.dungeonDeclined = nil
+  R.SetInclude("dungeon", wasOn)
+  UnitLevel = level
+  R.dirty = true; R.Update()
+end)

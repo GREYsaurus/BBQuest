@@ -1,0 +1,85 @@
+-- BB Quest: the dungeon-run offer
+-- SPDX-License-Identifier: GPL-3.0-only
+--
+-- A small popup when a dungeon's quests will soon be gray for this character (Core/DungeonRun.lua), only while
+-- dungeon quests are switched on in Settings and no run is going:
+--   Route it   - the route follows that dungeon's quests and the quests leading to them, on any map (R.StartRun);
+--   Not now    - asks again after your next level-up or login;
+--   No thanks  - never asks about this dungeon again on this character (`/bbq dungeon <name>` still starts a run).
+-- The X is "Not now".
+-- It never shows in combat; the next route update after combat shows it.
+local _, ns = ...
+local BBQ = ns.BBQ
+local L = ns.L
+local UI = ns.UI
+local Wg = UI.W
+local TH = Wg.THEME
+local R = BBQ.Runtime
+
+local Offer = {}
+BBQ.DungeonOffer = Offer
+
+local W, PAD = 300, 10
+
+function Offer.Create()
+  if Offer.frame then return Offer.frame end
+  local f = Wg.Panel("BBQuestDungeonOffer", UIParent, W, 130)
+  f:SetFrameStrata("MEDIUM")
+  f:SetClampedToScreen(true)
+  f:EnableMouse(true)
+  f:SetMovable(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  Wg.TitleBar(f, L["Dungeon before you outlevel it"], "Interface\\Icons\\INV_Misc_Key_03")
+  Wg.CloseButton(f, function() if f.entry then R.SnoozeDungeon(f.entry.name) end f:Hide() end)
+  f.text = Wg.Text(f, "GameFontHighlight")
+  f.text:SetPoint("TOPLEFT", PAD, -(Wg.TITLE_H + 8)); f.text:SetPoint("RIGHT", -PAD, 0)
+  f.why = Wg.Text(f, "GameFontHighlightSmall")
+  f.why:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -4); f.why:SetPoint("RIGHT", -PAD, 0)
+  Wg.TextColor(f.why, TH.muted)
+  f.go = UI.makeButton(f, L["Route it"], 84, 20); f.go:SetPoint("BOTTOMLEFT", PAD, PAD)
+  f.later = UI.makeButton(f, L["Not now"], 84, 20); f.later:SetPoint("LEFT", f.go, "RIGHT", 4, 0)
+  f.no = UI.makeButton(f, L["No thanks"], 84, 20); f.no:SetPoint("LEFT", f.later, "RIGHT", 4, 0)
+  if f.go.SetBackdropBorderColor then f.go:SetBackdropBorderColor(TH.accent[1], TH.accent[2], TH.accent[3], 1) end
+  f.go:SetScript("OnClick", function() f:Hide(); if f.entry then R.StartRun(f.entry.name) end end)
+  f.later:SetScript("OnClick", function() f:Hide(); if f.entry then R.SnoozeDungeon(f.entry.name) end end)
+  f.no:SetScript("OnClick", function() f:Hide(); if f.entry then R.DeclineDungeon(f.entry.name) end end)
+  local function tip(b, text)
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(text, 1, 1, 1, true); GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  tip(f.go, L["The route follows this dungeon's quests and the quests that lead to them, wherever they are, until they are done. Stop: /bbq dungeon stop"])
+  tip(f.later, L["Ask again after your next level-up."])
+  tip(f.no, L["Do not suggest this dungeon again on this character. /bbq dungeon <name> still routes it."])
+  f:Hide()
+  Offer.frame = f
+  return f
+end
+
+-- Under the next-step frame when it shows, else near the top of the screen.
+local function place(f)
+  f:ClearAllPoints()
+  local na = BBQ.NextAction and BBQ.NextAction.frame
+  if na and na:IsShown() then f:SetPoint("TOP", na, "BOTTOM", 0, -6)
+  else f:SetPoint("TOP", UIParent, "TOP", 0, -140) end
+end
+
+function Offer.Refresh()
+  local e = R.DungeonOffer()
+  local f = Offer.frame
+  if not e then if f then f:Hide() end return end
+  if InCombatLockdown and InCombatLockdown() then return end
+  f = Offer.Create()
+  local was = f:IsShown() and f.entry and f.entry.name
+  f.entry = e
+  f.text:SetText(string.format(L["%s: its quests will soon be gray. Do them now?"], e.name))
+  f.why:SetText(table.concat(e.why, "\n"))
+  local h = Wg.TITLE_H + 8 + (f.text:GetStringHeight() or 14) + 4 + (f.why:GetStringHeight() or 30) + PAD + 20 + PAD + 6
+  f:SetHeight(math.max(110, math.min(260, h)))
+  if was ~= e.name then place(f); f:Show(); Wg.FadeIn(f, 0.25) end
+end
+
+R.OnUpdate(function() Offer.Refresh() end)

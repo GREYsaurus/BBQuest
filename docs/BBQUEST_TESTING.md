@@ -24,10 +24,12 @@ coverage.
 | `test_flights.lua` | Flight paths: a long trip between discovered points is flown; undiscovered points, the other faction and routes through undiscovered points are not used; walking wins when it is shorter |
 | `test_upcoming.lua` | "Coming up": the next two levels, sooner first then nearer; not listed when available now, too far ahead, on another continent or not for this character; the cap keeps the total; no distance without a position |
 | `test_hearth.lua` | Hearthstone: far from home with the stone ready, the route hearths to the inn; only once per plan; near the step or without the stone, it walks |
+| `test_dungeonrun.lua` | Dungeon runs: the gray-level rule; suggested within 3 levels of turning gray, never a raid, not when declined, still offered once outleveled; quests for another race or behind a chain that cannot be done are not counted; a run routes the chain on another map and nothing else |
+| `test_books.lua` | Found quests (library books): picked up where the book lies, not from the librarian; an ordinary object-started quest keeps its NPC giver; the turn-in waits until you are at the librarian, with a note naming the place; a book above your level is still picked up; nearer work comes first and a book never leads by level |
 | `test_counts.lua` | Objective progress in work steps: counts from the log text or the client's numbers, one per quest when quests share a target, the plain label without a count |
 | `test_samequest.lua` | A quest's own objectives in one place are one work step (regression: Rear Guard Patrol's Bleeding Horror was split off); far apart, each still gets a step |
 | `test_counts.lua` (C7, C8) | "Talk to" for creatures marked as talk; an objective the game's quest does not list is left out only when every log line is matched |
-| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, the quest log through the classic calls, through `C_QuestLog` only, by quest ID, and under a collapsed header (`/bbq log`), flight points read from a mock flight map (Crossroads to Orgrimmar is then flown), setting the home at an innkeeper (Crossroads), the report popup and `/bbq report`, the setup wizard (opens once on a new character, writes this character's settings, Back / Next / Finish / Skip, `/bbq setup`), and zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
+| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, the quest log through the classic calls, through `C_QuestLog` only, by quest ID, and under a collapsed header (`/bbq log`), flight points read from a mock flight map (Crossroads to Orgrimmar is then flown), setting the home at an innkeeper (Crossroads), the report popup and `/bbq report`, dungeon runs (nothing offered with dungeon quests off; at level 20 the popup offers Ragefire Chasm; Not now, Route it, the run's steps all belong to it, `/bbq dungeon stop`, No thanks, `/bbq dungeon <name>`), the setup wizard (opens once on a new character, writes this character's settings, Back / Next / Finish / Skip, `/bbq setup`), and zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
 
 ## 2. Static validation (run)
 
@@ -77,6 +79,9 @@ Done so far (2026-11-22):
 * 0.3.0-beta.10: the setup wizard opens on a character and its pages work and look right; the tester
   reports it works (check 21). Not yet checked: a second character starting from the first one's choices and keeping
   its own.
+* 0.3.0-beta.11: in Tirisfal Glades the route picks up The Apothecary's Metaphysical Primer at the book in Brill (seen
+  in game before the last change to its ranking, which only changes the reason line). Not yet checked: the book's new
+  reason line and turn-in in Undercity, dungeon-run offers and runs, and the bug icon.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -130,7 +135,7 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     the stone ready: a step back near home reads "hearth to <inn>, then ...". Use the stone: the next re-plan walks.
 18. **Coming up.** Near a level-up, the Route view lists "Coming up in the next 2 levels" with quests near you.
     Right-click one: the map shows its giver. After the level-up, they join the route.
-19. **Report a problem.** The note icon on the next-step frame, "Report a problem" in the quest details and
+19. **Report a problem.** The bug icon on the next-step frame, "Report a problem" in the quest details and
     `/bbq report` open the popup with the text selected; Ctrl+C copies it; typing does not change it; Escape closes
     it. The text has no character name or realm.
 
@@ -142,5 +147,17 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     the route at once. Finish or Skip: it does not open again after `/reload`; the X: it opens again after `/reload`.
     On a second character, the setup opens again and starts from the first character's choices; changing them there
     does not change the first character's Settings. Display settings are the same on both. `/bbq setup` reopens it.
+
+22. **Dungeon runs.** With dungeon quests on in Settings and a character within 3 levels of a dungeon's quests
+    turning gray (for example a level-19 or 20 Horde character and Ragefire Chasm), a popup under the next-step frame
+    offers it. Not now: gone until the next level-up. Route it: the next-step frame's header names the dungeon and the
+    steps lead to its quests and the ones leading to them, also in other zones. `/bbq dungeon stop` ends it. With
+    dungeon quests off, nothing is offered.
+
+23. **Library books.** In Brill (Tirisfal Glades), the route picks up The Apothecary's Metaphysical Primer at the
+    Apothecary Society Primer (about 59.4, 52.3) when it is the nearest thing left, also on a character below level
+    17. Its reason says "a book (or other find) for any level", never "lowest open level (1)" It does not tell you to pick up
+    books from Owen Thadd in Undercity. With the book in your log, the Route view notes "turn in to Owen Thadd in
+    Undercity"; in Undercity the turn-in is a step.
 
 Record findings with the client build, and any data errors as overrides with their source.

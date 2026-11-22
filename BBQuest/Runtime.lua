@@ -368,6 +368,74 @@ function R.Suggestions()
   return route.suggestions, route.suggestionTotal
 end
 
+-- Dungeon runs (Core/DungeonRun.lua) ---------------------------------------------------------------------------------
+-- Store.char.dungeonRun: the dungeon whose quests the route is following (its name); Store.char.dungeonDeclined:
+-- dungeons this character said "no thanks" to. "Not now" (R.snoozed) lasts until the next level or login.
+R.snoozed = {}
+
+local function dungeonsOn() return Store.Settings().include.dungeon == true end
+
+-- The run's quests: { [id] = true }, the dungeon's own open quests, and its Data/Dungeons.lua entry; nil without a run.
+function R.RunFocus()
+  local name = Store.char and Store.char.dungeonRun
+  if not name or not R.eval or not R.model or not dungeonsOn() then return nil end
+  local d = BBQ.DungeonRun.Find(ns.DUNGEON_QUESTS, name)
+  if not d then return nil end
+  R.eval.runFocus = R.eval.runFocus or {}
+  local e = R.eval.runFocus[name]
+  if not e then
+    local set, own = BBQ.DungeonRun.Chain(R.model, R.eval, d[4])
+    e = { set = set, own = own, dungeon = d }
+    R.eval.runFocus[name] = e
+  end
+  return e
+end
+
+-- Dungeons worth a run before this character outlevels them; only when dungeon quests are switched on and no run is
+-- going. Cached with the evaluation.
+function R.DungeonSuggestions()
+  if not R.eval or not R.model or not Store.char or not dungeonsOn() or Store.char.dungeonRun then return {} end
+  if not R.eval.dungeonSuggestions then
+    R.eval.dungeonSuggestions = BBQ.DungeonRun.Suggestions(R.model, R.eval, {
+      level = UnitLevel and UnitLevel("player") or 1, dungeons = ns.DUNGEON_QUESTS,
+      declined = Store.char.dungeonDeclined })
+  end
+  return R.eval.dungeonSuggestions
+end
+
+-- The suggestion to show now (not snoozed at this level), or nil.
+function R.DungeonOffer()
+  local level = UnitLevel and UnitLevel("player") or 1
+  for _, e in ipairs(R.DungeonSuggestions()) do
+    local z = R.snoozed[e.name]
+    if not z or level > z then return e end
+  end
+  return nil
+end
+
+function R.StartRun(name)
+  Store.char.dungeonRun = name
+  Store.char.targetZone = nil
+  msg(string.format(L["Dungeon run: %s. The route now follows its quests and the quests that lead to them, wherever they are. Stop: /bbq dungeon stop"], name))
+  R.Schedule(false)
+end
+function R.StopRun(quiet)
+  if not Store.char.dungeonRun then return end
+  if not quiet then msg(string.format(L["Dungeon run stopped: %s."], Store.char.dungeonRun)) end
+  Store.char.dungeonRun = nil
+  R.Schedule(false)
+end
+function R.DeclineDungeon(name)
+  Store.char.dungeonDeclined = Store.char.dungeonDeclined or {}
+  Store.char.dungeonDeclined[name] = true
+  if R.eval then R.eval.dungeonSuggestions = nil end
+  R.Schedule(false)
+end
+function R.SnoozeDungeon(name)
+  R.snoozed[name] = UnitLevel and UnitLevel("player") or 1
+  R.Schedule(false)
+end
+
 -- Quests that open in the next levels (Core/Upcoming.lua), cached with the route.
 function R.Upcoming()
   local route = R.route
@@ -470,6 +538,12 @@ function R.Replan()
   ctx.prev = Store.char.route and Store.char.route.keys and { keys = Store.char.route.keys } or nil
   ctx.actual = R.eval
   ctx.maxSteps = s.maxSteps
+  local run = R.RunFocus()
+  if run and not next(run.set) then
+    msg(string.format(L["Dungeon run done: nothing left to do for %s."], Store.char.dungeonRun))
+    Store.char.dungeonRun, run = nil, nil
+  end
+  ctx.focus = run and run.set or nil
   local t0 = debugprofilestop and debugprofilestop()
   R.route = BBQ.Planner.Plan(R.model, ctx)
   R.planMs = t0 and (debugprofilestop() - t0) or nil
@@ -610,6 +684,7 @@ local HELP = {
   "/bbq log [id] - what BB Quest reads from your quest log (with an id: that quest's objective lines)",
   "/bbq report [id] - a text about a quest (default: the next step's) to paste into a CurseForge comment",
   "/bbq setup - this character's setup (route, area, quest kinds, travel)",
+  "/bbq dungeon - dungeons you will soon outlevel;  /bbq dungeon <n> - route its quests;  /bbq dungeon stop",
   "/bbq preset strict|balanced|travel",
   "/bbq scope zone|continent|all",
   "/bbq include <kind> on|off  (dungeon raid group pvp repeatable seasonal event profession reputation)",
@@ -682,6 +757,31 @@ function BBQ.Command(cmd)
     end
     for i, z in ipairs(list) do msg(string.format("%d. %s", i, BBQ.Suggest.Text(z))) end
     msg(L["/bbq suggest <n> routes there."])
+  elseif sub == "dungeon" then
+    R.Update()
+    if arg == "stop" then
+      if Store.char.dungeonRun then R.StopRun() else msg(L["No dungeon run going."]) end
+      return
+    end
+    if not dungeonsOn() then msg(L["Dungeon quests are switched off in Settings (/bbq include dungeon on)."]) return end
+    if Store.char.dungeonRun then
+      local run = R.RunFocus()
+      msg(string.format(L["Dungeon run: %s (%d of its quests left, %d quests to do with the ones leading to them). Stop: /bbq dungeon stop"],
+        Store.char.dungeonRun, run and #run.own or 0, run and #U.SortedKeys(run.set) or 0))
+      return
+    end
+    local list = R.DungeonSuggestions()
+    local n = tonumber(arg)
+    if n and list[n] then R.StartRun(list[n].name) return end
+    if arg and not n then
+      local name = table.concat(words, " ", 2)
+      local d = BBQ.DungeonRun.Find(ns.DUNGEON_QUESTS, name)
+      if d then R.StartRun(d[1]) else msg(L["No dungeon of that name: "] .. name) end
+      return
+    end
+    if #list == 0 then msg(L["No dungeon to suggest: none of your open dungeon quests turns gray within 3 levels."]) return end
+    for i, e in ipairs(list) do msg(string.format("%d. %s: %s", i, e.name, table.concat(e.why, "; "))) end
+    msg(L["/bbq dungeon <n> routes its quests."])
   elseif sub == "log" then
     -- what BB Quest reads from the quest log, and through which API (for problem reports)
     local C = C_QuestLog or EMPTY
