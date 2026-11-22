@@ -99,3 +99,42 @@ T("a timed quest comes first even from Orgrimmar with the route set to that zone
   local s = route.steps[1]
   H.ok(s and s.timed == 812, "first step serves Need for a Cure: " .. (s and s.key or "none"))
 end)
+
+T("errands at the Crossroads: grab its flight point, make its inn your home (hearthstone in Razor Hill)", function()
+  LoadAddonFile("Data/Inns.lua")
+  local inns = {}
+  for _, id in ipairs(NS.INNKEEPERS) do
+    local n = model:Npc(id)
+    if n and type(n.friendly) == "string" and n.friendly:find("H", 1, true) then
+      for map, pts in pairs(n.spawns or {}) do for _, p in ipairs(pts) do inns[#inns + 1] = { id = id, name = n.name, map = map, x = p[1], y = p[2] } end end
+    end
+  end
+  local p = H.Progress({})
+  p:SetLog({})
+  local function run(known, bind, declined)
+    local ctx = H.Ctx(model, p, { level = 12, raceId = ORC, classId = WARRIOR, faction = "Horde", pos = { map = 1413, x = 51.6, y = 30.2 },
+      transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, scope = { [1413] = true }, maxSteps = 8 })
+    ctx.flightNodes, ctx.knownFlights, ctx.inns, ctx.bind, ctx.declined = data.travel.flights, known, inns, bind, declined
+    return BBQ.Planner.Plan(model, ctx)
+  end
+  local razorHill = { map = 1411, x = 51.5, y = 41.6, name = "Razor Hill" }
+  local route = run({ [23] = true }, razorHill)
+  for i, s in ipairs(route.steps) do H.note(i .. ". " .. BBQ.Planner.StepText(model, s)) end
+  local function find(kind) for i, s in ipairs(route.steps) do if s.kind == kind then return i, s end end end
+  local fi, fs = find("flight")
+  local hi, hs = find("sethearth")
+  H.ok(fi and fs.place == "Crossroads" and fi <= 3, "flight point early: " .. tostring(fi))
+  H.ok(hi and hs.who == "Innkeeper Boorand Plainswind" and hi <= 4, "the Crossroads inn: " .. tostring(hi) .. " " .. tostring(hs and hs.who))
+  H.ok(table.concat(hs.why, "|"):find("set to Razor Hill", 1, true), table.concat(hs.why, "|"))
+  -- discovered / already home / skipped: nothing
+  route = run({ [23] = true, [25] = true }, { map = 1413, x = 51.9, y = 29.9, name = "The Crossroads" })
+  H.ok(not find("flight") and not find("sethearth"), "known flight point, home already here")
+  route = run({ [23] = true }, razorHill, { ["flight:25"] = true, ["inn:3934"] = true })
+  H.ok(not find("flight") and not find("sethearth"), "skipped on this character")
+  route = run(nil, nil)
+  -- regression: scoring a turn-in (Sim:FollowUps) dropped quests picked up earlier from the simulated log, so the
+  -- route picked "Wharfmaster Dizzywig" (1492) up three times
+  local seen = {}
+  for _, s in ipairs(route.steps) do H.ok(not seen[s.key], "each step once: " .. s.key); seen[s.key] = true end
+  H.ok(not find("flight") and not find("sethearth"), "flight points and home unknown: no errands")
+end)

@@ -17,7 +17,7 @@ coverage.
 |---|---|
 | `test_scenarios.lua` | Acceptance scenarios 1-11 and 13-17: shared mobs, nearby objectives, level vs distance (balanced vs strict), prerequisite chains, pickup before travel, map correctness, character restrictions (including race bits above 32), completion uncertainty, shared-drop limits, dynamic updates, route stability, overrides, exclusive branches, many spawns, missing travel data, quest-log capacity |
 | `test_store.lua` | Scenario 12: fresh install; migration from schema 1 keeps progress and is idempotent; data from a newer version is untouched; reset and undo; Questwarden import; route settings and quest kinds per character (schema 4), new characters start from the last choice, display settings shared |
-| `test_realdata.lua` | Vertical slice on real data (the installed QuestieDB, loaded offline; skipped without it): a level-1 Orc Warrior in the Valley of Trials. Checks the route's properties, Durotar totals, and travel across zones and continents |
+| `test_realdata.lua` | Vertical slice on real data (the installed QuestieDB, loaded offline; skipped without it): a level-1 Orc Warrior in the Valley of Trials. Checks the route's properties, Durotar totals, and travel across zones and continents, a timed quest first from Orgrimmar, errands at the Crossroads (flight point, new home), and no quest picked up twice |
 | `test_questiedb_live.lua` | The live QuestieDB adapter against the **real installed QuestieDB addon**, loaded offline by `tests/questiedb_env.py`, which emulates TOC metadata, base64, zlib and CBOR. Covers the contract check, record layout, time limits from the guide's own table, a Valley of Trials route on live data, and the promotion quests. Skipped when no QuestieDB folder is found; set `BBQ_QUESTIEDB` to point at one. The emulator is not the client. |
 | `test_hidden.lua` | Quests not offered in this game: unavailable with the reason, never routed or counted, follow-ups close, world-event quests only while their event runs (Questie's live answer wins over the list, events off stay off, a quest in the log is always routed), completed / in-log beats the list, the shipped snapshot (60860, 60870 hidden; hide-on-map kept). Regression for "Your Reward has Arrived!" in Undercity, also on live QuestieDB data |
 | `test_suggest.lua` | Next-zone suggestions on synthetic maps: ranking (near and busy first, unknown routes last, never an instance or the current zone), lower levels first per preset, only work this character can do, turn-ins counted, no position. On real data (installed QuestieDB): a level-1 orc in Durotar, and a level-22 orc in the Barrens who has done every quest up to level 14 |
@@ -219,5 +219,16 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
 30. **Timed quests.** The pick-up step of a timed quest (Need for a Cure, 45 minutes) shows the red warning. Take it:
     the next step is its objectives, even outside the selected zones, with "Timed quest: 44:5x left" counting down;
     it turns red under 5 minutes. Complete it: the turn-in comes next.
+
+31. **Errands.** Open a flight master's map once on this character. Walk into a town whose flight point you have not
+    discovered (for example the Crossroads, coming from Durotar): an early step reads "Grab the flight point at
+    <place>". Talk to the flight master: the step goes away. With your home in another zone and quests around a new
+    inn, a step reads "Set your hearthstone at <innkeeper>"; make the inn your home: it goes away. Skip on either:
+    not suggested again on this character. The route never picks up the same quest twice.
+
+32. **Elite and group quests.** The pick-up or objectives step of a quest with elite targets
+    shows an orange "Elite quest: ... find a group." line; one the quest log tags "Group" says
+    "suggested group: N". The Route view marks them "(group)"; turn-ins and escorts get no such line. A quest-starting
+    item that only elites drop: its "get the item" step reads "Elite drop: <item> comes from <elite> ...".
 
 Record findings with the client build, and any data errors as overrides with their source.

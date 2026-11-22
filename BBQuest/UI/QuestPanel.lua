@@ -22,7 +22,8 @@ local STATE_COLOR = {
   blocked_prereq = { 0.85, 0.55, 0.3 }, blocked_level = { 0.65, 0.65, 0.8 }, excluded = { 0.55, 0.55, 0.55 },
   unavailable = { 0.45, 0.45, 0.45 }, ineligible = { 0.4, 0.4, 0.4 }, unknown = { 0.8, 0.5, 0.8 }, missing = { 0.9, 0.3, 0.3 },
 }
-local KIND_LABEL = { pickup = "Pick up", getitem = "Get item", work = "Objectives", turnin = "Turn in" }
+local KIND_LABEL = { pickup = "Pick up", getitem = "Get item", work = "Objectives", turnin = "Turn in", flight = "Flight point",
+                     sethearth = "Hearthstone" }
 local PRESETS = { "strict", "balanced", "travel" }
 local SCOPES = { "zone", "continent", "all" }
 
@@ -238,6 +239,10 @@ local function createPanel(frame)
     end
     if model:IsEscort(model:Quest(id)) then
       lines[#lines + 1] = Wg.Hex(TH.bad) .. L["Escort quest: stay close and keep the NPC alive, or the quest fails. Easier in a group."] .. "|r"
+    elseif R.GroupHint and R.GroupHint(id) then
+      local hint = R.GroupHint(id)
+      lines[#lines + 1] = Wg.Hex(TH.warn) .. (type(hint) == "number" and string.format(L["Group quest (suggested group: %d)"], hint) or L["Elite quest"])
+        .. ": " .. L["elite enemies; if it is too hard alone, find a group."] .. "|r"
     end
     local chain = Summary.Chain(model, eval, id)
     if #chain > 0 then
@@ -297,8 +302,11 @@ local function createPanel(frame)
         if escort then table.insert(tip, 2, Wg.Hex(TH.bad) .. L["Escort quest: keep the NPC alive, or the quest fails."] .. "|r") end
         local timed = BBQ.NextAction and BBQ.NextAction.TimedLines(s)
         for _, l in ipairs(timed or EMPTY) do table.insert(tip, 2, l) end
-        add(string.format("%d. %s%s%s", i, BBQ.Planner.StepText(R.model, s),
+        local group = BBQ.NextAction and BBQ.NextAction.GroupWarning(s)
+        if group then table.insert(tip, 2, group) end
+        add(string.format("%d. %s%s%s%s", i, BBQ.Planner.StepText(R.model, s),
             escort and (" " .. Wg.Hex(TH.bad) .. L["(escort)"] .. "|r") or "",
+            group and (" " .. Wg.Hex(TH.warn) .. L["(group)"] .. "|r") or "",
             timed and (" " .. Wg.Hex(TH.bad) .. L["(timed)"] .. "|r") or ""), where, color,
           function(btn)
             if btn == "RightButton" and s.loc and s.loc.x then

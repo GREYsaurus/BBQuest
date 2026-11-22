@@ -39,6 +39,9 @@ from it; they are listed below.
   kept, not Questie's comments or code. The Questie team allows forks and copies under GPLv3. It notes that some
   historic contributions may be "all rights reserved", since not every former contributor has agreed. The Questie name
   and logo are not used. With Questie installed, BB's Tour Guide reads Questie's own list at runtime instead.
+* **Innkeepers** (`BBQuest/Data/Inns.lua`): the ids of QuestieDB NPCs flagged as innkeepers, built by
+  `tools/data/build_inns.py` from the installed QuestieDB (GPL). Only ids are kept; names and places are read from the
+  installed QuestieDB at runtime.
 
 ## Wowhead
 

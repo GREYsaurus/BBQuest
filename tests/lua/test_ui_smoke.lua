@@ -69,7 +69,7 @@ function debugprofilestop() return os.clock() * 1000 end
 MAX_QUESTLOG_QUESTS = 20
 local LOG = {}
 function GetNumQuestLogEntries() return #LOG end
-function GetQuestLogTitle(i) local e = LOG[i]; return e.title, 1, nil, false, false, e.complete and 1 or nil, nil, e.id end
+function GetQuestLogTitle(i) local e = LOG[i]; return e.title, 1, e.group, false, false, e.complete and 1 or nil, nil, e.id end
 function GetNumQuestLeaderBoards(i) return #LOG[i].obj end
 function GetQuestLogLeaderBoard(j, i) local o = LOG[i].obj[j]; return o[1], "monster", o[2] end
 local flagged = {}
@@ -432,11 +432,24 @@ T("use item: the next-step frame offers the quest-starting item in your bags, ne
   H.eq(use:GetAttribute("type"), "item"); H.eq(use:GetAttribute("item"), "item:4881", "uses that item")
   H.eq(R.ItemCount(4881), 1, "bag count through C_Item")
   combat, count = true, 0
+  -- the frame holds a secure button, so in combat it is protected: sizing, showing or hiding it is blocked by the game
+  -- (ADDON_ACTION_BLOCKED from a re-plan during a fight)
+  local f = BBQ.NextAction.frame
+  local blocked = {}
+  f.IsProtected = function() return true end
+  for _, m in ipairs({ "SetHeight", "Show", "Hide", "SetScale", "StartMoving" }) do
+    local orig = f[m]
+    f[m] = function(self, ...) if combat then blocked[#blocked + 1] = m end return orig(self, ...) end
+  end
   BBQ.NextAction.Refresh(route)
+  BBQ.NextAction.Refresh({ steps = { { kind = "work", quests = { 4641 }, key = "w2", why = { "a much longer note" }, cluster = { tasks = {} } } }, keys = { "w2" } })
   H.ok(use:IsShown(), "in combat: left as it is")
+  H.eq(#blocked, 0, "no protected frame call in combat: " .. table.concat(blocked, ", "))
   combat = false
-  BBQ.NextAction.frame.useWait._scripts.OnEvent(BBQ.NextAction.frame.useWait, "PLAYER_REGEN_ENABLED")
+  f.useWait._scripts.OnEvent(f.useWait, "PLAYER_REGEN_ENABLED")
   H.ok(not use:IsShown(), "after combat: hidden")
+  H.ok(f:IsShown() and not BBQ.NextAction.pendingLayout, "after combat: laid out")
+  f.IsProtected, f.SetHeight, f.Show, f.Hide, f.SetScale, f.StartMoving = nil, nil, nil, nil, nil, nil
   BBQ.NextAction.Refresh({ steps = { { kind = "work", quests = { 4641 }, key = "w", why = {}, cluster = { tasks = {} } } }, keys = { "w" } })
   H.ok(not use:IsShown(), "other steps: no button")
   C_Item, InCombatLockdown = nil, nil
@@ -681,6 +694,52 @@ T("escort quests: a red warning on their pickup and work steps, none on the turn
   H.ok(warn and warn:find("Escort quest: Lost in the Shadows", 1, true) and warn:find("^|cff"), tostring(warn))
   H.eq(BBQ.NextAction.EscortWarning({ kind = "turnin", quests = { 99123 } }), nil, "no warning on the turn-in")
   H.eq(BBQ.NextAction.EscortWarning({ kind = "pickup", quests = { 28 } }), nil, "none for other quests")
+end)
+
+T("elite and group quests: an orange warning to find a group if it is too hard alone", function()
+  R.dirty = true; R.Update()
+  local NA = BBQ.NextAction
+  -- an elite quest from the data: its targets include an elite hostile to the Horde, outside any dungeon
+  local elite
+  for _, id in ipairs(R.model:QuestIds()) do
+    local q = R.model:Quest(id)
+    if R.model:IsEliteQuest(q, "Horde") and not R.model:IsEscort(q) then elite = q break end
+  end
+  H.ok(elite, "an elite quest exists in the data")
+  local w = NA.GroupWarning({ kind = "pickup", quests = { elite.id } })
+  H.ok(w and w:find(NS.UI.W.Hex(NS.UI.W.THEME.warn), 1, true) == 1 and w:find("Elite quest: " .. elite.name, 1, true)
+    and w:find("find a group", 1, true), tostring(w))
+  H.ok(NA.WhyText({ kind = "work", quests = { elite.id }, why = { "x" } }):find("find a group", 1, true), "in the step's notes")
+  H.eq(NA.GroupWarning({ kind = "turnin", quests = { elite.id } }), nil, "none on the turn-in")
+  H.eq(NA.GroupWarning({ kind = "pickup", quests = { 99123 } }), nil, "an escort has its own warning")
+  H.eq(NA.GroupWarning({ kind = "pickup", quests = { 28 } }), nil, "none for an ordinary quest")
+  -- the game's "Group 3" tag, read from the log and kept after the quest leaves it
+  LOG[#LOG + 1] = { id = 28, title = "Trial of the Lake", complete = false, group = 3, obj = {} }
+  R.ReadLog()
+  table.remove(LOG)
+  R.ReadLog()
+  w = NA.GroupWarning({ kind = "pickup", quests = { 28 } })
+  H.ok(w and w:find("Group quest (suggested group: 3): Trial of the Lake", 1, true), tostring(w))
+  BBQ.Store.char.groupSize = nil
+  -- a quest-starting item that only elites drop
+  local eliteNpc, normalNpc
+  for _, n in ipairs(elite.objectives.c or {}) do if R.model:IsHostileElite(n, "Horde") then eliteNpc = n break end end
+  for _, id in ipairs(R.model:QuestIds()) do
+    for _, n in ipairs((R.model:Quest(id).objectives or {}).c or {}) do
+      local x = R.model:Npc(n)
+      if x and (x.rank or 0) == 0 then normalNpc = n break end
+    end
+    if normalNpc then break end
+  end
+  local function drop(ids)
+    local npcs = {}
+    for _, id in ipairs(ids) do npcs[#npcs + 1] = { id = id, name = R.model:Npc(id).name, rank = R.model:Npc(id).rank } end
+    return { kind = "getitem", quests = { 28 }, starter = 1, source = { npcs = npcs, objects = {} } }
+  end
+  w = NA.GroupWarning(drop({ eliteNpc }))
+  H.ok(w and w:find("Elite drop:", 1, true) and w:find(R.model:Npc(eliteNpc).name, 1, true) and w:find("find a group", 1, true), tostring(w))
+  H.eq(NA.GroupWarning(drop({ eliteNpc, normalNpc })), nil, "a normal creature drops it too: no warning")
+  H.eq(NA.GroupWarning(drop({ normalNpc })), nil, "normal creatures only: no warning")
 end)
 
 T("world events: Questie's live answer closes quests of events that are not running", function()

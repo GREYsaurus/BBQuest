@@ -66,7 +66,7 @@ function Score.Combine(terms, w)
 end
 
 -- Deterministic order of two scored candidates: cost, then kind (turn-in, pick-up, work), then key.
-local KIND_ORDER = { turnin = 1, pickup = 2, getitem = 3, work = 4 }
+local KIND_ORDER = { turnin = 1, pickup = 2, getitem = 3, work = 4, flight = 5, sethearth = 6 }
 function Score.Before(a, b)
   if a.cost ~= b.cost then return a.cost < b.cost end
   if a.kind ~= b.kind then return KIND_ORDER[a.kind] < KIND_ORDER[b.kind] end

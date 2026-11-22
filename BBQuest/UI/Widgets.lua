@@ -273,6 +273,8 @@ W.STEP_ICON = {
   turnin = "Interface\\GossipFrame\\ActiveQuestIcon",
   work = "Interface\\Icons\\INV_Sword_04",
   getitem = "Interface\\Icons\\INV_Misc_Bag_10",
+  flight = "Interface\\Icons\\Ability_Hunter_EagleEye",
+  sethearth = "Interface\\Icons\\INV_Misc_Rune_01",
   zone = "Interface\\Icons\\INV_Misc_Map_01",
   none = "Interface\\GossipFrame\\GossipGossipIcon",
 }
@@ -306,6 +308,12 @@ function W.SetScaleKeepCorner(f, s)
   end
 end
 
+-- A frame holding a secure button (Use item) is protected: in combat the game blocks moving, sizing, scaling,
+-- showing and hiding it.
+function W.Locked(f)
+  return InCombatLockdown and InCombatLockdown() and f.IsProtected and f:IsProtected() and true or false
+end
+
 function W.ScaleGrip(f, get, set, moved)
   local g = CreateFrame("Button", nil, f)
   g:SetSize(14, 14)
@@ -322,9 +330,10 @@ function W.ScaleGrip(f, get, set, moved)
     if moved then moved(f) end
   end
   g:SetScript("OnMouseDown", function(self, button)
-    if button ~= "LeftButton" then return end
+    if button ~= "LeftButton" or W.Locked(f) then return end
     W.SetScaleKeepCorner(f, f:GetScale() or 1) -- anchor at the top-left corner first
     self:SetScript("OnUpdate", function()
+      if W.Locked(f) then return end
       local cx = GetCursorPosition()
       local ui = UIParent:GetEffectiveScale() or 1
       local left = (f:GetLeft() or 0) * (f:GetScale() or 1) -- in UIParent units
@@ -340,6 +349,7 @@ function W.ScaleGrip(f, get, set, moved)
     done()
   end)
   g:SetScript("OnClick", function() -- right-click: normal size
+    if W.Locked(f) then return end
     W.SetScaleKeepCorner(f, 1)
     done()
   end)

@@ -12,7 +12,8 @@ local NA = { cur = {} } -- cur: what the frame shows: { step } or { zone } (a su
 BBQ.NextAction = NA
 
 local L = ns.L
-local KIND = { pickup = "Pick up", getitem = "Get item", work = "Objectives", turnin = "Turn in" }
+local KIND = { pickup = "Pick up", getitem = "Get item", work = "Objectives", turnin = "Turn in", flight = "Flight point",
+               sethearth = "Hearthstone" }
 
 local function button(parent, text, w)
   return ns.UI.makeButton(parent, text, w, 20)
@@ -34,7 +35,7 @@ function NA.Create()
     local p, _, rp, x, y = self:GetPoint()
     Store.account.settings.nextPos = { p, rp, x, y }
   end
-  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStart", function(self) if not Wg.Locked(self) then self:StartMoving() end end)
   f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos(self) end)
   local pos = Store.account.settings.nextPos
   if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("TOP", UIParent, "TOP", 0, -120) end
@@ -85,7 +86,8 @@ function NA.Create()
   -- "Ignore" for a step; "Go there" when the frame suggests the next zone
   f.skip:SetScript("OnClick", function()
     local s, z = NA.cur.step, NA.cur.zone
-    if s then R.SetIgnored(s.quests[1], true)
+    if s and (s.kind == "flight" or s.kind == "sethearth") then R.DeclineErrand(s.key)
+    elseif s then R.SetIgnored(s.quests[1], true)
     elseif z then R.SetTargetZone(z.map)
     elseif NA.cur.run then R.StopRun() end
   end)
@@ -93,6 +95,8 @@ function NA.Create()
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine(NA.cur.zone and not NA.cur.step and L["Route to this zone until you arrive (stop: /bbq suggest stop)"]
       or NA.cur.run and not NA.cur.step and L["Stop the dungeon run: the route goes back to your area and level band"]
+      or NA.cur.step and (NA.cur.step.kind == "flight" or NA.cur.step.kind == "sethearth")
+        and L["Skip this: not suggested again on this character"]
       or L["Ignore this quest (restore it in the quest window)"], 1, 1, 1, true)
     GameTooltip:Show()
   end)
@@ -134,6 +138,7 @@ function NA.Create()
   wait:SetScript("OnEvent", function(self)
     self:UnregisterEvent("PLAYER_REGEN_ENABLED")
     if NA.pendingUse ~= nil then local id = NA.pendingUse; NA.pendingUse = nil; NA.SetUseItem(id or nil) end
+    if NA.pendingLayout then NA.pendingLayout = nil; NA.Layout(f) end
   end)
   f.useWait = wait
   -- the countdown of a timed quest: the notes once a second while one shows
@@ -182,6 +187,56 @@ function NA.EscortNames(step)
   return #names > 0 and names or nil
 end
 
+-- The quests of a pickup or work step that may be too hard alone (not escorts, which have their own warning):
+-- { { name, hint } }, hint a suggested group size or "elite"; nil when none.
+function NA.GroupQuests(step)
+  if not (step and R.model and R.GroupHint) or (step.kind ~= "pickup" and step.kind ~= "work") then return nil end
+  local out = {}
+  for _, id in ipairs(step.quests or {}) do
+    local q = R.model:Quest(id)
+    local hint = q and not R.model:IsEscort(q) and R.GroupHint(id)
+    if hint then out[#out + 1] = { name = q.name, hint = hint } end
+  end
+  return #out > 0 and out or nil
+end
+
+-- The elites you must kill for a quest-starting item: the "get the item" step's droppers, when every one of them is
+-- an elite hostile to you (a normal creature that drops it too needs no group). Names, or nil.
+function NA.EliteDroppers(step)
+  if not (step and R.model) or step.kind ~= "getitem" then return nil end
+  local src = step.source or {}
+  local npcs = src.npcs or {}
+  if #npcs == 0 or #(src.objects or {}) > 0 or #(src.vendors or {}) > 0 then return nil end
+  local names, faction = {}, R.Faction()
+  for _, n in ipairs(npcs) do
+    if not (n.id and R.model:IsHostileElite(n.id, faction)) then return nil end
+    names[#names + 1] = n.name
+  end
+  return names
+end
+
+-- An orange warning for a step with an elite or group quest, or an item that only elites drop; nil when none.
+function NA.GroupWarning(step)
+  local drop = NA.EliteDroppers(step)
+  if drop then
+    local Wg = ns.UI.W
+    local it = R.model:Item(step.starter)
+    return Wg.Hex(Wg.THEME.warn) .. string.format(L["Elite drop: %s comes from %s, elite. If it is too hard alone, find a group."],
+      it and it.name or L["the item"], table.concat(drop, ", ")) .. "|r"
+  end
+  local qs = NA.GroupQuests(step)
+  if not qs then return nil end
+  local names, size = {}, nil
+  for _, g in ipairs(qs) do
+    names[#names + 1] = g.name
+    if type(g.hint) == "number" and (not size or g.hint > size) then size = g.hint end
+  end
+  local Wg = ns.UI.W
+  local what = size and string.format(L["Group quest (suggested group: %d)"], size) or L["Elite quest"]
+  return Wg.Hex(Wg.THEME.warn) .. string.format(L["%s: %s. Elite enemies; if it is too hard alone, find a group."],
+    what, table.concat(names, ", ")) .. "|r"
+end
+
 -- "45:00" / "1:02:03"
 function NA.Clock(secs)
   secs = math.max(0, math.floor(secs + 0.5))
@@ -217,7 +272,7 @@ function NA.TimedLines(step)
   return #lines > 0 and lines or nil, ticking
 end
 
--- The step's notes: warnings first (timed, escort), then why.
+-- The step's notes: warnings first (timed, escort, elite/group), then why.
 function NA.WhyText(step)
   local parts = {}
   local timed, ticking = NA.TimedLines(step)
@@ -225,6 +280,8 @@ function NA.WhyText(step)
   for _, l in ipairs(timed or {}) do parts[#parts + 1] = l end
   local warn = NA.EscortWarning(step)
   if warn then parts[#parts + 1] = warn end
+  local group = NA.GroupWarning(step)
+  if group then parts[#parts + 1] = group end
   for _, w in ipairs(step and step.why or {}) do parts[#parts + 1] = w end
   return table.concat(parts, "\n")
 end
@@ -271,8 +328,22 @@ end
 
 -- Height to fit the step text and the notes above the buttons. The texts get an explicit width first, so their
 -- wrapped height is known when measured (anchors alone may not be resolved yet).
+-- The frame holds the secure Use item button, so in combat the game blocks sizing, showing and hiding it (a re-plan
+-- during a fight did that: ADDON_ACTION_BLOCKED). Those wait for the end of combat; the text still updates.
+local function Wg_Locked(f) return ns.UI.W.Locked(f) end
+function NA.Defer(f)
+  NA.pendingLayout = true
+  f.useWait:RegisterEvent("PLAYER_REGEN_ENABLED")
+end
+-- Shows (sized to fit) or hides the frame as NA.want says, now or after combat.
+function NA.Layout(f)
+  if Wg_Locked(f) then NA.Defer(f) return end
+  if NA.want then NA.Fit(f); f:Show() else f:Hide() end
+end
+
 NA.MAX_H = 480
 function NA.Fit(f)
+  if Wg_Locked(f) then NA.Defer(f) return end
   local w = (f:GetWidth() or 320) - (PAD + 2 + 16 + 6) - PAD
   f.text:SetWidth(w); f.why:SetWidth(w)
   local h = HEAD_H + PAD + f.text:GetStringHeight() + 4 + f.why:GetStringHeight() + PAD + 34
@@ -281,7 +352,11 @@ end
 
 function NA.Refresh(route)
   local s = Store.Settings()
-  if not s.nextAction or not Store.account then if NA.frame then NA.frame:Hide() end return end
+  if not s.nextAction or not Store.account then
+    NA.want = false
+    if NA.frame then NA.Layout(NA.frame) end
+    return
+  end
   local f = NA.Create()
   local step = route and route.steps[1]
   local Wg = ns.UI.W
@@ -329,8 +404,8 @@ function NA.Refresh(route)
   end
   f.icon:SetTexture(icon)
   NA.SetUseItem(NA.UsableItem(step))
-  NA.Fit(f)
-  f:Show()
+  NA.want = true
+  NA.Layout(f)
   -- the game can settle text wrapping a frame later; measure again then
   if C_Timer and C_Timer.After then C_Timer.After(0, function() NA.Fit(f) end) end
   if step and step.key ~= prevKey then Wg.FadeIn(f, 0.25) end
