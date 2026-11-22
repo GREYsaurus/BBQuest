@@ -2,7 +2,7 @@
 
 A lightweight quest-completionist guide for **WoW Forever**. It lists every quest your character can still do, tells you why it can't do the others, and plans a route that does lower-level quests first while staying geographically sensible. Quests that share mobs, drops, objects or a nearby area are grouped together.
 
-**Beta.** Checked in the live game: quest tracking (your quest log, completed quests, objective progress), routing and grouping, item-started quests with the Use item button, the setup on each new character, saved data, performance and the window. Flight paths, the hearthstone, the coming-up list, the problem report, dungeon suggestions and the library-book changes are new and not fully checked in game yet, and the routes are not perfect. Please report anything wrong in the comments.
+**Beta.** Checked in the live game: quest tracking (your quest log, completed quests, objective progress), routing and grouping, item-started quests with the Use item button, the setup on each new character, flight paths, the hearthstone, the coming-up list, the problem report, library books, profession quests, saved data, smooth performance and the window. Dungeon suggestions are not fully checked in game yet, and the routes are not perfect. Please report anything wrong in the comments.
 
 **Requires QuestieDB.** BB Quest reads all its quest data from the QuestieDB addon, so its data updates whenever QuestieDB does. Questie and TomTom are optional.
 
@@ -16,7 +16,7 @@ If you like the addon too, please favorite it and leave a comment.
 
 - **Every quest you can still do**, zone by zone, with the reason for each one you can't (level, race, class, a missing earlier quest, already done).
 - **A short setup on each new character** for how the route picks quests, the area it covers, the kinds of quests and travel.
-- **Quests you took are always routed**, whatever kinds are switched off; **profession quests** are offered only for professions you have.
+- **Quests you took are always routed**, whatever kinds are switched off; **profession quests** are offered only for professions you have, at the skill rank they ask for.
 - **A route that follows your character.** It reads which quests the game says you've completed, your quest log, level, race, class and position, and re-plans when any of them changes.
 - **Lower levels first, shared work together.** Quests that need the same mobs, drops or area are done in one trip.
 - **Your progress on each step.** Work steps list every target on its own line with your count from the quest log, for example "Kill Dark Neophyte 3/8".
@@ -25,11 +25,12 @@ If you like the addon too, please favorite it and leave a comment.
 - **Flight paths and your hearthstone.** Travel estimates count flights between the flight points you have discovered (open a flight master's map once so BB Quest learns them), and suggest your hearthstone when it is ready and your inn is closer.
 - **Coming up.** The Route view lists quests that open in your next two levels nearby.
 - **Dungeons before you outlevel them.** With dungeon quests switched on, BB Quest suggests a dungeon from 2 levels below the top of its level range, only for your faction. "Route it" follows that dungeon's quests and every quest that leads to them, wherever they are.
-- **Library books.** The route sends you to the books for the Undercity library when you're near them, at any level, and to the librarian with them when you're in Undercity.
+- **Library books.** The route sends you to pick up the books for the Undercity library when you're near them, at any level, then to bring them to the librarian when you're in Undercity.
 - **Next zone.** When your zone has nothing left, it suggests where to go next.
 - **Quests the game does not offer** are left out (Questie's list when Questie is installed, otherwise a built-in list).
 - **Map markers** for the next steps, and the **TomTom arrow** on the next step when TomTom is installed.
 - **Report a problem.** One click gives you a short text about the quest and step (never your character's name or realm) to paste into a comment here.
+- **Smooth play.** Route updates are spread over several frames, so the game doesn't stutter while you walk or loot.
 - **Advisory only.** BB Quest never moves your character or fights for you.
 
 ## Use
@@ -37,7 +38,7 @@ If you like the addon too, please favorite it and leave a comment.
 - `/bbq` or the minimap button opens the window: Route, Zones, Missing here, Ignored and Settings.
 - The next-step frame shows the first step, with Map, Ignore and Settings buttons, Use item when there is an item to use, and a note icon to report a problem.
 - `/bbq setup` runs this character's setup again; `/bbq dungeon` lists dungeons you will soon outlevel.
-- `/bbq why <quest id>` explains why a quest is or isn't in the route; `/bbq report` writes a problem report; `/bbq help` lists the rest.
+- `/bbq why <quest id>` explains why a quest is or isn't in the route; `/bbq report` writes a problem report; `/bbq perf` shows update timings if the game ever stutters; `/bbq help` lists the rest.
 
 ## Credits and license
 
