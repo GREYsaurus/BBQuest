@@ -231,10 +231,16 @@ function NA.GroupWarning(step)
     names[#names + 1] = g.name
     if type(g.hint) == "number" and (not size or g.hint > size) then size = g.hint end
   end
+  return NA.GroupText(size or "elite", table.concat(names, ", "))
+end
+
+-- The orange "find a group" line for quests (names) with a hint: a suggested group size or "elite". Also used by
+-- the quest details.
+function NA.GroupText(hint, names)
   local Wg = ns.UI.W
-  local what = size and string.format(L["Group quest (suggested group: %d)"], size) or L["Elite quest"]
+  local what = type(hint) == "number" and string.format(L["Group quest (suggested group: %d)"], hint) or L["Elite quest"]
   return Wg.Hex(Wg.THEME.warn) .. string.format(L["%s: %s. Elite enemies; if it is too hard alone, find a group."],
-    what, table.concat(names, ", ")) .. "|r"
+    what, names) .. "|r"
 end
 
 -- "45:00" / "1:02:03"

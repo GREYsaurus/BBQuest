@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **0.4.1, out of beta.** The logic is tested offline. In game
+Status: **0.4.2, out of beta.** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -42,7 +42,7 @@ BBQuest/
   Core/              pure Lua, no WoW API, tested offline (tests/)
     Schema.lua         data layout, states, kinds
     Util.lua           helpers (64-bit-safe HasBit: Forever race masks reach 2^33)
-    Model.lua          layered data: upstream -> Forever overrides -> user overrides, with provenance; indexes
+    Model.lua          layered data: upstream -> Forever overrides, with provenance; indexes
     Geo.lua            map geometry, honest travel costs (same map / zone borders / boats / unknown)
     Progress.lua       completion evidence (manual > observed > server flag > unknown) and the quest log
     Eligibility.lua    the ten states and their reasons
@@ -53,7 +53,7 @@ BBQuest/
     Summary.lua        zone totals with explicit denominators, missing list, prerequisite chains
     Suggest.lua        next-zone suggestions, ranked with the route preset
     Upcoming.lua       "coming up": quests that open in the next levels
-    Store.lua          saved variables, versioned migrations, Questwarden import, user overrides
+    Store.lua          saved variables, versioned migrations, Questwarden import
     QuestieSource.lua  live adapter for the installed QuestieDB addon
   Data/
     ForeverOverrides.lua   hand-verified Forever corrections (empty; format documented in the file)

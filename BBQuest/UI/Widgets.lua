@@ -376,10 +376,6 @@ function UI.makeButton(parent, text, w, h)
   return b
 end
 
-function ns.NewFS(owner, name, layer, template)
-  return owner:CreateFontString(name, layer or "OVERLAY", template or "GameFontHighlightSmall")
-end
-
 -- Fills the window's content area (below the title bar).
 function UI.PlacePanel(panel, frame)
   panel:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -(W.TITLE_H + 2))

@@ -47,11 +47,6 @@ function U.FillMissing(dst, src)
   return dst
 end
 
-function U.Contains(list, v)
-  for _, x in ipairs(list or U.EMPTY) do if x == v then return true end end
-  return false
-end
-
 function U.Set(list)
   local s = {}
   for _, v in ipairs(list or U.EMPTY) do s[v] = true end

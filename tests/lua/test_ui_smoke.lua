@@ -716,6 +716,10 @@ T("elite and group quests: an orange warning to find a group if it is too hard a
   H.eq(NA.GroupWarning({ kind = "turnin", quests = { elite.id } }), nil, "none on the turn-in")
   H.eq(NA.GroupWarning({ kind = "pickup", quests = { 99123 } }), nil, "an escort has its own warning")
   H.eq(NA.GroupWarning({ kind = "pickup", quests = { 28 } }), nil, "none for an ordinary quest")
+  NS.UI.Open()
+  BBQ.QuestPanel.Select(elite.id)
+  local details = BBQ.QuestPanel.detailText._text or ""
+  H.ok(details:find("Elite quest: " .. elite.name, 1, true) and details:find("find a group", 1, true), "the quest details say it too")
   -- the game's "Group 3" tag, read from the log and kept after the quest leaves it
   LOG[#LOG + 1] = { id = 28, title = "Trial of the Lake", complete = false, group = 3, obj = {} }
   R.ReadLog()

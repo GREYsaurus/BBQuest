@@ -239,10 +239,8 @@ local function createPanel(frame)
     end
     if model:IsEscort(model:Quest(id)) then
       lines[#lines + 1] = Wg.Hex(TH.bad) .. L["Escort quest: stay close and keep the NPC alive, or the quest fails. Easier in a group."] .. "|r"
-    elseif R.GroupHint and R.GroupHint(id) then
-      local hint = R.GroupHint(id)
-      lines[#lines + 1] = Wg.Hex(TH.warn) .. (type(hint) == "number" and string.format(L["Group quest (suggested group: %d)"], hint) or L["Elite quest"])
-        .. ": " .. L["elite enemies; if it is too hard alone, find a group."] .. "|r"
+    elseif R.GroupHint(id) then
+      lines[#lines + 1] = BBQ.NextAction.GroupText(R.GroupHint(id), model:Quest(id).name)
     end
     local chain = Summary.Chain(model, eval, id)
     if #chain > 0 then
@@ -273,6 +271,7 @@ local function createPanel(frame)
 
   local function selectQuest(id) selected = id; showDetail() end
   BBQ.QuestPanel.Select = selectQuest -- show a quest's details (commands, tests)
+  BBQ.QuestPanel.detailText = dtext -- for the tests
   BBQ.QuestPanel.SetView = function(v) view = v; panel:Refresh() end -- switch view (next-step frame, tests)
   BBQ.QuestPanel.GetView = function() return view end
 
