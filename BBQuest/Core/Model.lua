@@ -1,0 +1,329 @@
+-- BB Quest: the normalized quest model over layered data
+-- Copyright (C) 2026 BB Quest contributors. Adapted in part from Questwarden (C) 2026 GREYsaurus
+-- (addon/Database/QuestDB.lua, addon/Core/Completionist.lua).
+-- SPDX-License-Identifier: GPL-3.0-only
+--
+-- Layers, lowest first (later layers win field by field; no layer ever modifies another):
+--   1. base: the packaged upstream data (BBQuest_QuestData: QuestieDB Forever via Questwarden, see its Meta.lua);
+--   2. "forever": hand-maintained WoW Forever corrections (Data/ForeverOverrides.lua);
+--   3. "user": the player's own corrections, if any.
+-- Every override entry carries its source; Quest(id).src[field] says where a value came from.
+-- Unknown values stay nil. Nothing here invents a level, a position or a restriction.
+local _, ns = ...
+ns.BBQ = ns.BBQ or {}
+local BBQ = ns.BBQ
+local S, U = BBQ.Schema, BBQ.Util
+local EMPTY = U.EMPTY
+
+local Model = {}
+Model.__index = Model
+BBQ.Model = Model
+
+local KINDS = { quest = "quests", npc = "npcs", object = "objects", item = "items" }
+local LAYOUT = { quest = S.QUEST, npc = S.NPC, object = S.OBJECT, item = S.ITEM }
+
+-- Compiles a list of override entries { kind, id, field = name | record = {...}, value, source, reason, verified }
+-- into { [kind] = { [id] = { fields = {name = value}, src = {name = source}, record = rec } } } plus problems.
+local function compile(layerName, entries, out, problems)
+  for i, e in ipairs(entries or EMPTY) do
+    local layout = LAYOUT[e.kind]
+    if not layout or type(e.id) ~= "number" then
+      problems[#problems + 1] = string.format("%s #%d: unknown kind or id", layerName, i)
+    elseif not e.source or e.source == "" then
+      problems[#problems + 1] = string.format("%s #%d (%s %d): no source given, ignored", layerName, i, e.kind, e.id)
+    else
+      out[e.kind] = out[e.kind] or {}
+      local slot = out[e.kind][e.id] or { fields = {}, src = {} }
+      out[e.kind][e.id] = slot
+      if e.record then
+        slot.record, slot.recordSrc = e.record, layerName .. ": " .. e.source
+      elseif e.field and layout[e.field] then
+        if slot.src[e.field] and slot.src[e.field]:find("^" .. layerName .. ":") then
+          problems[#problems + 1] = string.format("%s: %s %d field %s is overridden twice", layerName, e.kind, e.id, e.field)
+        end
+        slot.fields[e.field] = e.value
+        slot.src[e.field] = layerName .. ": " .. e.source
+      else
+        problems[#problems + 1] = string.format("%s #%d: unknown field %s", layerName, i, tostring(e.field))
+      end
+    end
+  end
+end
+
+-- data: the packaged data table (BBQuestQuestData or a test fixture); layers: list of { name, entries }.
+-- opts.dungeonQuests: [questID] = { name, raid = bool, min = level } (Data/Dungeons.lua).
+function Model.New(data, layers, opts)
+  local m = setmetatable({}, Model)
+  m.data = data or {}
+  for _, k in pairs(KINDS) do m.data[k] = m.data[k] or {} end
+  m.data.maps, m.data.areas = m.data.maps or {}, m.data.areas or {}
+  m.ov, m.problems = {}, {}
+  for _, layer in ipairs(layers or EMPTY) do compile(layer[1], layer[2], m.ov, m.problems) end
+  m.dungeonQuests = (opts and opts.dungeonQuests) or {}
+  m.cache = { quest = {}, npc = {}, object = {}, item = {} }
+  m.index = {}
+  return m
+end
+
+function Model:Meta() return self.data.meta end
+
+-- Raw record of a kind after record-level overrides (a layer may add a whole record), or nil.
+local function rawRecord(self, kind, id)
+  local slot = self.ov[kind] and self.ov[kind][id]
+  if slot and slot.record then return slot.record, slot end
+  return self.data[KINDS[kind]][id], slot
+end
+
+-- Named view of a record: { id, <field> = value ..., src = { <field> = source } }. Cached.
+local function view(self, kind, id)
+  if type(id) ~= "number" then return nil end
+  local c = self.cache[kind][id]
+  if c ~= nil then return c or nil end
+  local rec, slot = rawRecord(self, kind, id)
+  if not rec then self.cache[kind][id] = false; return nil end
+  local v = { id = id, src = {} }
+  local base = slot and slot.record and slot.recordSrc or "upstream"
+  for name, pos in pairs(LAYOUT[kind]) do
+    v[name] = rec[pos]
+    if rec[pos] ~= nil then v.src[name] = base end
+  end
+  if slot then
+    for name, value in pairs(slot.fields) do
+      if value == S.NONE then v[name] = nil else v[name] = value end
+      v.src[name] = slot.src[name]
+    end
+  end
+  self.cache[kind][id] = v
+  return v
+end
+
+function Model:Quest(id) return view(self, "quest", id) end
+function Model:Npc(id) return view(self, "npc", id) end
+function Model:Object(id) return view(self, "object", id) end
+function Model:Item(id) return view(self, "item", id) end
+
+-- Forget cached views (after a layer changed).
+function Model:Invalidate()
+  self.cache = { quest = {}, npc = {}, object = {}, item = {} }
+  self.index = {}
+end
+
+function Model:QuestIds()
+  local ids = self.index.questIds
+  if ids then return ids end
+  local seen = {}
+  ids = {}
+  -- a live source (QuestieSource.lua) converts records lazily and lists its ids, since pairs() cannot see them
+  if self.data.questIds then
+    -- only ids that resolve to a usable record (a source may list ids without a name); the rest are counted
+    local skipped = 0
+    for _, id in ipairs(self.data.questIds) do
+      if self.data.quests[id] then seen[id] = true; ids[#ids + 1] = id else skipped = skipped + 1 end
+    end
+    self.skippedIds = skipped
+  else
+    for id in pairs(self.data.quests) do seen[id] = true; ids[#ids + 1] = id end
+  end
+  for id, slot in pairs(self.ov.quest or EMPTY) do
+    if slot.record and not seen[id] then ids[#ids + 1] = id end
+  end
+  table.sort(ids)
+  self.index.questIds = ids
+  return ids
+end
+
+-- Maps ---------------------------------------------------------------------------------------------------------
+
+-- { name, continent, rect = {minX, minY, maxX, maxY} (world yards), area, instance = "dungeon"|"raid"|nil } or nil
+function Model:Map(mapId) return mapId and self.data.maps[mapId] or nil end
+function Model:MapName(mapId)
+  local m = self:Map(mapId)
+  return m and m.name or (mapId and ("map " .. mapId)) or "?"
+end
+function Model:AreaMap(area)
+  local a = area and self.data.areas[area]
+  return a and a[1] or nil
+end
+
+-- Positions ------------------------------------------------------------------------------------------------------
+
+-- Every known spawn of an NPC / object: list of { map, x, y } (empty when none is known).
+local function spawnList(spawns, out, src)
+  out = out or {}
+  for _, map in ipairs(U.SortedKeys(spawns)) do
+    for _, p in ipairs(spawns[map]) do out[#out + 1] = { map = map, x = p[1], y = p[2], src = src } end
+  end
+  return out
+end
+function Model:NpcPoints(id, out)
+  local n = self:Npc(id)
+  return spawnList(n and n.spawns, out, "npc:" .. tostring(id))
+end
+function Model:ObjectPoints(id, out)
+  local o = self:Object(id)
+  return spawnList(o and o.spawns, out, "object:" .. tostring(id))
+end
+
+-- Where a quest is picked up / turned in: list of { map, x, y, who, kind = "npc"|"object"|"item" }.
+function Model:StartPoints(q)
+  local out = {}
+  for _, id in ipairs(q.startNpcs or EMPTY) do
+    local n = self:Npc(id)
+    for _, p in ipairs(self:NpcPoints(id)) do p.who, p.kind, p.id = n.name, "npc", id; out[#out + 1] = p end
+  end
+  for _, id in ipairs(q.startObjects or EMPTY) do
+    local o = self:Object(id)
+    for _, p in ipairs(self:ObjectPoints(id)) do p.who, p.kind, p.id = o.name, "object", id; out[#out + 1] = p end
+  end
+  return out
+end
+function Model:EndPoints(q)
+  local out = {}
+  for _, id in ipairs(q.endNpcs or EMPTY) do
+    local n = self:Npc(id)
+    for _, p in ipairs(self:NpcPoints(id)) do p.who, p.kind, p.id = n.name, "npc", id; out[#out + 1] = p end
+  end
+  for _, id in ipairs(q.endObjects or EMPTY) do
+    local o = self:Object(id)
+    for _, p in ipairs(self:ObjectPoints(id)) do p.who, p.kind, p.id = o.name, "object", id; out[#out + 1] = p end
+  end
+  return out
+end
+
+-- The item that starts a quest no NPC or object gives (nil for other quests).
+function Model:StarterItem(q)
+  if #(q.startNpcs or EMPTY) > 0 or #(q.startObjects or EMPTY) > 0 then return nil end
+  return (q.startItems or EMPTY)[1]
+end
+
+-- The quest's "home" map: where it is picked up, else where it is turned in, else its sort area's map (nil if unknown).
+function Model:HomeMap(q)
+  local p = self:StartPoints(q)[1] or self:EndPoints(q)[1]
+  if p then return p.map end
+  if q.sort and q.sort > 0 then return self:AreaMap(q.sort) end
+  return nil
+end
+
+-- Indexes (built on first use) ----------------------------------------------------------------------------------
+
+local function addTo(t, k, v)
+  local l = t[k]
+  if not l then l = {}; t[k] = l end
+  l[#l + 1] = v
+end
+
+function Model:BuildIndexes()
+  if self.index.built then return self.index end
+  local ix = self.index
+  ix.requiredBy, ix.byKillNpc, ix.byItem, ix.byObject, ix.byDropper, ix.byHomeMap, ix.exclusiveOf = {}, {}, {}, {}, {}, {}, {}
+  for _, id in ipairs(self:QuestIds()) do
+    local q = self:Quest(id)
+    for _, p in ipairs(q.preAll or EMPTY) do addTo(ix.requiredBy, p, id) end
+    for _, p in ipairs(q.preAny or EMPTY) do addTo(ix.requiredBy, p, id) end
+    local obj = q.objectives or EMPTY
+    for _, n in ipairs(obj.c or EMPTY) do addTo(ix.byKillNpc, n, id) end
+    for _, n in ipairs(obj.k or EMPTY) do addTo(ix.byKillNpc, n, id) end
+    for _, o in ipairs(obj.o or EMPTY) do addTo(ix.byObject, o, id) end
+    for _, it in ipairs(obj.i or EMPTY) do
+      addTo(ix.byItem, it, id)
+      local item = self:Item(it)
+      for _, n in ipairs(item and item.npcDrops or EMPTY) do addTo(ix.byDropper, n, id) end
+    end
+    local home = self:HomeMap(q)
+    if home then addTo(ix.byHomeMap, home, id) end
+    -- exclusivity counts both ways: the data may list it on one side only
+    for _, e in ipairs(q.exclusive or EMPTY) do
+      ix.exclusiveOf[id] = ix.exclusiveOf[id] or {}; ix.exclusiveOf[id][e] = true
+      ix.exclusiveOf[e] = ix.exclusiveOf[e] or {}; ix.exclusiveOf[e][id] = true
+    end
+  end
+  ix.built = true
+  return ix
+end
+
+function Model:RequiredBy(id) return self:BuildIndexes().requiredBy[id] or EMPTY end
+function Model:ExclusiveOf(id) return self:BuildIndexes().exclusiveOf[id] or EMPTY end
+function Model:QuestsOnMap(map) return self:BuildIndexes().byHomeMap[map] or EMPTY end
+function Model:QuestsKilling(npc) return self:BuildIndexes().byKillNpc[npc] or EMPTY end
+function Model:QuestsLootingFrom(npc) return self:BuildIndexes().byDropper[npc] or EMPTY end
+
+-- Special kinds ----------------------------------------------------------------------------------------------------
+
+local function hostileElite(self, npcId, faction)
+  local n = self:Npc(npcId)
+  if not n or not (n.rank == 1 or n.rank == 2 or n.rank == 3) then return false end
+  local f = n.friendly
+  if f == nil then return true end
+  local letter = faction == "Alliance" and "A" or faction == "Horde" and "H" or nil
+  return letter ~= nil and not f:find(letter, 1, true)
+end
+
+-- The routing kind of a quest (nil for an ordinary quest) and flags { escort, timed, elite, dungeon = info }.
+-- Adapted from Questwarden's Completionist:Special(); dungeon and raid membership comes from Data/Dungeons.lua
+-- (OneForAll's lists of QuestieDB Forever quest ids), since the trimmed spawn data has no instance interiors.
+function Model:Special(q, faction)
+  local flags = {}
+  if U.HasBit(q.questFlags or 0, S.QUEST_FLAG_PARTY_ACCEPT) then flags.escort = true end
+  if q.timeLimit then flags.timed = q.timeLimit end
+  local d = self.dungeonQuests[q.id]
+  if d then flags.dungeon = d end
+  local obj = q.objectives or EMPTY
+  for _, n in ipairs(obj.c or EMPTY) do if hostileElite(self, n, faction) then flags.elite = true end end
+  for _, n in ipairs(obj.k or EMPTY) do if hostileElite(self, n, faction) then flags.elite = true end end
+  local sort = q.sort or 0
+  local kind
+  if S.SORT_PVP[sort] or S.PVP_AREAS[sort] then kind = "pvp"
+  elseif S.SORT_SEASONAL[sort] then kind = "seasonal"
+  elseif q.reqSkill or S.SORT_PROFESSION[sort] then kind = "profession"
+  elseif U.HasBit(q.specialFlags or 0, S.SPECIAL_FLAG_REPEATABLE) then kind = "repeatable"
+  elseif sort < 0 and (q.classes or 0) == 0 then kind = "event"
+  elseif q.level and q.level < 0 then kind = "event"
+  elseif q.reqRep then kind = "reputation"
+  elseif d then kind = d.raid and "raid" or "dungeon"
+  elseif flags.elite then kind = "group" end
+  return kind, flags
+end
+
+-- Validation -------------------------------------------------------------------------------------------------------
+
+-- Problems in the layered data that matter at runtime (dangling references, prerequisite cycles, conflicting
+-- overrides). Cheap enough for a /bbq command and for the offline tests.
+function Model:Validate()
+  local out = {}
+  for _, p in ipairs(self.problems) do out[#out + 1] = "override: " .. p end
+  local ids = self:QuestIds()
+  if (self.skippedIds or 0) > 0 then
+    out[#out + 1] = string.format("%d quest ids of the source have no usable record (no name) and are left out", self.skippedIds)
+  end
+  local known = U.Set(ids)
+  for _, id in ipairs(ids) do
+    local q = self:Quest(id)
+    for _, p in ipairs(q.preAll or EMPTY) do if not known[p] then out[#out + 1] = string.format("quest %d needs unknown quest %d", id, p) end end
+    for _, p in ipairs(q.preAny or EMPTY) do if not known[p] then out[#out + 1] = string.format("quest %d needs unknown quest %d", id, p) end end
+  end
+  -- cycles over prerequisite edges (AND and OR): colour DFS without recursion
+  local colour = {}
+  for _, start in ipairs(ids) do
+    if not colour[start] then
+      local stack = { { start, 0 } }
+      colour[start] = 1
+      while #stack > 0 do
+        local top = stack[#stack]
+        local q = self:Quest(top[1])
+        local edges = {}
+        for _, p in ipairs(q and q.preAll or EMPTY) do edges[#edges + 1] = p end
+        for _, p in ipairs(q and q.preAny or EMPTY) do edges[#edges + 1] = p end
+        top[2] = top[2] + 1
+        local nxt = edges[top[2]]
+        if nxt == nil then
+          colour[top[1]] = 2
+          stack[#stack] = nil
+        elseif known[nxt] then
+          if colour[nxt] == 1 then out[#out + 1] = string.format("prerequisite cycle through quests %d and %d", top[1], nxt)
+          elseif not colour[nxt] then colour[nxt] = 1; stack[#stack + 1] = { nxt, 0 } end
+        end
+      end
+    end
+  end
+  return out
+end

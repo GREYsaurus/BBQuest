@@ -1,10 +1,9 @@
 -- Vertical slice on the REAL packaged data (BBQuest_QuestData, QuestieDB Forever via Questwarden): a fresh level-1 Orc
 -- Warrior in the Valley of Trials (Durotar, uiMap 1411). Checks properties that must hold for any route; it does NOT
 -- prove the data matches WoW Forever.
-local BBQ = FLT.BBQ
-for _, f in ipairs({ "Meta.lua", "Maps.lua", "Quests.lua", "Npcs.lua", "Objects.lua", "Items.lua", "Travel.lua" }) do LoadDataFile(f) end
+local BBQ = NS.BBQ
+LoadAllData()
 local data = BBQuestQuestData
-LoadAddonFile("Data/ZoneTransitions.lua") -- the host's zone crossings (OneForAll Map Landmarks, from Carbonite)
 local model = BBQ.Model.New(data, { { "forever", BBQ.FOREVER_OVERRIDES } }, {})
 local function clock() return os.clock() end
 
@@ -15,7 +14,7 @@ local function plan(o)
   local p = H.Progress(o.done or {})
   p:SetLog(o.log or {})
   local ctx = H.Ctx(model, p, { level = o.level or 1, raceId = ORC, classId = WARRIOR, faction = "Horde", pos = o.pos or START,
-    transitions = FLT.ZONE_TRANSITIONS, transports = data.travel.transports, scope = o.scope, maxSteps = o.maxSteps or 30 })
+    transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, scope = o.scope, maxSteps = o.maxSteps or 30 })
   local t0 = clock()
   local route = BBQ.Planner.Plan(model, ctx)
   return route, clock() - t0, p
@@ -74,7 +73,7 @@ T("zone summary of Durotar has explicit totals", function()
 end)
 
 T("travel across zones uses known borders, never raw coordinates", function()
-  local tr = BBQ.Geo.Travel.New(model, FLT.ZONE_TRANSITIONS, data.travel.transports, "Horde")
+  local tr = BBQ.Geo.Travel.New(model, NS.ZONE_TRANSITIONS, data.travel.transports, "Horde")
   local y, label = tr:Cost({ map = 1411, x = 43, y = 68 }, { map = 1413, x = 52, y = 30 }) -- Durotar -> The Barrens
   H.ok(y and y > 0, "Durotar to the Barrens has an estimate"); H.ok(label:find("zone borders"), label)
   local y2, l2 = tr:Cost({ map = 1411, x = 43, y = 68 }, { map = 1429, x = 48, y = 42 }) -- -> Elwynn Forest (other continent)

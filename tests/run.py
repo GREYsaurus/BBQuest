@@ -1,8 +1,8 @@
 """BB Quest offline test runner.
 
-Runs the pure-Lua Completionist modules in Lua 5.1 (lupa.lua51) - the game's Lua version - and the test files in
+Runs BB Quest's pure-Lua core modules (BBQuest/Core) in Lua 5.1 (lupa.lua51) - the game's Lua version - and the test files in
 tests/lua/*.lua. Each test file gets a fresh Lua state with the addon namespace loaded the way the game loads it
-(`local ADDON, FLT = ...`). No game client is involved: these tests check logic, not in-game behaviour.
+(`local ADDON, NS = ...`). No game client is involved: these tests check logic, not in-game behaviour.
 
   python tests/run.py            all test files
   python tests/run.py planner    only files whose name contains "planner"
@@ -43,14 +43,20 @@ def new_state(raw_bytes=False):
 
     g.py_load = load_file
     lua.execute("""
-      FLT = {}
-      function LoadAddonFile(rel) return py_load(ROOT .. '/BBQuest/' .. rel, 'BBQuest', FLT) end
+      NS = {}
+      function LoadAddonFile(rel) return py_load(ROOT .. '/BBQuest/' .. rel, 'BBQuest', NS) end
       function LoadDataFile(rel) return py_load(ROOT .. '/BBQuest_QuestData/' .. rel) end
       function LoadTestFile(rel) return py_load(ROOT .. '/tests/lua/' .. rel) end
+      -- all packaged data as the game has it with the fallback addon loaded: BB Quest's own geometry (BBQuest/Data)
+      -- plus the optional quest records (BBQuest_QuestData)
+      function LoadAllData()
+        for _, f in ipairs({ 'Data/Maps.lua', 'Data/Travel.lua', 'Data/Timers.lua', 'Data/ZoneTransitions.lua' }) do LoadAddonFile(f) end
+        for _, f in ipairs({ 'Meta.lua', 'Quests.lua', 'Npcs.lua', 'Objects.lua', 'Items.lua' }) do LoadDataFile(f) end
+      end
     """)
     for name in CORE:
-        g.LoadAddonFile(f"Completionist/Core/{name}.lua")
-    g.LoadAddonFile("Completionist/Data/ForeverOverrides.lua")
+        g.LoadAddonFile(f"Core/{name}.lua")
+    g.LoadAddonFile("Data/ForeverOverrides.lua")
     g.LoadTestFile("harness.lua")
     return lua, g
 

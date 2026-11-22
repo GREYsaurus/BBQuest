@@ -1,5 +1,5 @@
 """Loads an installed QuestieDB addon (baked mode) into a lupa Lua 5.1 state, for offline tests of BB Quest's live
-adapter (Completionist/Core/QuestieSource.lua).
+adapter (BBQuest/Core/QuestieSource.lua).
 
 QuestieDB reads its data from TOC metadata through C_AddOns.GetAddOnMetadata and C_EncodingUtil (base64, zlib,
 CBOR). This module provides stand-ins for exactly those calls, plus the few others its files touch at load (GetLocale,

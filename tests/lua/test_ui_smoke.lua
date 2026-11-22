@@ -1,7 +1,8 @@
--- Smoke test of the in-game files (Runtime, MapPins, NextAction, QuestPanel) against a MOCK client: every frame
--- method exists and does nothing. It proves the files load, wire up and run their code paths without Lua errors; it
--- proves NOTHING about layout, real API behaviour or the game. Real checks need the client (docs/BBQUEST_TESTING.md).
-local BBQ = FLT.BBQ
+-- Smoke test of the in-game files (every file of BBQuest.toc: Init, Runtime, the window, quest panel, next-step frame,
+-- map pins, minimap button) against a MOCK client: every frame method exists and does nothing. It proves the files load
+-- in TOC order, wire up and run their code paths without Lua errors; it proves NOTHING about layout, real API
+-- behaviour or the game. Real checks need the client (docs/BBQUEST_TESTING.md).
+local BBQ = NS.BBQ
 
 -- mock client ------------------------------------------------------------------------------------------------------
 local NUM = { GetWidth = 400, GetHeight = 300, GetStringHeight = 12, GetStringWidth = 50, GetVerticalScrollRange = 0,
@@ -14,15 +15,17 @@ local function mock(kind)
     if k == "HookScript" then return function(self, ev, fn) self._scripts[ev] = fn end end
     if k == "GetScript" then return function(self, ev) return self._scripts[ev] end end
     if k == "RegisterEvent" then return function(self, ev) self._events[ev] = true end end
+    if k == "UnregisterEvent" then return function(self, ev) self._events[ev] = nil end end
     if k == "Show" then return function(self) self._shown = true; if self._scripts.OnShow then self._scripts.OnShow(self) end end end
     if k == "Hide" then return function(self) self._shown = false end end
     if k == "IsShown" or k == "IsVisible" or k == "IsEnabled" then return function(self) return self._shown end end
     if k == "SetText" then return function(self, s) self._text = s end end
     if k == "GetText" then return function(self) return self._text end end
     if k == "GetPoint" then return function() return "TOP", nil, "TOP", 0, 0 end end
+    if k == "GetCenter" then return function() return 100, 100 end end
     if k == "GetFont" then return function() return nil end end
     if NUM[k] then return function() return NUM[k] end end
-    if k:find("^Create") then return function(self) return mock(k) end end
+    if k:find("^Create") or k == "GetFontString" then return function(self) return mock(k) end end
     if k:find("^Get") then return function() return nil end end
     return function() end
   end })
@@ -36,8 +39,17 @@ function CreateFrame(kind, name, parent, template)
 end
 UIParent, Minimap, GameTooltip = mock("Frame"), mock("Frame"), mock("GameTooltip")
 WorldMapFrame = mock("Frame"); WorldMapFrame.ScrollContainer = mock("Frame"); WorldMapFrame.ScrollContainer.Child = mock("Frame")
-WorldMapFrame.GetMapID = function() return 1411 end
+WorldMapFrame:Hide()
+local shownMap = 1411
+WorldMapFrame.GetMapID = function() return shownMap end
+WorldMapFrame.SetMapID = function(_, id) shownMap = id end
+function ToggleWorldMap() WorldMapFrame:Show() end
 function hooksecurefunc() end
+UISpecialFrames = {}
+SlashCmdList = {}
+local messages = {}
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, s) messages[#messages + 1] = s end }
+function GetCursorPosition() return 0, 0 end
 C_Timer = { After = function(_, fn) fn() end, NewTicker = function() return mock("Ticker") end }
 function UnitRace() return "Orc", "Orc", 2 end
 function UnitClass() return "Warrior", "WARRIOR", 1 end
@@ -55,31 +67,29 @@ function GetNumQuestLeaderBoards(i) return #LOG[i].obj end
 function GetQuestLogLeaderBoard(j, i) local o = LOG[i].obj[j]; return o[1], "monster", o[2] end
 local flagged = {}
 C_QuestLog = { IsQuestFlaggedCompleted = function(id) return flagged[id] == true end }
-local loadedData = false
-C_AddOns = { LoadAddOn = function(name)
-  if name == "BBQuest_QuestData" and not loadedData then
-    for _, f in ipairs({ "Meta.lua", "Maps.lua", "Quests.lua", "Npcs.lua", "Objects.lua", "Items.lua", "Travel.lua" }) do LoadDataFile(f) end
-    loadedData = true
-  end
-  return true
-end }
+-- no QuestieDB in this test: "auto" falls back to the optional packaged addon, loaded on demand
+local loadRequests = 0
+C_AddOns = {
+  GetAddOnMetadata = function(name, key) if name == "BBQuest" and key == "Version" then return "test" end end,
+  LoadAddOn = function(name)
+    if name == "BBQuest_QuestData" then
+      loadRequests = loadRequests + 1
+      for _, f in ipairs({ "Meta.lua", "Quests.lua", "Npcs.lua", "Objects.lua", "Items.lua" }) do LoadDataFile(f) end
+    end
+    return true
+  end,
+}
 C_Map = { GetBestMapForUnit = function() return 1411 end,
           GetPlayerMapPosition = function() return { GetXY = function() return 0.433, 0.685 end } end }
 
--- host stand-ins (the real ones live in Core.lua / UI/Widgets.lua, which need far more of the client)
-local messages, panels = {}, {}
-FLT.Msg = function(s) messages[#messages + 1] = s end
-FLT.SafeCall = function(tag, fn, ...) local ok, err = pcall(fn, ...); if not ok then error(tag .. ": " .. tostring(err), 0) end return ok end
-FLT.NewFS = function(owner, ...) return owner:CreateFontString(...) end
-FLT.UI = { RegisterPanel = function(spec) panels[spec.key] = spec end, PlacePanel = function() end,
-           makeButton = function(parent) local b = mock("Button"); b._label = mock("FontString"); return b end,
-           AutoHideScrollBar = function() end }
-local mapShown
-FLT.ShowOnMap = function(_, book) mapShown = book end
-FLT.OpenPanel = function() end
-LoadAddonFile("Data/ZoneTransitions.lua")
-for _, f in ipairs({ "Completionist/Runtime.lua", "Completionist/UI/MapPins.lua", "Completionist/UI/NextAction.lua", "Completionist/UI/QuestPanel.lua" }) do
-  LoadAddonFile(f)
+-- load every file of the TOC that the runner has not loaded yet (it loads Core/ and Data/ForeverOverrides.lua)
+local loaded = {}
+for line in io.lines(ROOT .. "/BBQuest/BBQuest.toc") do
+  local f = line:gsub("\r", ""):gsub("\\", "/")
+  if f ~= "" and not f:find("^#") and not f:find("^Core/") and f ~= "Data/ForeverOverrides.lua" then
+    LoadAddonFile(f)
+    loaded[#loaded + 1] = f
+  end
 end
 local R = BBQ.Runtime
 
@@ -88,17 +98,31 @@ local function fire(event, ...)
     if f._events[event] and f._scripts.OnEvent then f._scripts.OnEvent(f, event, ...) end
   end
 end
+local function slash(s) SlashCmdList.BBQUEST(s) end
 
-T("files load and register the Quests tab", function()
-  H.ok(panels.quests, "panel registered"); H.ok(R and BBQ.MapPins and BBQ.NextAction, "modules present")
+T("every TOC file loads standalone", function()
+  H.ok(#loaded >= 12, "files loaded: " .. #loaded)
+  H.ok(R and BBQ.QuestPanel and BBQ.MapPins and BBQ.NextAction and NS.UI.Toggle, "modules present")
+  H.ok(SlashCmdList.BBQUEST and SLASH_BBQUEST1 == "/bbq", "slash command registered")
+  H.ok(BBQuestQuestData and BBQuestQuestData.maps and BBQuestQuestData.travel and BBQuestQuestData.timers, "geometry is part of the addon")
+  H.eq(BBQuestQuestData.quests, nil, "no quest records before they are needed")
+  H.eq(#NS.DUNGEON_QUESTS > 30, true, "dungeon table")
 end)
 
-T("login loads data on demand and plans a route", function()
-  BBQuestDB, BBQuestCharDB = {}, {}
+T("login creates saved variables, loads the fallback data on demand and plans a route", function()
+  -- keys 0.1.0 (the OneForAll-hosted build) left in the account table must not be misread
+  BBQuestDB = { window = { height = 500, alpha = 0.9 }, minimap = 7 }
+  fire("ADDON_LOADED", "BBQuest")
+  H.ok(type(BBQuestDB) == "table" and type(BBQuestCharDB) == "table", "saved variables created")
+  H.eq(BBQuestDB.window.height, 500, "0.1.0 keys left alone")
   fire("PLAYER_LOGIN")
-  H.ok(R.model, "data addon loaded and model built"); H.ok(R.route and #R.route.steps > 0, "route planned")
+  H.ok(R.model, "model built"); H.eq(R.source, "packaged", "no QuestieDB: packaged copy")
+  H.ok(R.sourceNote, "the reason is kept: " .. tostring(R.sourceNote))
+  H.eq(loadRequests, 1, "BBQuest_QuestData loaded once")
+  H.ok(R.route and #R.route.steps > 0, "route planned")
   H.eq(R.route.steps[1].key, "pickup:4641", "first step: Your Place In The World")
   H.ok(BBQ.NextAction.frame and BBQ.NextAction.frame.text._text:find("Your Place"), "next-step frame shows it")
+  H.ok(NS.UI.minimapButton, "minimap button created")
 end)
 
 T("quest events update the route", function()
@@ -112,33 +136,49 @@ T("quest events update the route", function()
   H.ok(R.route.steps[1].key ~= "turnin:4641" and R.route.steps[1].key ~= "pickup:4641", "route moved on: " .. R.route.steps[1].key)
 end)
 
-T("panel builds and every view renders", function()
-  local panel = panels.quests.create(mock("Frame"))
-  for _, view in ipairs({ "route", "zones", "missing", "ignored", "settings" }) do
-    panel:Refresh() -- views are switched by the nav buttons; the default view renders here
-  end
-  H.ok(true)
+T("window opens with the quest panel and every view renders", function()
+  slash("")
+  H.ok(NS.UI.frame and NS.UI.frame._shown, "window shown by /bbq")
+  H.ok(NS.UI.panel, "panel built inside the window")
+  for _ = 1, 5 do NS.UI.panel:Refresh() end
+  slash("")
+  H.eq(NS.UI.frame._shown, false, "second /bbq closes it")
+  H.ok(H.contains(UISpecialFrames, "BBQuestFrame"), "Escape closes it")
 end)
 
-T("commands run", function()
-  for _, c in ipairs({ "quests next", "quests why 788", "quests preset strict", "quests scope continent", "quests include dungeon on",
-                       "quests ignore 788", "quests restore 788", "quests done 788", "quests clear 788", "quests validate",
-                       "quests refresh", "quests reset", "quests undo", "quests help", "import questwarden", "import oneforall" }) do
-    BBQ.Command(c)
+T("commands run (new and old forms)", function()
+  for _, c in ipairs({ "next", "why 788", "preset strict", "scope continent", "include dungeon on", "ignore 788", "restore 788",
+                       "done 788", "clear 788", "validate", "refresh", "reset", "undo", "help", "import questwarden",
+                       "frame off", "frame on", "minimap off", "minimap on", "errors", "quests next", "Quests Preset Balanced",
+                       "source packaged", "source auto", "nonsense" }) do
+    slash(c)
   end
-  H.eq(BBQ.Store.Settings().preset, "strict", "preset set")
-  H.ok(#messages > 10, "messages printed")
+  H.eq(BBQ.Store.Settings().preset, "balanced", "preset set (case-insensitive, old 'quests' prefix)")
+  H.eq(BBQuestDB.ui.minimap.hide, false, "minimap button back on")
+  H.ok(#messages > 15, "messages printed")
+  H.eq(#NS.errors, 0, "no captured errors: " .. (NS.errors[1] and NS.errors[1].err or ""))
 end)
 
 T("map pins place markers only for the shown map", function()
   BBQ.Store.account.settings.pins = true
+  WorldMapFrame:Show(); shownMap = 1411
   BBQ.MapPins.Refresh()
   local shown = 0
   for _, p in ipairs(BBQ.MapPins.pool) do if p._shown then shown = shown + 1 end end
   H.ok(shown > 0, "markers on Durotar")
-  WorldMapFrame.GetMapID = function() return 1429 end
+  shownMap = 1429
   BBQ.MapPins.Refresh()
   shown = 0
   for _, p in ipairs(BBQ.MapPins.pool) do if p._shown then shown = shown + 1 end end
   H.eq(shown, 0, "none on Elwynn Forest")
+end)
+
+T("show on map opens the map there with one target marker", function()
+  WorldMapFrame:Hide()
+  NS.ShowOnMap({ mapID = 1411, x = 42.1, y = 67.3, name = "Kaltunk" })
+  H.ok(WorldMapFrame._shown, "world map opened"); H.eq(shownMap, 1411, "on the target's map")
+  H.ok(BBQ.MapPins.targetPin and BBQ.MapPins.targetPin._shown, "target marker shown")
+  shownMap = 1429
+  BBQ.MapPins.Refresh()
+  H.eq(BBQ.MapPins.targetPin._shown, false, "not on another map")
 end)

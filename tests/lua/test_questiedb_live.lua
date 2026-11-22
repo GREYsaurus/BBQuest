@@ -1,10 +1,9 @@
 -- The live QuestieDB adapter against the REAL installed QuestieDB addon, loaded offline (tests/questiedb_env.py).
 -- Compares it with the packaged data (QuestieDB 1.0.10 via Questwarden). Differences are expected (newer QuestieDB,
 -- its NPC/object/item corrections); the test checks the adapter reads correctly and reports the differences.
-local BBQ = FLT.BBQ
+local BBQ = NS.BBQ
 local QS = BBQ.QuestieSource
-for _, f in ipairs({ "Meta.lua", "Maps.lua", "Quests.lua", "Npcs.lua", "Objects.lua", "Items.lua", "Travel.lua" }) do LoadDataFile(f) end
-LoadAddonFile("Data/ZoneTransitions.lua")
+LoadAllData()
 local packaged = BBQuestQuestData
 local lib = LibQuestieDB
 
@@ -65,7 +64,7 @@ T("Valley of Trials route on live data", function()
   local p = H.Progress({})
   p:SetLog({})
   local ctx = H.Ctx(LM, p, { level = 1, raceId = 2, classId = 1, faction = "Horde", pos = { map = 1411, x = 43.3, y = 68.5 },
-    transitions = FLT.ZONE_TRANSITIONS, transports = packaged.travel.transports, scope = { [1411] = true } })
+    transitions = NS.ZONE_TRANSITIONS, transports = packaged.travel.transports, scope = { [1411] = true } })
   local t0 = os.clock()
   local route = BBQ.Planner.Plan(LM, ctx)
   local secs = os.clock() - t0
@@ -75,4 +74,24 @@ T("Valley of Trials route on live data", function()
   for i = 1, math.min(8, #route.steps) do lines[#lines + 1] = i .. ". " .. BBQ.Planner.StepText(LM, route.steps[i]) end
   H.note("live route:\n         " .. table.concat(lines, "\n         "))
   H.note(string.format("live first plan incl. lazy conversion of %d quests: %.0f ms offline (CBOR decoding runs in Python here; in-game cost unmeasured)", live.stats.converted, secs * 1000))
+end)
+
+T("QuestieDB alone: no packaged quest records needed", function()
+  -- the default setup: BB Quest's own geometry (Data/) and QuestieDB, without the BBQuest_QuestData addon
+  local geo = { maps = packaged.maps, areas = packaged.areas, travel = packaged.travel, timers = packaged.timers }
+  local d = QS.Build(lib, geo, { version = QDB_INFO.version })
+  local M = BBQ.Model.New(d, {}, {})
+  H.eq(#M:QuestIds(), #LM:QuestIds(), "same quest list as with the packaged copy loaded")
+  local timed
+  for id, secs in pairs(packaged.timers) do
+    local q = M:Quest(id)
+    if q then H.eq(q.timeLimit, secs, "time limit of quest " .. id .. " from Data/Timers.lua"); timed = true; break end
+  end
+  H.ok(timed, "a timed quest checked")
+  local p = H.Progress({})
+  p:SetLog({})
+  local route = BBQ.Planner.Plan(M, H.Ctx(M, p, { level = 1, raceId = 2, classId = 1, faction = "Horde",
+    pos = { map = 1411, x = 43.3, y = 68.5 }, transitions = NS.ZONE_TRANSITIONS, transports = geo.travel.transports,
+    scope = { [1411] = true } }))
+  H.eq(route.steps[1] and route.steps[1].loc.map, 1411, "route starts in Durotar")
 end)
