@@ -33,6 +33,11 @@ from it; they are listed below.
 * **Dungeon and raid quest lists** (`BBQuest/Data/Dungeons.lua`): the quest ids per dungeon and a grouping level,
   taken once from OneForAll_Forever 6.2.13's dungeon files (GPL-3.0-or-later, used here under GPL-3.0). Those files
   take their quest ids from QuestieDB Forever.
+* **Quests not offered in this game** (`BBQuest/Data/Hidden.lua`): the quest ids of Questie's
+  `QuestieQuestBlacklist.lua` (Questie 12.12.0, github.com/Questie/Questie), evaluated for WoW Forever. Only ids are
+  kept, not Questie's comments or code. The Questie team allows forks and copies under GPLv3. It notes that some
+  historic contributions may be "all rights reserved", since not every former contributor has agreed. The Questie name
+  and logo are not used. With Questie installed, BB Quest reads Questie's own list at runtime instead.
 
 ## Wowhead
 

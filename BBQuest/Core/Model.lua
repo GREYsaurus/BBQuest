@@ -52,6 +52,8 @@ end
 
 -- data: the packaged data table (BBQuestQuestData or a test fixture); layers: list of { name, entries }.
 -- opts.dungeonQuests: [questID] = { name, raid = bool, min = level } (Data/Dungeons.lua).
+-- opts.hidden: [questID] = true for quests the game does not offer (Questie's list; Data/Hidden.lua or Questie live);
+-- opts.hiddenSource: where that list came from (shown in the reason).
 function Model.New(data, layers, opts)
   local m = setmetatable({}, Model)
   m.data = data or {}
@@ -60,12 +62,17 @@ function Model.New(data, layers, opts)
   m.ov, m.problems = {}, {}
   for _, layer in ipairs(layers or EMPTY) do compile(layer[1], layer[2], m.ov, m.problems) end
   m.dungeonQuests = (opts and opts.dungeonQuests) or {}
+  m.hidden = (opts and opts.hidden) or {}
+  m.hiddenSource = opts and opts.hiddenSource or nil
   m.cache = { quest = {}, npc = {}, object = {}, item = {} }
   m.index = {}
   return m
 end
 
 function Model:Meta() return self.data.meta end
+
+-- True when the quest is on the "not offered in this game" list (promotions, removed or duplicate quests).
+function Model:IsHidden(id) return self.hidden[id] == true end
 
 -- Raw record of a kind after record-level overrides (a layer may add a whole record), or nil.
 local function rawRecord(self, kind, id)

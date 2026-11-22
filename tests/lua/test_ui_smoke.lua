@@ -207,3 +207,28 @@ T("zone suggestions: commands, heading for a zone, and the frame when nothing is
   H.eq(BBQuestCharDB.completionist.targetZone, nil, "cleared on arrival")
   H.eq(#NS.errors, 0, "no captured errors: " .. (NS.errors[1] and NS.errors[1].err or ""))
 end)
+
+T("hidden quests: Questie's live list when Questie is loaded, else the snapshot", function()
+  local set, src = R.HiddenQuests()
+  H.ok(set[60860] and src:find("snapshot"), "snapshot without Questie: " .. src)
+  QuestieLoader = { ImportModule = function(_, name)
+    if name == "QuestieCorrections" then return { hiddenQuests = { [111] = true, [222] = "HIDE_ON_MAP" } } end
+  end }
+  set, src = R.HiddenQuests()
+  H.eq(src, "Questie's list", "live list used")
+  H.ok(set[111] and not set[222] and not set[60860], "only `true` entries, from Questie itself")
+  QuestieLoader = { ImportModule = function() error("not initialised") end }
+  set, src = R.HiddenQuests()
+  H.ok(set[60860], "a failing Questie falls back to the snapshot")
+  QuestieLoader = nil
+end)
+
+T("show giver on map picks the giver nearest to you, not the first listed", function()
+  local pts = { { map = 1455, x = 18.1, y = 51.5, who = "Innkeeper Firebrew" }, { map = 1411, x = 52, y = 41, who = "Near innkeeper" } }
+  R.pos = { map = 1411, x = 50, y = 40 }
+  H.eq(BBQ.NearestPoint(pts).who, "Near innkeeper", "same map wins")
+  R.pos = { map = 1454, x = 50, y = 50 } -- Orgrimmar: Durotar is on this continent, Ironforge is not
+  H.eq(BBQ.NearestPoint(pts).who, "Near innkeeper", "same continent wins")
+  R.pos = nil
+  H.eq(BBQ.NearestPoint(pts).who, "Innkeeper Firebrew", "no position: first listed")
+end)

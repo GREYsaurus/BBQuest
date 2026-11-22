@@ -51,6 +51,25 @@ local function dungeonQuests()
   return out
 end
 
+-- Quests the game does not offer: Questie's own computed list when the Questie addon is loaded and initialised
+-- (it follows Questie's updates and content phases), else the snapshot in Data/Hidden.lua. Returns set, source.
+function R.HiddenQuests()
+  local loader = rawget(_G, "QuestieLoader")
+  if type(loader) == "table" and loader.ImportModule then
+    local ok, qc = pcall(loader.ImportModule, loader, "QuestieCorrections")
+    local live = ok and type(qc) == "table" and qc.hiddenQuests
+    if type(live) == "table" and next(live) then
+      local set = {}
+      for id, v in pairs(live) do if v == true then set[id] = true end end -- "HIDE_ON_MAP": real quests, kept
+      return set, "Questie's list"
+    end
+  end
+  local snap = ns.HIDDEN_QUESTS
+  local set = {}
+  for _, id in ipairs(snap and snap.ids or EMPTY) do set[id] = true end
+  return set, (snap and snap.source) or "Questie's list"
+end
+
 -- Picks the quest-record source and builds the model. Returns true, or false and why.
 --   * "auto" (default): the installed QuestieDB addon when it is there and its contract is compatible, else the
 --     packaged copy; "questiedb": QuestieDB only; "packaged": the packaged copy only.
@@ -91,7 +110,9 @@ function R.EnsureData()
     data = BBQuestQuestData
   end
   local layers = { { "forever", BBQ.FOREVER_OVERRIDES or {} }, { "user", Store.account and Store.account.overrides or {} } }
-  R.model = BBQ.Model.New(data, layers, { dungeonQuests = dungeonQuests() })
+  local hidden, hiddenSource = R.HiddenQuests()
+  R.hiddenSource = hiddenSource
+  R.model = BBQ.Model.New(data, layers, { dungeonQuests = dungeonQuests(), hidden = hidden, hiddenSource = hiddenSource })
   R.travel = nil
   return true
 end

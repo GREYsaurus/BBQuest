@@ -97,6 +97,14 @@ function E:classify(id)
     local complete = ctx.projectedComplete and ctx.projectedComplete[id] or ctx.progress:IsComplete(id)
     return complete and "ready" or "inprogress", { evidence = evidence }
   end
+  -- not offered in this game (Questie's list). World-event quests are left to the seasonal / event settings: Questie
+  -- hides them only while their event is not running, which BB Quest cannot tell.
+  if model:IsHidden(id) then
+    local kind = model:Special(q, ctx.faction)
+    if kind ~= "seasonal" and kind ~= "event" then
+      return "unavailable", { reason = "not in the game", source = model.hiddenSource }
+    end
+  end
   for other in pairs(model:ExclusiveOf(id)) do
     if self:Done(other) == true or self:InLog(other) then
       return "unavailable", { reason = "other branch", other = other }
@@ -194,6 +202,7 @@ function E.Explain(model, state, info)
   elseif state == "unavailable" then
     local o = info.other and model:Quest(info.other)
     if info.reason == "other branch" then return "You chose the other branch: " .. (o and o.name or "?") end
+    if info.reason == "not in the game" then return "Not offered in this game (" .. tostring(info.source or "Questie's list") .. ")" end
     if info.reason == "breadcrumb" then return "Optional lead-in; " .. (o and o.name or "its target") .. " is already taken or done" end
     return "Needs " .. (o and o.name or "a quest") .. ", which this character can no longer do"
   elseif state == "excluded" then

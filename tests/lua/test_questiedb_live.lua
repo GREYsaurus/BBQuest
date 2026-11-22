@@ -95,3 +95,20 @@ T("QuestieDB alone: no packaged quest records needed", function()
     scope = { [1411] = true } }))
   H.eq(route.steps[1] and route.steps[1].loc.map, 1411, "route starts in Durotar")
 end)
+
+T("live: the promotion quest 60860 is not offered to a level-10 undead in Undercity", function()
+  LoadAddonFile("Data/Hidden.lua")
+  local set = {}
+  for _, id in ipairs(NS.HIDDEN_QUESTS.ids) do set[id] = true end
+  local M = BBQ.Model.New(live, {}, { hidden = set, hiddenSource = NS.HIDDEN_QUESTS.source })
+  H.ok(M:Quest(60860), "QuestieDB has the record")
+  local p = H.Progress({})
+  p:SetLog({})
+  local ctx = H.Ctx(M, p, { level = 10, raceId = 5, classId = 2, faction = "Horde", pos = { map = 1458, x = 67.9, y = 38.3 },
+    transitions = NS.ZONE_TRANSITIONS, transports = packaged.travel.transports, scope = { [1458] = true } })
+  local route = BBQ.Planner.Plan(M, ctx)
+  for _, s in ipairs(route.steps) do H.ok(not H.contains(s.quests, 60860), "never a step: " .. BBQ.Planner.StepText(M, s)) end
+  local hiddenLive = 0
+  for _, id in ipairs(M:QuestIds()) do if set[id] then hiddenLive = hiddenLive + 1 end end
+  H.note(string.format("Questie's list hides %d of %d live QuestieDB quests", hiddenLive, #M:QuestIds()))
+end)
