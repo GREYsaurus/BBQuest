@@ -8,7 +8,8 @@ BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-l
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
 **Status: beta (0.4.0-beta.2).** Tested offline, and the main in-game checks pass on three characters (see
-[docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Not every check has been run in game.
+[docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Flight paths, the hearthstone,
+"coming up", problem reports and library books work in game too. Not every check has been run in game.
 
 ## Why I made it
 

@@ -9,7 +9,8 @@ Status: **beta (0.4.0-beta.2).** The logic is tested offline. In game
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
 the packaged quest copy. 0.3.0-beta.2 adds flight paths, the hearthstone, "coming up", vendor and container
-item sources and problem reports; these are not checked in game yet. 0.3.0-beta.3 reads the quest log through
+item sources and problem reports; flight paths, the hearthstone, "coming up" and problem reports work in game
+(2026-11-22, after 0.4.0-beta.2), vendor and container item sources are not checked yet. 0.3.0-beta.3 reads the quest log through
 `C_QuestLog`, the only quest-log API on WoW Forever (checked in game).
 See [BBQUEST_TESTING.md](BBQUEST_TESTING.md).
 
@@ -327,7 +328,7 @@ The older form `/bbq quests <command>` still works.
 * **Flight paths are only as good as what BB Quest has seen.** Flight points count once you open a flight master's
   map on this character; ones discovered before installing BB Quest are learned the same way. The flight network is a
   fixed snapshot (68 points); Forever-only flight points are missing. Flight costs are weights, not times. Reading the
-  flight map and the hearthstone events are not verified on a Forever client yet.
+  flight map and the hearthstone work on WoW Forever (checked in game, 2026-11-22).
 * **Hearthstone:** before you set your home with BB Quest running, the inn's place is the town's flight point
   (approx.); a home with no flight point of that name is not used. Hearthing is suggested once per plan.
 * **Coming up** shows quests that open by level only; ones waiting on a prerequisite are not listed.
