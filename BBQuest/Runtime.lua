@@ -567,15 +567,49 @@ local function skillsKey(skills)
   return table.concat(parts, ",")
 end
 
+-- World events, from the Questie addon when it is loaded: Questie works out which events run now (by date, and the
+-- calendar for the Darkmoon Faire) a few seconds after login and lists their quests. nil without Questie.
+function R.QuestieEvent()
+  local loader = rawget(_G, "QuestieLoader")
+  if type(loader) ~= "table" or not loader.ImportModule then return nil end
+  local ok, ev = pcall(loader.ImportModule, loader, "QuestieEvent")
+  if ok and type(ev) == "table" and type(ev.IsEventQuest) == "function" and type(ev.IsEventActiveForQuest) == "function" then
+    return ev
+  end
+  return nil
+end
+
+-- "active" or "inactive" for a quest of a world event Questie knows, else nil.
+function R.EventState(id)
+  local ev = R.questieEvent
+  if not ev then return nil end
+  local ok, isEvent = pcall(ev.IsEventQuest, id)
+  if not (ok and isEvent) then return nil end
+  local ok2, active = pcall(ev.IsEventActiveForQuest, id)
+  return (ok2 and active) and "active" or "inactive"
+end
+
+-- Changes when Questie has worked out the events (it clears its event list when done) or their quests change.
+function R.EventsKey()
+  local ev = R.QuestieEvent()
+  if not ev then return "" end
+  local n = 0
+  for _ in pairs(type(ev.activeQuests) == "table" and ev.activeQuests or EMPTY) do n = n + 1 end
+  return (ev.eventQuests == nil and "loaded:" or "loading:") .. n
+end
+
 function R.Context()
   local s = Store.Settings()
   local skills = R.ReadSkills()
   R.skillsKey = skillsKey(skills)
   local _, _, raceId = UnitRace("player")
   local _, _, classId = UnitClass("player")
+  R.questieEvent = R.QuestieEvent()
+  R.eventsKey = R.EventsKey()
   return {
     model = R.model, progress = R.Progress(), level = UnitLevel("player"), raceId = raceId, classId = classId,
     faction = R.Faction(), include = s.include, ignored = Store.char.ignored, ahead = s.ahead, skills = skills,
+    eventState = R.questieEvent and R.EventState or nil,
   }
 end
 
@@ -735,8 +769,12 @@ end
 
 -- Position watcher: re-plans (never re-evaluates) after real movement.
 local lastPos
+local ticks = 0
 local function positionTick()
   if not R.eval then return end
+  -- every 30 s: Questie finished working out the world events (after login), so evaluate again
+  ticks = ticks + 1
+  if ticks % 15 == 0 and R.EventsKey() ~= R.eventsKey then R.Schedule(true, "events") return end
   local p = R.Position()
   if not p then return end
   local moved

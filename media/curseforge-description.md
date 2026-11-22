@@ -2,7 +2,7 @@
 
 A lightweight quest-completionist guide for **WoW Forever**. It lists every quest your character can still do, tells you why it can't do the others, and plans a route that does lower-level quests first while staying geographically sensible. Quests that share mobs, drops, objects or a nearby area are grouped together.
 
-**Beta.** Checked in the live game: quest tracking (your quest log, completed quests, objective progress), routing and grouping, item-started quests with the Use item button, the setup on each new character, flight paths, the hearthstone, the coming-up list, the problem report, library books, profession quests, drop chances, saved data, smooth performance, the window and its size grip. Dungeon suggestions are not fully checked in game yet, and the routes are not perfect. Please report anything wrong in the comments.
+**Beta.** Checked in the live game: quest tracking (your quest log, completed quests, objective progress), routing and grouping, item-started quests with the Use item button, the setup on each new character, flight paths, the hearthstone, the coming-up list, the problem report, library books, profession quests, drop chances, saved data, smooth performance, the window and its size grip, escort warnings, world-event quests. Dungeon suggestions are not fully checked in game yet, and the routes are not perfect. Please report anything wrong in the comments.
 
 **Requires QuestieDB.** BB's Tour Guide reads all its quest data from the QuestieDB addon, so its data updates whenever QuestieDB does. Questie and TomTom are optional.
 
@@ -30,6 +30,8 @@ If you like the addon too, please favorite it and leave a comment.
 - **Quests the game does not offer** are left out (Questie's list when Questie is installed, otherwise a built-in list).
 - **Map markers** for the next steps, and the **TomTom arrow** on the next step when TomTom is installed.
 - **Report a problem.** One click gives you a short text about the quest and step (never your character's name or realm) to paste into a comment here.
+- **World-event quests** only while their event runs, even with the seasonal and event settings on.
+- **Escort quests** get a red warning on their steps: stay close and keep the NPC alive, or the quest fails.
 - **Bigger frames for a TV.** Drag the grip in the bottom-right corner of the next-step frame or the window to make it, text and buttons included, bigger or smaller; right-click the grip for normal size. `/bbq size 1.5` sets both at once.
 - **Smooth play.** Route updates are spread over several frames, so the game doesn't stutter while you walk or loot.
 - **Advisory only.** BB's Tour Guide never moves your character or fights for you.

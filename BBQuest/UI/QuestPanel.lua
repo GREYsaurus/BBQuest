@@ -236,6 +236,9 @@ local function createPanel(frame)
       if info.flags.elite then fl[#fl + 1] = L["elite targets"] end
       if #fl > 0 then lines[#lines + 1] = L["Notes: "] .. table.concat(fl, ", ") end
     end
+    if model:IsEscort(model:Quest(id)) then
+      lines[#lines + 1] = Wg.Hex(TH.bad) .. L["Escort quest: stay close and keep the NPC alive, or the quest fails. Easier in a group."] .. "|r"
+    end
     local chain = Summary.Chain(model, eval, id)
     if #chain > 0 then
       lines[#lines + 1] = " "
@@ -290,7 +293,10 @@ local function createPanel(frame)
         if not s.now then tip[#tip + 1] = L["After earlier steps of the route"] end
         local color = s.now and (s.kind == "turnin" and STATE_COLOR.ready or (s.kind == "pickup" or s.kind == "getitem") and STATE_COLOR.available or { 0.55, 0.85, 1 }) or TH.muted
         local where = s.loc and s.loc.map and R.model:MapName(s.loc.map) or "?"
-        add(string.format("%d. %s", i, BBQ.Planner.StepText(R.model, s)), where, color,
+        local escort = BBQ.NextAction and BBQ.NextAction.EscortNames(s)
+        if escort then table.insert(tip, 2, Wg.Hex(TH.bad) .. L["Escort quest: keep the NPC alive, or the quest fails."] .. "|r") end
+        add(string.format("%d. %s%s", i, BBQ.Planner.StepText(R.model, s),
+            escort and (" " .. Wg.Hex(TH.bad) .. L["(escort)"] .. "|r") or ""), where, color,
           function(btn)
             if btn == "RightButton" and s.loc and s.loc.x then
               ns.ShowOnMap({ mapID = s.loc.map, x = s.loc.x, y = s.loc.y, name = BBQ.Planner.StepText(R.model, s) })

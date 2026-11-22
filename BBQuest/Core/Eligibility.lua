@@ -99,13 +99,19 @@ function E:classify(id)
     local complete = ctx.projectedComplete and ctx.projectedComplete[id] or ctx.progress:IsComplete(id)
     return complete and "ready" or "inprogress", { evidence = evidence }
   end
-  -- not offered in this game (Questie's list). World-event quests are left to the seasonal / event settings: Questie
-  -- hides them only while their event is not running, which BB Quest cannot tell.
-  if model:IsHidden(id) then
+  -- not offered in this game (Questie's list). World-event quests: only while their event runs, whatever the
+  -- seasonal / event settings. ctx.eventState(id) is Questie's live answer ("active" / "inactive", nil when Questie
+  -- does not know the quest or is not loaded); without it, Questie's hidden list stands (it hides an event's quests
+  -- while the event is not running).
+  local hidden = model:IsHidden(id)
+  local ev = ctx.eventState and ctx.eventState(id)
+  if ev == "inactive" then return "unavailable", { reason = "event not running", source = "Questie's event dates" } end
+  if hidden and ev ~= "active" then
     local kind = model:Special(q, ctx.faction)
-    if kind ~= "seasonal" and kind ~= "event" then
-      return "unavailable", { reason = "not in the game", source = model.hiddenSource }
+    if kind == "seasonal" or kind == "event" then
+      return "unavailable", { reason = "event not running", source = model.hiddenSource }
     end
+    return "unavailable", { reason = "not in the game", source = model.hiddenSource }
   end
   for other in pairs(model:ExclusiveOf(id)) do
     if self:Done(other) == true or self:InLog(other) then
@@ -217,6 +223,9 @@ function E.Explain(model, state, info)
   elseif state == "unavailable" then
     local o = info.other and model:Quest(info.other)
     if info.reason == "other branch" then return "You chose the other branch: " .. (o and o.name or "?") end
+    if info.reason == "event not running" then
+      return "Its world event is not running now (" .. tostring(info.source or "Questie's list") .. ")"
+    end
     if info.reason == "not in the game" then return "Not offered in this game (" .. tostring(info.source or "Questie's list") .. ")" end
     if info.reason == "breadcrumb" then return "Optional lead-in; " .. (o and o.name or "its target") .. " is already taken or done" end
     return "Needs " .. (o and o.name or "a quest") .. ", which this character can no longer do"

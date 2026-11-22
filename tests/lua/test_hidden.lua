@@ -37,12 +37,27 @@ T("H1 a hidden quest is unavailable, says why, and is never a step", function()
   H.eq(t.countable, 1, "hidden quests are not counted in zone totals")
 end)
 
-T("H2 world-event quests on the list stay with the seasonal / event setting", function()
-  local m = H.Model(world(), {}, { hidden = { [4] = true } })
-  local _, ev = run(m)
-  H.eq(ev.state[4], "excluded", "switched off by default, not closed for good")
-  local _, ev2 = run(m, { include = { seasonal = true, event = true } })
-  H.eq(ev2.state[4], "available", "routable when the player switches events on")
+T("H2 world-event quests: only while their event runs, whatever the seasonal / event setting", function()
+  local m = H.Model(world(), {}, { hidden = { [4] = true }, hiddenSource = "test list" })
+  local on = { seasonal = true, event = true }
+  local _, ev = run(m, { include = on })
+  H.eq(ev.state[4], "unavailable", "on Questie's list and Questie not asked: its event is not running")
+  H.eq(BBQ.Eligibility.Explain(m, ev.state[4], ev.info[4]), "Its world event is not running now (test list)")
+  -- Questie's live answer wins over the list
+  local function eval(state, include)
+    local p = H.Progress({}); p:SetLog({})
+    local _, ctx = H.Plan(m, p, { level = 5, pos = { map = 1, x = 50, y = 50 }, include = include })
+    ctx.eventState = function(id) return state[id] end
+    return BBQ.Eligibility.New(ctx):Evaluate()
+  end
+  H.eq(eval({ [4] = "active" }, on).state[4], "available", "event running: routable with events on")
+  H.eq(eval({ [4] = "active" }).state[4], "excluded", "event running, events off: still off")
+  H.eq(eval({ [3] = "inactive" }, on).state[3], "unavailable", "an event quest not on the list: closed while not running")
+  H.eq(eval({}, on).state[3], "available", "an ordinary quest untouched")
+  local p = H.Progress({}); p:SetLog({ H.Log(4, false) })
+  local _, ctx = H.Plan(m, p, { level = 5, pos = { map = 1, x = 50, y = 50 }, include = on })
+  ctx.eventState = function() return "inactive" end
+  H.eq(BBQ.Eligibility.New(ctx):Evaluate().state[4], "inprogress", "a quest in the log is always routed")
 end)
 
 T("H3 completed or in the log beats the list", function()

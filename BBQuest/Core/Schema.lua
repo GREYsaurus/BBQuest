@@ -20,6 +20,7 @@ BBQ.Schema = {
     next = 15, breadcrumbFor = 16, specialFlags = 17, maxLevel = 18,
     sort = 19,         -- QuestieDB zone/sort: AreaTable id (> 0) or QuestSort (< 0: class, profession, seasonal ...)
     reqSkill = 20, reqRep = 21, sourceItem = 22, reqSource = 23, questFlags = 24, timeLimit = 25, text = 26,
+    trigger = 27,      -- the event objective's text ("Escort Miran to the excavation site"), from triggerEnd
   },
   NPC = { name = 1, minLevel = 2, maxLevel = 3, rank = 4, area = 5, spawns = 6, friendly = 7 }, -- spawns: { [uiMap] = { {x,y} } }
   OBJECT = { name = 1, area = 2, spawns = 3 },
