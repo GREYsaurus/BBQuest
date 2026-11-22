@@ -4,7 +4,7 @@ BB Quest is a lightweight quest-completionist guide for **WoW Forever** (Interfa
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **beta (0.3.0-beta.10).** The logic is tested offline. In game
+Status: **beta (0.3.0-beta.11).** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -62,6 +62,7 @@ BBQuest/
   UI/NextAction.lua  the next-step frame
   UI/Report.lua      "report a problem": a copyable text about one quest
   UI/Setup.lua       the setup wizard, once per character
+  UI/DungeonOffer.lua  the "dungeon before you outlevel it" popup
   UI/MapPins.lua     numbered route markers, the "show on map" target, optional TomTom waypoint
   UI/Window.lua      the main window and ns.ShowOnMap
   UI/MinimapButton.lua
@@ -195,6 +196,50 @@ ranks the other zones where this character has work waiting.
   * A level-22 orc in the Barrens who has done everything up to level 14 gets Orgrimmar, Undercity and Thunder Bluff
     (quests of level 15-25 whose givers stand in the capitals).
 
+### Found quests (library books)
+
+Some quests start from a thing in the world that is also their only objective: the object starts the quest and drops
+the item (`Model:FoundAt`). In QuestieDB 1.1.4 these are the 39 library books turned in to Owen Thadd and Oran
+Snakewrithe in Undercity. The librarian also offers each one, which used to make the route pick up every book in
+Undercity and fill the log with books in other zones.
+
+* **Picked up only where the book lies**, when the data places it; otherwise the librarian stands in.
+* **Any level, only when close by.** Every book needs only level 1 (the quest levels 20, 35, 45 and 60 are reward
+  tiers). The "levels above you" setting does not hold them back, and they have no level in the ranking, so a book
+  never becomes the "lowest open level" that leads the route. Distance decides: the book comes when it is the
+  nearest thing to do, like any other stop in the route's area.
+* **Turned in when you are there:** outside the route's area, the Route view notes "turn in to Owen Thadd in
+  Undercity; routed when you are there" (the same note now names the place for every turn-in outside the area).
+
+### Dungeon runs
+
+`DungeonRun.lua` suggests a dungeon before this character outlevels its quests, and a run routes them.
+
+* **Only with dungeon quests switched on** in Settings (or `/bbq include dungeon on`). Raids are never suggested.
+* **When:** the dungeon's lowest open quest turns gray within 3 levels, or already has, and you are at least the
+  dungeon's grouping level (`Data/Dungeons.lua`). "Gray" uses the classic rule for when a level stops giving full
+  experience (level − ⌊level/10⌋ − 5 below level 50, level − ⌊level/5⌋ − 1 from 50). It approximates the quest log's
+  gray colour and is not read from the game. Example: a level-15 quest is gray from level 22, so its dungeon is
+  suggested from level 19.
+* **Open quests:** available, in the log, ready to turn in, or waiting on a prerequisite that can be done now.
+  Prerequisites are followed back through the chain (all of `preAll`; for `preAny` one done, in-progress or the
+  lowest-level doable one). Quests for another faction, race or class, closed ones and ones above your level don't
+  count.
+* **Where it shows:** a small popup under the next-step frame (never in combat), a "Dungeons you will soon outlevel"
+  section in the Route view, and `/bbq dungeon`.
+  * Route it (or `/bbq dungeon <n>` or `<name>`): the route follows only that dungeon's open quests and the quests
+    leading to them, on any map and ignoring the level band (`ctx.focus` in the planner). The next-step frame's
+    header names the dungeon.
+  * Not now (or the X): asks again after the next level-up or login.
+  * No thanks: not suggested again on this character (`dungeonDeclined` in its saved data).
+* **The run ends** when none of its quests is left (turned in, or no longer doable), or with `/bbq dungeon stop`,
+  "Stop run" on the next-step frame or a click on the run in the Route view.
+* **Inside the dungeon:** the data has no spawn positions inside instances, so dungeon objectives are not placed.
+  When only those are left, the next-step frame says to run the dungeon; the turn-ins are routed after.
+* **Offline result on real data (QuestieDB 1.1.4):** a level-20 orc in Durotar gets Ragefire Chasm (6 quests, level
+  15-16, 8 with the quests leading to them). The run's first step is "Searching for the Lost Satchel" in Thunder
+  Bluff, which leads to an RFC quest.
+
 ## 5. Performance
 
 * Event-driven. Quest events mark the evaluation dirty, and a 0.4 s debounce merges a burst into one update. Moving
@@ -224,7 +269,7 @@ Skip set the mark, closing it with the X asks again at the next login.
 `/bbq` opens or closes the window. `/bbq help` lists everything else:
 
 * `next`, `suggest`, `suggest <n>`, `suggest stop`, `why <id>`, `report [id]`, `log`
-* `setup`, `preset`, `scope`, `include <kind> on|off`
+* `setup`, `dungeon [n|name|stop]`, `preset`, `scope`, `include <kind> on|off`
 * `ignore|restore <id>`, `done|notdone|clear <id>`
 * `frame on|off`, `minimap on|off`
 * `refresh`, `validate`, `reset`, `undo`, `errors`
@@ -265,4 +310,6 @@ The older form `/bbq quests <command>` still works.
   events. BB Quest's snapshot leaves those to the record data.
 * **Next-zone suggestions count givers, not the whole trip.** A zone's quests may lead elsewhere (the capitals hold
   many givers for quests done in other zones), and work inside the zone is not part of the ranking.
+* **Dungeon suggestions use an approximate gray level** (the classic experience rule), and the dungeon lists are the
+  fixed snapshot above. Objectives inside dungeons are not placed on the map.
 * **English only.** Text goes through `ns.L`, but no translations ship.

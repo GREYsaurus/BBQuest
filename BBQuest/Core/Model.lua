@@ -171,18 +171,40 @@ function Model:ObjectPoints(id, out)
   return spawnList(o and o.spawns, out, "object:" .. tostring(id))
 end
 
+-- The objects that both start the quest and give its item objective: a thing you find and bring somewhere (the
+-- library books for Owen Thadd in Undercity: the book starts the quest and is the book). nil for other quests.
+function Model:FoundAt(q)
+  local items = q.objectives and q.objectives.i or EMPTY
+  if #items == 0 or #(q.startObjects or EMPTY) == 0 then return nil end
+  local out
+  for _, oid in ipairs(q.startObjects) do
+    for _, it in ipairs(items) do
+      local item = self:Item(it)
+      for _, d in ipairs(item and item.objectDrops or EMPTY) do
+        if d == oid then out = out or {}; out[oid] = true end
+      end
+    end
+  end
+  return out
+end
+
 -- Where a quest is picked up / turned in: list of { map, x, y, who, kind = "npc"|"object"|"item" }.
+-- A found quest (FoundAt) is picked up only where the thing lies (when the data places it): the NPC who also offers it
+-- is where it is turned in, and offering it there would send you to collect things far away.
 function Model:StartPoints(q)
   local out = {}
-  for _, id in ipairs(q.startNpcs or EMPTY) do
-    local n = self:Npc(id)
-    for _, p in ipairs(self:NpcPoints(id)) do p.who, p.kind, p.id = n.name, "npc", id; out[#out + 1] = p end
-  end
   for _, id in ipairs(q.startObjects or EMPTY) do
     local o = self:Object(id)
     for _, p in ipairs(self:ObjectPoints(id)) do p.who, p.kind, p.id = o.name, "object", id; out[#out + 1] = p end
   end
-  return out
+  if #out > 0 and self:FoundAt(q) then return out end
+  local npcs = {}
+  for _, id in ipairs(q.startNpcs or EMPTY) do
+    local n = self:Npc(id)
+    for _, p in ipairs(self:NpcPoints(id)) do p.who, p.kind, p.id = n.name, "npc", id; npcs[#npcs + 1] = p end
+  end
+  for _, p in ipairs(out) do npcs[#npcs + 1] = p end -- NPCs first, as before
+  return npcs
 end
 function Model:EndPoints(q)
   local out = {}

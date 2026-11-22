@@ -152,7 +152,8 @@ function E:classify(id)
   if #needs > 0 then info.reason = "prerequisite"; return "blocked_prereq", info end
   local level = ctx.level or 1
   if q.reqLevel and q.reqLevel > level then info.opensAt = q.reqLevel; info.reason = "required level"; return "blocked_level", info end
-  if q.level and q.level > 0 and q.level > level + self.ahead then
+  -- a found quest (a library book) is no fight: only its required level counts, not the difficulty setting
+  if q.level and q.level > 0 and q.level > level + self.ahead and not model:FoundAt(q) then
     info.opensAt = q.level - self.ahead; info.reason = "difficulty"; return "blocked_level", info
   end
   local d = flags.dungeon

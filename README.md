@@ -7,7 +7,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: beta (0.3.0-beta.10).** Tested offline, and the main in-game checks pass on three characters (see
+**Status: beta (0.3.0-beta.11).** Tested offline, and the main in-game checks pass on three characters (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Not every check has been run in game.
 
 ## Why I made it
@@ -39,7 +39,7 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   * Missing here: open quests in the current zone, with the reason each isn't done.
   * Ignored
   * Settings
-* The next-step frame shows the first step. The note icon in its header opens a problem report. It has three buttons:
+* The next-step frame shows the first step. The bug icon in its header opens a problem report. It has three buttons:
   * Map: open the map at the step.
   * Ignore: skip the quest.
   * Route: open the window.
@@ -59,13 +59,22 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 * **Hearthstone.** When the stone is in your bags and ready, and your inn is nearer the next step than walking, the
   step says "hearth to <inn>, then ...". The inn's place is recorded when you set your home; until then the flight
   point of the same name stands in. Both can be switched off in Settings.
+* **Dungeons before you outlevel them.** With dungeon quests switched on in Settings, BB Quest suggests a dungeon when
+  its quests are about to turn gray for you (within 3 levels). "Route it" makes the route follow that dungeon's
+  quests and every quest that leads to them, wherever they are, until they're done. "Not now" asks again after your
+  next level; "No thanks" stops asking on this character. `/bbq dungeon` lists them; `/bbq dungeon stop` ends a run.
+  Objectives inside the dungeon aren't on the map: the route gets the quests into your log and back to turn in.
+* **Library books.** The books you find in the world and bring to the Undercity library (Owen Thadd, Oran
+  Snakewrithe) are picked up at any level when the book is on your way: it is no fight, and it never jumps ahead of nearer work
+  because of its level. The route
+  sends you back to turn them in when you're in Undercity; until then the Route view notes where they go.
 * **Coming up.** The Route view lists quests that open in the next two levels near you, with their level and how far
   away the giver is.
-* **Report a problem.** The quest details' "Report a problem" button, the note icon on the next-step frame, or
+* **Report a problem.** The quest details' "Report a problem" button, the bug icon on the next-step frame, or
   `/bbq report [id]` show a short text about the quest, the step, your position, level, race and class (never your
   name or realm). Press Ctrl+C and paste it into a comment on BB Quest's CurseForge page.
 * The world map shows numbered markers for the next steps. If TomTom is installed, its arrow points to the next step, labelled briefly ("Work: Proof of Demise"); on by default, switch it off in Settings.
-* `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `setup`, `preset`, `scope`, `include`, `ignore`, `done`,
+* `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `setup`, `dungeon`, `preset`, `scope`, `include`, `ignore`, `done`,
   `source`, `frame`, `minimap` and the rest.
 
 Navigation is advisory only. BB Quest never moves, targets or fights for you.

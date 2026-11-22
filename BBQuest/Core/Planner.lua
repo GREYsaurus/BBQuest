@@ -33,6 +33,12 @@ P.LOG_RESERVE = 1     -- free quest-log slots kept (looted quest items, follow-u
 P.LOG_FALLBACK = 20   -- assumed log size when the client does not report one (shown as an assumption)
 
 local function questLevel(q) return (q.level and q.level > 0) and q.level or q.reqLevel end
+-- The level the route ranks a quest by. A found quest (a library book) has none: it can be done at any level and is
+-- no fight, so it neither leads the route nor waits for a level: distance decides when it is picked up.
+local function routeLevel(model, q)
+  if model:FoundAt(q) then return nil end
+  return questLevel(q)
+end
 
 -- Planning context ------------------------------------------------------------------------------------------------
 
@@ -124,7 +130,11 @@ function Sim:StarterSource(itemId, q)
   return e.src, e.why
 end
 
-function Sim:InScope(map)
+-- During a dungeon run (ctx.focus = { [questID] = true }, DungeonRun.Chain) only the run's quests count, on any map;
+-- otherwise the route's maps (ctx.scopeMaps; nil = everywhere).
+function Sim:InScope(map, id)
+  local f = self.ctx.focus
+  if f then return map ~= nil and id ~= nil and f[id] == true end
   local s = self.ctx.scopeMaps
   return s == nil or (map ~= nil and s[map] == true)
 end
@@ -170,13 +180,14 @@ function Sim:Tasks(notes)
         if self:ObjectiveOpen(id, o) then
           any = true
           local spot = O.Spot(self.model, self.travel, o, self.pos)
-          if spot and self:InScope(spot.map) and not excluded then
+          if spot and self:InScope(spot.map, id) and not excluded then
             local have, need = self.ctx.progress:ObjectiveCount(id, o.name)
             tasks[#tasks + 1] = { quest = id, obj = o, spot = spot, have = have, need = need }
             placed = true
           elseif notes then
             notes[id] = notes[id] or (excluded and ("in your log, but " .. (BBQ.KIND_TEXT[kind] or kind) .. " quests are excluded")
-              or (spot and "objectives outside the selected zones") or "objective location unknown")
+              or (spot and (self.ctx.focus and "not part of the dungeon run" or "objectives outside the selected zones"))
+              or "objective location unknown")
           end
         end
       end
@@ -196,10 +207,12 @@ function Sim:Candidates(notes)
   for _, id in ipairs(self.logIds) do
     if self:InLog(id) and self:Complete(id) then
       local p, y, label = O.Nearest(self.travel, self:EndPoints(id), self.pos)
-      if p and self:InScope(p.map) then
+      if p and self:InScope(p.map, id) then
         cands[#cands + 1] = { kind = "turnin", key = "turnin:" .. id, quests = { id }, loc = p, who = p.who, yards = y, label = label }
       elseif notes then
-        notes[id] = p and "turn-in outside the selected zones" or "turn-in location unknown"
+        notes[id] = p and (self.ctx.focus and "not part of the dungeon run"
+          or ("turn in to " .. (p.who or "?") .. " in " .. self.model:MapName(p.map) .. "; routed when you are there"))
+          or "turn-in location unknown"
       end
     end
   end
@@ -220,7 +233,7 @@ function Sim:Candidates(notes)
       local st, info = elig:Classify(id)
       if st == "available" then
         local q = model:Quest(id)
-        local lvl = questLevel(q)
+        local lvl = routeLevel(model, q)
         local inRange = (not ctx.levelMin or not lvl or lvl >= ctx.levelMin) and (not ctx.levelMax or not lvl or lvl <= ctx.levelMax)
         if inRange then
           open[#open + 1] = { id = id, q = q, info = info, lvl = lvl }
@@ -232,7 +245,7 @@ function Sim:Candidates(notes)
   for _, id in ipairs(self.logIds) do
     if self:InLog(id) then
       local q = model:Quest(id)
-      local lvl = q and questLevel(q)
+      local lvl = q and routeLevel(model, q)
       if lvl and (not lowest or lvl < lowest) then lowest = lvl end
     end
   end
@@ -241,17 +254,17 @@ function Sim:Candidates(notes)
   local room = self.logCount < self.cap
   self.waitingForRoom = 0
   for _, e in ipairs(open) do
-    if not e.lvl or not lowest or e.lvl <= lowest + band then
+    if ctx.focus or not e.lvl or not lowest or e.lvl <= lowest + band then -- a run takes its whole chain
       local starter = e.info and e.info.starter
       if starter and not (ctx.hasItem and ctx.hasItem(starter)) and not self.haveItem[starter] then
         -- go where the item drops or lies; the step ends with the quest started from the item
         local src, why = self:StarterSource(starter, e.q)
         local spot = src and O.Spot(model, self.travel, src, self.pos)
-        if spot and self:InScope(spot.map) and room then
+        if spot and self:InScope(spot.map, e.id) and room then
           cands[#cands + 1] = { kind = "getitem", key = "getitem:" .. e.id, quests = { e.id }, starter = starter,
             loc = { map = spot.map, x = spot.x, y = spot.y }, yards = spot.yards, label = spot.label,
             source = O.SourceNames(model, src, spot) }
-        elseif spot and self:InScope(spot.map) then
+        elseif spot and self:InScope(spot.map, e.id) then
           self.waitingForRoom = self.waitingForRoom + 1
         elseif notes then
           notes[e.id] = why or (spot and "starts from an item found outside the selected zones")
@@ -262,7 +275,7 @@ function Sim:Candidates(notes)
       else
         local p, y, label
         if starter then p, y, label = self.pos, 0, "use the item in your bags" else p, y, label = O.Nearest(self.travel, self:StartPoints(e.id), self.pos) end
-        if p and self:InScope(p.map) then
+        if p and self:InScope(p.map, e.id) then
           cands[#cands + 1] = { kind = "pickup", key = "pickup:" .. e.id, quests = { e.id }, loc = p, who = p.who, yards = y, label = label, starter = starter }
         end
       end
@@ -309,15 +322,16 @@ end
 
 function Sim:Score(c, cands, stepIndex)
   local model, ctx = self.model, self.ctx
-  local lvl, elite
+  local lvl, elite, found
   for _, id in ipairs(c.quests) do
     local q = model:Quest(id)
-    local l = q and questLevel(q)
+    local l = q and routeLevel(model, q)
     if l and (not lvl or l < lvl) then lvl = l end
+    if q and not l and model:FoundAt(q) then found = true end
     local _, flags = model:Special(q, ctx.faction)
     if flags.elite then elite = true end
   end
-  local t = { L = Score.Level(lvl, self.lowest), T = Score.Travel(c.yards), D = Score.Difficulty(lvl, ctx.level, elite),
+  local t = { L = (found and not lvl) and 0 or Score.Level(lvl, self.lowest), T = Score.Travel(c.yards), D = Score.Difficulty(lvl, ctx.level, elite),
               S = 0, B = 0, C = 0, St = 0, unknown = c.yards == nil and self.pos ~= nil }
   if c.kind == "work" then
     t.S = Score.Shared(#c.quests)
@@ -346,7 +360,7 @@ function Sim:Score(c, cands, stepIndex)
   if prev and prev.keys then
     if prev.keys[stepIndex] == c.key then t.St = 1 elseif prev.set and prev.set[c.key] then t.St = 0.5 end
   end
-  c.level, c.terms = lvl, t
+  c.level, c.terms, c.found = lvl, t, found and not lvl
   c.cost = Score.Combine(t, self.w)
 end
 
@@ -358,6 +372,7 @@ function Sim:Why(c)
     if self.lowest and c.level <= self.lowest then out[#out + 1] = string.format("lowest open level (%d)", c.level)
     else out[#out + 1] = string.format("level %d (lowest open: %s)", c.level, tostring(self.lowest or "?")) end
   end
+  if c.found then out[#out + 1] = "a book (or other find) for any level: picked up when it is on your way" end
   if c.yards then out[#out + 1] = string.format("about %d yards, %s", math.floor(c.yards + 0.5), c.label or "approx.")
   elseif self.pos then out[#out + 1] = "route unknown: " .. (c.label or "no travel data") end
   if c.kind == "work" then

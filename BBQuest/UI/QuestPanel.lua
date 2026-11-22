@@ -269,8 +269,18 @@ local function createPanel(frame)
 
   local function fillRoute()
     local route = R.route
+    local run = R.RunFocus()
+    if run then
+      section(L["Dungeon run"])
+      add(string.format(L["%s: %d of its quests left"], run.dungeon[1], #run.own), L["click: stop"], TH.text, function() R.StopRun() end,
+        { run.dungeon[1], L["The route follows this dungeon's quests and the quests that lead to them, wherever they are."],
+          L["Objectives inside the dungeon are not placed on the map: run the dungeon with them in your log."] },
+        { icon = Wg.STEP_ICON.zone })
+      section(L["Route"])
+    end
     if not route or #route.steps == 0 then
-      add(L["No route step in the selected zones and level band."], nil, TH.muted, nil, nil, { icon = Wg.STEP_ICON.none })
+      add(run and L["Nothing more to pick up or turn in for this run: the rest is inside the dungeon."]
+        or L["No route step in the selected zones and level band."], nil, TH.muted, nil, nil, { icon = Wg.STEP_ICON.none })
       if route and (route.waitingForRoom or 0) > 0 then add(string.format(L["%d quests wait for room in your quest log."], route.waitingForRoom)) end
     else
       for i, s in ipairs(route.steps) do
@@ -317,6 +327,17 @@ local function createPanel(frame)
         end, tip, { icon = Wg.STEP_ICON.pickup })
       end
       if soonTotal > #soon then add(string.format(L["and %d more"], soonTotal - #soon), nil, TH.muted) end
+    end
+    local dungeons = R.DungeonSuggestions()
+    if #dungeons > 0 then
+      section(L["Dungeons you will soon outlevel"])
+      for _, e in ipairs(dungeons) do
+        local tip = { e.name }
+        for _, w in ipairs(e.why) do tip[#tip + 1] = w end
+        tip[#tip + 1] = L["Click: route its quests and the quests that lead to them, wherever they are."]
+        add(e.name .. "  " .. Wg.Hex(TH.muted) .. e.why[1] .. "|r", L["click: route it"], nil, function() R.StartRun(e.name) end, tip,
+          { icon = Wg.STEP_ICON.zone })
+      end
     end
     local zones = R.Suggestions()
     if #zones > 0 then
