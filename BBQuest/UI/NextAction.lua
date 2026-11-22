@@ -66,13 +66,13 @@ function NA.Create()
   f.why:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -4); f.why:SetPoint("RIGHT", -PAD, 0)
   Wg.TextColor(f.why, TH.muted)
 
-  f.report = Wg.IconButton(f, "Interface\\Icons\\Spell_Nature_InsectSwarm", 14, L["Report a problem with this step"],
+  f.report = Wg.IconButton(f, "Interface\\Icons\\INV_Misc_Note_01", 14, L["Report a problem with this step"],
     function() ns.UI.ShowReport() end)
   f.report:SetPoint("RIGHT", strip, "RIGHT", -6, 0)
   f.head:SetPoint("RIGHT", f.report, "LEFT", -6, 0)
   f.map = button(f, L["Map"], 64); f.map:SetPoint("BOTTOMLEFT", PAD, PAD)
   f.skip = button(f, L["Ignore"], 64); f.skip:SetPoint("LEFT", f.map, "RIGHT", 4, 0)
-  f.open = button(f, L["Route"], 64); f.open:SetPoint("LEFT", f.skip, "RIGHT", 4, 0)
+  f.open = button(f, L["Settings"], 64); f.open:SetPoint("LEFT", f.skip, "RIGHT", 4, 0)
   f.map:SetScript("OnClick", function()
     local s, z = NA.cur.step, NA.cur.zone
     if s and s.loc and s.loc.x then ns.ShowOnMap({ mapID = s.loc.map, x = s.loc.x, y = s.loc.y, name = BBQ.Planner.StepText(R.model, s) })
@@ -93,7 +93,11 @@ function NA.Create()
     GameTooltip:Show()
   end)
   f.skip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  f.open:SetScript("OnClick", function() ns.UI.Open() end)
+  -- opens the quest window on its Settings view (the other views are one click away in its sidebar)
+  f.open:SetScript("OnClick", function()
+    ns.UI.Open()
+    if BBQ.QuestPanel and BBQ.QuestPanel.SetView then BBQ.QuestPanel.SetView("settings") end
+  end)
 
   -- "Use item": for a quest that starts from an item already in your bags. A secure action button, so your click uses
   -- the item (the game allows that only for a click by you, and it cannot be changed during combat).

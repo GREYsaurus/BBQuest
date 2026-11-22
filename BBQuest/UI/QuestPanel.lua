@@ -265,7 +265,8 @@ local function createPanel(frame)
 
   local function selectQuest(id) selected = id; showDetail() end
   BBQ.QuestPanel.Select = selectQuest -- show a quest's details (commands, tests)
-  BBQ.QuestPanel.SetView = function(v) view = v; panel:Refresh() end -- switch view (tests)
+  BBQ.QuestPanel.SetView = function(v) view = v; panel:Refresh() end -- switch view (next-step frame, tests)
+  BBQ.QuestPanel.GetView = function() return view end
 
   local function fillRoute()
     local route = R.route
@@ -442,7 +443,11 @@ local function createPanel(frame)
     if meta then
       section(L["About"])
       add(string.format(L["Data: %d quests, generated %s, schema %d"], meta.counts and meta.counts.quests or 0, tostring(meta.generated), meta.schema or 0), nil, TH.muted)
-      if R.planMs then add(string.format(L["Last route: %.1f ms"], R.planMs), nil, TH.muted) end
+      if R.planMs then
+        local t = string.format(L["Last route: %.1f ms"], R.planMs)
+        if (R.planFrames or 1) > 1 then t = t .. string.format(L[" (spread over %d frames)"], R.planFrames) end
+        add(t, nil, TH.muted)
+      end
     end
   end
 

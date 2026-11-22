@@ -61,6 +61,10 @@ function UnitFactionGroup() return "Horde" end
 function UnitName() return "Tester" end
 function GetRealmName() return "Realm" end
 function GetItemCount() return 0 end
+local SKILLS = { { "Professions", true, true }, { "Mining", false, false, 75 }, { "Secondary Skills", true, true },
+                 { "Fishing", false, false, 10 }, { "Weapon Skills", true, true }, { "Axes", false, false, 12 } }
+function GetNumSkillLines() return #SKILLS end
+function GetSkillLineInfo(i) local l = SKILLS[i]; return l[1], l[2], l[3], l[4] end
 function debugprofilestop() return os.clock() * 1000 end
 MAX_QUESTLOG_QUESTS = 20
 local LOG = {}
@@ -92,6 +96,7 @@ for line in io.lines(ROOT .. "/BBQuest/BBQuest.toc") do
   end
 end
 local R = BBQ.Runtime
+R.SLICE_MS = 0 -- plan at once here, so each check sees the route its event made (the slice test turns it on)
 
 local function fire(event, ...)
   for _, f in ipairs(frames) do
@@ -487,7 +492,7 @@ end)
 
 T("dungeon run: offered only with dungeons on, Route it follows the chain, stop ends it", function()
   local level = UnitLevel
-  UnitLevel = function() return 20 end
+  UnitLevel = function() return 18 end
   local wasOn = BBQ.Store.Settings().include.dungeon
   R.SetInclude("dungeon", false)
   R.dirty = true; R.Update()
@@ -498,8 +503,12 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   local list = R.DungeonSuggestions()
   local names = {}
   for _, e in ipairs(list) do names[#names + 1] = e.name .. " (" .. table.concat(e.why, "; ") .. ")" end
-  H.note("level 20 orc: " .. table.concat(names, " | "))
-  H.ok(#list > 0, "something to offer at level 20")
+  H.note("level 18 orc: " .. table.concat(names, " | "))
+  H.ok(#list > 0, "something to offer at level 18")
+  for _, e in ipairs(list) do
+    H.ok(e.name ~= "Hall of Thanes" and e.name ~= "The Stockade", "no Alliance dungeon for Horde: " .. e.name)
+    H.ok(18 >= e.max - 2, "within 2 levels of the top: " .. e.name)
+  end
   local f = _G.BBQuestDungeonOffer
   H.ok(f and f:IsShown() and f.entry, "popup shown")
   local name = f.entry.name
@@ -529,4 +538,79 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   R.SetInclude("dungeon", wasOn)
   UnitLevel = level
   R.dirty = true; R.Update()
+end)
+
+T("next-step frame: the Settings button opens the window on Settings", function()
+  local f = BBQ.NextAction.frame
+  H.eq(f.open._text, "Settings", "button label")
+  NS.UI.frame:Hide()
+  BBQ.QuestPanel.SetView("route")
+  f.open._scripts.OnClick()
+  H.ok(NS.UI.frame._shown, "window open"); H.eq(BBQ.QuestPanel.GetView(), "settings", "on the Settings view")
+  BBQ.QuestPanel.SetView("route"); NS.UI.frame:Hide()
+end)
+
+T("walking re-plan runs in slices over several frames; a full update replaces it", function()
+  local slice = R.SLICE_MS
+  R.SLICE_MS = 0.2
+  R.dirty = true; R.Update()
+  local before = R.route
+  R.ReplanSoon()
+  local d = R.replanDriver
+  H.ok(d and d:IsShown() and R.job, "running in the background")
+  H.ok(R.route == before, "the old route stays until the new one is done")
+  local n = 0
+  while R.job and n < 10000 do d._scripts.OnUpdate(d); n = n + 1 end
+  H.no(R.job, "finished"); H.no(d:IsShown(), "driver stops")
+  H.ok(R.route ~= before and #R.route.steps == #before.steps, "new route, same plan")
+  H.ok((R.planFrames or 1) > 1, "spread over frames: " .. tostring(R.planFrames))
+  H.eq(R.route.keys[1], before.keys[1], "same first step")
+  R.ReplanSoon()
+  d._scripts.OnUpdate(d)
+  R.Update()
+  H.no(R.job, "a full update cancels the running re-plan")
+  d._scripts.OnUpdate(d); H.no(d:IsShown(), "driver stops")
+  R.SLICE_MS = slice
+end)
+
+T("quest log and bag events that change nothing are skipped; /bbq perf lists updates", function()
+  R.dirty = true; R.Update()
+  local eval, route = R.eval, R.route
+  fire("QUEST_LOG_UPDATE")
+  local last = R.perf[#R.perf]
+  H.eq(last.why, "quest log", "recorded as a quest-log update"); H.ok(last.skipped, "log unchanged: skipped")
+  H.ok(R.eval == eval and R.route == route, "no new evaluation or route")
+  fire("BAG_UPDATE_DELAYED")
+  H.ok(R.perf[#R.perf].skipped and R.route == route, "no quest item came or went: skipped")
+  fire("ZONE_CHANGED")
+  H.ok(R.route ~= route and not R.perf[#R.perf].skipped, "a zone change still re-plans")
+  fire("QUEST_ACCEPTED")
+  H.ok(R.eval ~= eval and R.perf[#R.perf].eval, "an accepted quest evaluates again")
+  slash("perf")
+end)
+
+T("professions read from the skill list; a weapon skill-up does not evaluate again", function()
+  H.deepEq(R.ReadSkills(), { [186] = 75, [356] = 10 }, "Mining and Fishing, not Axes")
+  R.dirty = true; R.Update()
+  local eval = R.eval
+  SKILLS[6][4] = 13
+  fire("SKILL_LINES_CHANGED")
+  H.ok(R.eval == eval, "weapon skill-up: nothing")
+  SKILLS[2][4] = 76
+  fire("SKILL_LINES_CHANGED")
+  H.ok(R.eval ~= eval, "mining went up: evaluated again")
+  SKILLS[1][3] = false
+  H.eq(R.ReadSkills(), nil, "a collapsed header: not known"); H.ok(R.skillsNote:find("collapsed"), R.skillsNote)
+  SKILLS[1][3] = true
+  H.ok(R.ReportText(R.route.steps[1] and R.route.steps[1].quests[1] or 1):find("Professions: Fishing 10, Mining 76", 1, true), "in the report")
+
+  -- the modern Professions window's API wins: skill line ids, no names
+  _G.GetProfessions = function() return 1, nil, nil, nil, 4 end
+  _G.GetProfessionInfo = function(i)
+    if i == 1 then return "Mining", "", 21, 75, 2, 0, 186 end
+    if i == 4 then return "Cooking", "", 1, 75, 1, 0, 185 end
+  end
+  H.deepEq(R.ReadSkills(), { [186] = 21, [185] = 1 }, "Mining 21 and Cooking 1")
+  H.ok(R.ReportText(1):find("Professions: Cooking 1, Mining 21 [GetProfessions]", 1, true), "report says which API")
+  _G.GetProfessions, _G.GetProfessionInfo = nil, nil
 end)

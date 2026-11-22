@@ -1,17 +1,16 @@
--- BB Quest: dungeon runs - "you will soon outlevel this dungeon's quests"
+-- BB Quest: dungeon runs - "you will soon outlevel this dungeon"
 -- SPDX-License-Identifier: GPL-3.0-only
 --
 -- Two pure functions (no WoW API):
---   * DungeonRun.Suggestions: dungeons (not raids) whose open quests this character will soon outlevel. A dungeon is
---     listed when its lowest open quest turns gray within WINDOW levels (or already has), the character is at least
---     the dungeon's grouping level (Data/Dungeons.lua), and it was not declined.
+--   * DungeonRun.Suggestions: dungeons (not raids) near the top of their level range (Data/Dungeons.lua
+--     DUNGEON_LEVELS): from WINDOW levels below the top level on, while this character still has quests there, the
+--     dungeon is for its faction (or both), and it was not declined. Past the top level a dungeon is still listed
+--     (marked as outleveled) but not offered in the popup.
 --   * DungeonRun.Chain: the quests a run routes: the dungeon's open quests and every prerequisite still to do, on any
 --     map (a run ignores the route's area and level band).
 -- "Open" means this character can still do it: available, in the log, ready to turn in, or waiting for a prerequisite
 -- that is itself doable now. Quests above your level, for another faction, race or class, closed or not offered in
 -- this game are not open.
--- Gray: the classic rule for when a level stops giving full experience (GrayLevel below). It is an approximation of
--- the quest log's gray colour, not read from the game.
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -21,20 +20,7 @@ local EMPTY = U.EMPTY
 local DR = {}
 BBQ.DungeonRun = DR
 
-DR.WINDOW = 3 -- suggest a dungeon this many levels before its quests start turning gray
-
--- The highest quest level that is gray for a character of `level` (classic rule; 0: nothing is gray).
-function DR.GrayLevel(level)
-  if level <= 5 then return 0 end
-  if level < 50 then return level - math.floor(level / 10) - 5 end
-  return level - math.floor(level / 5) - 1
-end
-
--- The character level at which a quest of `questLevel` turns gray.
-function DR.GrayAt(questLevel)
-  for l = 1, 100 do if DR.GrayLevel(l) >= questLevel then return l end end
-  return 100
-end
+DR.WINDOW = 2 -- suggest a dungeon from this many levels below the top of its range
 
 local DOING = { available = true, inprogress = true, ready = true }
 
@@ -101,47 +87,46 @@ function DR.Chain(model, eval, ids)
   return set, own
 end
 
--- o = { level, dungeons = ns.DUNGEON_QUESTS, declined = { [name] = true }, window }
--- Returns a list, most urgent first:
---   { name, min, quests = {own open ids}, chain = n (quests the run routes), lowest, highest, grayAt, grayAll, why }
+-- o = { level, faction, dungeons = ns.DUNGEON_QUESTS, levels = ns.DUNGEON_LEVELS, declined = { [name] = true },
+--       window }
+-- levels[name] = { min, max, faction or nil }. A dungeon without a level range is never suggested.
+-- Returns a list: dungeons to offer now (top level not passed), lowest top first, then outleveled ones:
+--   { name, min, max, faction, quests = {own open ids}, chain = n (quests the run routes), offer = bool, why }
 function DR.Suggestions(model, eval, o)
   local level = o.level or 1
   local window = o.window or DR.WINDOW
   local out = {}
   for _, d in ipairs(o.dungeons or EMPTY) do
-    local name, raid, min, ids = d[1], d[2], d[3], d[4]
-    if not raid and not (o.declined or EMPTY)[name] and level >= (min or 0) then
+    local name, raid, ids = d[1], d[2], d[4]
+    local lv = (o.levels or EMPTY)[name]
+    local min, max, faction = lv and lv[1], lv and lv[2], lv and lv[3]
+    if not raid and lv and not (o.declined or EMPTY)[name]
+      and (not faction or not o.faction or faction == o.faction)
+      and level >= min and level >= max - window then
       local set, own = DR.Chain(model, eval, ids)
-      local lowest, highest
-      for _, id in ipairs(own) do
-        local lv = questLevel(model:Quest(id))
-        if lv then
-          lowest = math.min(lowest or lv, lv)
-          highest = math.max(highest or lv, lv)
+      if #own > 0 then
+        local n = 0
+        for _ in pairs(set) do n = n + 1 end
+        local e = { name = name, min = min, max = max, faction = faction, quests = own, chain = n,
+                    offer = level <= max }
+        local why = {}
+        why[#why + 1] = string.format("%d %s left; dungeon level %d-%d", #own, #own == 1 and "quest" or "quests",
+          min, max)
+        if level > max then why[#why + 1] = string.format("you are past its range (level %d)", level)
+        elseif level == max then why[#why + 1] = string.format("you are at its top level (%d)", max)
+        else
+          why[#why + 1] = string.format("%d %s until its top level (you are %d)", max - level,
+            max - level == 1 and "level" or "levels", level)
         end
-      end
-      if lowest then
-        local grayAt = DR.GrayAt(lowest)
-        if level >= grayAt - window then
-          local n = 0
-          for _ in pairs(set) do n = n + 1 end
-          local e = { name = name, min = min, quests = own, chain = n, lowest = lowest, highest = highest,
-                      grayAt = grayAt, grayAll = DR.GrayAt(highest) }
-          local why = {}
-          why[#why + 1] = string.format("%d %s left, level %s", #own, #own == 1 and "quest" or "quests",
-            lowest == highest and tostring(lowest) or (lowest .. "-" .. highest))
-          if level >= e.grayAll then why[#why + 1] = "its quests are gray for you now"
-          elseif level >= grayAt then why[#why + 1] = string.format("its quests are turning gray; all are gray at level %d", e.grayAll)
-          else why[#why + 1] = string.format("its quests start turning gray at level %d (you are %d)", grayAt, level) end
-          if n > #own then why[#why + 1] = string.format("with the quests that lead to them: %d to do", n) end
-          e.why = why
-          out[#out + 1] = e
-        end
+        if n > #own then why[#why + 1] = string.format("with the quests that lead to them: %d to do", n) end
+        e.why = why
+        out[#out + 1] = e
       end
     end
   end
   table.sort(out, function(a, b)
-    if a.grayAt ~= b.grayAt then return a.grayAt < b.grayAt end
+    if a.offer ~= b.offer then return a.offer end
+    if a.max ~= b.max then return a.max < b.max end
     return a.name < b.name
   end)
   return out

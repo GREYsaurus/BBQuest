@@ -4,7 +4,7 @@ BB Quest is a lightweight quest-completionist guide for **WoW Forever** (Interfa
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **beta (0.4.0-beta.1).** The logic is tested offline. In game
+Status: **beta (0.4.0-beta.2).** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -78,10 +78,19 @@ BBQuest/
 | `blocked_prereq` | Waits for prerequisite quests. The AND / OR structure of the prerequisites is kept. |
 | `blocked_level` | Waits for a level: the required level, the difficulty setting, or the dungeon's minimum level. |
 | `ineligible` | Not for this race, class or faction, or above the quest's maximum level. |
-| `excluded` | A kind switched off in Settings, or ignored by you. Still counted in zone totals. |
+| `excluded` | A kind switched off in Settings, ignored by you, or a profession quest for a profession this character lacks or has below the rank it asks for. Still counted in zone totals. A quest already in your log is `inprogress` / `ready` and routed whatever its kind. |
 | `unavailable` | Closed for good: the quest is not offered in this game (see below), the other branch was taken, a lead-in's target was taken, or the quest needs a quest that can no longer be done. |
 | `unknown` | Completion cannot be determined: no evidence, or the client has no completion API. Never shown as "not done". |
 | `missing` | The data lacks the record or any way to pick the quest up. |
+
+**Professions.** A profession quest's skill is QuestieDB's `requiredSkill` (skill line id and minimum rank), else its
+profession quest category (`BBQ.SORT_SKILL`). `Runtime.lua` reads the character's professions with `GetProfessions` /
+`GetProfessionInfo` (the Professions window's API: skill line ids, any language) when the client has it, else from the
+classic skill list (`GetNumSkillLines` / `GetSkillLineInfo`, names in English, `BBQ.PROFESSIONS`). It never expands a
+collapsed header; with one collapsed, or without either API, the professions are not known and profession quests are
+not filtered.
+`SKILL_LINES_CHANGED` evaluates again only when a profession or its rank changed (weapon skill-ups fire it too).
+`/bbq report` lists the professions read and which API gave them.
 
 **Quests not offered in this game.** QuestieDB lists every quest record it knows, including promotion quests,
 removed or duplicate quests, and quests of other game flavors. Example: "Your Reward has Arrived!" (60860) is listed at
@@ -138,6 +147,11 @@ key. **Stability:** the previous first step stays while it costs at most 0.10 mo
 | Strict lower level first | 2 | Level dominates. |
 | Balanced completionist (default) | 5 | Lower levels first; nearby work inside the band beats long trips. |
 | Travel-efficient | 8 | Distance dominates, within the difficulty limit. |
+
+The band counts up from the **lowest open level**: the lowest level among quests in your log and quests you can pick
+up in the route's area (a giver there, or the item that starts the quest found there). Quests open in zones outside the
+area don't count: before 0.4.0-beta.2 one level-1 quest anywhere in the world set it to 1 and hid the zone's own pickups
+above level 6 (Balanced). With the scope "everywhere", every open quest counts.
 
 **Travel is honest:**
 
@@ -218,14 +232,15 @@ the librarian offers the quest and takes it at once. The route follows that:
 
 ### Dungeon runs
 
-`DungeonRun.lua` suggests a dungeon before this character outlevels its quests, and a run routes them.
+`DungeonRun.lua` suggests a dungeon before this character outlevels it, and a run routes its quests.
 
 * **Only with dungeon quests switched on** in Settings (or `/bbq include dungeon on`). Raids are never suggested.
-* **When:** the dungeon's lowest open quest turns gray within 3 levels, or already has, and you are at least the
-  dungeon's grouping level (`Data/Dungeons.lua`). "Gray" uses the classic rule for when a level stops giving full
-  experience (level − ⌊level/10⌋ − 5 below level 50, level − ⌊level/5⌋ − 1 from 50). It approximates the quest log's
-  gray colour and is not read from the game. Example: a level-15 quest is gray from level 22, so its dungeon is
-  suggested from level 19.
+* **When:** from 2 levels below the top of the dungeon's level range (`ns.DUNGEON_LEVELS` in `Data/Dungeons.lua`,
+  from the owner-supplied WoW Forever table), and only while you still have open quests there. Example: Ragefire
+  Chasm is 13-18, so it is offered at 16, 17 and 18. Past the top level it is still listed in the Route view and
+  `/bbq dungeon` but no longer pops up. A dungeon without a level range is never suggested.
+* **Faction:** a dungeon marked for one faction (Hall of Thanes and The Stockade: Alliance; Ragefire Chasm: Horde) is
+  never suggested to the other.
 * **Open quests:** available, in the log, ready to turn in, or waiting on a prerequisite that can be done now.
   Prerequisites are followed back through the chain (all of `preAll`; for `preAny` one done, in-progress or the
   lowest-level doable one). Quests for another faction, race or class, closed ones and ones above your level don't
@@ -249,10 +264,26 @@ the librarian offers the quest and takes it at once. The route follows that:
 
 * Event-driven. Quest events mark the evaluation dirty, and a 0.4 s debounce merges a burst into one update. Moving
   only re-plans; it never re-evaluates. The position check is two API calls every 2 s, and a re-plan needs 40 yards of
-  movement or a map change.
+  movement or a map change. A re-plan from walking runs in slices of at most 4 ms per frame (`R.SLICE_MS`, a
+  coroutine paused between planner steps, while scoring and while gathering candidates), so walking never stalls the
+  game; the old route stays until the new one is done. Event-driven updates re-plan the same way; only reading the
+  log and the evaluation (about 25 ms offline for 6,079 quests) run in one frame.
+* Updates that change nothing are skipped: QUEST_LOG_UPDATE reads the log and evaluates only when a quest, its
+  completion or an objective line changed; BAG_UPDATE_DELAYED re-plans only when an item the last route asked about
+  (a quest-starting or found item) came or went. Accepting, turning in, abandoning, levelling and settings still
+  evaluate again.
+* `/bbq perf` lists the last updates: what started each, and the time to read the log, evaluate, plan (and over how
+  many frames) and refresh the display, plus the longest single-frame part.
 * Indexes built on first use: prerequisite → follow-ups, kill NPC, item, dropper, object, home map, exclusive pairs.
-* Caches: record views per id, cross-map travel results on a 2 % grid, shortest paths per zone-crossing pin,
-  objectives and start/end points per plan.
+* Caches: record views per id, travel results on a 2 % grid (numeric keys; a boat or zeppelin trip reuses the
+  cached legs on each side), where each objective is best done from each 2 % cell, shortest paths per zone-crossing
+  pin, objectives and start/end points per plan. The travel caches live as long as the travel graph, so re-plans
+  while you walk mostly reuse them.
+* Re-plans while walking, measured offline (Lua 5.1 via lupa) with a level-10 Undercity character in Tirisfal: about
+  80-150 ms with zone scope, 110-250 ms with a far zone such as Durotar added by "go there" (about 0.33 s for the
+  first plan). Before the numeric keys and the objective cache it was about twice that.
+  Split into slices, the longest uninterrupted piece was 2-10 ms on a warm cache and 22-28 ms for the first plan
+  after a change. Settings shows the last route's time and over how many frames it ran.
 * Measured offline (Lua 5.1 via lupa, desktop CPU): about 45 ms for a full evaluation of 5,232 quests plus a 30-step
   route. In-game timing is not measured yet; `/bbq` → Settings shows the last route time.
 * Flights: the flight-point graph is built once (all pairs over discovered points), the walk from each flight point
@@ -315,6 +346,6 @@ The older form `/bbq quests <command>` still works.
   events. BB Quest's snapshot leaves those to the record data.
 * **Next-zone suggestions count givers, not the whole trip.** A zone's quests may lead elsewhere (the capitals hold
   many givers for quests done in other zones), and work inside the zone is not part of the ranking.
-* **Dungeon suggestions use an approximate gray level** (the classic experience rule), and the dungeon lists are the
-  fixed snapshot above. Objectives inside dungeons are not placed on the map.
+* **Dungeon level ranges are a fixed table** (`ns.DUNGEON_LEVELS`), and the dungeon quest lists are the fixed snapshot
+  above. Objectives inside dungeons are not placed on the map.
 * **English only.** Text goes through `ns.L`, but no translations ship.

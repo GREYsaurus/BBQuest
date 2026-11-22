@@ -186,8 +186,22 @@ end
 
 -- The place to do an objective, given where the route is (`from` = {map,x,y}) and a travel graph: the reachable
 -- spawn point with the lowest travel cost, then the centre of the spawn points within SPOT_RADIUS of it on that
--- map. One place, not a tour of every spawn. Returns { map, x, y, n = points used, yards, label } or nil.
+-- map. One place, not a tour of every spawn. Returns { map, x, y, n = points used, yards, label } or nil (read-only:
+-- cached on the travel graph per spawn list and CACHE_GRID cell of `from`, like the travel costs it is made of).
+local spotFor
 function O.Spot(model, travel, o, from)
+  if not (travel and o.points) then return spotFor(model, travel, o, from) end
+  local byPoints = travel.spotCache
+  if not byPoints then byPoints = setmetatable({}, { __mode = "k" }); travel.spotCache = byPoints end
+  local row = byPoints[o.points]
+  if not row then row = {}; byPoints[o.points] = row end
+  local key = from and from.map and BBQ.Geo.Cell(from) or 0
+  local c = row[key]
+  if c == nil then c = spotFor(model, travel, o, from) or false; row[key] = c end
+  return c or nil
+end
+
+function spotFor(model, travel, o, from)
   local best, bestCost, bestLabel
   for _, p in ipairs(o.points) do
     local c, label
