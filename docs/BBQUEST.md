@@ -1,10 +1,10 @@
-# BB Quest: architecture
+# BB's Tour Guide: architecture
 
-BB Quest is a lightweight quest-completionist guide for **WoW Forever** (Interface 16001, client 1.60.1, Lua 5.1). It
+BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (Interface 16001, client 1.60.1, Lua 5.1). It
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **beta (0.4.0-beta.2).** The logic is tested offline. In game
+Status: **beta (0.4.0-beta.3).** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -18,18 +18,21 @@ See [BBQUEST_TESTING.md](BBQUEST_TESTING.md).
 
 * **0.1.0-alpha.1** was built inside a fork of OneForAll_Forever 6.2.13, which acted as the host: it provided the
   window, tabs, map helpers and every OneForAll feature.
-* **0.2.0** removed the host. BB Quest now has its own small shell:
+* **0.2.0** removed the host. BB's Tour Guide now has its own small shell:
   * `Init.lua`: namespace, saved variables, error capture and `/bbq`.
   * A single window, a minimap button and a world-map target marker.
   * Two data tables taken once from OneForAll: zone crossings (from Carbonite) and the dungeon quest lists.
+* **Name:** called BB Quest until 0.4.0-beta.2, then BB's Tour Guide. Only the shown name changed: the folder
+  `BBQuest`, the TOC file, `/bbq`, the saved variables (`BBQuestDB`, `BBQuestCharDB`), the CurseForge project and the
+  release zips (`BBQuest-<version>.zip`) keep the old name, so existing installs, settings and updates carry over.
 * **License:** GPL-3.0-only, because Questwarden's code is GPL-3.0-only.
 * **QuestieDB only.** Quest records are read from the installed QuestieDB addon through its public API
   (`LibQuestieDB`, contract v4). QuestieDB is a required dependency (`## Dependencies` in the TOC). The older
   packaged copy (`BBQuest_QuestData`) was removed in 0.3.0: it lagged QuestieDB and left Forever's new races out.
-* **Geometry is BB Quest's own:** map rectangles, area-to-map table, boats and zeppelins, flight nodes and time limits
+* **Geometry is the guide's own:** map rectangles, area-to-map table, boats and zeppelins, flight nodes and time limits
   are in `BBQuest/Data`, about 70 KB. QuestieDB has none of these.
 * **Questwarden import.** Excluded categories and skipped item pickups are copied once. A kind the user already set
-  in BB Quest is not overridden. Questwarden's visit log and speed-guide state have no equivalent and are not copied.
+  in BB's Tour Guide is not overridden. Questwarden's visit log and speed-guide state have no equivalent and are not copied.
 
 ## 2. Module layout
 
@@ -73,7 +76,7 @@ BBQuest/
 
 | State | Meaning |
 |---|---|
-| `completed` | Done. Evidence comes from your own mark, a turn-in BB Quest saw, or the server's completion flag. |
+| `completed` | Done. Evidence comes from your own mark, a turn-in BB's Tour Guide saw, or the server's completion flag. |
 | `inprogress` / `ready` | In your quest log; `ready` means it can be turned in. |
 | `available` | Can be picked up now. |
 | `blocked_prereq` | Waits for prerequisite quests. The AND / OR structure of the prerequisites is kept. |
@@ -83,6 +86,13 @@ BBQuest/
 | `unavailable` | Closed for good: the quest is not offered in this game (see below), the other branch was taken, a lead-in's target was taken, or the quest needs a quest that can no longer be done. |
 | `unknown` | Completion cannot be determined: no evidence, or the client has no completion API. Never shown as "not done". |
 | `missing` | The data lacks the record or any way to pick the quest up. |
+
+**Drop chances.** A collect target on a work step shows the item's drop chance in gray ("Collect Durotar Tiger Fur
+(35%)"), and a "get the item" step's notes say "drop chance about N% per kill". The rate comes from the drop tables the
+installed QuestieDB ships for Questie (`Core/DropRates.lua`), in Questie's order: Questie's correction, then cMaNGOS
+(quest-only drops), then Wowhead. Several creatures near the work area give a range ("44-63%"). The tables are about
+570 KB of Lua text and are never loaded whole: an item's block is found by plain text search the first time a step
+needs it, then kept. They are classic rates; WoW Forever may differ. Without the tables no percentage is shown.
 
 **Professions.** A profession quest's skill is QuestieDB's `requiredSkill` (skill line id and minimum rank), else its
 profession quest category (`BBQ.SORT_SKILL`). `Runtime.lua` reads the character's professions with `GetProfessions` /
@@ -106,7 +116,7 @@ six capital innkeepers but is a promotion quest. The full Questie addon keeps th
   close too.
 * **What stays:**
   * World-event quests on the list keep their seasonal / event category, which is off by default. Questie hides them
-    only while their event isn't running, and BB Quest can't tell when that is.
+    only while their event isn't running, and BB's Tour Guide can't tell when that is.
   * Questie's "hide on map" entries are real quests and stay routable.
 
 ## 4. Routing
@@ -162,7 +172,7 @@ above level 6 (Balanced). With the scope "everywhere", every open quest counts.
   which is a ranking weight, not a travel time.
 * Instances and maps without geometry: **unknown**.
 * **Flights:** between flight points of your faction that this character has discovered, and only through discovered
-  points. BB Quest reads them when a flight master's map opens (`C_TaxiMap`, or the older `TaxiNode*` calls) and keeps
+  points. BB's Tour Guide reads them when a flight master's map opens (`C_TaxiMap`, or the older `TaxiNode*` calls) and keeps
   them per character. A flight counts as its straight distance x 1.15 (the path bends), divided by 4 (flying is
   faster than running), plus a fixed 200 yards for taking off and landing. Only the 3 flight points nearest each end
   are tried. These are ranking weights, not flight times. Before you open a flight master's map, no flights count.
@@ -325,11 +335,11 @@ The older form `/bbq quests <command>` still works.
   has an item with no known source, so the route says "objective location unknown".
 * **The plan does not project level-ups.** Quests above your level stay out of the route until you reach the level, so
   a fresh character sees a short route.
-* **Flight paths are only as good as what BB Quest has seen.** Flight points count once you open a flight master's
-  map on this character; ones discovered before installing BB Quest are learned the same way. The flight network is a
+* **Flight paths are only as good as what BB's Tour Guide has seen.** Flight points count once you open a flight master's
+  map on this character; ones discovered before installing BB's Tour Guide are learned the same way. The flight network is a
   fixed snapshot (68 points); Forever-only flight points are missing. Flight costs are weights, not times. Reading the
   flight map and the hearthstone work on WoW Forever (checked in game, 2026-11-22).
-* **Hearthstone:** before you set your home with BB Quest running, the inn's place is the town's flight point
+* **Hearthstone:** before you set your home with BB's Tour Guide running, the inn's place is the town's flight point
   (approx.); a home with no flight point of that name is not used. Hearthing is suggested once per plan.
 * **Coming up** shows quests that open by level only; ones waiting on a prerequisite are not listed.
 * **Item-started quests are routed only when the data says where the item comes from.** Of 371 such quests in
@@ -344,7 +354,7 @@ The older form `/bbq quests <command>` still works.
   level for the dungeon. That level is not a verified entry requirement. The lists are a fixed snapshot, so dungeon
   quests that only a newer QuestieDB knows are routed as ordinary quests.
 * **Questie's event-timed lists are not used.** Questie also hides invasion and AQ war-effort quests outside their
-  events. BB Quest's snapshot leaves those to the record data.
+  events. The guide's snapshot leaves those to the record data.
 * **Next-zone suggestions count givers, not the whole trip.** A zone's quests may lead elsewhere (the capitals hold
   many givers for quests done in other zones), and work inside the zone is not part of the ranking.
 * **Dungeon level ranges are a fixed table** (`ns.DUNGEON_LEVELS`), and the dungeon quest lists are the fixed snapshot

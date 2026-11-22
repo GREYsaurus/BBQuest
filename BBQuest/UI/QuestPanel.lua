@@ -428,12 +428,12 @@ local function createPanel(frame)
     local qmeta = R.model and R.model:Meta()
     local qdb = qmeta and qmeta.questiedb
     add(L["Quest data: installed QuestieDB"] .. (qdb and qdb.version and (" " .. qdb.version) or ""), nil, TH.text, nil,
-      { L["Quest data"], L["The installed QuestieDB addon updates with the CurseForge / Wago app, so BB Quest's quest data does too."],
-        L["Maps, boats and timers come from BB Quest itself."] })
+      { L["Quest data"], L["The installed QuestieDB addon updates with the CurseForge / Wago app, so the guide's quest data does too."],
+        L["Maps, boats and timers come with the guide itself."] })
     if R.dataError then add(R.dataError, nil, TH.bad) end
     if R.hiddenSource then
       add(L["Quests not offered in this game: "] .. R.hiddenSource, nil, TH.muted, nil,
-        { L["Promotions, removed and duplicate quests that QuestieDB still lists. Taken from the Questie addon when it is installed, else from BB Quest's copy of its list."] })
+        { L["Promotions, removed and duplicate quests that QuestieDB still lists. Taken from the Questie addon when it is installed, else from the guide's own copy of its list."] })
     end
     section(L["Tools"])
     add(L["Import settings from Questwarden"], nil, nil, function() BBQ.Command("import questwarden") end)
@@ -467,7 +467,7 @@ local function createPanel(frame)
         sub:SetText(string.format(L["%d open, %d excluded, %d unknown. Not counted: %d (other race/class, closed branches, no data). Quests the data lacks are not known."],
           t.open, t.excluded, t.unknown, t.notCounted))
       else
-        header:SetText("BB Quest"); sub:SetText(L["Your zone is not known yet."])
+        header:SetText("BB's Tour Guide"); sub:SetText(L["Your zone is not known yet."])
       end
       if view == "route" then fillRoute() elseif view == "zones" then fillZones() elseif view == "missing" then fillMissing()
       elseif view == "ignored" then fillIgnored() else fillSettings() end

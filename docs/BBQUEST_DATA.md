@@ -1,4 +1,4 @@
-# BB Quest: quest data, sources and overrides
+# BB's Tour Guide: quest data, sources and overrides
 
 ## Layers
 
@@ -48,7 +48,7 @@ and the client's own APIs.
 | Folder | Contents | Loaded |
 |---|---|---|
 | `BBQuest/Data` | `Maps.lua` (map rectangles, area to map), `Travel.lua` (boats, zeppelins, flight nodes), `Timers.lua` (quest time limits), `ZoneTransitions.lua`, `Dungeons.lua`, `Hidden.lua` (quests not offered), `ForeverOverrides.lua` | always, about 85 KB |
-| QuestieDB addon (separate) | quests, NPCs, objects, items | its own; BB Quest reads it on first use |
+| QuestieDB addon (separate) | quests, NPCs, objects, items | its own; BB's Tour Guide reads it on first use |
 
 ## Regenerating the geometry
 
@@ -58,7 +58,7 @@ python tools/data/build_geometry.py --questwarden "C:\path\to\Questwarden"
 
 The script loads Questwarden's Forever database with Lua 5.1 (lupa) and writes `BBQuest/Data/{Maps,Travel,Timers}.lua`
 (`--core-out`) and `docs/generated/questdata-report.md` (provenance and a validation of the import). Quest records are
-not written: BB Quest reads them from QuestieDB. Review the diff before committing new geometry.
+not written: BB's Tour Guide reads them from QuestieDB. Review the diff before committing new geometry.
 
 ## Keeping up with QuestieDB
 
@@ -66,14 +66,14 @@ WoW addons cannot reach the internet. Every update happens outside the game. Opt
 
 1. **Live adapter (built; the only quest source).** `BBQuest/Core/QuestieSource.lua` reads the installed QuestieDB
    addon through its public in-game API: `LibQuestieDB`, contract v4. QuestieDB's own correction layers, Forever fixes
-   included, are already applied. Updating QuestieDB in the CurseForge or Wago app therefore updates BB Quest's quest
-   data with no BB Quest release.
-   * QuestieDB is a required dependency, so the game does not load BB Quest without it. A QuestieDB whose contract is
+   included, are already applied. Updating QuestieDB in the CurseForge or Wago app therefore updates the guide's quest
+   data with no BB's Tour Guide release.
+   * QuestieDB is a required dependency, so the game does not load BB's Tour Guide without it. A QuestieDB whose contract is
      not 4 is refused, and the quest window and next-step frame say why. There is no fallback.
-   * QuestieDB records are converted lazily into BB Quest's positional layout (`Core/Schema.lua`). Kill-credit groups
-     are flattened. Spawns are mapped area → uiMap through BB Quest's area table, then QuestieDB's ZoneDB tables,
+   * QuestieDB records are converted lazily into the guide's positional layout (`Core/Schema.lua`). Kill-credit groups
+     are flattened. Spawns are mapped area → uiMap through the guide's area table, then QuestieDB's ZoneDB tables,
      walking subzone parents.
-   * Always from BB Quest's own `BBQuest/Data`: map rectangles, boats and zeppelins, flight nodes, quest time limits.
+   * Always from the guide's own `BBQuest/Data`: map rectangles, boats and zeppelins, flight nodes, quest time limits.
      QuestieDB has none of these.
    * QuestieDB 1.1.4: 6,079 quests, with Forever's race masks (bits 33 and 34 for the new races).
 2. **Geometry:** rebuilt by hand with the command above, when the client's maps or transports change.

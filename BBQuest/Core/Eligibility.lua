@@ -235,7 +235,7 @@ function E.Explain(model, state, info)
   elseif state == "missing" then
     return "Missing data: " .. tostring(info.reason)
   elseif state == "completed" then
-    local ev = { manual = "marked by you", observed = "turn-in seen by BB Quest", server = "server completion flag", planned = "planned" }
+    local ev = { manual = "marked by you", observed = "turn-in seen by the guide", server = "server completion flag", planned = "planned" }
     return "Completed (" .. (ev[info.evidence] or "?") .. ")"
   end
   return BBQ.STATE_TEXT[state] or state

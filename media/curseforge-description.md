@@ -1,14 +1,14 @@
-# BB Quest
+# BB's Tour Guide
 
 A lightweight quest-completionist guide for **WoW Forever**. It lists every quest your character can still do, tells you why it can't do the others, and plans a route that does lower-level quests first while staying geographically sensible. Quests that share mobs, drops, objects or a nearby area are grouped together.
 
 **Beta.** Checked in the live game: quest tracking (your quest log, completed quests, objective progress), routing and grouping, item-started quests with the Use item button, the setup on each new character, flight paths, the hearthstone, the coming-up list, the problem report, library books, profession quests, saved data, smooth performance and the window. Dungeon suggestions are not fully checked in game yet, and the routes are not perfect. Please report anything wrong in the comments.
 
-**Requires QuestieDB.** BB Quest reads all its quest data from the QuestieDB addon, so its data updates whenever QuestieDB does. Questie and TomTom are optional.
+**Requires QuestieDB.** BB's Tour Guide reads all its quest data from the QuestieDB addon, so its data updates whenever QuestieDB does. Questie and TomTom are optional.
 
 ## Why I made it
 
-I made BB Quest for my wife, first and foremost. She doesn't care about being efficient or leveling fast. She just wants to do all the things. So I made this to help her with exactly that: it tells her where all the things are.
+I made BB's Tour Guide for my wife, first and foremost. She doesn't care about being efficient or leveling fast. She just wants to do all the things. So I made this to help her with exactly that: it tells her where all the things are.
 
 If you like the addon too, please favorite it and leave a comment.
 
@@ -19,19 +19,19 @@ If you like the addon too, please favorite it and leave a comment.
 - **Quests you took are always routed**, whatever kinds are switched off; **profession quests** are offered only for professions you have, at the skill rank they ask for.
 - **A route that follows your character.** It reads which quests the game says you've completed, your quest log, level, race, class and position, and re-plans when any of them changes.
 - **Lower levels first, shared work together.** Quests that need the same mobs, drops or area are done in one trip.
-- **Your progress on each step.** Work steps list every target on its own line with your count from the quest log, for example "Kill Dark Neophyte 3/8".
+- **Your progress on each step.** Work steps list every target on its own line with your count from the quest log, for example "Kill Dark Neophyte 3/8", and the drop chance of items when Questie's drop data knows it, for example "Collect Durotar Tiger Fur (35%) 3/4".
 - **The reason for each step**, so you know why the guide sends you there.
 - **Quests that start from an item.** The route sends you where the item drops, lies or is sold, and names what to kill, pick up or buy. Once the item is in your bags, a **Use item** button starts the quest with one click.
-- **Flight paths and your hearthstone.** Travel estimates count flights between the flight points you have discovered (open a flight master's map once so BB Quest learns them), and suggest your hearthstone when it is ready and your inn is closer.
+- **Flight paths and your hearthstone.** Travel estimates count flights between the flight points you have discovered (open a flight master's map once so BB's Tour Guide learns them), and suggest your hearthstone when it is ready and your inn is closer.
 - **Coming up.** The Route view lists quests that open in your next two levels nearby.
-- **Dungeons before you outlevel them.** With dungeon quests switched on, BB Quest suggests a dungeon from 2 levels below the top of its level range, only for your faction. "Route it" follows that dungeon's quests and every quest that leads to them, wherever they are.
+- **Dungeons before you outlevel them.** With dungeon quests switched on, BB's Tour Guide suggests a dungeon from 2 levels below the top of its level range, only for your faction. "Route it" follows that dungeon's quests and every quest that leads to them, wherever they are.
 - **Library books.** The route sends you to pick up the books for the Undercity library when you're near them, at any level, then to bring them to the librarian when you're in Undercity.
 - **Next zone.** When your zone has nothing left, it suggests where to go next.
 - **Quests the game does not offer** are left out (Questie's list when Questie is installed, otherwise a built-in list).
 - **Map markers** for the next steps, and the **TomTom arrow** on the next step when TomTom is installed.
 - **Report a problem.** One click gives you a short text about the quest and step (never your character's name or realm) to paste into a comment here.
 - **Smooth play.** Route updates are spread over several frames, so the game doesn't stutter while you walk or loot.
-- **Advisory only.** BB Quest never moves your character or fights for you.
+- **Advisory only.** BB's Tour Guide never moves your character or fights for you.
 
 ## Use
 

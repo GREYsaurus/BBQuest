@@ -144,8 +144,9 @@ function NA.StepText(step)
   if step.kind ~= "work" or not step.cluster then return Pl.StepText(R.model, step) end
   local Wg = ns.UI.W
   local lines = { Pl.WorkHeading(R.model, step) }
-  for _, e in ipairs(Pl.WorkTargets(step)) do
+  for _, e in ipairs(Pl.WorkTargets(step, R.model)) do
     local line = "  " .. e.label:sub(1, 1):upper() .. e.label:sub(2)
+    if e.drop then line = line .. " " .. Wg.Hex(Wg.THEME.muted) .. "(" .. e.drop .. ")|r" end
     if #e.counts > 0 then
       local done = true
       for _, c in ipairs(e.counts) do if c[1] < c[2] then done = false end end
@@ -209,14 +210,14 @@ function NA.Refresh(route)
   f.skip:SetText(L["Ignore"])
   local icon = Wg.STEP_ICON.none
   if not R.model then
-    f.head:SetText("BB Quest"); f.text:SetText(R.dataError or L["Quest data not loaded."]); f.why:SetText("")
+    f.head:SetText("BB's Tour Guide"); f.text:SetText(R.dataError or L["Quest data not loaded."]); f.why:SetText("")
   elseif not step and R.RunFocus() then
     -- a dungeon run with nothing left outside the dungeon
     local run = R.RunFocus()
     NA.cur.run = run
     icon = Wg.STEP_ICON.zone
     f.skip:SetText(L["Stop run"])
-    f.head:SetText("BB Quest  " .. muted .. L["dungeon run"] .. "|r")
+    f.head:SetText("BB's Tour Guide  " .. muted .. L["dungeon run"] .. "|r")
     f.text:SetText(string.format(L["Run %s"], run.dungeon[1]))
     f.why:SetText(string.format(L["%d of its quests are in your log or left; their objectives are inside the dungeon."], #run.own))
   elseif not step then
@@ -227,11 +228,11 @@ function NA.Refresh(route)
       NA.cur.zone = zone
       icon = Wg.STEP_ICON.zone
       f.skip:SetText(L["Go there"])
-      f.head:SetText("BB Quest  " .. muted .. L["nothing left here"] .. "|r")
+      f.head:SetText("BB's Tour Guide  " .. muted .. L["nothing left here"] .. "|r")
       f.text:SetText(L["Next zone: "] .. zone.name)
       f.why:SetText(table.concat(zone.why, "\n"))
     else
-      f.head:SetText("BB Quest  " .. muted .. (BBQ.Score.PRESET_TEXT[s.preset] or s.preset) .. "|r")
+      f.head:SetText("BB's Tour Guide  " .. muted .. (BBQ.Score.PRESET_TEXT[s.preset] or s.preset) .. "|r")
       f.text:SetText(L["No route step in the selected zones and level band."])
       f.why:SetText(waiting > 0 and string.format(L["%d quests wait for room in your quest log."], waiting)
         or L["No other zone has quests for you right now (within your level, with a known giver)."])
@@ -239,7 +240,7 @@ function NA.Refresh(route)
   else
     icon = Wg.STEP_ICON[step.kind] or icon
     local run = R.RunFocus()
-    f.head:SetText(string.format("BB Quest  %s%s%s%s|r", muted, L[KIND[step.kind]], step.now and "" or (" " .. L["(after earlier steps)"]),
+    f.head:SetText(string.format("BB's Tour Guide  %s%s%s%s|r", muted, L[KIND[step.kind]], step.now and "" or (" " .. L["(after earlier steps)"]),
       run and ("  -  " .. run.dungeon[1]) or ""))
     f.text:SetText(NA.StepText(step))
     f.why:SetText(table.concat(step.why or {}, "\n"))

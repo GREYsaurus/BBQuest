@@ -1,19 +1,21 @@
-# BB Quest
+# BB's Tour Guide
+
+*Formerly BB Quest. The addon folder (`BBQuest`), the `/bbq` command and your saved settings keep their old names.*
 
 A lightweight quest-completionist guide for **WoW Forever**. It lists every quest your character can still do, gives
 the reason for each quest it can't do, and plans a route that does lower-level quests first while staying
 geographically sensible. Quests that share mobs, drops, objects or a nearby area are grouped together.
 
-BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
+BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: beta (0.4.0-beta.2).** Tested offline, and the main in-game checks pass on three characters (see
+**Status: beta (0.4.0-beta.3).** Tested offline, and the main in-game checks pass on three characters (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Flight paths, the hearthstone,
 "coming up", problem reports and library books work in game too. Not every check has been run in game.
 
 ## Why I made it
 
-I made BB Quest for my wife, first and foremost. She doesn't care about being efficient or leveling fast. She just
+I made BB's Tour Guide for my wife, first and foremost. She doesn't care about being efficient or leveling fast. She just
 wants to do all the things. So I made this to help her with exactly that: it tells her where all the things are.
 
 If you like the addon too, please favorite it on CurseForge and leave a comment.
@@ -21,9 +23,9 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 ## Install
 
 1. Install **QuestieDB** (CurseForge or Wago). It is required: it is where the quest data comes from, and the game does
-   not load BB Quest without it.
+   not load BB's Tour Guide without it.
 2. Copy the `BBQuest` folder into `World of Warcraft\_forever_\Interface\AddOns`.
-3. Optional: **Questie** (BB Quest then uses Questie's current list of quests the game does not offer) and **TomTom**
+3. Optional: **Questie** (BB's Tour Guide then uses Questie's current list of quests the game does not offer) and **TomTom**
    (an arrow to the next step).
 
 ## Use
@@ -40,7 +42,8 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   has are offered, at the skill rank they ask for (a Mining 200 quest waits until your Mining is 200). If the game
   doesn't report your professions, profession quests are not filtered; `/bbq report` shows what was read.
 * `/bbq`, or the minimap button, opens the quest window. It has five views:
-  * Route: the next steps, and why each one was chosen. Work steps show your progress, for example "kill Dark Neophyte 3/8".
+  * Route: the next steps, and why each one was chosen. Work steps show your progress, for example "kill Dark Neophyte 3/8",
+    and for items the drop chance in gray when QuestieDB's drop tables know it ("Collect Durotar Tiger Fur (35%) 3/4").
   * Zones: totals for each zone.
   * Missing here: open quests in the current zone, with the reason each isn't done.
   * Ignored
@@ -60,12 +63,12 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   start the quest. Once the item is in your bags, the next-step frame shows a **Use item** button that starts the
   quest with one click. When the item comes out of another item (a box, a bag), the step says so; when it is an earlier
   quest's reward, the route notes say which quest. The quest's details say where its item comes from.
-* **Flight paths.** Travel estimates count flights between the flight points this character has discovered. BB Quest
+* **Flight paths.** Travel estimates count flights between the flight points this character has discovered. BB's Tour Guide
   learns them when you open a flight master's map, so talk to one once per character. Settings shows how many it knows.
 * **Hearthstone.** When the stone is in your bags and ready, and your inn is nearer the next step than walking, the
   step says "hearth to <inn>, then ...". The inn's place is recorded when you set your home; until then the flight
   point of the same name stands in. Both can be switched off in Settings.
-* **Dungeons before you outlevel them.** With dungeon quests switched on in Settings, BB Quest suggests a dungeon from
+* **Dungeons before you outlevel them.** With dungeon quests switched on in Settings, BB's Tour Guide suggests a dungeon from
   2 levels below the top of its level range, only for your faction (no Hall of Thanes for the Horde, no Ragefire Chasm
   for the Alliance) and only while you have quests left there. "Route it" makes the route follow that dungeon's
   quests and every quest that leads to them, wherever they are, until they're done. "Not now" asks again after your
@@ -79,14 +82,14 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   away the giver is.
 * **Report a problem.** The quest details' "Report a problem" button, the note icon on the next-step frame, or
   `/bbq report [id]` show a short text about the quest, the step, your position, level, race and class (never your
-  name or realm). Press Ctrl+C and paste it into a comment on BB Quest's CurseForge page.
+  name or realm). Press Ctrl+C and paste it into a comment on the guide's CurseForge page.
 * The world map shows numbered markers for the next steps. If TomTom is installed, its arrow points to the next step, labelled briefly ("Work: Proof of Demise"); on by default, switch it off in Settings.
 * `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `setup`, `dungeon`, `preset`, `scope`, `include`, `ignore`, `done`,
   `source`, `frame`, `minimap` and the rest.
 * **Smooth play.** Route updates are spread over several frames, and quest-log or bag events that change nothing are
   skipped. If the game still stutters, `/bbq perf` lists how long recent updates took; paste it in a report.
 
-Navigation is advisory only. BB Quest never moves, targets or fights for you.
+Navigation is advisory only. BB's Tour Guide never moves, targets or fights for you.
 
 ## More
 

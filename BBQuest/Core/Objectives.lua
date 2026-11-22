@@ -77,6 +77,26 @@ function O.ItemSource(model, itemId, questLevel, more)
   return e
 end
 
+-- The drop chance of an item objective as text ("35%", "44-63%"), over the creatures that drop it near `spot` (all of
+-- them when none is near or there is no spot); nil when QuestieDB's drop tables do not know it.
+O.DROP_NEAR = 300 -- yards
+function O.DropText(model, o, spot)
+  local rates = model.dropRates
+  if not rates or not o or o.kind ~= "item" or not o.droppers or #o.droppers == 0 then return nil end
+  local near = {}
+  if spot then
+    for _, n in ipairs(o.droppers) do
+      for _, p in ipairs(model:NpcPoints(n)) do
+        if p.map == spot.map then
+          local d = BBQ.Geo.Straight(model, spot, p)
+          if d and d <= O.DROP_NEAR then near[#near + 1] = n break end
+        end
+      end
+    end
+  end
+  return BBQ.DropRates.Text(rates:Range(o.id, #near > 0 and near or o.droppers))
+end
+
 -- True when the only thing known about where an item comes from is that many creatures drop it.
 function O.RandomDrop(src)
   return src.allDroppers > O.WORLD_DROP and #(src.vendors or EMPTY) == 0 and #(src.containers or EMPTY) == 0
@@ -104,7 +124,7 @@ function O.SourceNames(model, src, spot)
       local r = rec(id)
       if r and r.name and not seen[r.name] and (all or near(pts(id))) then
         seen[r.name] = true
-        out[#out + 1] = { name = r.name, rank = r.rank }
+        out[#out + 1] = { name = r.name, rank = r.rank, id = id }
       end
     end
     return out

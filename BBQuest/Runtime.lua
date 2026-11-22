@@ -73,7 +73,7 @@ function R.EnsureData()
   local lib = rawget(_G, "LibQuestieDB")
   local ok, why = BBQ.QuestieSource.Check(lib)
   if not ok then
-    R.dataError = L["BB Quest needs the QuestieDB addon: "] .. tostring(why)
+    R.dataError = L["BB's Tour Guide needs the QuestieDB addon: "] .. tostring(why)
     return false, R.dataError
   end
   local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
@@ -87,6 +87,9 @@ function R.EnsureData()
   local hidden, hiddenSource = R.HiddenQuests()
   R.hiddenSource = hiddenSource
   R.model = BBQ.Model.New(data, layers, { dungeonQuests = dungeonQuests(), hidden = hidden, hiddenSource = hiddenSource })
+  -- drop chances from QuestieDB's drop tables (optional: without them no percentages are shown)
+  local okDrops, drops = pcall(BBQ.DropRates.FromSupport, lib.Support)
+  R.model.dropRates = okDrops and drops or nil
   R.travel = nil
   return true
 end
@@ -487,7 +490,7 @@ function R.ReportText(id)
   local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
   local m = R.model:Meta()
   local build = GetBuildInfo and select(2, GetBuildInfo()) or "?"
-  add(string.format("BB Quest %s problem report (QuestieDB %s, client build %s)", meta and meta("BBQuest", "Version") or "?",
+  add(string.format("BB's Tour Guide %s problem report (QuestieDB %s, client build %s)", meta and meta("BBQuest", "Version") or "?",
     tostring(m and m.questiedb and m.questiedb.version or "?"), tostring(build)))
   add(string.format("Quest: %s (%d)", q and q.name or "not in the data", id))
   local st = R.eval and R.eval.state[id]
@@ -859,7 +862,7 @@ local HELP = {
   "/bbq - open or close the quest window",
   "/bbq next - print the next steps",
   "/bbq why <id> - state of a quest and why",
-  "/bbq log [id] - what BB Quest reads from your quest log (with an id: that quest's objective lines)",
+  "/bbq log [id] - what BB's Tour Guide reads from your quest log (with an id: that quest's objective lines)",
   "/bbq report [id] - a text about a quest (default: the next step's) to paste into a CurseForge comment",
   "/bbq setup - this character's setup (route, area, quest kinds, travel)",
   "/bbq dungeon - dungeons you will soon outlevel;  /bbq dungeon <n> - route its quests;  /bbq dungeon stop",

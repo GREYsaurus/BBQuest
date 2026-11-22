@@ -16,7 +16,7 @@ ns.L = ns.L or setmetatable({}, { __index = function(_, k) return k end })
 
 function ns.Msg(s)
   local out = DEFAULT_CHAT_FRAME or { AddMessage = function(_, t) print(t) end }
-  out:AddMessage("|cffe6a83aBB Quest|r: " .. tostring(s))
+  out:AddMessage("|cffe6a83aBB's Tour Guide|r: " .. tostring(s))
 end
 
 -- Error capture: a failing handler is reported once per tag and kept for /bbq errors; it never breaks the caller.
