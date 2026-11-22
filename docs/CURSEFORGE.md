@@ -27,7 +27,7 @@ On publish, the workflow:
 * uploads it as "BB's Tour Guide &lt;version&gt;" for game version 1.60.1 (WoW Forever), with the release notes as the
   changelog;
 * sets the release type from the tag: "alpha" in the tag → Alpha, other pre-releases → Beta, normal releases → Release;
-* lists QuestieDB as a required dependency, Questie and TomTom as optional.
+* lists QuestieDB and TomTom as required dependencies, Questie as optional.
 
 New files go through CurseForge moderation before they are public. To upload an existing release again (for example
 after adding the secret), run Actions → "Publish to CurseForge" → Run workflow with its tag.

@@ -2,7 +2,7 @@
 
 A lightweight quest-completionist guide for **WoW Forever**. It lists every quest your character can still do, tells you why it can't do the others, and plans a route that does lower-level quests first while staying geographically sensible. Quests that share mobs, drops, objects or a nearby area are grouped together.
 
-**Requires QuestieDB.** BB's Tour Guide reads all its quest data from the QuestieDB addon, so its data updates whenever QuestieDB does. Questie and TomTom are optional.
+**Requires QuestieDB and TomTom.** BB's Tour Guide reads all its quest data from the QuestieDB addon, so its data updates whenever QuestieDB does, and TomTom draws the arrow to your next step. Questie is optional.
 
 ## Why I made it
 
@@ -28,7 +28,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **Library books.** The route sends you to pick up the books for the Undercity library when you're near them, at any level, then to bring them to the librarian when you're in Undercity.
 - **Next zone.** When your zone has nothing left, it suggests where to go next.
 - **Quests the game does not offer** are left out (Questie's list when Questie is installed, otherwise a built-in list).
-- **Map markers** for the next steps, and the **TomTom arrow** on the next step when TomTom is installed.
+- **Map markers** for the next steps, and the **TomTom arrow** pointing to the next step.
 - **Report a problem.** One click gives you a short text about the quest and step (never your character's name or realm) to paste into a comment here.
 - **World-event quests** only while their event runs, even with the seasonal and event settings on.
 - **Timed quests** get a warning before you take them, then go first in the route with a countdown on the next step.

@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: 0.4.3, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.4.4, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -25,9 +25,9 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 
 1. Install **QuestieDB** (CurseForge or Wago). It is required: it is where the quest data comes from, and the game does
    not load BB's Tour Guide without it.
-2. Copy the `BBQuest` folder into `World of Warcraft\_forever_\Interface\AddOns`.
-3. Optional: **Questie** (BB's Tour Guide then uses Questie's current list of quests the game does not offer) and **TomTom**
-   (an arrow to the next step).
+2. Install **TomTom**. It is required too: it draws the arrow that points you to the next step.
+3. Copy the `BBQuest` folder into `World of Warcraft\_forever_\Interface\AddOns`.
+4. Optional: **Questie** (BB's Tour Guide then uses Questie's current list of quests the game does not offer).
 
 ## Use
 
@@ -95,7 +95,7 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 * **Report a problem.** The quest details' "Report a problem" button, the note icon on the next-step frame, or
   `/bbq report [id]` show a short text about the quest, the step, your position, level, race and class (never your
   name or realm). Press Ctrl+C and paste it into a comment on the guide's CurseForge page.
-* The world map shows numbered markers for the next steps. If TomTom is installed, its arrow points to the next step, labelled briefly ("Objectives: Proof of Demise"); on by default, switch it off in Settings.
+* The world map shows numbered markers for the next steps. The TomTom arrow points to the next step, labelled briefly ("Objectives: Proof of Demise"); on by default, switch it off in Settings.
 * `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `setup`, `dungeon`, `preset`, `scope`, `include`, `ignore`, `done`,
   `source`, `frame`, `minimap` and the rest.
 * **World-event quests** are routed only while their event runs (Questie's event dates when Questie is installed),
