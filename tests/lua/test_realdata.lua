@@ -91,3 +91,11 @@ T("travel across zones uses known borders, never raw coordinates", function()
   H.ok(y2 and l2:find("zeppelin") or y2 == nil, "other continent: by zeppelin or unknown, got " .. tostring(l2))
   H.note("Durotar -> Barrens: " .. math.floor(y) .. " yd (" .. label .. "); Durotar -> Elwynn: " .. tostring(y2 and math.floor(y2)) .. " (" .. tostring(l2) .. ")")
 end)
+
+T("a timed quest comes first even from Orgrimmar with the route set to that zone (Need for a Cure, Finding the Antidote)", function()
+  local route = plan({ level = 9, pos = { map = 1454, x = 50, y = 50 }, scope = { [1454] = true },
+    log = { H.Log(812, false), H.Log(813, false) }, maxSteps = 6 })
+  for i = 1, 4 do H.ok(route.steps[i] and route.steps[i].timed == 812, "step " .. i .. " serves the timed quest") end
+  local s = route.steps[1]
+  H.ok(s and s.timed == 812, "first step serves Need for a Cure: " .. (s and s.key or "none"))
+end)

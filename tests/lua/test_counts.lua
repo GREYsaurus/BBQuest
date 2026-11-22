@@ -53,7 +53,7 @@ T("C5 the targets one by one, for the next-step frame", function()
   local _, s = workText({ H.Log(1, false, { { text = "Mottled Boar slain: 3/8" } }), H.Log(2, false, { { text = "Boar Tusk: 1/5" } }),
                           H.Log(3, false, { { text = "Mottled Boar slain: 0/4" } }) })
   local m = H.Model(world())
-  H.eq(BBQ.Planner.WorkHeading(m, s):find("^Work on ") ~= nil, true, "heading")
+  H.eq(BBQ.Planner.WorkHeading(m, s):find("^Objectives for ") ~= nil, true, "heading")
   local byLabel = {}
   for _, e in ipairs(BBQ.Planner.WorkTargets(s)) do byLabel[e.label] = BBQ.Planner.CountText(e.counts) end
   H.eq(byLabel["kill Mottled Boar"], "3/8 + 0/4")
@@ -64,7 +64,7 @@ T("C6 the short label for waypoint arrows: kind and first quest, no targets or c
   local _, s = workText({ H.Log(1, false, { { text = "Mottled Boar slain: 3/8" } }), H.Log(3, false, { { text = "Mottled Boar slain: 0/4" } }) })
   local m = H.Model(world())
   local t = BBQ.Planner.ShortText(m, s)
-  H.ok(t:find("^Work: ") and t:find("(+1)", 1, true) and not t:find("/", 1, true) and not t:find("kill", 1, true), t)
+  H.ok(t:find("^Objectives: ") and t:find("(+1)", 1, true) and not t:find("/", 1, true) and not t:find("kill", 1, true), t)
 end)
 
 T("C7 a creature to talk to reads 'talk to', with its count", function()

@@ -401,7 +401,7 @@ T("the quest log through C_QuestLog only (no classic calls), and by quest ID wit
   for _, s in ipairs(R.route.steps) do
     if s.kind == "work" then
       local t = BBQ.NextAction.StepText(s)
-      H.ok(t:find("^Work on ") and t:find("\n  ", 1, true), "one line per target:\n" .. t)
+      H.ok(t:find("^Objectives for ") and t:find("\n  ", 1, true), "one line per target:\n" .. t)
       if s.key:find("374") or t:find("Proof of Demise", 1, true) then H.ok(t:find("4/10", 1, true), "count shown:\n" .. t) end
       break
     end
@@ -534,6 +534,9 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   slash("dungeon " .. name:lower())
   H.eq(BBQuestCharDB.completionist.dungeonRun, name, "/bbq dungeon <name> still starts it")
   R.StopRun(true)
+  slash("dungeon hall of thanes")
+  H.eq(BBQuestCharDB.completionist.dungeonRun, nil, "a dungeon with nothing left is done: no run")
+  H.ok(messages[#messages]:find("Hall of Thanes is done", 1, true), messages[#messages])
   BBQuestCharDB.completionist.dungeonDeclined = nil
   R.SetInclude("dungeon", wasOn)
   UnitLevel = level
@@ -692,4 +695,31 @@ T("world events: Questie's live answer closes quests of events that are not runn
   QE.eventQuests = nil
   H.eq(R.EventsKey(), "loaded:1", "done: the key changes, so the next check evaluates again")
   _G.QuestieLoader = old
+end)
+
+T("timed quests: the game's timer read from the log, a countdown on the step, a warning before taking one", function()
+  local now = 1000
+  GetTime = function() return now end
+  LOG[#LOG + 1] = { id = 812, title = "Need for a Cure", complete = false, obj = { { "Venomtail Poison Sac: 0/4", false } } }
+  local line = #LOG
+  GetQuestTimers = function() return 2400 end
+  GetQuestIndexForTimer = function(i) return i == 1 and line or nil end
+  R.ReadLog()
+  H.eq(R.TimeLeft(812), 2400, "40 minutes left")
+  now = now + 61
+  H.eq(math.floor(R.TimeLeft(812)), 2339, "it counts down")
+  local NA = BBQ.NextAction
+  local lines, ticking = NA.TimedLines({ kind = "work", quests = { 812 } })
+  H.ok(ticking and lines[1]:find("Timed quest: 38:59 left for Need for a Cure", 1, true), tostring(lines and lines[1]))
+  now = now + 2100
+  lines = NA.TimedLines({ kind = "turnin", quests = { 812 } })
+  H.ok(lines[1]:find(NS.UI.W.Hex(NS.UI.W.THEME.bad), 1, true) == 1 and lines[1]:find("3:59 left", 1, true), "red in the last 5 minutes: " .. lines[1])
+  table.remove(LOG, line)
+  GetQuestTimers, GetQuestIndexForTimer = nil, nil
+  R.ReadLog()
+  H.eq(R.TimeLeft(812), nil, "not in the log: no timer")
+  lines, ticking = NA.TimedLines({ kind = "pickup", quests = { 812 } })
+  H.ok(not ticking and lines[1]:find("you have 45:00 to finish Need for a Cure once you take it", 1, true), lines[1])
+  H.eq(NA.TimedLines({ kind = "pickup", quests = { 788 } }), nil, "an untimed quest: nothing")
+  H.ok(NA.WhyText({ kind = "pickup", quests = { 812 }, why = { "level 9" } }):find("\nlevel 9$"), "warning first, then why")
 end)

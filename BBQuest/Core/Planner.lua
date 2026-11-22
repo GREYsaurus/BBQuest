@@ -31,6 +31,7 @@ P.DETOUR_ABS = 150    -- yards: a pickup on the way may add at most max(this, DE
 P.DETOUR_FRAC = 0.5
 P.LOG_RESERVE = 1     -- free quest-log slots kept (looted quest items, follow-ups handed out at a turn-in)
 P.FOUND_HERE = 1      -- cost bonus for a found item (library book) within HUB yards: taken before anything else
+P.TIMED_FIRST = 10    -- cost bonus for the objectives and turn-in of a timed quest in the log: done before anything else
 P.LOG_FALLBACK = 20   -- assumed log size when the client does not report one (shown as an assumption)
 
 local function questLevel(q) return (q.level and q.level > 0) and q.level or q.reqLevel end
@@ -134,6 +135,8 @@ end
 -- During a dungeon run (ctx.focus = { [questID] = true }, DungeonRun.Chain) only the run's quests count, on any map;
 -- otherwise the route's maps (ctx.scopeMaps; nil = everywhere).
 function Sim:InScope(map, id)
+  -- a timed quest you have taken is finished wherever it leads, run or not
+  if id and map ~= nil and self:Timed(id) then return true end
   local f = self.ctx.focus
   if f then return map ~= nil and id ~= nil and f[id] == true end
   local s = self.ctx.scopeMaps
@@ -151,6 +154,37 @@ function Sim:Reachable(id)
     for _, p in ipairs(src and src.points or EMPTY) do if self:InScope(p.map, id) then return true end end
   end
   return false
+end
+
+-- A timed quest in the (simulated) log: its clock runs. Timed per the game's quest timers (ctx.timers) or the data.
+-- The timed quest whose clock this quest in the log runs on: itself, or a timed quest in the log that needs an item
+-- this one rewards (Finding the Antidote gives the Venomtail Antidote that Need for a Cure asks for). nil otherwise.
+function Sim:TimedFor(id)
+  if not self:InLog(id) then return nil end
+  local t, model = self.ctx.timers, self.model
+  local function timed(q) return (t and t[q]) or (model:Quest(q) or EMPTY).timeLimit end
+  if timed(id) then return id end
+  for _, tid in ipairs(self.logIds) do
+    if tid ~= id and timed(tid) and self:InLog(tid) and not self:Complete(tid) then
+      local tq = model:Quest(tid)
+      for _, item in ipairs(tq and tq.objectives and tq.objectives.i or EMPTY) do
+        local it = model:Item(item)
+        for _, r in ipairs(it and it.questRewards or EMPTY) do if r == id then return tid end end
+      end
+    end
+  end
+  return nil
+end
+function Sim:Timed(id) return self:TimedFor(id) ~= nil end
+
+-- An item objective whose item is the reward of another quest still in the (simulated) log: that quest, else nil.
+function Sim:RewardFromLog(o)
+  if o.kind ~= "item" or not o.id then return nil end
+  local it = self.model:Item(o.id)
+  for _, r in ipairs(it and it.questRewards or EMPTY) do
+    if self:InLog(r) then return r end
+  end
+  return nil
 end
 
 function Sim:InLog(id)
@@ -196,7 +230,15 @@ function Sim:Tasks(notes)
       local any, placed = false, false
       if self.ctx.yield then self.ctx.yield() end
       for _, o in ipairs(q and self:Objs(id) or EMPTY) do
-        if self:ObjectiveOpen(id, o) then
+        local from = self:RewardFromLog(o)
+        if from and self:ObjectiveOpen(id, o) then
+          -- the item is the reward of another quest in the log: that quest's steps get it (no trip for it here)
+          any = true
+          if notes then
+            local fq = self.model:Quest(from)
+            notes[id] = notes[id] or ("the item comes from turning in " .. (fq and fq.name or from))
+          end
+        elseif self:ObjectiveOpen(id, o) then
           any = true
           local spot = O.Spot(self.model, self.travel, o, self.pos)
           if spot and self:InScope(spot.map, id) then
@@ -408,6 +450,13 @@ function Sim:Score(c, cands, stepIndex)
   end
   c.level, c.terms, c.found = lvl, t, found and not lvl
   c.cost = Score.Combine(t, self.w)
+  -- a timed quest you have taken: its objectives and turn-in before anything else
+  if c.kind == "work" or c.kind == "turnin" then
+    for _, id in ipairs(c.quests) do
+      local tid = self:TimedFor(id)
+      if tid then c.cost = c.cost - P.TIMED_FIRST; c.timed, c.timedVia = tid, id break end
+    end
+  end
   -- a book right where you stand is one click: take it now rather than walk away and come back
   if c.found and c.kind == "getitem" and c.yards and c.yards <= P.HUB then c.cost = c.cost - P.FOUND_HERE; c.here = true end
 end
@@ -416,6 +465,11 @@ end
 function Sim:Why(c)
   local model, t, out = self.model, c.terms, {}
   if c.forced then out[#out + 1] = c.forced end
+  if c.timed and c.timedVia ~= c.timed then
+    local tq, vq = model:Quest(c.timed), model:Quest(c.timedVia)
+    out[#out + 1] = string.format("needed for the timed quest %s: %s gives the item it asks for",
+      tq and tq.name or c.timed, vq and vq.name or c.timedVia)
+  elseif c.timed then out[#out + 1] = "timed quest: finish it before its time runs out" end
   if c.level then
     if self.lowest and c.level <= self.lowest then out[#out + 1] = string.format("lowest open level (%d)", c.level)
     else out[#out + 1] = string.format("level %d (lowest open: %s)", c.level, tostring(self.lowest or "?")) end
@@ -562,7 +616,7 @@ function P.Plan(model, ctx)
         if c.key == ctx.prev.keys[1] and c.cost - best.cost <= Score.STABILITY_MARGIN then best = c; best.kept = true break end
       end
     end
-    if best.kind == "work" and best.cluster then
+    if best.kind == "work" and best.cluster and not best.timed then -- a timed quest waits for no pick-up
       local first = sim:PickupFirst(best, cands)
       if first then
         local names = {}
@@ -672,8 +726,8 @@ function P.CountText(counts)
   return table.concat(out, " + ")
 end
 
--- A short label for a step, for waypoint arrows: "Work: A (+1)", "Pick up: A", "Turn in: A", "Get item: A".
-local SHORT_KIND = { work = "Work", pickup = "Pick up", turnin = "Turn in", getitem = "Get item" }
+-- A short label for a step, for waypoint arrows: "Objectives: A (+1)", "Pick up: A", "Turn in: A", "Get item: A".
+local SHORT_KIND = { work = "Objectives", pickup = "Pick up", turnin = "Turn in", getitem = "Get item" }
 function P.ShortText(model, s)
   local q = model:Quest(s.quests[1])
   local name = q and q.name or ("quest " .. tostring(s.quests[1]))
@@ -684,10 +738,10 @@ function P.ShortText(model, s)
   return kind .. ": " .. name .. more
 end
 
--- Heading of a work step, without its targets: "Work on A and B".
-function P.WorkHeading(model, s) return "Work on " .. questNames(model, s.quests) end
+-- Heading of a work step, without its targets: "Objectives for A and B".
+function P.WorkHeading(model, s) return "Objectives for " .. questNames(model, s.quests) end
 
--- Text for a step ("Pick up X from Y", "Work on A and B: kill Mottled Boar 3/8, ...", "Turn in X at Y").
+-- Text for a step ("Pick up X from Y", "Objectives for A and B: kill Mottled Boar 3/8, ...", "Turn in X at Y").
 function P.StepText(model, s)
   local function names(ids) return questNames(model, ids) end
   if s.kind == "getitem" and s.found then
@@ -726,5 +780,5 @@ function P.StepText(model, s)
     local label = e.drop and (e.label .. " (" .. e.drop .. ")") or e.label
     what[#what + 1] = #e.counts > 0 and (label .. " " .. P.CountText(e.counts)) or label
   end
-  return string.format("Work on %s: %s", names(s.quests), table.concat(what, ", "))
+  return string.format("Objectives for %s: %s", names(s.quests), table.concat(what, ", "))
 end

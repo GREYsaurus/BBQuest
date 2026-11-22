@@ -234,6 +234,7 @@ function R.ReadLog()
   local out = {}
   local C = cq()
   local numQuests
+  local byIndex = {} -- log line -> quest id, for the quest timers
   if GetNumQuestLogEntries and GetQuestLogTitle then
     R.logApi = "classic"
     local n, q = GetNumQuestLogEntries()
@@ -241,6 +242,7 @@ function R.ReadLog()
     for i = 1, n or 0 do
       local title, _, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
       if not isHeader and questID and questID > 0 then
+        byIndex[i] = questID
         local e = { id = questID, title = title, complete = isComplete == 1 or isComplete == true, failed = isComplete == -1, objectives = {} }
         local nObj = GetNumQuestLeaderBoards and GetNumQuestLeaderBoards(i) or 0
         for j = 1, nObj do
@@ -258,13 +260,46 @@ function R.ReadLog()
     for i = 1, n or 0 do
       local info = C.GetInfo(i)
       local id = info and info.questID
-      if info and not info.isHeader and not info.isHidden and id and id > 0 then out[#out + 1] = entryById(id, info.title) end
+      if info and not info.isHeader and not info.isHidden and id and id > 0 then
+        byIndex[i] = id
+        out[#out + 1] = entryById(id, info.title)
+      end
     end
   else
     R.logApi = "by quest ID"
   end
   R.ReadHiddenLog(out, numQuests)
+  R.ReadTimers(out, byIndex)
   return out
+end
+
+-- Timed quests in the log: R.timers = { [questID] = deadline in GetTime() seconds }. The game's quest timers
+-- (GetQuestTimers, one per timed quest, matched to its log line), else C_QuestLog.GetTimeAllowed by quest ID.
+function R.ReadTimers(out, byIndex)
+  local timers, now = {}, GetTime and GetTime() or 0
+  if GetQuestTimers and GetQuestIndexForTimer then
+    local left = { GetQuestTimers() }
+    for i, secs in ipairs(left) do
+      local ok, idx = pcall(GetQuestIndexForTimer, i)
+      local id = ok and idx and byIndex[idx]
+      if id and tonumber(secs) then timers[id] = now + tonumber(secs) end
+    end
+  end
+  local C = cq()
+  if not next(timers) and C.GetTimeAllowed then
+    for _, e in ipairs(out) do
+      local ok, total, elapsed = pcall(C.GetTimeAllowed, e.id)
+      if ok and type(total) == "number" and total > 0 and type(elapsed) == "number" then timers[e.id] = now + total - elapsed end
+    end
+  end
+  R.timers = timers
+end
+
+-- Seconds left on a timed quest in the log, or nil.
+function R.TimeLeft(id)
+  local d = R.timers and R.timers[id]
+  if not d then return nil end
+  return math.max(0, d - (GetTime and GetTime() or 0))
 end
 
 -- Quests the listing missed, found by quest ID. With a quest count, only while some are missing; without one (no
@@ -443,6 +478,15 @@ function R.DungeonOffer()
 end
 
 function R.StartRun(name)
+  -- a dungeon whose quests are all done (or none can be done) is done: no run
+  local d = BBQ.DungeonRun.Find(ns.DUNGEON_QUESTS, name)
+  if d and R.eval and R.model then
+    local set = BBQ.DungeonRun.Chain(R.model, R.eval, d[4])
+    if not next(set) then
+      msg(string.format(L["%s is done: none of its quests is left for you (all turned in, or none this character can do)."], d[1]))
+      return
+    end
+  end
   Store.char.dungeonRun = name
   Store.char.targetZone = nil
   msg(string.format(L["Dungeon run: %s. The route now follows its quests and the quests that lead to them, wherever they are. Stop: /bbq dungeon stop"], name))
@@ -686,6 +730,7 @@ function R.Replan(async)
   ctx.prev = Store.char.route and Store.char.route.keys and { keys = Store.char.route.keys } or nil
   ctx.actual = R.eval
   ctx.maxSteps = s.maxSteps
+  ctx.timers = R.timers
   local run = R.RunFocus()
   if run and not next(run.set) then
     msg(string.format(L["Dungeon run done: nothing left to do for %s."], Store.char.dungeonRun))

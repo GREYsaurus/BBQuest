@@ -109,6 +109,10 @@ Done so far (2026-11-22):
   (99123, a WoW Forever escort) (check 28). The Route view tag and the quest details line were not reported.
 * After 0.4.0-beta.4 (2026-11-22): with Seasonal and Event/special on and no event running, the event quests are gone
   from the guide (check 29). An event starting up during play was not seen yet.
+* After 0.4.0-beta.5 (2026-11-22): timed quests work in game (check 30) with Need for a Cure: the red warning on its
+  pick-up, the countdown ("44:58 left", orange), Finding the Antidote on the same clock with the countdown, and the
+  timed quest first after a reload in Orgrimmar (once nearby pick-ups no longer came first). The red last 5 minutes
+  and the turn-in order were not reported. The "Work" step label now reads "Objectives" in game.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -211,5 +215,9 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
 29. **World events.** With Seasonal and Event/special on and no world event running, no holiday quest is in the route;
     `/bbq why <id>` on one says "Its world event is not running now". During an event (Darkmoon Faire, a holiday), its
     quests show up within about 30 seconds of login.
+
+30. **Timed quests.** The pick-up step of a timed quest (Need for a Cure, 45 minutes) shows the red warning. Take it:
+    the next step is its objectives, even outside the selected zones, with "Timed quest: 44:5x left" counting down;
+    it turns red under 5 minutes. Complete it: the turn-in comes next.
 
 Record findings with the client build, and any data errors as overrides with their source.

@@ -2,7 +2,7 @@
 
 A lightweight quest-completionist guide for **WoW Forever**. It lists every quest your character can still do, tells you why it can't do the others, and plans a route that does lower-level quests first while staying geographically sensible. Quests that share mobs, drops, objects or a nearby area are grouped together.
 
-**Beta.** Checked in the live game: quest tracking (your quest log, completed quests, objective progress), routing and grouping, item-started quests with the Use item button, the setup on each new character, flight paths, the hearthstone, the coming-up list, the problem report, library books, profession quests, drop chances, saved data, smooth performance, the window and its size grip, escort warnings, world-event quests. Dungeon suggestions are not fully checked in game yet, and the routes are not perfect. Please report anything wrong in the comments.
+**Beta.** Checked in the live game: quest tracking (your quest log, completed quests, objective progress), routing and grouping, item-started quests with the Use item button, the setup on each new character, flight paths, the hearthstone, the coming-up list, the problem report, library books, profession quests, drop chances, saved data, smooth performance, the window and its size grip, escort warnings, world-event quests, timed quests. Dungeon suggestions are not fully checked in game yet, and the routes are not perfect. Please report anything wrong in the comments.
 
 **Requires QuestieDB.** BB's Tour Guide reads all its quest data from the QuestieDB addon, so its data updates whenever QuestieDB does. Questie and TomTom are optional.
 
@@ -19,7 +19,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **Quests you took are always routed**, whatever kinds are switched off; **profession quests** are offered only for professions you have, at the skill rank they ask for.
 - **A route that follows your character.** It reads which quests the game says you've completed, your quest log, level, race, class and position, and re-plans when any of them changes.
 - **Lower levels first, shared work together.** Quests that need the same mobs, drops or area are done in one trip.
-- **Your progress on each step.** Work steps list every target on its own line with your count from the quest log, for example "Kill Dark Neophyte 3/8", and the drop chance of items when Questie's drop data knows it, for example "Collect Durotar Tiger Fur (35%) 3/4".
+- **Your progress on each step.** Objectives steps list every target on its own line with your count from the quest log, for example "Kill Dark Neophyte 3/8", and the drop chance of items when Questie's drop data knows it, for example "Collect Durotar Tiger Fur (35%) 3/4".
 - **The reason for each step**, so you know why the guide sends you there.
 - **Quests that start from an item.** The route sends you where the item drops, lies or is sold, and names what to kill, pick up or buy. Once the item is in your bags, a **Use item** button starts the quest with one click.
 - **Flight paths and your hearthstone.** Travel estimates count flights between the flight points you have discovered (open a flight master's map once so BB's Tour Guide learns them), and suggest your hearthstone when it is ready and your inn is closer.
@@ -31,6 +31,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **Map markers** for the next steps, and the **TomTom arrow** on the next step when TomTom is installed.
 - **Report a problem.** One click gives you a short text about the quest and step (never your character's name or realm) to paste into a comment here.
 - **World-event quests** only while their event runs, even with the seasonal and event settings on.
+- **Timed quests** get a warning before you take them, then go first in the route with a countdown on the next step.
 - **Escort quests** get a red warning on their steps: stay close and keep the NPC alive, or the quest fails.
 - **Bigger frames for a TV.** Drag the grip in the bottom-right corner of the next-step frame or the window to make it, text and buttons included, bigger or smaller; right-click the grip for normal size. `/bbq size 1.5` sets both at once.
 - **Smooth play.** Route updates are spread over several frames, so the game doesn't stutter while you walk or loot.
