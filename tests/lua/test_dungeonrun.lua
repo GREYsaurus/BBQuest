@@ -1,11 +1,12 @@
--- Dungeon runs (Core/DungeonRun.lua and the planner's focus): which dungeons are suggested before their quests turn
--- gray, which quests a run routes, and that a run routes them on any map. SYNTHETIC fixtures.
+-- Dungeon runs (Core/DungeonRun.lua and the planner's focus): which dungeons are suggested near the top of their
+-- level range, which quests a run routes, and that a run routes them on any map. SYNTHETIC fixtures.
 local BBQ = NS.BBQ
 local DR = BBQ.DungeonRun
 
 -- Fixture Deeps (dungeon, grouping level 13): D1 (level 15) needs P2, which needs P1 (level 10, on another map);
 -- D2 (level 16) is available; D3 is for the other faction's races. A plain quest R1 stands next to you.
 local DUNGEONS = { { "Fixture Deeps", false, 13, { 101, 102, 103 } }, { "Fixture Raid", true, 13, { 104 } } }
+local LEVELS = { ["Fixture Deeps"] = { 13, 20 }, ["Fixture Raid"] = { 13, 20 } }
 local function world()
   local d = H.Data()
   H.Npc(d, 10, "Vale Elder", { [1] = { { 20, 20 } } })
@@ -32,31 +33,44 @@ local function setup(level, done)
   return m, p, eval, o
 end
 
-T("DR1 gray levels follow the classic rule", function()
-  H.eq(DR.GrayLevel(5), 0, "nothing gray up to 5"); H.eq(DR.GrayLevel(20), 13, "20 - 2 - 5")
-  H.eq(DR.GrayLevel(55), 43, "55 - 11 - 1")
-  H.eq(DR.GrayAt(15), 22, "a level-15 quest is gray from 22")
-end)
+local function suggest(m, eval, level, extra)
+  local o = { level = level, dungeons = DUNGEONS, levels = LEVELS }
+  for k, v in pairs(extra or {}) do o[k] = v end
+  return DR.Suggestions(m, eval, o)
+end
 
-T("DR2 suggested within 3 levels of turning gray, never a raid, not when declined", function()
-  local m, _, eval = setup(18)
-  H.eq(#DR.Suggestions(m, eval, { level = 18, dungeons = DUNGEONS }), 0, "level 18: not yet (gray from 22)")
-  m, _, eval = setup(19)
-  local list = DR.Suggestions(m, eval, { level = 19, dungeons = DUNGEONS })
-  H.eq(#list, 1, "level 19: one suggestion (the raid is never suggested)")
+T("DR1 suggested from 2 levels below the top of the range, never a raid, not when declined", function()
+  local m, _, eval = setup(17)
+  H.eq(#suggest(m, eval, 17), 0, "level 17: not yet (range 13-20)")
+  m, _, eval = setup(18)
+  local list = suggest(m, eval, 18)
+  H.eq(#list, 1, "level 18: one suggestion (the raid is never suggested)")
   local e = list[1]
-  H.eq(e.name, "Fixture Deeps", "the dungeon"); H.eq(e.grayAt, 22, "turns gray at 22")
+  H.eq(e.name, "Fixture Deeps", "the dungeon"); H.eq(e.max, 20, "top level 20"); H.ok(e.offer, "offered")
   H.deepEq(e.quests, { 101, 102 }, "its open quests: not the other faction's")
   H.eq(e.chain, 4, "with the two quests leading to Deep One")
-  H.ok(e.why[2]:find("start turning gray at level 22"), "says when: " .. e.why[2])
-  H.eq(#DR.Suggestions(m, eval, { level = 19, dungeons = DUNGEONS, declined = { ["Fixture Deeps"] = true } }), 0, "declined")
-  m, _, eval = setup(30)
-  H.ok(DR.Suggestions(m, eval, { level = 30, dungeons = DUNGEONS })[1].why[2]:find("gray for you now"), "outleveled: still offered")
+  H.ok(e.why[2]:find("2 levels until its top level"), "says when: " .. e.why[2])
+  H.eq(#suggest(m, eval, 18, { declined = { ["Fixture Deeps"] = true } }), 0, "declined")
+  m, _, eval = setup(20)
+  H.ok(suggest(m, eval, 20)[1].offer, "level 20: still offered at the top level")
+  m, _, eval = setup(21)
+  e = suggest(m, eval, 21)[1]
+  H.ok(e and not e.offer, "level 21: listed, but no popup"); H.ok(e.why[2]:find("past its range"), e.why[2])
+  H.eq(#DR.Suggestions(m, eval, { level = 21, dungeons = DUNGEONS }), 0, "no level range: never suggested")
+end)
+
+T("DR2 a faction dungeon is only suggested to its faction", function()
+  local m, _, eval = setup(18)
+  local only = { ["Fixture Deeps"] = { 13, 20, "Alliance" } }
+  H.eq(#suggest(m, eval, 18, { levels = only, faction = "Horde" }), 0, "Horde: not an Alliance dungeon")
+  only = { ["Fixture Deeps"] = { 13, 20, "Horde" } }
+  H.eq(#suggest(m, eval, 18, { levels = only, faction = "Horde" }), 1, "Horde: its own dungeon")
+  H.eq(#suggest(m, eval, 18, { faction = "Alliance" }), 1, "a dungeon for both: any faction")
 end)
 
 T("DR3 nothing left: no suggestion; a chain that cannot be done is not counted", function()
   local m, _, eval = setup(19, { [101] = true, [102] = true })
-  H.eq(#DR.Suggestions(m, eval, { level = 19, dungeons = DUNGEONS }), 0, "all done")
+  H.eq(#suggest(m, eval, 19), 0, "all done")
   local d = world()
   d.quests[1] = nil -- the first lead is not in the data: Deep One cannot be reached
   local dq = { [101] = { name = "Fixture Deeps", min = 13 }, [102] = { name = "Fixture Deeps", min = 13 } }

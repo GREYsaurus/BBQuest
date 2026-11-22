@@ -45,3 +45,44 @@ ns.DUNGEON_QUESTS = {
   { "Hyjal Summit", true, 60, {  } },
   { "Onyxia's Lair", true, 60, { 7490, 7495, 7635 } },
 }
+
+-- Level ranges { min, max, faction } for dungeon suggestions (Core/DungeonRun.lua) and for holding dungeon quests back
+-- until `min`. From the dungeon level table the project owner supplied (approximate ranges from WoW Forever guides);
+-- Scholomance, Stratholme and Upper Blackrock Spire were not in it and use the usual 58-60. `faction`: the only
+-- faction that runs it (a city dungeon); nil = both. Raids have no entry: they are never suggested.
+ns.DUNGEON_LEVELS = {
+  ["Hall of Thanes"] = { 13, 20, "Alliance" },
+  ["Ragefire Chasm"] = { 13, 18, "Horde" },
+  ["Ruins of Lordaeron"] = { 15, 22 },
+  ["Wailing Caverns"] = { 15, 25 },
+  ["The Deadmines"] = { 17, 26 },
+  ["Shadowfang Keep"] = { 20, 30 },
+  ["Blackfathom Deeps"] = { 24, 32 },
+  ["The Stockade"] = { 22, 32, "Alliance" },
+  ["Excavation Site: Wetlands"] = { 24, 33 },
+  ["City of Dalaran"] = { 28, 35 },
+  ["Gnomeregan"] = { 29, 38 },
+  ["Razorfen Kraul"] = { 29, 40 },
+  ["Scarlet Monastery: Graveyard"] = { 28, 38 },
+  ["Scarlet Monastery: Library"] = { 29, 41 },
+  ["The Drowned City"] = { 35, 40 },
+  ["Scarlet Monastery: Armory"] = { 32, 44 },
+  ["Razorfen Downs"] = { 37, 50 },
+  ["Scarlet Monastery: Cathedral"] = { 35, 46 },
+  ["Krol'dok Stronghold"] = { 40, 45 },
+  ["Uldaman"] = { 41, 52 },
+  ["Zul'Farrak"] = { 44, 54 },
+  ["Maraudon"] = { 46, 55 },
+  ["Alcaz Prison"] = { 48, 53 },
+  ["The Temple of Atal'Hakkar"] = { 50, 60 },
+  ["Blackrock Depths"] = { 52, 60 },
+  ["Dire Maul: East"] = { 54, 60 },
+  ["Blackmaw Hold"] = { 55, 60 },
+  ["Lower Blackrock Spire"] = { 55, 60 },
+  ["Dire Maul: North"] = { 56, 60 },
+  ["Dire Maul: West"] = { 56, 60 },
+  ["Shaper's Terrace"] = { 58, 60 },
+  ["Scholomance"] = { 58, 60 },
+  ["Stratholme"] = { 58, 60 },
+  ["Upper Blackrock Spire"] = { 58, 60 },
+}

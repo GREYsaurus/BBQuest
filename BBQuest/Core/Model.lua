@@ -322,6 +322,17 @@ function Model:Special(q, faction)
   return kind, flags
 end
 
+-- The profession a quest needs: skill line id and minimum rank (nil rank: any), from QuestieDB's requiredSkill or the
+-- quest's profession QuestSort. nil when it names none.
+function Model:ProfessionSkill(q)
+  local sk = q and q.reqSkill
+  if type(sk) == "table" and sk[1] and sk[1] > 0 then return sk[1], (sk[2] and sk[2] > 1) and sk[2] or nil end
+  if type(sk) == "number" and sk > 0 then return sk, nil end
+  local sid = q and BBQ.SORT_SKILL[q.sort or 0]
+  if sid then return sid, nil end
+  return nil
+end
+
 -- Validation -------------------------------------------------------------------------------------------------------
 
 -- Problems in the layered data that matter at runtime (dangling references, prerequisite cycles, conflicting

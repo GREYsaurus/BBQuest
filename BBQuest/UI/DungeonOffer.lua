@@ -1,7 +1,7 @@
 -- BB Quest: the dungeon-run offer
 -- SPDX-License-Identifier: GPL-3.0-only
 --
--- A small popup when a dungeon's quests will soon be gray for this character (Core/DungeonRun.lua), only while
+-- A small popup from 2 levels below a dungeon's top level until that level (Core/DungeonRun.lua), only while
 -- dungeon quests are switched on in Settings and no run is going:
 --   Route it   - the route follows that dungeon's quests and the quests leading to them, on any map (R.StartRun);
 --   Not now    - asks again after your next level-up or login;
@@ -75,7 +75,7 @@ function Offer.Refresh()
   f = Offer.Create()
   local was = f:IsShown() and f.entry and f.entry.name
   f.entry = e
-  f.text:SetText(string.format(L["%s: its quests will soon be gray. Do them now?"], e.name))
+  f.text:SetText(string.format(L["%s: you will soon outlevel it. Do its quests now?"], e.name))
   f.why:SetText(table.concat(e.why, "\n"))
   local h = Wg.TITLE_H + 8 + (f.text:GetStringHeight() or 14) + 4 + (f.why:GetStringHeight() or 30) + PAD + 20 + PAD + 6
   f:SetHeight(math.max(110, math.min(260, h)))

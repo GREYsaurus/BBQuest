@@ -190,7 +190,16 @@ function Travel:Walk(a, b)
   return nil, "no known route"
 end
 
-local function cell(p) return math.floor((p.x or 0) / Geo.CACHE_GRID) .. ":" .. math.floor((p.y or 0) / Geo.CACHE_GRID) end
+-- A number for the point's map and CACHE_GRID cell (numbers, not strings: this runs tens of thousands of times a plan).
+local floor = math.floor
+local function cell(p)
+  local cx = floor((p.x or 0) / Geo.CACHE_GRID) + 128
+  local cy = floor((p.y or 0) / Geo.CACHE_GRID) + 128
+  if cx < 0 then cx = 0 elseif cx > 255 then cx = 255 end
+  if cy < 0 then cy = 0 elseif cy > 255 then cy = 255 end
+  return p.map * 65536 + cx * 256 + cy
+end
+Geo.Cell = cell
 
 -- Walking distance from a flight node to every zone-crossing pin (computed once per node): [pin index] = yards.
 function Travel:NodePins(n)
@@ -213,8 +222,10 @@ end
 -- Walking cost between a point and a flight node (walking is symmetric here), cached per map cell. Same as
 -- Travel:Walk, through the node's precomputed distances to the zone crossings.
 function Travel:WalkNode(p, n)
-  local key = p.map .. ":" .. cell(p) .. ">" .. n.id
-  local c = self.walkCache[key]
+  local row = self.walkCache[n.id]
+  if not row then row = {}; self.walkCache[n.id] = row end
+  local key = cell(p)
+  local c = row[key]
   if c ~= nil then return c or nil end
   if p.map == n.map then
     c = Geo.Straight(self.model, p, n)
@@ -227,7 +238,7 @@ function Travel:WalkNode(p, n)
     end
     c = c or Geo.Straight(self.model, p, n) -- no border data: the straight line, as Travel:Walk does
   end
-  self.walkCache[key] = c or false
+  row[key] = c or false
   return c
 end
 
@@ -280,8 +291,10 @@ function Travel:Cost(a, b)
   if not (a and b and a.map and b.map) then return nil, "position unknown" end
   if a.map == b.map and #self.nodes < 2 then return self:Continental(a, b) end
   if a.map ~= b.map and (Geo.IsInstance(self.model, a.map) or Geo.IsInstance(self.model, b.map)) then return nil, "inside an instance" end
-  local key = a.map .. ":" .. cell(a) .. ">" .. b.map .. ":" .. cell(b)
-  local c = self.cache[key]
+  local ka, kb = cell(a), cell(b)
+  local row = self.cache[ka]
+  if not row then row = {}; self.cache[ka] = row end
+  local c = row[kb]
   if c then return c[1], c[2] end
   local ca, cb = Geo.World(self.model, a.map, a.x, a.y), Geo.World(self.model, b.map, b.x, b.y)
   local y, label
@@ -294,8 +307,8 @@ function Travel:Cost(a, b)
       for _, dir in ipairs({ { tr.a, tr.b }, { tr.b, tr.a } }) do
         local from, to = dir[1], dir[2]
         if Geo.World(self.model, from.map, from.x, from.y) == ca and Geo.World(self.model, to.map, to.x, to.y) == cb then
-          local d1 = self:Continental(a, from)
-          local d2 = d1 and self:Continental(to, b)
+          local d1 = self:Cost(a, from) -- same continent: cached per cell like any other cost
+          local d2 = d1 and self:Cost(to, b)
           if d2 and (not y or d1 + Geo.TRANSFER_PENALTY + d2 < y) then
             y = d1 + Geo.TRANSFER_PENALTY + d2
             label = string.format("by %s %s to %s (transfer counted as a fixed penalty, not a time)", tr.kind, from.name or "?", to.name or "?")
@@ -307,6 +320,6 @@ function Travel:Cost(a, b)
   else
     label = "map size unknown"
   end
-  self.cache[key] = { y, label }
+  row[kb] = { y, label }
   return y, label
 end

@@ -49,6 +49,15 @@ BBQ.STATE_TEXT = {
   excluded = "Excluded by your settings", unavailable = "Unavailable (other branch or closed)",
   unknown = "Completion unknown", missing = "Missing data",
 }
+-- Professions by skill line id (English names, as the client's skill list shows them), and the profession QuestSort
+-- ids of quests that name no required skill.
+BBQ.PROFESSIONS = {
+  [171] = "Alchemy", [164] = "Blacksmithing", [333] = "Enchanting", [202] = "Engineering", [182] = "Herbalism",
+  [165] = "Leatherworking", [186] = "Mining", [393] = "Skinning", [197] = "Tailoring", [185] = "Cooking",
+  [129] = "First Aid", [356] = "Fishing", [755] = "Jewelcrafting",
+}
+BBQ.SORT_SKILL = { [-24] = 182, [-101] = 356, [-121] = 164, [-181] = 171, [-182] = 165, [-201] = 202, [-264] = 197,
+                   [-304] = 185, [-324] = 129 }
 -- Content kinds that can be included or excluded from routing (counted either way).
 BBQ.KINDS = { "dungeon", "raid", "group", "pvp", "repeatable", "seasonal", "event", "profession", "reputation" }
 BBQ.KIND_TEXT = {

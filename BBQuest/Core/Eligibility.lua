@@ -22,7 +22,9 @@ BBQ.Eligibility = E
 E.DEFAULT_AHEAD = 3 -- quests more than this many levels above the character wait (setting "difficulty")
 
 -- ctx: { model, progress, level, raceId, classId, faction, include = {kind = bool}, ignored = {[id] = true},
---        ahead = n, projected = {[id] = true} (route simulation: treated as completed) }
+--        ahead = n, projected = {[id] = true} (route simulation: treated as completed),
+--        skills = {[skill line id] = rank} (professions the character has; nil: not known, profession quests are not
+--        filtered) }
 function E.New(ctx)
   local self = setmetatable({ ctx = ctx, memo = {}, busy = {} }, E)
   self.include = ctx.include or EMPTY
@@ -148,6 +150,18 @@ function E:classify(id)
   end
   if self.ignored[id] then info.reason = "ignored by you"; return "excluded", info end
   if kind and not self.include[kind] then info.reason = "kind"; return "excluded", info end
+  -- profession quests: only for professions this character has, at the rank the quest asks for
+  if kind == "profession" and ctx.skills then
+    local sid, need = model:ProfessionSkill(q)
+    local have = sid and ctx.skills[sid]
+    if sid and not have then
+      info.reason, info.skill = "profession", sid
+      return "excluded", info
+    elseif sid and need and have < need then
+      info.reason, info.skill, info.need, info.have = "profession rank", sid, need, have
+      return "excluded", info
+    end
+  end
   if done == nil then info.reason = "the client cannot report completion"; return "unknown", info end
   if #needs > 0 then info.reason = "prerequisite"; return "blocked_prereq", info end
   local level = ctx.level or 1
@@ -208,6 +222,11 @@ function E.Explain(model, state, info)
     return "Needs " .. (o and o.name or "a quest") .. ", which this character can no longer do"
   elseif state == "excluded" then
     if info.reason == "ignored by you" then return "Ignored by you" end
+    local prof = info.skill and (BBQ.PROFESSIONS[info.skill] or ("skill " .. info.skill))
+    if info.reason == "profession" then return "For " .. prof .. ", which this character does not have" end
+    if info.reason == "profession rank" then
+      return string.format("Needs %s %d (you have %d)", prof, info.need or 0, info.have or 0)
+    end
     return "Excluded: " .. (BBQ.KIND_TEXT[info.kind] or tostring(info.kind)) .. " quests are switched off"
   elseif state == "ineligible" then
     return "Not for this character (" .. tostring(info.reason) .. ")"

@@ -140,6 +140,19 @@ function Sim:InScope(map, id)
   return s == nil or (map ~= nil and s[map] == true)
 end
 
+-- Can the quest be picked up in the route's area (a giver there, or the item that starts it found there)?
+function Sim:Reachable(id)
+  if self.ctx.scopeMaps == nil and not self.ctx.focus then return true end
+  for _, p in ipairs(self:StartPoints(id)) do if self:InScope(p.map, id) then return true end end
+  local q = self.model:Quest(id)
+  local starter = q and self.model:StarterItem(q)
+  if starter then
+    local src = self:StarterSource(starter, q)
+    for _, p in ipairs(src and src.points or EMPTY) do if self:InScope(p.map, id) then return true end end
+  end
+  return false
+end
+
 function Sim:InLog(id)
   local v = self.projectedLog[id]
   if v ~= nil then return v end
@@ -178,21 +191,20 @@ function Sim:Tasks(notes)
   local tasks = {}
   for _, id in ipairs(self.logIds) do
     if self:InLog(id) and not self:Complete(id) then
+      -- a quest in your log is routed whatever its kind: you took it, so the settings for new quests do not apply
       local q = self.model:Quest(id)
-      local kind = q and select(1, self.model:Special(q, self.ctx.faction))
-      local excluded = kind and not (self.ctx.include or EMPTY)[kind]
       local any, placed = false, false
+      if self.ctx.yield then self.ctx.yield() end
       for _, o in ipairs(q and self:Objs(id) or EMPTY) do
         if self:ObjectiveOpen(id, o) then
           any = true
           local spot = O.Spot(self.model, self.travel, o, self.pos)
-          if spot and self:InScope(spot.map, id) and not excluded then
+          if spot and self:InScope(spot.map, id) then
             local have, need = self.ctx.progress:ObjectiveCount(id, o.name)
             tasks[#tasks + 1] = { quest = id, obj = o, spot = spot, have = have, need = need }
             placed = true
           elseif notes then
-            notes[id] = notes[id] or (excluded and ("in your log, but " .. (BBQ.KIND_TEXT[kind] or kind) .. " quests are excluded")
-              or (spot and (self.ctx.focus and "not part of the dungeon run" or "objectives outside the selected zones"))
+            notes[id] = notes[id] or ((spot and (self.ctx.focus and "not part of the dungeon run" or "objectives outside the selected zones"))
               or "objective location unknown")
           end
         end
@@ -234,7 +246,9 @@ function Sim:Candidates(notes)
   local open = {}
   local elig = self:Elig()
   local lowest
-  for _, id in ipairs(self.pool) do
+  local pause = ctx.yield
+  for i, id in ipairs(self.pool) do
+    if pause and i % 100 == 0 then pause() end
     if not self:InLog(id) and not self.projected[id] then
       local st, info = elig:Classify(id)
       if st == "available" then
@@ -243,7 +257,9 @@ function Sim:Candidates(notes)
         local inRange = (not ctx.levelMin or not lvl or lvl >= ctx.levelMin) and (not ctx.levelMax or not lvl or lvl <= ctx.levelMax)
         if inRange then
           open[#open + 1] = { id = id, q = q, info = info, lvl = lvl }
-          if lvl and (not lowest or lvl < lowest) then lowest = lvl end
+          -- the lowest open level counts only quests picked up in the route's area: a level-1 quest in a zone far away
+          -- would otherwise pull the level band down and hide the zone's own quests
+          if lvl and (not lowest or lvl < lowest) and self:Reachable(id) then lowest = lvl end
         end
       end
     end
@@ -259,7 +275,8 @@ function Sim:Candidates(notes)
   local band = self.w.band
   local room = self.logCount < self.cap
   self.waitingForRoom = 0
-  for _, e in ipairs(open) do
+  for i, e in ipairs(open) do
+    if pause and i % 10 == 0 then pause() end
     if ctx.focus or not e.lvl or not lowest or e.lvl <= lowest + band then -- a run takes its whole chain
       local starter = e.info and e.info.starter
       local found, fitem = model:FoundAt(e.q)
@@ -511,7 +528,10 @@ end
 
 -- Returns { steps, notes = {[questID] = text}, actual = Eligibility:Evaluate() result, lowest, preset, logAssumed,
 -- waitingForRoom }.
+-- ctx.yield (optional): called between steps and while scoring, so a caller running the plan in a coroutine can pause
+-- it there (Runtime spreads re-plans while walking over several frames). Never called inside table.sort.
 function P.Plan(model, ctx)
+  local pause = ctx.yield or function() end
   local sim = newSim(model, ctx)
   local actual = ctx.actual or sim:Elig():Evaluate()
   sim:Changed()
@@ -530,7 +550,11 @@ function P.Plan(model, ctx)
   for stepIndex = 1, maxSteps do
     local cands = sim:Candidates(stepIndex == 1 and route.notes or nil)
     if #cands == 0 then break end
-    for _, c in ipairs(cands) do sim:Score(c, cands, stepIndex) end
+    pause()
+    for i, c in ipairs(cands) do
+      sim:Score(c, cands, stepIndex)
+      if i % 20 == 0 then pause() end
+    end
     table.sort(cands, Score.Before)
     local best = cands[1]
     if stepIndex == 1 and ctx.prev and ctx.prev.keys and ctx.prev.keys[1] and best.key ~= ctx.prev.keys[1] then
@@ -552,6 +576,7 @@ function P.Plan(model, ctx)
     best.index = stepIndex
     route.steps[#route.steps + 1] = best
     sim:Apply(best)
+    pause()
   end
   route.lowest, route.waitingForRoom = sim.lowest, sim.waitingForRoom
   -- quests the plan picks up but cannot finish (objective places unknown in the data, or beyond the last step): say so

@@ -16,6 +16,7 @@ If you like the addon too, please favorite it and leave a comment.
 
 - **Every quest you can still do**, zone by zone, with the reason for each one you can't (level, race, class, a missing earlier quest, already done).
 - **A short setup on each new character** for how the route picks quests, the area it covers, the kinds of quests and travel.
+- **Quests you took are always routed**, whatever kinds are switched off; **profession quests** are offered only for professions you have.
 - **A route that follows your character.** It reads which quests the game says you've completed, your quest log, level, race, class and position, and re-plans when any of them changes.
 - **Lower levels first, shared work together.** Quests that need the same mobs, drops or area are done in one trip.
 - **Your progress on each step.** Work steps list every target on its own line with your count from the quest log, for example "Kill Dark Neophyte 3/8".
@@ -23,7 +24,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **Quests that start from an item.** The route sends you where the item drops, lies or is sold, and names what to kill, pick up or buy. Once the item is in your bags, a **Use item** button starts the quest with one click.
 - **Flight paths and your hearthstone.** Travel estimates count flights between the flight points you have discovered (open a flight master's map once so BB Quest learns them), and suggest your hearthstone when it is ready and your inn is closer.
 - **Coming up.** The Route view lists quests that open in your next two levels nearby.
-- **Dungeons before you outlevel them.** With dungeon quests switched on, BB Quest suggests a dungeon when its quests are about to turn gray for you. "Route it" follows that dungeon's quests and every quest that leads to them, wherever they are.
+- **Dungeons before you outlevel them.** With dungeon quests switched on, BB Quest suggests a dungeon from 2 levels below the top of its level range, only for your faction. "Route it" follows that dungeon's quests and every quest that leads to them, wherever they are.
 - **Library books.** The route sends you to the books for the Undercity library when you're near them, at any level, and to the librarian with them when you're in Undercity.
 - **Next zone.** When your zone has nothing left, it suggests where to go next.
 - **Quests the game does not offer** are left out (Questie's list when Questie is installed, otherwise a built-in list).
@@ -34,7 +35,7 @@ If you like the addon too, please favorite it and leave a comment.
 ## Use
 
 - `/bbq` or the minimap button opens the window: Route, Zones, Missing here, Ignored and Settings.
-- The next-step frame shows the first step, with Map, Ignore and Route buttons, Use item when there is an item to use, and a bug icon to report a problem.
+- The next-step frame shows the first step, with Map, Ignore and Settings buttons, Use item when there is an item to use, and a note icon to report a problem.
 - `/bbq setup` runs this character's setup again; `/bbq dungeon` lists dungeons you will soon outlevel.
 - `/bbq why <quest id>` explains why a quest is or isn't in the route; `/bbq report` writes a problem report; `/bbq help` lists the rest.
 

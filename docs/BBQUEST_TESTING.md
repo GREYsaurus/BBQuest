@@ -24,12 +24,14 @@ coverage.
 | `test_flights.lua` | Flight paths: a long trip between discovered points is flown; undiscovered points, the other faction and routes through undiscovered points are not used; walking wins when it is shorter |
 | `test_upcoming.lua` | "Coming up": the next two levels, sooner first then nearer; not listed when available now, too far ahead, on another continent or not for this character; the cap keeps the total; no distance without a position |
 | `test_hearth.lua` | Hearthstone: far from home with the stone ready, the route hearths to the inn; only once per plan; near the step or without the stone, it walks |
-| `test_dungeonrun.lua` | Dungeon runs: the gray-level rule; suggested within 3 levels of turning gray, never a raid, not when declined, still offered once outleveled; quests for another race or behind a chain that cannot be done are not counted; a run routes the chain on another map and nothing else |
+| `test_dungeonrun.lua` | Dungeon runs: suggested from 2 levels below the top of the level range, never a raid, not when declined, listed but not popped up once outleveled, never without a level range; a faction dungeon only for its faction; quests for another race or behind a chain that cannot be done are not counted; a run routes the chain on another map and nothing else |
 | `test_books.lua` | Found quests (library books): the book is collected where it lies without a quest or log slot, the librarian gives the quest; with the book in your bags, bring it when you are at the librarian (accept, then turn in, no work step), else a note; an ordinary object-started quest keeps its NPC giver; any level; a book right where you stand comes first, otherwise nearer work first and a book never leads by level |
+| `test_professions.lua` | A quest in your log is routed (objective and turn-in) with its kind switched off, while other quests of that kind stay off; profession quests only for professions the character has and at their rank (by required skill or by quest category), unfiltered when the professions are not known, none with the kind off |
+| `test_lowest.lua` | The lowest open level counts only quests picked up in the route's area; regression for "lowest open: 1" from a quest in another zone, which hid the zone's level-12 pickup; with the scope everywhere it counts again |
 | `test_counts.lua` | Objective progress in work steps: counts from the log text or the client's numbers, one per quest when quests share a target, the plain label without a count |
 | `test_samequest.lua` | A quest's own objectives in one place are one work step (regression: Rear Guard Patrol's Bleeding Horror was split off); far apart, each still gets a step |
 | `test_counts.lua` (C7, C8) | "Talk to" for creatures marked as talk; an objective the game's quest does not list is left out only when every log line is matched |
-| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, the quest log through the classic calls, through `C_QuestLog` only, by quest ID, and under a collapsed header (`/bbq log`), flight points read from a mock flight map (Crossroads to Orgrimmar is then flown), setting the home at an innkeeper (Crossroads), the report popup and `/bbq report`, dungeon runs (nothing offered with dungeon quests off; at level 20 the popup offers Ragefire Chasm; Not now, Route it, the run's steps all belong to it, `/bbq dungeon stop`, No thanks, `/bbq dungeon <name>`), the setup wizard (opens once on a new character, writes this character's settings, Back / Next / Finish / Skip, `/bbq setup`), and zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
+| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, the quest log through the classic calls, through `C_QuestLog` only, by quest ID, and under a collapsed header (`/bbq log`), flight points read from a mock flight map (Crossroads to Orgrimmar is then flown), setting the home at an innkeeper (Crossroads), the report popup and `/bbq report`, dungeon runs (nothing offered with dungeon quests off; at level 18 the popup offers Ragefire Chasm and no Alliance dungeon is listed; Not now, Route it, the run's steps all belong to it, `/bbq dungeon stop`, No thanks, `/bbq dungeon <name>`), the setup wizard (opens once on a new character, writes this character's settings, Back / Next / Finish / Skip, `/bbq setup`), zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival), the walking re-plan run in slices over several frames (same route as at once; a full update replaces it), and quest-log and bag events that change nothing skipped (a zone change still re-plans, an accepted quest evaluates again; `/bbq perf`), and professions read from the skill list (a weapon skill-up does not evaluate again, a profession rank does; a collapsed header means not known; the modern `GetProfessions` API used first; listed in the report). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
 
 ## 2. Static validation (run)
 
@@ -81,8 +83,18 @@ Done so far (2026-11-22):
   its own.
 * 0.3.0-beta.11: in Brill the route sent the tester to the Apothecary Society Primer. Looting it gave the book but no
   quest (the quest tracker stayed at 3/40), so the guide kept saying "pick up": the books are not started by the
-  object on WoW Forever. Fixed in 0.4.0-beta.1: get the book, then bring it to the librarian. Not yet checked in game:
-  that fix, dungeon-run offers and runs, and the bug icon.
+  object on WoW Forever. Fixed in 0.4.0-beta.1: get the book, then bring it to the librarian.
+* 0.4.0-beta.1: the library-book fix works in game (the tester reports it fixed; check 23). A turn-in step showed
+  "level 12 (lowest open: 1)" on a level-13 character: a level-1 quest open in another zone set the lowest open
+  level, which also hid the zone's pickups above level 6. Fixed after beta.1 (test_lowest.lua); not yet checked in game. Not yet checked in game:
+  dungeon-run offers and runs. The bug icon looked worse in game and was changed back to the note icon.
+* Before 0.4.0-beta.2 (2026-11-22): after "Go there" to Durotar from Tirisfal Glades the game stuttered while
+  walking, then now and then on quest and bag events. Fixed (sliced re-plans, faster travel caches, skipped no-op
+  updates); the tester reports the stutter gone (check 24). A mining quest in the log was not routed with profession
+  quests off, and with them on "Camping 101: Tailoring" was offered to a miner: the classic skill list did not give
+  the professions on WoW Forever. Fixed (log quests always routed; professions through `GetProfessions`); the tester
+  reports tailoring gone (check 25). Not yet checked in game: the dungeon level ranges and faction filter (check 22),
+  the Settings button on the next-step frame, the lowest-open fix.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -136,7 +148,7 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     the stone ready: a step back near home reads "hearth to <inn>, then ...". Use the stone: the next re-plan walks.
 18. **Coming up.** Near a level-up, the Route view lists "Coming up in the next 2 levels" with quests near you.
     Right-click one: the map shows its giver. After the level-up, they join the route.
-19. **Report a problem.** The bug icon on the next-step frame, "Report a problem" in the quest details and
+19. **Report a problem.** The note icon on the next-step frame, "Report a problem" in the quest details and
     `/bbq report` open the popup with the text selected; Ctrl+C copies it; typing does not change it; Escape closes
     it. The text has no character name or realm.
 
@@ -149,15 +161,24 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     On a second character, the setup opens again and starts from the first character's choices; changing them there
     does not change the first character's Settings. Display settings are the same on both. `/bbq setup` reopens it.
 
-22. **Dungeon runs.** With dungeon quests on in Settings and a character within 3 levels of a dungeon's quests
-    turning gray (for example a level-19 or 20 Horde character and Ragefire Chasm), a popup under the next-step frame
+22. **Dungeon runs.** With dungeon quests on in Settings and a character within 2 levels of a dungeon's top level
+    (for example a level-16 to 18 Horde character and Ragefire Chasm, 13-18), a popup under the next-step frame
     offers it. Not now: gone until the next level-up. Route it: the next-step frame's header names the dungeon and the
     steps lead to its quests and the ones leading to them, also in other zones. `/bbq dungeon stop` ends it. With
-    dungeon quests off, nothing is offered.
+    dungeon quests off, nothing is offered. A Horde character is never offered Hall of Thanes or The Stockade.
 
 23. **Library books.** At the Apothecary Society Primer in Brill (59.4, 52.3) the first step is "Get The
     Apothecary's Metaphysical Primer", also below level 17. After looting it, the step is gone and the Route view notes
     "bring The Apothecary's Metaphysical Primer to Owen Thadd in Undercity". In Undercity: "Bring ... to Owen Thadd
     and accept ...", then "Turn in". No step tells you to pick up books from Owen without the book.
+
+24. **Smooth walking.** Pick a far zone with "Go there" (for example Durotar from Tirisfal Glades) and walk around:
+    the game should not stutter every few seconds. Settings shows "Last route: N ms (spread over M frames)"; the
+    route changes a moment after you stop, not in the middle of a frame. Loot a few mobs: `/bbq perf` shows "bags:
+    nothing changed" for loot that is not a quest item. Any part over about 16 ms is one slow frame; note which.
+
+25. **Professions.** With profession quests off, accept a profession quest: its objectives and turn-in are routed.
+    With them on, a character with Mining only is offered mining quests, not fishing or tailoring ones; `/bbq report`
+    lists "Professions: Mining <rank> [GetProfessions]" (or "[skill list]"). Learn a profession or skill up: its quests show up without a reload.
 
 Record findings with the client build, and any data errors as overrides with their source.

@@ -21,6 +21,7 @@ BBQ.Runtime = R
 R.DEBOUNCE = 0.4      -- seconds: quest events within this window are one update
 R.MOVE_YARDS = 40     -- re-plan after moving this far (or changing map)
 R.POS_TICK = 2        -- seconds between position checks (cheap: two API calls)
+R.SLICE_MS = 4        -- a re-plan while walking runs at most this long per frame, then continues next frame
 
 local L = ns.L
 local msg = ns.Msg
@@ -37,7 +38,8 @@ end
 local function dungeonQuests()
   local out = {}
   for _, d in ipairs(ns.DUNGEON_QUESTS or EMPTY) do
-    for _, id in ipairs(d[4] or EMPTY) do out[id] = { name = d[1], raid = d[2] and true or false, min = d[3] } end
+    local lv = (ns.DUNGEON_LEVELS or EMPTY)[d[1]]
+    for _, id in ipairs(d[4] or EMPTY) do out[id] = { name = d[1], raid = d[2] and true or false, min = lv and lv[1] or d[3] } end
   end
   return out
 end
@@ -325,6 +327,29 @@ local function hasItem(id)
   return n ~= nil and n > 0
 end
 
+-- The items the last route asked about (quest-starting and found items) and the answers: a bag update re-plans only
+-- when one of them came or went (most loot touches none of them).
+R.itemsAsked = {}
+local function itemsChanged()
+  for id, had in pairs(R.itemsAsked) do
+    local n = R.ItemCount(id)
+    if (n ~= nil and n > 0) ~= had then return true end
+  end
+  return false
+end
+
+-- A short text of what the planner reads from the quest log, to skip updates that change nothing (QUEST_LOG_UPDATE
+-- fires far more often than the log changes).
+local function logKey(entries)
+  local parts = {}
+  for _, e in ipairs(entries) do
+    parts[#parts + 1] = e.id .. (e.complete and "c" or "") .. (e.failed and "f" or "")
+    for _, o in ipairs(e.objectives or EMPTY) do parts[#parts + 1] = e.id .. ":" .. tostring(o.text) .. (o.finished and "+" or "") end
+  end
+  table.sort(parts)
+  return table.concat(parts, "|")
+end
+
 function R.Progress()
   if not R.progress then
     local api = ((C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted) and { isFlagged = isFlagged } or nil
@@ -397,7 +422,8 @@ function R.DungeonSuggestions()
   if not R.eval or not R.model or not Store.char or not dungeonsOn() or Store.char.dungeonRun then return {} end
   if not R.eval.dungeonSuggestions then
     R.eval.dungeonSuggestions = BBQ.DungeonRun.Suggestions(R.model, R.eval, {
-      level = UnitLevel and UnitLevel("player") or 1, dungeons = ns.DUNGEON_QUESTS,
+      level = UnitLevel and UnitLevel("player") or 1, faction = R.Faction(), dungeons = ns.DUNGEON_QUESTS,
+      levels = ns.DUNGEON_LEVELS,
       declined = Store.char.dungeonDeclined })
   end
   return R.eval.dungeonSuggestions
@@ -408,7 +434,7 @@ function R.DungeonOffer()
   local level = UnitLevel and UnitLevel("player") or 1
   for _, e in ipairs(R.DungeonSuggestions()) do
     local z = R.snoozed[e.name]
-    if not z or level > z then return e end
+    if e.offer and (not z or level > z) then return e end
   end
   return nil
 end
@@ -482,6 +508,11 @@ function R.ReportText(id)
   local race = UnitRace and UnitRace("player") or "?"
   local class = UnitClass and UnitClass("player") or "?"
   add(string.format("Character: level %d %s %s, %s", UnitLevel and UnitLevel("player") or 0, tostring(race), tostring(class), tostring(R.Faction() or "?")))
+  local skills, profs = R.ReadSkills(), {}
+  for id, rank in pairs(skills or EMPTY) do profs[#profs + 1] = (BBQ.PROFESSIONS[id] or id) .. " " .. rank end
+  table.sort(profs)
+  add("Professions: " .. (skills and (#profs > 0 and table.concat(profs, ", ") or "none") or ("not known (" .. tostring(R.skillsNote) .. ")"))
+    .. " [" .. tostring(R.skillsApi) .. "]")
   add("What looks wrong: ")
   return table.concat(lines, "\n")
 end
@@ -492,38 +523,119 @@ function R.SetTargetZone(map)
   R.Schedule(false)
 end
 
+-- The character's professions: { [skill line id] = rank }, or nil when they cannot be read. GetProfessions /
+-- GetProfessionInfo when the client has them (ids, any language); else the classic skill list, names matched in
+-- English (BBQ.PROFESSIONS), and nil when a collapsed header may hide one (BB Quest never expands it).
+-- R.skillsNote says why when nil; R.skillsApi which way was used.
+local profByName
+function R.ReadSkills()
+  -- the modern call (the Professions window): skill line ids directly, no names to match
+  if GetProfessions and GetProfessionInfo then
+    local out = {}
+    for _, index in pairs({ GetProfessions() }) do
+      local _, _, rank, _, _, _, skillLine = GetProfessionInfo(index)
+      if skillLine and skillLine > 0 then out[skillLine] = rank or 1 end
+    end
+    R.skillsNote, R.skillsApi = nil, "GetProfessions"
+    return out
+  end
+  R.skillsApi = "skill list"
+  if not (GetNumSkillLines and GetSkillLineInfo) then R.skillsNote = "no skill list API"; return nil end
+  if not profByName then
+    profByName = {}
+    for id, name in pairs(BBQ.PROFESSIONS) do profByName[name:lower()] = id end
+  end
+  local out = {}
+  for i = 1, GetNumSkillLines() or 0 do
+    local name, isHeader, isExpanded, rank = GetSkillLineInfo(i)
+    if isHeader and not isExpanded then R.skillsNote = "a skill header is collapsed"; return nil end
+    local id = not isHeader and name and profByName[name:lower()]
+    if id then out[id] = rank or 1 end
+  end
+  R.skillsNote = nil
+  return out
+end
+
+local function skillsKey(skills)
+  if not skills then return "?" end
+  local parts = {}
+  for id, rank in pairs(skills) do parts[#parts + 1] = id .. "=" .. rank end
+  table.sort(parts)
+  return table.concat(parts, ",")
+end
+
 function R.Context()
   local s = Store.Settings()
+  local skills = R.ReadSkills()
+  R.skillsKey = skillsKey(skills)
   local _, _, raceId = UnitRace("player")
   local _, _, classId = UnitClass("player")
   return {
     model = R.model, progress = R.Progress(), level = UnitLevel("player"), raceId = raceId, classId = classId,
-    faction = R.Faction(), include = s.include, ignored = Store.char.ignored, ahead = s.ahead,
+    faction = R.Faction(), include = s.include, ignored = Store.char.ignored, ahead = s.ahead, skills = skills,
   }
 end
 
 -- Updates ------------------------------------------------------------------------------------------------------------
 
--- Full update: quest log, evaluation (only when dirty), route.
-function R.Update()
-  R.pending = false
-  if not Store.char or not R.EnsureData() then notify() return end
-  local progress = R.Progress()
-  if R.dirty then
-    progress:SetLog(R.ReadLog())
-    local ctx = R.Context()
-    R.ctx = ctx
-    R.eval = BBQ.Eligibility.New(ctx):Evaluate()
-    R.dirty = false
-  end
-  R.Replan()
+-- Timings of recent updates for /bbq perf: { why, read, eval, plan, frames, ui, skipped } in ms, newest last.
+R.perf = {}
+R.PERF_KEEP = 30
+local function clockMs() return debugprofilestop and debugprofilestop() or 0 end
+local function perfStart(why)
+  local e = { why = why or "?", at = GetTime and GetTime() or 0 }
+  R.perf[#R.perf + 1] = e
+  if #R.perf > R.PERF_KEEP then table.remove(R.perf, 1) end
+  return e
 end
 
-function R.Replan()
+-- Full update: quest log, evaluation (when something changed), route.
+-- async: the re-plan runs in slices over frames (event-driven updates); direct calls plan at once.
+-- R.dirty: evaluate again. R.logCheck: read the log and evaluate only if it changed. R.itemCheck: re-plan only if a
+-- quest-starting item the planner asked about came or went.
+function R.Update(async)
+  R.pending = false
+  if not Store.char or not R.EnsureData() then notify() return end
+  local why = R.why or "update"
+  R.why = nil
+  local progress = R.Progress()
+  local perf = perfStart(why)
+  local evaluated = false
+  if R.dirty or R.logCheck or not R.eval then
+    local t0 = clockMs()
+    local log = R.ReadLog()
+    local key = logKey(log)
+    perf.read = clockMs() - t0
+    if R.dirty or key ~= R.lastLogKey or not R.eval then
+      progress:SetLog(log)
+      R.lastLogKey = key
+      t0 = clockMs()
+      local ctx = R.Context()
+      R.ctx = ctx
+      R.eval = BBQ.Eligibility.New(ctx):Evaluate()
+      perf.eval = clockMs() - t0
+      R.dirty = false
+      evaluated = true
+    end
+    R.logCheck = false
+  end
+  local itemCheck = R.itemCheck
+  R.itemCheck = false
+  if async and not evaluated and not R.replanNeeded then
+    -- only checks were asked for: re-plan when a quest-starting item came or went, else nothing changed
+    if not (itemCheck and itemsChanged()) then perf.skipped = true return end
+  end
+  R.replanNeeded = false
+  R.perfNow = perf
+  if async then R.ReplanSoon() else R.Replan() end
+end
+
+-- Re-plans now (async: inside R.job's coroutine, pausing every R.SLICE_MS; see R.ReplanSoon).
+function R.Replan(async)
   if not R.eval then return end
+  if not async then R.job = nil end -- a newer route replaces a re-plan still running
   local s = Store.Settings()
   local pos = R.Position()
-  R.pos = pos
   local ctx = {}
   for k, v in pairs(R.ctx) do ctx[k] = v end
   ctx.pos = pos and pos.x and pos or nil
@@ -533,7 +645,6 @@ function R.Replan()
   ctx.logMax = R.LogMax()
   ctx.logReserve = s.logReserve
   ctx.scopeMaps = R.ScopeMaps(pos)
-  R.scopeMaps = ctx.scopeMaps
   ctx.hasItem = hasItem
   ctx.prev = Store.char.route and Store.char.route.keys and { keys = Store.char.route.keys } or nil
   ctx.actual = R.eval
@@ -544,20 +655,79 @@ function R.Replan()
     Store.char.dungeonRun, run = nil, nil
   end
   ctx.focus = run and run.set or nil
-  local t0 = debugprofilestop and debugprofilestop()
-  R.route = BBQ.Planner.Plan(R.model, ctx)
-  R.planMs = t0 and (debugprofilestop() - t0) or nil
-  Store.char.route = { keys = R.route.keys }
+  local clock = debugprofilestop
+  local spent, frames = 0, 1
+  if async then
+    ctx.yield = function()
+      local now = clock()
+      if now - R.sliceStart >= R.SLICE_MS then
+        spent = spent + now - R.sliceStart
+        frames = frames + 1
+        coroutine.yield()
+      end
+    end
+  end
+  local t0 = clock and clock()
+  if async then R.sliceStart = t0 end
+  local asked = {}
+  local hi = ctx.hasItem
+  ctx.hasItem = function(id) local h = hi(id); asked[id] = h; return h end
+  local route = BBQ.Planner.Plan(R.model, ctx)
+  if async then spent = spent + clock() - R.sliceStart else spent = t0 and (clock() - t0) or nil end
+  R.pos, R.scopeMaps, R.route = pos, ctx.scopeMaps, route
+  R.itemsAsked = asked
+  R.planMs, R.planFrames = spent, frames
+  Store.char.route = { keys = route.keys }
+  local perf = R.perfNow or perfStart(async and "walking" or "re-plan")
+  R.perfNow = nil
+  perf.plan, perf.frames = spent, frames
+  local u0 = clockMs()
   notify()
+  perf.ui = clockMs() - u0
 end
 
--- Coalesces bursts: many events -> one update after R.DEBOUNCE seconds.
-function R.Schedule(dirty)
-  if dirty then R.dirty = true end
+-- Re-plan while walking: spread over frames (at most R.SLICE_MS per frame), so moving never stalls the game. A newer
+-- request restarts it; any full update in between replaces it. Without coroutines or a frame clock: at once.
+local driver
+function R.ReplanSoon()
+  if not (coroutine and debugprofilestop and CreateFrame) or (R.SLICE_MS or 0) <= 0 then return R.Replan() end
+  if not driver then
+    driver = CreateFrame("Frame")
+    R.replanDriver = driver
+    driver:Hide()
+    driver:SetScript("OnUpdate", function(self)
+      local job = R.job
+      if not job then self:Hide() return end
+      R.sliceStart = debugprofilestop()
+      local ok, err = coroutine.resume(job)
+      if not ok then
+        R.job = nil
+        ns.SafeCall("bbq-replan", function() error(err, 0) end)
+      elseif coroutine.status(job) == "dead" then
+        if R.job == job then R.job = nil end
+      end
+      if not R.job then self:Hide() end
+    end)
+  end
+  local job
+  job = coroutine.create(function() if R.job == job then R.Replan(true) end end)
+  R.job = job
+  driver:Show()
+end
+
+-- Coalesces bursts: many events -> one update after R.DEBOUNCE seconds, its re-plan spread over frames.
+-- dirty: true (evaluate again), false/nil (re-plan), "log" (evaluate and re-plan only if the quest log changed),
+-- "items" (re-plan only if a quest-starting item came or went). why: a word for /bbq perf.
+function R.Schedule(dirty, why)
+  if dirty == "log" then R.logCheck = true
+  elseif dirty == "items" then R.itemCheck = true
+  elseif dirty then R.dirty = true
+  else R.replanNeeded = true end
+  if why and (not R.why or dirty == true) then R.why = why end
   if R.pending then return end
   R.pending = true
-  if C_Timer and C_Timer.After then C_Timer.After(R.DEBOUNCE, function() ns.SafeCall("bbq-update", R.Update) end)
-  else ns.SafeCall("bbq-update", R.Update) end
+  if C_Timer and C_Timer.After then C_Timer.After(R.DEBOUNCE, function() ns.SafeCall("bbq-update", R.Update, true) end)
+  else ns.SafeCall("bbq-update", R.Update, true) end
 end
 
 -- Position watcher: re-plans (never re-evaluates) after real movement.
@@ -572,7 +742,7 @@ local function positionTick()
     local d = BBQ.Geo.Straight(R.model, lastPos, p)
     moved = d and d >= R.MOVE_YARDS
   end
-  if moved then lastPos = p; ns.SafeCall("bbq-replan", R.Replan) end
+  if moved then lastPos = p; ns.SafeCall("bbq-replan", R.ReplanSoon) end
 end
 
 -- Events ---------------------------------------------------------------------------------------------------------------
@@ -587,11 +757,11 @@ ev:SetScript("OnEvent", function(_, event, a1)
   elseif event == "QUEST_TURNED_IN" then
     turnedInNow[a1] = true
     if Store.char and a1 then R.Progress():ObserveTurnIn(a1, time and time() or true) end
-    R.Schedule(true)
+    R.Schedule(true, "turn-in")
   elseif event == "QUEST_REMOVED" then
     if a1 and not turnedInNow[a1] and Store.char then R.Progress():ObserveAbandon(a1, time and time() or true) end
     turnedInNow[a1 or 0] = nil
-    R.Schedule(true)
+    R.Schedule(true, "quest removed")
   elseif event == "CONFIRM_BINDER" then
     -- you are at an innkeeper, asked to make this your home: remember where (it counts once the game confirms)
     local p = R.Position()
@@ -599,9 +769,16 @@ ev:SetScript("OnEvent", function(_, event, a1)
   elseif event == "TAXIMAP_OPENED" then
     ns.SafeCall("bbq-flights", R.ReadFlights)
   elseif event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" then
-    R.Schedule(false)
-  else -- QUEST_ACCEPTED, QUEST_LOG_UPDATE, PLAYER_LEVEL_UP, BAG_UPDATE_DELAYED (quest-starting items)
-    R.Schedule(true)
+    R.Schedule(false, "zone")
+  elseif event == "QUEST_LOG_UPDATE" then
+    R.Schedule("log", "quest log")
+  elseif event == "BAG_UPDATE_DELAYED" then
+    R.Schedule("items", "bags")
+  elseif event == "SKILL_LINES_CHANGED" then
+    -- also fires on every weapon skill-up: evaluate again only when a profession or its rank changed
+    if R.eval and skillsKey(R.ReadSkills()) ~= R.skillsKey then R.Schedule(true, "professions") end
+  else -- QUEST_ACCEPTED, PLAYER_LEVEL_UP
+    R.Schedule(true, event == "QUEST_ACCEPTED" and "accepted" or event == "PLAYER_LEVEL_UP" and "level up" or event)
   end
 end)
 
@@ -615,7 +792,8 @@ function R.Login()
     if rep then msg(string.format(L["Imported from Questwarden: %d category settings, %d skipped item pickups."], rep.kinds, rep.items)) end
   end
   for _, e in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP",
-                       "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "BAG_UPDATE_DELAYED", "TAXIMAP_OPENED", "CONFIRM_BINDER" }) do
+                       "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "BAG_UPDATE_DELAYED", "TAXIMAP_OPENED", "CONFIRM_BINDER",
+                       "SKILL_LINES_CHANGED" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   -- the data is loaded when something needs it: the next-action frame (on by default) or the quest window
@@ -693,6 +871,7 @@ local HELP = {
   "/bbq suggest - zones worth going to next;  /bbq suggest <n> - route there;  /bbq suggest stop",
   "/bbq frame on|off - the next-step frame;  /bbq minimap on|off - the minimap button",
   "/bbq refresh | validate | reset | undo | errors",
+  "/bbq perf - how long recent updates took (for stutter reports)",
   "/bbq import questwarden",
 }
 
@@ -779,9 +958,25 @@ function BBQ.Command(cmd)
       if d then R.StartRun(d[1]) else msg(L["No dungeon of that name: "] .. name) end
       return
     end
-    if #list == 0 then msg(L["No dungeon to suggest: none of your open dungeon quests turns gray within 3 levels."]) return end
+    if #list == 0 then msg(L["No dungeon to suggest: none with quests left for you is within 2 levels of its top level."]) return end
     for i, e in ipairs(list) do msg(string.format("%d. %s: %s", i, e.name, table.concat(e.why, "; "))) end
     msg(L["/bbq dungeon <n> routes its quests."])
+  elseif sub == "perf" then
+    -- recent updates: what started them and how long each part took; a part over ~16 ms is one slow frame
+    local function f(v) return v and string.format("%.0f", v) or "-" end
+    local worst
+    msg(string.format("Last %d updates (ms). Read log / evaluate run in one frame; the route is spread over frames (%.0f ms each).", #R.perf, R.SLICE_MS or 0))
+    for i = math.max(1, #R.perf - 14), #R.perf do
+      local e = R.perf[i]
+      local one = math.max(e.read or 0, (e.eval or 0) + (e.read or 0), e.ui or 0)
+      if not worst or one > worst.one then worst = { e = e, one = one } end
+      if e.skipped then msg(string.format("%s: nothing changed (read log %s)", e.why, f(e.read)))
+      else
+        msg(string.format("%s: read log %s, evaluate %s, route %s over %s frames, display %s", e.why, f(e.read), f(e.eval),
+          f(e.plan), tostring(e.frames or "-"), f(e.ui)))
+      end
+    end
+    if worst then msg(string.format("Longest single-frame part: %.0f ms (%s)", worst.one, worst.e.why)) end
   elseif sub == "log" then
     -- what BB Quest reads from the quest log, and through which API (for problem reports)
     local C = C_QuestLog or EMPTY
