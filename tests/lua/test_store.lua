@@ -18,7 +18,7 @@ T("12b old data survives migration; running it again changes nothing", function(
                                    someFutureKey = "kept" }, otherHostData = { x = 1 } }
   Store.Load(acc, char)
   local a, c = acc.completionist, char.completionist
-  H.eq(a.schema, 2, "account migrated"); H.eq(c.schema, 2, "char migrated")
+  H.eq(a.schema, Store.SCHEMA, "account migrated"); H.eq(c.schema, Store.SCHEMA, "char migrated")
   H.eq(a.settings.preset, "strict", "levelBand 2 became the strict preset"); H.eq(a.legacy.levelBand, 2, "old value kept")
   H.eq(a.settings.levelBand, nil, "old key retired")
   H.eq(a.settings.include.dungeon, true, "user choice kept"); H.eq(#a.overrides, 1, "user overrides kept")
@@ -29,7 +29,19 @@ T("12b old data survives migration; running it again changes nothing", function(
   Store.Load(acc, char) -- "reload"
   Store.Load(acc, char)
   H.deepEq(acc, snapA, "account after repeated loads"); H.deepEq(char, snapC, "char after repeated loads")
-  H.eq(#c.migrations, 1, "one migration recorded (1 -> 2), not duplicated")
+  H.eq(#c.migrations, Store.SCHEMA - 1, "one record per step that ran (1 -> 2 -> 3), not duplicated")
+end)
+
+T("12d the TomTom arrow is on by default, also for installs that saved the old default; turning it off sticks", function()
+  local a = Store.Load({}, {})
+  H.eq(a.settings.tomtom, true, "fresh install")
+  local acc = { completionist = { schema = 2, settings = { preset = "balanced", tomtom = false, include = {} }, overrides = {} } }
+  Store.Load(acc, { completionist = { schema = 2 } })
+  H.eq(acc.completionist.settings.tomtom, true, "old saved default switched on")
+  H.eq(acc.completionist.legacy.tomtom, false, "old value kept")
+  acc.completionist.settings.tomtom = false -- the player turns it off
+  Store.Load(acc, { completionist = { schema = 3 } })
+  H.eq(acc.completionist.settings.tomtom, false, "stays off after a reload")
 end)
 
 T("12c data from a newer version is left alone", function()
