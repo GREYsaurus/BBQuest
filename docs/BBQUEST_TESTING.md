@@ -16,7 +16,7 @@ coverage.
 | File | What |
 |---|---|
 | `test_scenarios.lua` | Acceptance scenarios 1-11 and 13-17: shared mobs, nearby objectives, level vs distance (balanced vs strict), prerequisite chains, pickup before travel, map correctness, character restrictions (including race bits above 32), completion uncertainty, shared-drop limits, dynamic updates, route stability, overrides, exclusive branches, many spawns, missing travel data, quest-log capacity |
-| `test_store.lua` | Scenario 12: fresh install; migration from schema 1 keeps progress and is idempotent; data from a newer version is untouched; reset and undo; Questwarden import |
+| `test_store.lua` | Scenario 12: fresh install; migration from schema 1 keeps progress and is idempotent; data from a newer version is untouched; reset and undo; Questwarden import; route settings and quest kinds per character (schema 4), new characters start from the last choice, display settings shared |
 | `test_realdata.lua` | Vertical slice on real data (the installed QuestieDB, loaded offline; skipped without it): a level-1 Orc Warrior in the Valley of Trials. Checks the route's properties, Durotar totals, and travel across zones and continents |
 | `test_questiedb_live.lua` | The live QuestieDB adapter against the **real installed QuestieDB addon**, loaded offline by `tests/questiedb_env.py`, which emulates TOC metadata, base64, zlib and CBOR. Covers the contract check, record layout, time limits from BB Quest's own table, a Valley of Trials route on live data, and the promotion quests. Skipped when no QuestieDB folder is found; set `BBQ_QUESTIEDB` to point at one. The emulator is not the client. |
 | `test_hidden.lua` | Quests not offered in this game: unavailable with the reason, never routed or counted, follow-ups close, world-event quests stay with the seasonal setting, completed / in-log beats the list, the shipped snapshot (60860, 60870 hidden; hide-on-map kept). Regression for "Your Reward has Arrived!" in Undercity, also on live QuestieDB data |
@@ -27,7 +27,7 @@ coverage.
 | `test_counts.lua` | Objective progress in work steps: counts from the log text or the client's numbers, one per quest when quests share a target, the plain label without a count |
 | `test_samequest.lua` | A quest's own objectives in one place are one work step (regression: Rear Guard Patrol's Bleeding Horror was split off); far apart, each still gets a step |
 | `test_counts.lua` (C7, C8) | "Talk to" for creatures marked as talk; an objective the game's quest does not list is left out only when every log line is matched |
-| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, the quest log through the classic calls, through `C_QuestLog` only, by quest ID, and under a collapsed header (`/bbq log`), flight points read from a mock flight map (Crossroads to Orgrimmar is then flown), setting the home at an innkeeper (Crossroads), the report popup and `/bbq report`, and zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
+| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, the quest log through the classic calls, through `C_QuestLog` only, by quest ID, and under a collapsed header (`/bbq log`), flight points read from a mock flight map (Crossroads to Orgrimmar is then flown), setting the home at an innkeeper (Crossroads), the report popup and `/bbq report`, the setup wizard (opens once on a new character, writes this character's settings, Back / Next / Finish / Skip, `/bbq setup`), and zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
 
 ## 2. Static validation (run)
 
@@ -74,6 +74,9 @@ Done so far (2026-11-22):
   the Grounds: Jorin, then Danitha Morr, whom the game adds to the log after the others); checked in game.
 * 0.3.0-beta.9: kill-credit creatures are read once, so counts no longer repeat (The Tarnished:
   "Kill Tarnished Drudge 3/8", not "0/8 + 0/8"); checked in game.
+* 0.3.0-beta.10: the setup wizard opens on a character and its pages work and look right; the tester
+  reports it works (check 21). Not yet checked: a second character starting from the first one's choices and keeping
+  its own.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -134,5 +137,10 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
 20. **Use item.** With a quest-starting item in your bags, the next-step frame shows "Use item" with the item's icon;
     clicking it starts the quest. In combat the button does not change until combat ends. `/bbq log` lists the bag
     functions found (`GetItemCount`, `C_Item.GetItemCount`, `C_Container.GetContainerItemID`).
+
+21. **Setup wizard.** On a character BB Quest has not met, the setup opens a few seconds after login. Choices change
+    the route at once. Finish or Skip: it does not open again after `/reload`; the X: it opens again after `/reload`.
+    On a second character, the setup opens again and starts from the first character's choices; changing them there
+    does not change the first character's Settings. Display settings are the same on both. `/bbq setup` reopens it.
 
 Record findings with the client build, and any data errors as overrides with their source.

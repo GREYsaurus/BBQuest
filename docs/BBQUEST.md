@@ -4,7 +4,7 @@ BB Quest is a lightweight quest-completionist guide for **WoW Forever** (Interfa
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **beta (0.3.0-beta.9).** The logic is tested offline. In game
+Status: **beta (0.3.0-beta.10).** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -61,6 +61,7 @@ BBQuest/
   UI/QuestPanel.lua  the window's content: Route, Zones, Missing here, Ignored, Settings, quest details
   UI/NextAction.lua  the next-step frame
   UI/Report.lua      "report a problem": a copyable text about one quest
+  UI/Setup.lua       the setup wizard, once per character
   UI/MapPins.lua     numbered route markers, the "show on map" target, optional TomTom waypoint
   UI/Window.lua      the main window and ns.ShowOnMap
   UI/MinimapButton.lua
@@ -209,12 +210,21 @@ ranks the other zones where this character has work waiting.
   route takes about the same time with known flight points as without (about 0.4 s for the whole check, data
   loading included), and about 0.5 s with the hearthstone ready.
 
+### Settings per character
+
+The route preset, scope, levels above you, flight paths, hearthstone and the quest kinds belong to each character
+(`Store.CHAR_KEYS` and `include` in the character's saved data). The account keeps the last values chosen on any
+character, which a new character starts from. The display settings are the account's. Saved data from schema 3 is
+migrated by copying the account's values to the character, so nothing changes until a character chooses something
+else. The setup wizard opens about four seconds after login on a character whose data has no `setup` mark; Finish and
+Skip set the mark, closing it with the X asks again at the next login.
+
 ## 6. Commands
 
 `/bbq` opens or closes the window. `/bbq help` lists everything else:
 
 * `next`, `suggest`, `suggest <n>`, `suggest stop`, `why <id>`, `report [id]`, `log`
-* `preset`, `scope`, `include <kind> on|off`
+* `setup`, `preset`, `scope`, `include <kind> on|off`
 * `ignore|restore <id>`, `done|notdone|clear <id>`
 * `frame on|off`, `minimap on|off`
 * `refresh`, `validate`, `reset`, `undo`, `errors`

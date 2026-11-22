@@ -7,7 +7,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: beta (0.3.0-beta.9).** Tested offline, and the main in-game checks pass on three characters (see
+**Status: beta (0.3.0-beta.10).** Tested offline, and the main in-game checks pass on three characters (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Not every check has been run in game.
 
 ## Why I made it
@@ -27,6 +27,12 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 
 ## Use
 
+* **Setup, once per character.** The first time you log in on a character, a short setup asks four things: how the
+  route picks quests (strict, balanced or travel-efficient, and how many levels above you), which area it covers
+  (zone, continent or everywhere), which kinds of quests to route (dungeon, raid, PvP, ...), and whether to count
+  flight paths and suggest the hearthstone. Each character keeps its own answers; a new character starts from the last
+  ones you chose. "Skip" keeps the current values. Run it again from Settings or with `/bbq setup`. The display options
+  (next-step frame, map markers, minimap button, TomTom) are shared by all characters.
 * `/bbq`, or the minimap button, opens the quest window. It has five views:
   * Route: the next steps, and why each one was chosen. Work steps show your progress, for example "kill Dark Neophyte 3/8".
   * Zones: totals for each zone.
@@ -59,7 +65,7 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   `/bbq report [id]` show a short text about the quest, the step, your position, level, race and class (never your
   name or realm). Press Ctrl+C and paste it into a comment on BB Quest's CurseForge page.
 * The world map shows numbered markers for the next steps. If TomTom is installed, its arrow points to the next step, labelled briefly ("Work: Proof of Demise"); on by default, switch it off in Settings.
-* `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `preset`, `scope`, `include`, `ignore`, `done`,
+* `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `setup`, `preset`, `scope`, `include`, `ignore`, `done`,
   `source`, `frame`, `minimap` and the rest.
 
 Navigation is advisory only. BB Quest never moves, targets or fights for you.

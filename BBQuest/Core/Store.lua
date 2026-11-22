@@ -21,7 +21,7 @@ local EMPTY = U.EMPTY
 local Store = {}
 BBQ.Store = Store
 
-Store.SCHEMA = 3
+Store.SCHEMA = 4
 
 -- Kinds routed by default: none of the special kinds (counted, not routed) - Questwarden's default, kept.
 Store.DEFAULT_INCLUDE = { dungeon = false, raid = false, group = false, pvp = false, repeatable = false, seasonal = false,
@@ -40,6 +40,10 @@ Store.DEFAULTS = {
   maxSteps = 30,
   logReserve = 1,
 }
+
+-- Settings each character keeps for itself (the rest are shared by the account). The account keeps the last value
+-- chosen on any character as the starting point for characters set up later.
+Store.CHAR_KEYS = { preset = true, scope = true, ahead = true, flights = true, hearth = true }
 
 local ACCOUNT_STEPS = {
   [1] = function(a)
@@ -69,6 +73,8 @@ local ACCOUNT_STEPS = {
       s.tomtom = true
     end
   end,
+  -- 4: nothing changes in the account record (route settings move to each character: CHAR_STEPS[4])
+  [4] = function() end,
 }
 
 local CHAR_STEPS = {
@@ -96,9 +102,21 @@ local CHAR_STEPS = {
   end,
   -- 3: nothing changes in the character record (the schema number is shared with the account record)
   [3] = function() end,
+  -- 4: the route settings and quest kinds become this character's own, starting from the account's current values (so
+  -- nothing changes until this character picks something else). `setup` stays unset: the setup wizard shows once.
+  [4] = function(c, a)
+    local from = a and a.settings or Store.DEFAULTS
+    local s = c.settings or {}
+    for k in pairs(Store.CHAR_KEYS) do
+      if s[k] == nil then local v = from[k]; if v == nil then v = Store.DEFAULTS[k] end; s[k] = v end
+    end
+    s.include = s.include or U.Copy((a and a.settings and a.settings.include) or Store.DEFAULT_INCLUDE)
+    U.FillMissing(s.include, Store.DEFAULT_INCLUDE)
+    c.settings = s
+  end,
 }
 
-local function migrate(t, steps)
+local function migrate(t, steps, other)
   local ran = {}
   if (tonumber(t.schema) or 0) > Store.SCHEMA then
     -- saved by a newer BB Quest: change nothing at all (a downgrade must not damage it); Store.newer makes the
@@ -110,7 +128,7 @@ local function migrate(t, steps)
   t.migrations = t.migrations or {}
   for v = 1, Store.SCHEMA do
     if t.schema < v then
-      steps[v](t)
+      steps[v](t, other)
       t.schema = v
       t.migrations[#t.migrations + 1] = { to = v, at = (time and time()) or 0 }
       ran[#ran + 1] = v
@@ -128,8 +146,9 @@ function Store.Load(account, char)
   char.completionist = char.completionist or {}
   local a, c = account.completionist, char.completionist
   Store.ranAccount = migrate(a, ACCOUNT_STEPS)
-  Store.ranChar = migrate(c, CHAR_STEPS)
+  Store.ranChar = migrate(c, CHAR_STEPS, a)
   Store.account, Store.char = a, c
+  Store.view = nil
   return a, c
 end
 
@@ -138,10 +157,38 @@ end
 function Store.Settings()
   local a = Store.account
   if not a or not a.settings then return Store.DEFAULTS end
-  if not Store.newer then return a.settings end
+  if not Store.newer then
+    -- one read-through view: this character's own settings (CHAR_KEYS, include) over the account's
+    if not Store.view then
+      local function cs() local c = Store.char; return c and c.settings end
+      local include = setmetatable({}, { __index = function(_, k)
+        local s = cs()
+        local v = s and s.include and s.include[k]
+        if v == nil then v = a.settings.include and a.settings.include[k] end
+        return v
+      end })
+      Store.view = setmetatable({ include = include }, {
+        __index = function(_, k)
+          local s = cs()
+          if Store.CHAR_KEYS[k] and s and s[k] ~= nil then return s[k] end
+          return a.settings[k]
+        end,
+        __newindex = function(_, k, v) Store.Set(k, v) end,
+      })
+    end
+    return Store.view
+  end
   local s = a.settings
   local include = setmetatable({}, { __index = function(_, k) local v = s.include and s.include[k]; if v == nil then return Store.DEFAULT_INCLUDE[k] end return v end })
   return setmetatable({ include = include }, { __index = function(_, k) local v = s[k]; if v == nil then return Store.DEFAULTS[k] end return v end })
+end
+
+-- Changes a setting: this character's own for CHAR_KEYS (and the account's, the default for characters set up
+-- later), else the account's.
+function Store.Set(key, value)
+  local a, c = Store.account, Store.char
+  if Store.CHAR_KEYS[key] and c and c.settings then c.settings[key] = value end
+  a.settings[key] = value
 end
 
 -- Clears this character's completionist record (manual marks, observed turn-ins, ignored list, last route).
@@ -150,7 +197,7 @@ function Store.ResetChar(char)
   local old = char.completionist
   local c = {}
   char.completionist = c
-  Store.ranChar = migrate(c, CHAR_STEPS)
+  Store.ranChar = migrate(c, CHAR_STEPS, Store.account)
   Store.char = c
   return old
 end
@@ -184,6 +231,7 @@ function Store.ImportQuestwarden(G, charKey, force)
     for _, k in ipairs(kinds) do
       if Store.DEFAULT_INCLUDE[k] ~= nil and not touched[k] then
         a.settings.include[k] = not excluded
+        if c.settings and c.settings.include then c.settings.include[k] = not excluded end
         report.kinds = report.kinds + 1
       end
     end
@@ -198,8 +246,9 @@ end
 
 -- Remember that the user set a kind in BB Quest (an import never overrides it afterwards).
 function Store.SetInclude(kind, on)
-  local a = Store.account
+  local a, c = Store.account, Store.char
   a.settings.include[kind] = on and true or false
+  if c and c.settings and c.settings.include then c.settings.include[kind] = on and true or false end
   a.touchedKinds = a.touchedKinds or {}
   a.touchedKinds[kind] = true
 end

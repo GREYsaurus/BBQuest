@@ -549,6 +549,12 @@ function R.Login()
     if C_Timer and C_Timer.After then C_Timer.After(3, function() R.Schedule(true) end) else R.Schedule(true) end
   end
   if C_Timer and C_Timer.NewTicker then R.ticker = C_Timer.NewTicker(R.POS_TICK, function() ns.SafeCall("bbq-pos", positionTick) end) end
+  -- a character BB Quest has not met yet: the setup wizard, once the login screens are out of the way
+  local Setup = BBQ.Setup
+  if Setup and Setup.Pending() then
+    local function open() if Setup.Pending() then ns.SafeCall("bbq-setup", Setup.Show) end end
+    if C_Timer and C_Timer.After then C_Timer.After(4, open) else open() end
+  end
 end
 
 -- Actions used by the UI and the commands ---------------------------------------------------------------------------
@@ -562,7 +568,7 @@ function R.SetManual(id, state) -- "done" | "notdone" | nil
   R.Schedule(true)
 end
 function R.SetSetting(key, value)
-  Store.account.settings[key] = value
+  Store.Set(key, value)
   if key == "flights" then R.travel = nil end
   if key == "preset" or key == "scope" or key == "maxSteps" or key == "logReserve" or key == "flights" or key == "hearth" then R.Schedule(false) else R.Schedule(true) end
 end
@@ -603,6 +609,7 @@ local HELP = {
   "/bbq why <id> - state of a quest and why",
   "/bbq log [id] - what BB Quest reads from your quest log (with an id: that quest's objective lines)",
   "/bbq report [id] - a text about a quest (default: the next step's) to paste into a CurseForge comment",
+  "/bbq setup - this character's setup (route, area, quest kinds, travel)",
   "/bbq preset strict|balanced|travel",
   "/bbq scope zone|continent|all",
   "/bbq include <kind> on|off  (dungeon raid group pvp repeatable seasonal event profession reputation)",
@@ -710,6 +717,8 @@ function BBQ.Command(cmd)
       end
     end
     R.dirty = true; R.Update()
+  elseif sub == "setup" then
+    if BBQ.Setup then BBQ.Setup.Show() end
   elseif sub == "report" then
     R.Update()
     ns.UI.ShowReport(id)

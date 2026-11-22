@@ -457,3 +457,30 @@ T("TomTom: the waypoint follows the step when its place moves but its key stays"
   R.route, TomTom = saved, nil
   BBQ.MapPins.TomTom()
 end)
+
+T("setup wizard: opens once on a new character, choices are this character's, Finish marks it done", function()
+  local Setup, f = BBQ.Setup, BBQ.Setup.frame
+  H.ok(f and f._shown, "opened at login on a character without setup")
+  H.eq(f.page, 1, "on the first page"); H.eq(f.step._text, "Step 1 of 4", "step shown")
+  local c = BBQuestCharDB.completionist
+  local before = { preset = c.settings.preset, flights = c.settings.flights, dungeon = c.settings.include.dungeon }
+  f.pages[1].choices.travel._scripts.OnClick()
+  H.eq(c.settings.preset, "travel", "preset written for this character")
+  f.pages[1].plus._scripts.OnClick()
+  H.eq(c.settings.ahead, (BBQuestDB.completionist.settings.ahead), "levels above written to both")
+  f.next._scripts.OnClick(); H.eq(f.page, 2, "next page")
+  f.pages[2].choices.continent._scripts.OnClick(); H.eq(c.settings.scope, "continent", "scope")
+  f.next._scripts.OnClick()
+  f.pages[3].toggles.dungeon._scripts.OnClick(); H.eq(c.settings.include.dungeon, not before.dungeon, "kind switched")
+  f.next._scripts.OnClick(); H.eq(f.next._text, "Finish", "last page says Finish")
+  f.pages[4].flights._scripts.OnClick(); H.eq(c.settings.flights, not (before.flights ~= false), "flights switched")
+  f.back._scripts.OnClick(); H.eq(f.page, 3, "back")
+  f.next._scripts.OnClick(); f.next._scripts.OnClick()
+  H.ok(c.setup and not f._shown and not Setup.Pending(), "Finish marks this character and closes")
+  slash("setup")
+  H.ok(f._shown and f.page == 1, "/bbq setup opens it again")
+  f.skip._scripts.OnClick(); H.ok(not f._shown, "Skip closes")
+  R.SetSetting("preset", before.preset); R.SetSetting("scope", "zone"); R.SetSetting("flights", before.flights)
+  R.SetInclude("dungeon", before.dungeon)
+  R.dirty = true; R.Update()
+end)
