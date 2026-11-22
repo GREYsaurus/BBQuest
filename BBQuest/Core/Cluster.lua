@@ -55,12 +55,17 @@ function C.Build(model, tasks)
   for i = 1, #tasks do
     for j = i + 1, #tasks do
       local a, b = tasks[i], tasks[j]
-      if a.spot.map == b.spot.map and a.quest ~= b.quest then
+      if a.spot.map == b.spot.map then
         local d = Geo.Straight(model, a.spot, b.spot)
-        local kind = C.Relation(a, b)
-        local linked = false
-        if kind and d and d <= C.SHARED_NEAR then linked = true
-        elseif d and d <= C.NEAR then linked, kind = true, kind or "nearby" end
+        local linked, kind = false, nil
+        if a.quest ~= b.quest then
+          kind = C.Relation(a, b)
+          if kind and d and d <= C.SHARED_NEAR then linked = true
+          elseif d and d <= C.NEAR then linked, kind = true, kind or "nearby" end
+        elseif d and d <= C.NEAR then
+          -- the same quest's objectives in one place are one piece of work (never described as shared)
+          linked, kind = true, "nearby"
+        end
         if linked then
           local ri, rj = find(i), find(j)
           if ri ~= rj then if ri < rj then parent[rj] = ri else parent[ri] = rj end end
