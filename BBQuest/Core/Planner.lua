@@ -575,6 +575,17 @@ function P.CountText(counts)
   return table.concat(out, " + ")
 end
 
+-- A short label for a step, for waypoint arrows: "Work: A (+1)", "Pick up: A", "Turn in: A", "Get item: A".
+local SHORT_KIND = { work = "Work", pickup = "Pick up", turnin = "Turn in", getitem = "Get item" }
+function P.ShortText(model, s)
+  local q = model:Quest(s.quests[1])
+  local name = q and q.name or ("quest " .. tostring(s.quests[1]))
+  local kind = SHORT_KIND[s.kind] or "Go"
+  if s.kind == "pickup" and s.starter then kind = "Start" end
+  local more = #s.quests > 1 and string.format(" (+%d)", #s.quests - 1) or ""
+  return kind .. ": " .. name .. more
+end
+
 -- Heading of a work step, without its targets: "Work on A and B".
 function P.WorkHeading(model, s) return "Work on " .. questNames(model, s.quests) end
 

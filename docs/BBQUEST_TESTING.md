@@ -58,6 +58,8 @@ Done so far (2026-11-22):
   the tester: accepting, finishing the objectives and turning in each move the step on.
 * 0.3.0-beta.4: work steps show each target on its own line with its count from the quest log
   ("Kill Dark Neophyte 1/8"); the tester reports the counts are right and readable.
+* 0.3.0-beta.5: TomTom's arrow is labelled briefly ("Work: At War With The Scarlet Crusade (+1)");
+  checked in game.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 

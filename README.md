@@ -7,7 +7,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: beta (0.3.0-beta.4).** Tested offline, and the main in-game checks pass on three characters (see
+**Status: beta (0.3.0-beta.5).** Tested offline, and the main in-game checks pass on three characters (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Not every check has been run in game.
 
 ## Install
@@ -50,7 +50,7 @@ BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-l
 * **Report a problem.** The quest details' "Report a problem" button, the note icon on the next-step frame, or
   `/bbq report [id]` show a short text about the quest, the step, your position, level, race and class (never your
   name or realm). Press Ctrl+C and paste it into a comment on BB Quest's CurseForge page.
-* The world map shows numbered markers for the next steps. If TomTom is installed, its arrow points to the next step (on by default; switch it off in Settings).
+* The world map shows numbered markers for the next steps. If TomTom is installed, its arrow points to the next step, labelled briefly ("Work: Proof of Demise"); on by default, switch it off in Settings.
 * `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `preset`, `scope`, `include`, `ignore`, `done`,
   `source`, `frame`, `minimap` and the rest.
 

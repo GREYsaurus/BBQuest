@@ -144,7 +144,7 @@ function Pins.TomTom()
   Pins.uid, Pins.uidKey = nil, key
   if key then
     local ok, uid = pcall(tt.AddWaypoint, tt, step.loc.map, step.loc.x / 100, step.loc.y / 100,
-      { title = "BB Quest: " .. BBQ.Planner.StepText(R.model, step), persistent = false, minimap = true, world = true, crazy = true })
+      { title = BBQ.Planner.ShortText(R.model, step), persistent = false, minimap = true, world = true, crazy = true })
     if ok then Pins.uid = uid end
   end
 end
