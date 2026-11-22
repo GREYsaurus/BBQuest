@@ -1,5 +1,5 @@
 -- The 17 acceptance scenarios (synthetic fixtures; see harness.lua). Scenario 12 (saved variables) is in test_store.lua.
-local BBQ = FLT.BBQ
+local BBQ = NS.BBQ
 
 -- 1. Shared mobs: two quests on the same mobs are one piece of work, not two trips.
 T("01 shared mobs are grouped into one work step", function()

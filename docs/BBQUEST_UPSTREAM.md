@@ -1,24 +1,26 @@
-# BB Quest: taking upstream updates
+# BB Quest: upstream sources
 
-The fork keeps its upstreams apart so each one can be updated on its own.
+BB Quest is now a standalone addon. It has no host addon to merge from. These are the sources it still follows.
 
-## OneForAll (host)
+## QuestieDB (quest data)
 
-The git remotes are `upstream` (github.com/smoergi/OneForAll_Forever) and `local-oneforall` (the local clone). The
-host's folder was renamed from `OneForAll/` to `BBQuest/` in a commit of its own (`407a666`).
-
-1. `git fetch upstream` and merge the new release into a branch. Git follows the folder rename for most files; check
-   new files that landed under `OneForAll/` and move them.
-2. Run `python tools/fork/rename_host.py`. It renames OneForAll's globals again and is idempotent. It never touches
-   `BBQuest/Completionist/`.
-3. Run `python tools/fork/update_toc.py`, then re-check the TOC by hand for new upstream files.
-4. Run `python tests/run.py --compile`, then the in-game checks in BBQUEST_TESTING.md.
+* **At runtime:** the installed QuestieDB addon is read live, so no update is needed in BB Quest.
+* **If QuestieDB's public API changes:** check `BBQuest/Core/QuestieSource.lua` (`QS.CONTRACT`). A newer contract is
+  refused until the adapter is updated and `tests/lua/test_questiedb_live.lua` passes against it.
+* **Updating the optional packaged copy and the geometry:** see BBQUEST_DATA.md, "Keeping up with QuestieDB".
 
 ## Questwarden (completionist logic)
 
 The ported files name the Questwarden functions they adapt. When Questwarden changes those rules (for example
 `Classify`, `Special`, or the dropper filter), port the change by hand and add a test.
 
-## QuestieDB (data)
+## OneForAll (history only)
 
-See BBQUEST_DATA.md, "Keeping up with QuestieDB".
+The repository started as a fork of OneForAll_Forever 6.2.13, and the history still shows it. Since 0.2.0 no
+OneForAll file ships. Two data tables were taken from it once and are maintained here now:
+
+* `Data/ZoneTransitions.lua`: Carbonite coordinates.
+* `Data/Dungeons.lua`: dungeon quest lists.
+
+The git remotes `upstream` (github.com/smoergi/OneForAll_Forever) and `local-oneforall` are no longer needed. They were
+left in place; remove them yourself if you want.

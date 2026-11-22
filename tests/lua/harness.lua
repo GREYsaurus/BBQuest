@@ -1,6 +1,6 @@
 -- BB Quest offline tests: assertions and synthetic fixture builders.
 -- The fixtures are SYNTHETIC (invented ids, names and positions); they test logic and are not quest coverage.
-local BBQ = FLT.BBQ
+local BBQ = NS.BBQ
 local S = BBQ.Schema
 
 H = { results = {}, notes = {} }

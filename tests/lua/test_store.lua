@@ -1,5 +1,5 @@
 -- 12. Saved variables: migration keeps progress, is idempotent and never destructive; imports only fill gaps.
-local BBQ = FLT.BBQ
+local BBQ = NS.BBQ
 local Store, U = BBQ.Store, BBQ.Util
 
 T("12a fresh install gets the current schema and defaults", function()
@@ -52,22 +52,6 @@ T("12d reset keeps settings and can be undone by the caller", function()
   local old = Store.ResetChar(char)
   H.eq(char.completionist.manual[5], nil, "cleared"); H.eq(old.manual[5], "done", "old record returned for undo")
   H.eq(acc.completionist.settings.preset, "balanced", "settings kept")
-end)
-
-T("12e OneForAll import copies once and never modifies the source", function()
-  local host = "One" .. "ForAll"
-  local G = { [host .. "DB"] = { qol = { quickLoot = true }, minimapAngle = 200 }, [host .. "CharDB"] = { manualDone = { [1] = true } } }
-  local snap = U.Copy(G)
-  local rep = Store.ImportHost(G)
-  H.eq(#rep, 2, "both tables copied")
-  H.eq(G.BBQuestDB.minimapAngle, 200, "copied value"); H.ok(G.BBQuestDB.hostMigration, "migration recorded")
-  H.ok(G.BBQuestDB ~= G[host .. "DB"], "a copy, not the same table")
-  G.BBQuestDB.minimapAngle = 10
-  H.deepEq(G[host .. "DB"], snap[host .. "DB"], "source unchanged")
-  H.eq(#Store.ImportHost(G), 0, "second run does nothing"); H.eq(G.BBQuestDB.minimapAngle, 10, "own value kept")
-  G[host .. "DB"].newKey = "n"
-  local n = Store.FillFromHost(G)
-  H.eq(n, 1, "fill adds only missing keys"); H.eq(G.BBQuestDB.newKey, "n", "filled"); H.eq(G.BBQuestDB.minimapAngle, 10, "not overwritten")
 end)
 
 T("12f Questwarden import fills only what the user has not set", function()

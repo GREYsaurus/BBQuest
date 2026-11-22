@@ -1,0 +1,78 @@
+-- BB Quest: the main window (hosts the quest panel) and the map target
+-- SPDX-License-Identifier: GPL-3.0-only
+--
+-- One movable window, closed with Escape, position kept in BBQuestDB.ui.window. The quest panel (UI/QuestPanel.lua) is
+-- built the first time the window opens. ns.ShowOnMap opens the world map on a place and marks it (UI/MapPins.lua);
+-- it is advisory only.
+local _, ns = ...
+local UI, BBQ = ns.UI, ns.BBQ
+local L = ns.L
+
+local W, H = 1000, 560
+
+local function savePos(f)
+  local p, _, rp, x, y = f:GetPoint()
+  BBQuestDB.ui.window = { p, rp, x, y }
+end
+
+function UI.Create()
+  if UI.frame then return UI.frame end
+  local f = CreateFrame("Frame", "BBQuestFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  f:SetSize(W, H)
+  f:SetFrameStrata("HIGH")
+  f:SetToplevel(true)
+  f:SetClampedToScreen(true)
+  f:SetMovable(true)
+  f:EnableMouse(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos(self) end)
+  if f.SetBackdrop then
+    f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+                    tile = true, tileSize = 32, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } })
+    f:SetBackdropColor(0.06, 0.06, 0.07, 0.96)
+  end
+  local pos = BBQuestDB.ui.window
+  if type(pos) == "table" and type(pos[1]) == "string" then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER") end
+
+  local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  title:SetPoint("TOPLEFT", 14, -11)
+  title:SetText("BB Quest  |cff888888" .. ns.VERSION .. "|r")
+  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", -2, -2)
+  -- Escape closes it
+  if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestFrame") end
+
+  f:Hide()
+  UI.frame = f
+  if BBQ.QuestPanel then
+    UI.panel = BBQ.QuestPanel.Create(f)
+    f:SetScript("OnShow", function() if UI.panel and UI.panel:IsShown() and UI.panel.Refresh then UI.panel:Refresh() end end)
+  end
+  return f
+end
+
+function UI.Open()
+  local f = UI.Create()
+  f:Show()
+  if UI.panel then UI.panel:Show(); UI.panel:Refresh() end
+end
+
+function UI.Toggle()
+  local f = UI.Create()
+  if f:IsShown() then f:Hide() else UI.Open() end
+end
+
+-- Map target: { mapID, x, y (0..100), name }. Opens the world map there and shows a marker. Nothing moves.
+function ns.ShowOnMap(target)
+  if not target or not target.mapID then return end
+  if WorldMapFrame then
+    if not WorldMapFrame:IsShown() then
+      if ToggleWorldMap then ToggleWorldMap() elseif ShowUIPanel then ShowUIPanel(WorldMapFrame) end
+    end
+    if WorldMapFrame.SetMapID then WorldMapFrame:SetMapID(target.mapID) end
+  end
+  -- after the map shows the target's map, so the marker is placed on it
+  if BBQ.MapPins then BBQ.MapPins.SetTarget(target) end
+  if target.x then ns.Msg(string.format(L["%s: %.1f, %.1f"], target.name or "?", target.x, target.y)) end
+end
