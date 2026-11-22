@@ -2,7 +2,7 @@
 
 A lightweight quest-completionist guide for **WoW Forever**. It lists every quest your character can still do, tells you why it can't do the others, and plans a route that does lower-level quests first while staying geographically sensible. Quests that share mobs, drops, objects or a nearby area are grouped together.
 
-**Beta.** Checked in the live game: quest tracking (your quest log, completed quests, objective progress), routing and grouping, item-started quests with the Use item button, the setup on each new character, flight paths, the hearthstone, the coming-up list, the problem report, library books, profession quests, saved data, smooth performance and the window. Dungeon suggestions are not fully checked in game yet, and the routes are not perfect. Please report anything wrong in the comments.
+**Beta.** Checked in the live game: quest tracking (your quest log, completed quests, objective progress), routing and grouping, item-started quests with the Use item button, the setup on each new character, flight paths, the hearthstone, the coming-up list, the problem report, library books, profession quests, drop chances, saved data, smooth performance and the window. Dungeon suggestions are not fully checked in game yet, and the routes are not perfect. Please report anything wrong in the comments.
 
 **Requires QuestieDB.** BB's Tour Guide reads all its quest data from the QuestieDB addon, so its data updates whenever QuestieDB does. Questie and TomTom are optional.
 
