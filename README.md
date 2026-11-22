@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: 0.4.0, the first release out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.4.1, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -31,7 +31,8 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 
 ## Use
 
-* **Setup, once per character.** The first time you log in on a character, a short setup asks four things: how the
+* **Setup, once per character.** The first time you log in on a character, a short setup opens with a welcome page
+  (why I made BB's Tour Guide, and thanks), then asks four things: how the
   route picks quests (strict, balanced or travel-efficient, and how many levels above you), which area it covers
   (zone, continent or everywhere), which kinds of quests to route (dungeon, raid, PvP, ...), and whether to count
   flight paths and suggest the hearthstone. Each character keeps its own answers; a new character starts from the last
