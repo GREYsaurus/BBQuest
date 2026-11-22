@@ -119,6 +119,7 @@ Done so far (2026-11-22):
   (check 32); no more ADDON_ACTION_BLOCKED from a re-plan during combat; the red last 5 minutes of a timed quest
   (check 30); the setup's welcome page and all five steps, with the Travel page's reminder note (check 21).
 * 0.4.5 (2026-11-22): the tester reports the TomTom arrow leads zone by zone in game (check 33).
+* 0.4.6 (2026-11-22): the tester reports a full quest log sends the route to the area with the most turn-ins (check 34).
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
