@@ -339,6 +339,34 @@ T("16 unknown connections are not given a distance", function()
   H.ok(y2 and y2 > BBQ.Geo.TRANSFER_PENALTY and l2:find("boat"), "boat route: " .. tostring(l2))
 end)
 
+-- 17b. Quest log full: the area with the most turn-ins first, all of them, even though one is closer.
+T("17b a full quest log routes to the area with the most turn-ins", function()
+  local d = H.Data()
+  H.Npc(d, 10, "Near Elder", { [1] = { { 22, 20 } } })                          -- 1 turn-in, 20 yards away
+  H.Npc(d, 11, "Far Elder", { [1] = { { 80, 80 } } })                           -- 3 turn-ins, ~850 yards away
+  H.Npc(d, 12, "Far Scout", { [1] = { { 82, 80 } } })
+  H.Npc(d, 100, "Boar", { [1] = { { 25, 20 } } })
+  H.KillQuest(d, 1, 10, 100)
+  H.KillQuest(d, 2, 11, 100); H.KillQuest(d, 3, 11, 100); H.KillQuest(d, 4, 12, 100)
+  H.KillQuest(d, 5, 10, 100) -- still open: work right next to you
+  for id = 6, 8 do H.KillQuest(d, id, 10, 100) end -- available, waiting for room
+  local m = H.Model(d)
+  local p = H.Progress({})
+  p:SetLog({ H.Log(1, true), H.Log(2, true), H.Log(3, true), H.Log(4, true), H.Log(5, false, { { text = "Boar slain: 0/5" } }) })
+  local pos = { map = 1, x = 20, y = 20 }
+  local r = H.Plan(m, p, { pos = pos, logMax = 6, logReserve = 1 })
+  for i = 1, 3 do
+    local s = r.steps[i]
+    H.ok(s.kind == "turnin" and (s.quests[1] == 2 or s.quests[1] == 3 or s.quests[1] == 4), "step " .. i .. " is a far turn-in (" .. H.Describe(m, r) .. ")")
+  end
+  H.ok(table.concat(r.steps[1].why, "|"):find("quest log is full", 1, true), table.concat(r.steps[1].why, "|"))
+  H.ok(table.concat(r.steps[2].why, "|"):find("making room", 1, true), "kept for the area: " .. table.concat(r.steps[2].why, "|"))
+  -- with room in the log: the near turn-in first, as before
+  local r2 = H.Plan(m, p, { pos = pos, logMax = 20, logReserve = 1 })
+  H.ok(r2.steps[1].kind ~= "turnin" or r2.steps[1].quests[1] == 1, "room: nearest first (" .. H.Describe(m, r2) .. ")")
+  H.ok(not table.concat(r2.steps[1].why, "|"):find("log is full", 1, true), "no full-log note with room")
+end)
+
 -- 17. Quest-log capacity: no pickups while the log is full.
 T("17 pickups respect the quest log size", function()
   local d = H.Data()
