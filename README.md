@@ -100,6 +100,8 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   `source`, `frame`, `minimap` and the rest.
 * **World-event quests** are routed only while their event runs (Questie's event dates when Questie is installed),
   even with the seasonal and event settings on.
+* **Full quest log.** When your quest log is full, the route goes to the area where the most of your quests are ready
+  to turn in and turns them all in there first, to make room.
 * **Timed quests.** Before you take one, a red warning says how long you will have. Once it is in your log, its
   objectives and turn-in come before anything else, wherever they lead, and the next-step frame counts down the time
   left (red in the last 5 minutes).

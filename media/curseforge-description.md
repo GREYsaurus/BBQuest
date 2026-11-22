@@ -31,6 +31,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **Map markers** for the next steps, and the **TomTom arrow** pointing to the next step, leading you zone by zone when it is in another zone.
 - **Report a problem.** One click gives you a short text about the quest and step (never your character's name or realm) to paste into a comment here.
 - **World-event quests** only while their event runs, even with the seasonal and event settings on.
+- **Full quest log?** The route goes to the area with the most quests ready to turn in, and turns them all in to make room.
 - **Timed quests** get a warning before you take them, then go first in the route with a countdown on the next step.
 - **Escort quests** get a red warning on their steps: stay close and keep the NPC alive, or the quest fails.
 - **Bigger frames for a TV.** Drag the grip in the bottom-right corner of the next-step frame or the window to make it, text and buttons included, bigger or smaller; right-click the grip for normal size. `/bbq size 1.5` sets both at once.

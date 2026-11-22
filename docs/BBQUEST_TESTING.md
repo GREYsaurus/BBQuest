@@ -241,5 +241,9 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     Bluff), TomTom's arrow points at the border out of the zone you are in, labelled "To The Barrens, then: ...". It
     stays when you get close and moves on once you cross: to Mulgore, then up to Thunder Bluff. With known flight
     points and a long way to go, it points at the flight master ("Fly from ... to ..., then: ...").
+34. **Full quest log.** Fill the log (one slot is kept free, so the log max minus one counts as full) with some
+    quests done in two places. The next step is a turn-in in the place with more of them, reading "your quest log is
+    full: the most quests to turn in are around here (N)", even when a single turn-in is closer; the next ones there
+    read "making room in your quest log". With room again, the route goes back to normal.
 
 Record findings with the client build, and any data errors as overrides with their source.

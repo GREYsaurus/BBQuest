@@ -38,6 +38,8 @@ P.HEARTH_MOVE = 1000  -- yards between the inn your hearthstone is set to and th
 P.HEARTH_AREA = 800   -- yards around the inn ...
 P.HEARTH_AREA_MIN = 3 -- ... with at least this many pick-ups, objectives or turn-ins
 P.LOG_FALLBACK = 20   -- assumed log size when the client does not report one (shown as an assumption)
+P.FULL_LOG = 8        -- cost bonus for the turn-ins of the area with the most of them while the quest log is full
+P.TURNIN_AREA = 500   -- yards: ready turn-ins this close together are one area
 
 local function questLevel(q) return (q.level and q.level > 0) and q.level or q.reqLevel end
 -- The level the route ranks a quest by. A found quest (a library book) has none: it can be done at any level and is
@@ -549,6 +551,11 @@ function Sim:Why(c)
     return out
   end
   if c.forced then out[#out + 1] = c.forced end
+  if c.fullLog then
+    out[#out + 1] = c.fullLogFull
+      and string.format("your quest log is full: the most quests to turn in are around here (%d); each turn-in makes room", c.fullLog)
+      or string.format("making room in your quest log: %d to turn in around here", c.fullLog)
+  end
   if c.timed and c.timedVia ~= c.timed then
     local tq, vq = model:Quest(c.timed), model:Quest(c.timedVia)
     out[#out + 1] = string.format("needed for the timed quest %s: %s gives the item it asks for",
@@ -586,6 +593,44 @@ function Sim:Why(c)
   end
   if c.kept then out[#out + 1] = "kept from the previous route (no clearly better step)" end
   return out
+end
+
+-- Quest log full: head for the area where the most quests in the log are ready to turn in, and turn them all in there
+-- (each one makes room), before work anywhere else. The area is kept until its turn-ins are done, even once the
+-- first one has made room. Ties: the nearer area. Timed quests still come first (P.TIMED_FIRST is larger).
+function Sim:FullLog(cands)
+  local G, model = BBQ.Geo, self.model
+  local ins = {}
+  for _, c in ipairs(cands) do if c.kind == "turnin" and c.loc then ins[#ins + 1] = c end end
+  local function near(a, b)
+    local d = a.map == b.map and G.Straight(model, a, b)
+    return d and d <= P.TURNIN_AREA
+  end
+  local area = self.turninArea
+  if area then
+    local any = false
+    for _, c in ipairs(ins) do if near(c.loc, area) then any = true break end end
+    if not any then area, self.turninArea = nil, nil end
+  end
+  local full = self.logCount >= self.cap
+  if not area and full and #ins > 0 then
+    local bestN, bestY
+    for _, c in ipairs(ins) do
+      local n = 0
+      for _, o in ipairs(ins) do if near(o.loc, c.loc) then n = n + 1 end end
+      local y = c.yards or math.huge
+      if not bestN or n > bestN or (n == bestN and y < bestY) then
+        bestN, bestY, area = n, y, { map = c.loc.map, x = c.loc.x, y = c.loc.y }
+      end
+    end
+    self.turninArea = area
+  end
+  if not area then return end
+  local n = 0
+  for _, c in ipairs(ins) do if near(c.loc, area) then n = n + 1 end end
+  for _, c in ipairs(ins) do
+    if near(c.loc, area) then c.cost = c.cost - P.FULL_LOG; c.fullLog, c.fullLogFull = n, full end
+  end
 end
 
 -- Pickup-before-travel: an available quest whose objectives are part of the chosen work area, on the way.
@@ -700,6 +745,7 @@ function P.Plan(model, ctx)
       sim:Score(c, cands, stepIndex)
       if i % 20 == 0 then pause() end
     end
+    sim:FullLog(cands)
     table.sort(cands, Score.Before)
     local best = cands[1]
     if stepIndex == 1 and ctx.prev and ctx.prev.keys and ctx.prev.keys[1] and best.key ~= ctx.prev.keys[1] then

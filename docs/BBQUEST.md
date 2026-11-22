@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **0.4.5, out of beta.** The logic is tested offline. In game
+Status: **0.4.6, out of beta.** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -160,6 +160,9 @@ simulation:
 Hard rules: no pickup before its prerequisites are turned in; no work before its pickup; ineligible quests never become
 steps; the quest-log capacity is respected (minus a reserve). Ties break on cost, then turn-in < pickup < get item < work, then
 key. **Stability:** the previous first step stays while it costs at most 0.10 more than the best candidate.
+**Full quest log:** while the log is full, the ready turn-ins of the area with the most of them (within 500 yards of
+each other; ties: the nearer area) get a large bonus (`P.FULL_LOG`, below the timed-quest bonus), and that area is kept
+until its turn-ins are done, so the route goes there and makes room before working anywhere else.
 
 | Preset | Level band | Character |
 |---|---|---|
