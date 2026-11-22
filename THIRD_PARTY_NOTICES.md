@@ -8,6 +8,7 @@ BB Quest is licensed under the **GNU General Public License, version 3 only** (G
 | Component | Copyright | License | Where |
 |---|---|---|---|
 | Questwarden (completionist logic, adapted) | (C) 2026 GREYsaurus | GPL-3.0-only | `BBQuest/Core/` (each file says which parts) |
+| Questwarden (UI theme and widgets, adapted) | (C) 2026 GREYsaurus | GPL-3.0-only | `BBQuest/UI/Widgets.lua`, the minimap button's placement |
 
 The repository history begins as a fork of OneForAll_Forever 6.2.13 ((C) 2026 Smoergi, GPL-3.0-or-later). Since
 0.2.0, none of OneForAll's code, art, locales or dungeon map data ships in BB Quest. Two small data tables were taken

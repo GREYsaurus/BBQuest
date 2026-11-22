@@ -78,9 +78,16 @@ also copy `BBQuest_QuestData`. A fresh character is best.
 11. **Next zone.** Use a character that has finished its zone, or ignore the zone's last quests. The next-step frame
     says "Next zone: …". "Map" shows the giver, "Go there" routes into the zone, and arriving clears it (the Route view
     stops showing "Heading for"). With an existing character: does the suggestion make sense for its level?
-12. **Migration.** `/reload` twice: marks and the ignore list are unchanged. A character that used 0.1.0 keeps its
+12. **Item-started quest.** A level-12 tauren in Mulgore, with the nearby quests done: the step reads "Get Demon
+    Scarred Cloak to start The Demon Scarred Cloak: kill Ghost Howl". "Map" points near Ghost Howl's spawn. After
+    the cloak drops, the step changes to "use Demon Scarred Cloak from your bags", and accepting it moves on.
+13. **Look.** The window, the next-step frame and the minimap button match Questwarden: dark flat panels with a 1 px
+    border, a title bar with a blue line under it, a sidebar whose selected entry has a blue bar, blue section headers
+    with a line, on/off switches in Settings, and an icon on each route step. Check text fits: long step texts in the
+    list end in "...", the detail pane's text does not run into its buttons, and the next-step frame grows with its notes.
+14. **Migration.** `/reload` twice: marks and the ignore list are unchanged. A character that used 0.1.0 keeps its
     marks.
-13. **Performance.** Watch for stutter on QUEST_LOG_UPDATE bursts (for example looting several quest items).
+15. **Performance.** Watch for stutter on QUEST_LOG_UPDATE bursts (for example looting several quest items).
     Settings → "Last route" gives the time.
 
 Record findings with the client build, and any data errors as overrides with their source.

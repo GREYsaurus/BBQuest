@@ -232,3 +232,23 @@ T("show giver on map picks the giver nearest to you, not the first listed", func
   R.pos = nil
   H.eq(BBQ.NearestPoint(pts).who, "Innkeeper Firebrew", "no position: first listed")
 end)
+
+T("a quest started from an item: details say where the item comes from, and the step has its own label", function()
+  local q
+  for _, id in ipairs(R.model:QuestIds()) do
+    local rec = R.model:Quest(id)
+    local item = R.model:StarterItem(rec)
+    if item then
+      local src = BBQ.Objectives.ItemSource(R.model, item, rec.level)
+      if #src.droppers > 0 and #src.points > 0 and src.allDroppers <= BBQ.Objectives.WORLD_DROP then q = rec break end
+    end
+  end
+  H.ok(q, "fallback data has an item-started quest with a known dropper")
+  NS.UI.Open()
+  H.ok(BBQ.QuestPanel.Select, "panel created")
+  BBQ.QuestPanel.Select(q.id)
+  R.pos = { map = 1411, x = 50, y = 50 }
+  local step = { kind = "getitem", quests = { q.id }, starter = R.model:StarterItem(q), loc = { map = 1411, x = 50, y = 50 }, why = {},
+    source = { npcs = { { name = "Test Mob", rank = 0 } }, objects = {} }, now = true, index = 1, key = "getitem:" .. q.id }
+  H.ok(BBQ.Planner.StepText(R.model, step):find("kill Test Mob", 1, true), "step text")
+end)

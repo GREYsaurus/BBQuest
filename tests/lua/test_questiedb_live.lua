@@ -112,3 +112,49 @@ T("live: the promotion quest 60860 is not offered to a level-10 undead in Underc
   for _, id in ipairs(M:QuestIds()) do if set[id] then hiddenLive = hiddenLive + 1 end end
   H.note(string.format("Questie's list hides %d of %d live QuestieDB quests", hiddenLive, #M:QuestIds()))
 end)
+
+T("live: a level-12 tauren in Mulgore is sent to Ghost Howl for the Demon Scarred Cloak (770)", function()
+  LoadAddonFile("Data/Hidden.lua")
+  local set = {}
+  for _, id in ipairs(NS.HIDDEN_QUESTS.ids) do set[id] = true end
+  local M = BBQ.Model.New(live, {}, { hidden = set })
+  local ctx = H.Ctx(M, H.Progress({}), { level = 12, raceId = 6, classId = 1, faction = "Horde", pos = { map = 1412, x = 47, y = 58 },
+    transitions = NS.ZONE_TRANSITIONS, transports = packaged.travel.transports, scope = { [1412] = true } })
+  ctx.progress:SetLog({})
+  local ev = BBQ.Eligibility.New(ctx):Evaluate()
+  H.eq(ev.state[770], "available", "770")
+  H.ok(ev.info[770].starter, "starts from an item")
+  -- everything else in reach done, so the item quest is the work left
+  local done = {}
+  for _, id in ipairs(ev.byState.available) do if id ~= 770 then done[id] = true end end
+  for _, id in ipairs(ev.byState.blocked_prereq or {}) do done[id] = true end
+  ctx.progress = H.Progress(done); ctx.progress:SetLog({})
+  local route = BBQ.Planner.Plan(M, ctx)
+  local i = H.StepIndex(route, "getitem", 770)
+  H.eq(i, 1, H.Describe(M, route))
+  local s = route.steps[i]
+  H.eq(s.loc.map, 1412, "in Mulgore")
+  local text = BBQ.Planner.StepText(M, s)
+  H.ok(text:find("kill Ghost Howl", 1, true), text)
+  H.ok(table.concat(s.why, " | "):find("Ghost Howl (rare)", 1, true), "marked rare")
+  H.ok(H.StepIndex(route, "turnin", 770), "then the turn-in")
+end)
+
+T("live: how many item-started quests can be routed", function()
+  LoadAddonFile("Data/Hidden.lua")
+  local set = {}
+  for _, id in ipairs(NS.HIDDEN_QUESTS.ids) do set[id] = true end
+  local M = BBQ.Model.New(live, {}, { hidden = set })
+  local n, placed = 0, 0
+  for _, id in ipairs(M:QuestIds()) do
+    local q = M:Quest(id)
+    local item = not M:IsHidden(id) and M:StarterItem(q)
+    if item then
+      n = n + 1
+      local src = BBQ.Objectives.ItemSource(M, item, q.level)
+      if src.allDroppers <= BBQ.Objectives.WORLD_DROP and #src.points > 0 then placed = placed + 1 end
+    end
+  end
+  H.ok(placed > 0, "some are placeable")
+  H.note(string.format("%d quests start from an item; the place to get the item is known for %d", n, placed))
+end)

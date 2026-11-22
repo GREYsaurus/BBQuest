@@ -52,6 +52,7 @@ local function newSim(model, ctx)
   s.logCount = ctx.progress.logCount or 0
   s.objectives = {}
   s.points = { start = {}, ends = {} }
+  s.haveItem, s.itemSources = {}, {}  -- quest-starting items the plan has collected; where such items come from
   return s
 end
 
@@ -80,6 +81,22 @@ function Sim:EndPoints(id)
   local p = self.points.ends[id]
   if not p then p = self.model:EndPoints(self.model:Quest(id)); self.points.ends[id] = p end
   return p
+end
+
+-- Where the item that starts a quest comes from (Objectives.ItemSource), or nil and why not.
+function Sim:StarterSource(itemId, q)
+  local cache = self.itemSources
+  local e = cache[itemId]
+  if e == nil then
+    local src = O.ItemSource(self.model, itemId, questLevel(q))
+    local why
+    if src.allDroppers > O.WORLD_DROP then why = "starts from an item that drops at random from many creatures"
+    elseif #src.droppers == 0 and #src.objects == 0 then why = "starts from an item you do not have yet; where it drops is not in the data"
+    elseif #src.points == 0 then why = "starts from an item; where its source is found is not in the data" end
+    e = why and { why = why } or { src = src }
+    cache[itemId] = e
+  end
+  return e.src, e.why
 end
 
 function Sim:InScope(map)
@@ -195,8 +212,20 @@ function Sim:Candidates(notes)
   for _, e in ipairs(open) do
     if not e.lvl or not lowest or e.lvl <= lowest + band then
       local starter = e.info and e.info.starter
-      if starter and not (ctx.hasItem and ctx.hasItem(starter)) then
-        if notes then notes[e.id] = "starts from an item you do not have yet" end
+      if starter and not (ctx.hasItem and ctx.hasItem(starter)) and not self.haveItem[starter] then
+        -- go where the item drops or lies; the step ends with the quest started from the item
+        local src, why = self:StarterSource(starter, e.q)
+        local spot = src and O.Spot(model, self.travel, src, self.pos)
+        if spot and self:InScope(spot.map) and room then
+          cands[#cands + 1] = { kind = "getitem", key = "getitem:" .. e.id, quests = { e.id }, starter = starter,
+            loc = { map = spot.map, x = spot.x, y = spot.y }, yards = spot.yards, label = spot.label,
+            source = O.SourceNames(model, src, spot) }
+        elseif spot and self:InScope(spot.map) then
+          self.waitingForRoom = self.waitingForRoom + 1
+        elseif notes then
+          notes[e.id] = why or (spot and "starts from an item found outside the selected zones")
+            or "starts from an item; where it drops is not in the data"
+        end
       elseif not room then
         self.waitingForRoom = self.waitingForRoom + 1
       else
@@ -261,7 +290,7 @@ function Sim:Score(c, cands, stepIndex)
               S = 0, B = 0, C = 0, St = 0, unknown = c.yards == nil and self.pos ~= nil }
   if c.kind == "work" then
     t.S = Score.Shared(#c.quests)
-  elseif c.kind == "pickup" then
+  elseif c.kind == "pickup" or c.kind == "getitem" then
     local n, with = self:SharedWithLog(c.quests[1])
     c.sharedWith = with
     t.S = Score.Shared(n > 0 and (1 + math.min(n, 3)) or 1)
@@ -271,10 +300,10 @@ function Sim:Score(c, cands, stepIndex)
     c.unlocks = self:FollowUps(c.quests[1])
     t.C = Score.Chain(#c.unlocks)
   end
-  if c.kind ~= "work" then
+  if c.kind == "pickup" or c.kind == "turnin" then
     local k = 0
     for _, o in ipairs(cands) do
-      if o ~= c and o.kind ~= "work" and o.loc.map == c.loc.map then
+      if o ~= c and (o.kind == "pickup" or o.kind == "turnin") and o.loc.map == c.loc.map then
         local d = BBQ.Geo.Straight(model, o.loc, c.loc)
         if d and d <= P.HUB then k = k + 1 end
       end
@@ -302,7 +331,10 @@ function Sim:Why(c)
   elseif self.pos then out[#out + 1] = "route unknown: " .. (c.label or "no travel data") end
   if c.kind == "work" then
     for _, line in ipairs(C.Describe(model, c.cluster)) do out[#out + 1] = line end
-  elseif c.kind == "pickup" and c.sharedWith and next(c.sharedWith) then
+  elseif c.kind == "getitem" then
+    for _, line in ipairs(P.ItemNotes(model, c)) do out[#out + 1] = line end
+  end
+  if (c.kind == "pickup" or c.kind == "getitem") and c.sharedWith and next(c.sharedWith) then
     local names = {}
     for _, id in ipairs(U.SortedKeys(c.sharedWith)) do local q = model:Quest(id); names[#names + 1] = q and q.name or id end
     out[#out + 1] = "shares work with " .. table.concat(names, ", ")
@@ -346,7 +378,8 @@ end
 
 function Sim:Apply(c)
   local id = c.quests[1]
-  if c.kind == "pickup" then
+  if c.kind == "getitem" then self.haveItem[c.starter] = true end
+  if c.kind == "pickup" or c.kind == "getitem" then
     self.projectedLog[id] = true
     self.logCount = self.logCount + 1
     local hasOpen = false
@@ -379,7 +412,7 @@ end
 
 -- Is a step doable in the real current state (not only after earlier steps of the plan)?
 function Sim:IsNow(c, actual)
-  if c.kind == "pickup" then return actual.state[c.quests[1]] == "available" end
+  if c.kind == "pickup" or c.kind == "getitem" then return actual.state[c.quests[1]] == "available" end
   if c.kind == "turnin" then return actual.state[c.quests[1]] == "ready" end
   for _, id in ipairs(c.quests) do if not self.ctx.progress:InLog(id) then return false end end
   return true
@@ -438,7 +471,7 @@ function P.Plan(model, ctx)
   sim:Tasks(open)
   for _, s in ipairs(route.steps) do
     local id = s.quests[1]
-    if s.kind == "pickup" and sim:InLog(id) and not sim:Complete(id) then
+    if (s.kind == "pickup" or s.kind == "getitem") and sim:InLog(id) and not sim:Complete(id) then
       local why = open[id] or (#route.steps >= maxSteps and "continues after the last planned step") or "objectives not placed by the plan"
       route.notes[id] = route.notes[id] or ("picked up in this plan; " .. why)
       s.why[#s.why + 1] = "then: " .. why
@@ -449,12 +482,56 @@ function P.Plan(model, ctx)
   return route
 end
 
+P.NAMES_SHOWN = 3
+
+-- "A, B or C" / "A, B, C or 2 more".
+function P.ShortList(list)
+  if #list <= P.NAMES_SHOWN + 1 then return U.Join(list, "or") end
+  local head = {}
+  for i = 1, P.NAMES_SHOWN do head[i] = list[i] end
+  head[#head + 1] = (#list - P.NAMES_SHOWN) .. " more"
+  return U.Join(head, "or")
+end
+
+-- The notes of a "get the item" step: who drops it (with elite / rare marks), that the drop chance is not known, and
+-- what to do with the item.
+function P.ItemNotes(model, s)
+  local out, src = {}, s.source or EMPTY
+  local it = model:Item(s.starter)
+  local item = it and it.name or "the item"
+  if #(src.npcs or EMPTY) > 0 then
+    local l = {}
+    for _, n in ipairs(src.npcs) do
+      local rank = n.rank and n.rank > 0 and BBQ.Schema.RANK[n.rank]
+      l[#l + 1] = rank and (n.name .. " (" .. rank .. ")") or n.name
+    end
+    out[#out + 1] = item .. " drops from " .. P.ShortList(l) .. "; the drop chance is not in the data, so it may take several kills"
+  end
+  if #(src.objects or EMPTY) > 0 then
+    out[#out + 1] = item .. " is found in " .. P.ShortList(src.objects) .. "; click it to pick the item up"
+  end
+  local q = model:Quest(s.quests[1])
+  out[#out + 1] = "then right-click " .. item .. " in your bags to start " .. (q and q.name or "the quest")
+  return out
+end
+
 -- Text for a step ("Pick up X from Y", "Work on A and B: kill Mottled Boar ...", "Turn in X at Y").
 function P.StepText(model, s)
   local function names(ids)
     local out = {}
     for _, id in ipairs(ids) do local q = model:Quest(id); out[#out + 1] = q and q.name or ("quest " .. id) end
     return U.Join(out)
+  end
+  if s.kind == "getitem" then
+    local it = model:Item(s.starter)
+    local item = it and it.name or "the item"
+    local src = s.source or EMPTY
+    local npcs = {}
+    for _, n in ipairs(src.npcs or EMPTY) do npcs[#npcs + 1] = n.name end
+    local how = {}
+    if #npcs > 0 then how[#how + 1] = "kill " .. P.ShortList(npcs) end
+    if #(src.objects or EMPTY) > 0 then how[#how + 1] = (#npcs > 0 and "loot it from " or "pick it up from ") .. P.ShortList(src.objects) end
+    return string.format("Get %s to start %s: %s", item, names(s.quests), #how > 0 and table.concat(how, " or ") or "location in the data")
   end
   if s.kind == "pickup" then
     if s.starter then

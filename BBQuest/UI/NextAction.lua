@@ -12,16 +12,19 @@ local NA = { cur = {} } -- cur: what the frame shows: { step } or { zone } (a su
 BBQ.NextAction = NA
 
 local L = ns.L
-local KIND = { pickup = "Pick up", work = "Work", turnin = "Turn in" }
+local KIND = { pickup = "Pick up", getitem = "Get item", work = "Work", turnin = "Turn in" }
 
 local function button(parent, text, w)
   return ns.UI.makeButton(parent, text, w, 20)
 end
 
+local HEAD_H, PAD = 24, 8
+
 function NA.Create()
   if NA.frame then return NA.frame end
-  local f = CreateFrame("Frame", "BBQuestNextAction", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  f:SetSize(320, 96)
+  local Wg = ns.UI.W
+  local TH = Wg.THEME
+  local f = Wg.Panel("BBQuestNextAction", UIParent, 320, 110)
   f:SetFrameStrata("MEDIUM")
   f:SetClampedToScreen(true)
   f:SetMovable(true)
@@ -33,25 +36,39 @@ function NA.Create()
     local p, _, rp, x, y = self:GetPoint()
     Store.account.settings.nextPos = { p, rp, x, y }
   end)
-  if f.SetBackdrop then
-    f:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                    tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    f:SetBackdropColor(0.05, 0.05, 0.06, 0.9)
-    f:SetBackdropBorderColor(0.72, 0.5, 0.16, 0.9)
-  end
   local pos = Store.account.settings.nextPos
   if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("TOP", UIParent, "TOP", 0, -120) end
 
-  f.head = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  f.head:SetPoint("TOPLEFT", 8, -7); f.head:SetPoint("TOPRIGHT", -8, -7); f.head:SetJustifyH("LEFT")
-  f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  f.text:SetPoint("TOPLEFT", f.head, "BOTTOMLEFT", 0, -3); f.text:SetPoint("RIGHT", -8, 0); f.text:SetJustifyH("LEFT")
-  f.why = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  f.why:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -3); f.why:SetPoint("RIGHT", -8, 0); f.why:SetJustifyH("LEFT")
+  -- header strip: "BB Quest - <kind>" on the left, a thin accent line under it
+  local strip = f:CreateTexture(nil, "BORDER")
+  strip:SetPoint("TOPLEFT", 1, -1); strip:SetPoint("TOPRIGHT", -1, -1); strip:SetHeight(HEAD_H)
+  Wg.Color(strip, TH.panel)
+  local line = f:CreateTexture(nil, "ARTWORK")
+  line:SetPoint("TOPLEFT", strip, "BOTTOMLEFT"); line:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT"); line:SetHeight(1)
+  Wg.Color(line, TH.accent, 0.8)
+  local logo = f:CreateTexture(nil, "ARTWORK")
+  logo:SetSize(14, 14); logo:SetPoint("LEFT", strip, "LEFT", 6, 0); logo:SetTexture(Wg.ICON)
+  if logo.SetTexCoord then logo:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+  f.head = Wg.Text(f, "GameFontNormalSmall")
+  f.head:SetPoint("LEFT", logo, "RIGHT", 6, 0); f.head:SetPoint("RIGHT", strip, "RIGHT", -8, 0); f.head:SetJustifyV("MIDDLE")
+  f.head:SetWordWrap(false)
+  Wg.TextColor(f.head, TH.text)
 
-  f.map = button(f, L["Map"], 60); f.map:SetPoint("BOTTOMLEFT", 8, 7)
-  f.skip = button(f, L["Ignore"], 60); f.skip:SetPoint("LEFT", f.map, "RIGHT", 4, 0)
-  f.open = button(f, L["Route"], 60); f.open:SetPoint("LEFT", f.skip, "RIGHT", 4, 0)
+  -- the step as a card: icon, text, and the reasons in muted text; an accent bar on the left
+  local bar = f:CreateTexture(nil, "BORDER")
+  bar:SetPoint("TOPLEFT", 1, -(HEAD_H + 2)); bar:SetPoint("BOTTOMLEFT", 1, 34); bar:SetWidth(3)
+  Wg.Color(bar, TH.accent)
+  f.icon = f:CreateTexture(nil, "ARTWORK")
+  f.icon:SetSize(16, 16); f.icon:SetPoint("TOPLEFT", PAD + 2, -(HEAD_H + PAD))
+  f.text = Wg.Text(f, "GameFontHighlight")
+  f.text:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 6, 0); f.text:SetPoint("RIGHT", -PAD, 0)
+  f.why = Wg.Text(f, "GameFontHighlightSmall")
+  f.why:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -4); f.why:SetPoint("RIGHT", -PAD, 0)
+  Wg.TextColor(f.why, TH.muted)
+
+  f.map = button(f, L["Map"], 64); f.map:SetPoint("BOTTOMLEFT", PAD, PAD)
+  f.skip = button(f, L["Ignore"], 64); f.skip:SetPoint("LEFT", f.map, "RIGHT", 4, 0)
+  f.open = button(f, L["Route"], 64); f.open:SetPoint("LEFT", f.skip, "RIGHT", 4, 0)
   f.map:SetScript("OnClick", function()
     local s, z = NA.cur.step, NA.cur.zone
     if s and s.loc and s.loc.x then ns.ShowOnMap({ mapID = s.loc.map, x = s.loc.x, y = s.loc.y, name = BBQ.Planner.StepText(R.model, s) })
@@ -81,8 +98,12 @@ function NA.Refresh(route)
   if not s.nextAction or not Store.account then if NA.frame then NA.frame:Hide() end return end
   local f = NA.Create()
   local step = route and route.steps[1]
+  local Wg = ns.UI.W
+  local muted = Wg.Hex(Wg.THEME.muted)
+  local prevKey = NA.cur.step and NA.cur.step.key
   NA.cur = { step = step }
   f.skip:SetText(L["Ignore"])
+  local icon = Wg.STEP_ICON.none
   if not R.model then
     f.head:SetText("BB Quest"); f.text:SetText(R.dataError or L["Quest data not loaded."]); f.why:SetText("")
   elseif not step then
@@ -91,24 +112,28 @@ function NA.Refresh(route)
     local zone = waiting == 0 and R.Suggestions()[1] or nil
     if zone then
       NA.cur.zone = zone
+      icon = Wg.STEP_ICON.zone
       f.skip:SetText(L["Go there"])
-      f.head:SetText(L["BB Quest - nothing left here"])
+      f.head:SetText("BB Quest  " .. muted .. L["nothing left here"] .. "|r")
       f.text:SetText(L["Next zone: "] .. zone.name)
-      f.why:SetText(table.concat(zone.why, " | "))
+      f.why:SetText(table.concat(zone.why, "\n"))
     else
-      f.head:SetText("BB Quest - " .. (BBQ.Score.PRESET_TEXT[s.preset] or s.preset))
+      f.head:SetText("BB Quest  " .. muted .. (BBQ.Score.PRESET_TEXT[s.preset] or s.preset) .. "|r")
       f.text:SetText(L["No route step in the selected zones and level band."])
       f.why:SetText(waiting > 0 and string.format(L["%d quests wait for room in your quest log."], waiting)
         or L["No other zone has quests for you right now (within your level, with a known giver)."])
     end
   else
-    f.head:SetText(string.format("BB Quest - %s%s", L[KIND[step.kind]], step.now and "" or (" " .. L["(after earlier steps)"])))
+    icon = Wg.STEP_ICON[step.kind] or icon
+    f.head:SetText(string.format("BB Quest  %s%s%s|r", muted, L[KIND[step.kind]], step.now and "" or (" " .. L["(after earlier steps)"])))
     f.text:SetText(BBQ.Planner.StepText(R.model, step))
-    f.why:SetText(table.concat(step.why or {}, " | "))
+    f.why:SetText(table.concat(step.why or {}, "\n"))
   end
-  local h = 14 + f.head:GetStringHeight() + f.text:GetStringHeight() + f.why:GetStringHeight() + 40
-  f:SetHeight(math.max(80, math.min(220, h)))
+  f.icon:SetTexture(icon)
+  local h = HEAD_H + PAD + f.text:GetStringHeight() + 4 + f.why:GetStringHeight() + PAD + 34
+  f:SetHeight(math.max(96, math.min(300, h)))
   f:Show()
+  if step and step.key ~= prevKey then Wg.FadeIn(f, 0.25) end
 end
 
 R.OnUpdate(function(route) NA.Refresh(route) end)
