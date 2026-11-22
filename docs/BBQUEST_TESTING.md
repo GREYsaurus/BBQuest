@@ -19,7 +19,8 @@ coverage.
 | `test_store.lua` | Scenario 12: fresh install; migration from schema 1 keeps progress and is idempotent; data from a newer version is untouched; reset and undo; Questwarden import |
 | `test_realdata.lua` | Vertical slice on the real packaged data: a level-1 Orc Warrior in the Valley of Trials. Checks the route's properties, Durotar totals, and travel across zones and continents |
 | `test_questiedb_live.lua` | The live QuestieDB adapter against the **real installed QuestieDB addon**, loaded offline by `tests/questiedb_env.py`, which emulates TOC metadata, base64, zlib and CBOR. Covers the contract check, record layout, live vs packaged comparison, a Valley of Trials route on live data, and the default setup: QuestieDB plus BB Quest's own geometry, with no packaged quest records. Skipped when no QuestieDB folder is found; set `BBQ_QUESTIEDB` to point at one. The emulator is not the client. |
-| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, the fallback data addon loaded on demand when QuestieDB is missing, login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, and the "show on map" target. Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
+| `test_suggest.lua` | Next-zone suggestions on synthetic maps: ranking (near and busy first, unknown routes last, never an instance or the current zone), lower levels first per preset, only work this character can do, turn-ins counted, no position. On real data: a level-1 orc in Durotar, and a level-22 orc in the Barrens who has done every quest up to level 14 |
+| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, the fallback data addon loaded on demand when QuestieDB is missing, login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, and zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
 
 ## 2. Static validation (run)
 
@@ -67,9 +68,12 @@ also copy `BBQuest_QuestData`. A fresh character is best.
    it. Right-clicking the minimap button switches the frame off and on.
 9. **Minimap button.** Drag it around the minimap, reload: the position is kept. `/bbq minimap off` hides it, and
    `/bbq minimap on` brings it back.
-10. **Migration.** `/reload` twice: marks and the ignore list are unchanged. A character that used 0.1.0 keeps its
+10. **Next zone.** Use a character that has finished its zone, or ignore the zone's last quests. The next-step frame
+    says "Next zone: …". "Map" shows the giver, "Go there" routes into the zone, and arriving clears it (the Route view
+    stops showing "Heading for"). With an existing character: does the suggestion make sense for its level?
+11. **Migration.** `/reload` twice: marks and the ignore list are unchanged. A character that used 0.1.0 keeps its
     marks.
-11. **Performance.** Watch for stutter on QUEST_LOG_UPDATE bursts (for example looting several quest items).
+12. **Performance.** Watch for stutter on QUEST_LOG_UPDATE bursts (for example looting several quest items).
     Settings → "Last route" gives the time.
 
 Record findings with the client build, and any data errors as overrides with their source.

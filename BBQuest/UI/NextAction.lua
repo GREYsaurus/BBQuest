@@ -8,7 +8,7 @@ ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
 local R, Store = BBQ.Runtime, BBQ.Store
 
-local NA = {}
+local NA = { cur = {} } -- cur: what the frame shows: { step } or { zone } (a suggestion)
 BBQ.NextAction = NA
 
 local L = ns.L
@@ -53,15 +53,21 @@ function NA.Create()
   f.skip = button(f, L["Ignore"], 60); f.skip:SetPoint("LEFT", f.map, "RIGHT", 4, 0)
   f.open = button(f, L["Route"], 60); f.open:SetPoint("LEFT", f.skip, "RIGHT", 4, 0)
   f.map:SetScript("OnClick", function()
-    local s = f.step
-    if s and s.loc and s.loc.x then ns.ShowOnMap({ mapID = s.loc.map, x = s.loc.x, y = s.loc.y, name = BBQ.Planner.StepText(R.model, s) }) end
+    local s, z = NA.cur.step, NA.cur.zone
+    if s and s.loc and s.loc.x then ns.ShowOnMap({ mapID = s.loc.map, x = s.loc.x, y = s.loc.y, name = BBQ.Planner.StepText(R.model, s) })
+    elseif z and z.point then ns.ShowOnMap({ mapID = z.point.map, x = z.point.x, y = z.point.y, name = z.name .. " - " .. (z.point.who or "") }) end
   end)
+  -- "Ignore" for a step; "Go there" when the frame suggests the next zone
   f.skip:SetScript("OnClick", function()
-    local s = f.step
-    if s then R.SetIgnored(s.quests[1], true) end
+    local s, z = NA.cur.step, NA.cur.zone
+    if s then R.SetIgnored(s.quests[1], true)
+    elseif z then R.SetTargetZone(z.map) end
   end)
   f.skip:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L["Ignore this quest (restore it in the quest window)"], 1, 1, 1, true); GameTooltip:Show()
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(NA.cur.zone and not NA.cur.step and L["Route to this zone until you arrive (stop: /bbq suggest stop)"]
+      or L["Ignore this quest (restore it in the quest window)"], 1, 1, 1, true)
+    GameTooltip:Show()
   end)
   f.skip:SetScript("OnLeave", function() GameTooltip:Hide() end)
   f.open:SetScript("OnClick", function() ns.UI.Open() end)
@@ -75,14 +81,26 @@ function NA.Refresh(route)
   if not s.nextAction or not Store.account then if NA.frame then NA.frame:Hide() end return end
   local f = NA.Create()
   local step = route and route.steps[1]
-  f.step = step
+  NA.cur = { step = step }
+  f.skip:SetText(L["Ignore"])
   if not R.model then
     f.head:SetText("BB Quest"); f.text:SetText(R.dataError or L["Quest data not loaded."]); f.why:SetText("")
   elseif not step then
-    f.head:SetText("BB Quest - " .. (BBQ.Score.PRESET_TEXT[s.preset] or s.preset))
-    f.text:SetText(L["No route step in the selected zones and level band."])
-    local extra = (route and route.waitingForRoom or 0) > 0 and string.format(L["%d quests wait for room in your quest log."], route.waitingForRoom) or L["Try a wider scope in the quest window (/bbq)."]
-    f.why:SetText(extra)
+    local waiting = route and route.waitingForRoom or 0
+    -- nothing left where the route looks: suggest the next zone (not when the log is just full)
+    local zone = waiting == 0 and R.Suggestions()[1] or nil
+    if zone then
+      NA.cur.zone = zone
+      f.skip:SetText(L["Go there"])
+      f.head:SetText(L["BB Quest - nothing left here"])
+      f.text:SetText(L["Next zone: "] .. zone.name)
+      f.why:SetText(table.concat(zone.why, " | "))
+    else
+      f.head:SetText("BB Quest - " .. (BBQ.Score.PRESET_TEXT[s.preset] or s.preset))
+      f.text:SetText(L["No route step in the selected zones and level band."])
+      f.why:SetText(waiting > 0 and string.format(L["%d quests wait for room in your quest log."], waiting)
+        or L["No other zone has quests for you right now (within your level, with a known giver)."])
+    end
   else
     f.head:SetText(string.format("BB Quest - %s%s", L[KIND[step.kind]], step.now and "" or (" " .. L["(after earlier steps)"])))
     f.text:SetText(BBQ.Planner.StepText(R.model, step))

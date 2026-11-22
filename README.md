@@ -28,9 +28,15 @@ BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-l
   * Map: open the map at the step.
   * Ignore: skip the quest.
   * Route: open the window.
+* **The guide follows your character.** It reads which quests the game says you've completed, your quest log, level,
+  race, class and position, and re-plans when any of them changes. A level-1 character in a starting zone and a
+  level-22 character elsewhere each get their own route.
+* **Next zone.** When your current zone has nothing left, the next-step frame suggests where to go next, for example
+  "Next zone: Ashenvale". "Go there" adds that zone to the route until you arrive. The Route view always lists the
+  top three other zones, and `/bbq suggest` prints them.
 * The world map shows numbered markers for the next steps. TomTom is optional and can show one waypoint.
-* `/bbq help` lists the commands: `next`, `why <id>`, `preset`, `scope`, `include`, `ignore`, `done`, `source`,
-  `frame`, `minimap` and the rest.
+* `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `preset`, `scope`, `include`, `ignore`, `done`,
+  `source`, `frame`, `minimap` and the rest.
 
 Navigation is advisory only. BB Quest never moves, targets or fights for you.
 

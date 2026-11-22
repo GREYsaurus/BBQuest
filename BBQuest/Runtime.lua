@@ -176,16 +176,44 @@ function R.Progress()
   return R.progress
 end
 
--- Maps the route may use, for the scope setting.
+-- Maps the route may use, for the scope setting, plus the zone the player chose to head for (a suggestion).
+-- Arriving in that zone ends the detour: from then on the normal scope covers it.
 function R.ScopeMaps(pos)
   local s = Store.Settings().scope
+  local target = Store.char and Store.char.targetZone
+  if target and pos and pos.map == target then Store.char.targetZone, target = nil, nil end
   if s == "all" or not pos or not pos.map then return nil end
-  if s == "zone" then return { [pos.map] = true } end
-  local m = R.model:Map(pos.map)
-  if not m or not m.continent then return { [pos.map] = true } end
-  local out = {}
-  for id, mm in pairs(R.model.data.maps) do if mm.continent == m.continent then out[id] = true end end
+  local out
+  if s == "zone" then out = { [pos.map] = true }
+  else
+    local m = R.model:Map(pos.map)
+    if not m or not m.continent then out = { [pos.map] = true }
+    else
+      out = {}
+      for id, mm in pairs(R.model.data.maps) do if mm.continent == m.continent then out[id] = true end end
+    end
+  end
+  if target then out[target] = true end
   return out
+end
+
+-- Next-zone suggestions (Core/Suggest.lua) for the current route: zones outside the route's maps with work waiting,
+-- ranked with the route preset. Computed on first use per route (cheap enough, but not needed on every re-plan).
+function R.Suggestions()
+  local route = R.route
+  if not route or not R.eval or not R.model then return {} end
+  if not route.suggestions then
+    local exclude = R.scopeMaps or (R.pos and R.pos.map and { [R.pos.map] = true }) or {}
+    route.suggestions, route.suggestionTotal = BBQ.Suggest.Zones(R.model, R.eval, {
+      pos = R.pos, travel = R.Travel(), preset = Store.Settings().preset, exclude = exclude })
+  end
+  return route.suggestions, route.suggestionTotal
+end
+
+-- Head for a zone: the route covers it next to the current scope until you arrive (nil: stop).
+function R.SetTargetZone(map)
+  Store.char.targetZone = map
+  R.Schedule(false)
 end
 
 function R.Context()
@@ -228,6 +256,7 @@ function R.Replan()
   ctx.logMax = R.LogMax()
   ctx.logReserve = s.logReserve
   ctx.scopeMaps = R.ScopeMaps(pos)
+  R.scopeMaps = ctx.scopeMaps
   ctx.hasItem = hasItem
   ctx.prev = Store.char.route and Store.char.route.keys and { keys = Store.char.route.keys } or nil
   ctx.actual = R.eval
@@ -362,6 +391,7 @@ local HELP = {
   "/bbq ignore|restore <id>",
   "/bbq done|notdone|clear <id> - your own completion mark",
   "/bbq source auto|questiedb|packaged - where quest records come from",
+  "/bbq suggest - zones worth going to next;  /bbq suggest <n> - route there;  /bbq suggest stop",
   "/bbq frame on|off - the next-step frame;  /bbq minimap on|off - the minimap button",
   "/bbq refresh | validate | reset | undo | errors",
   "/bbq import questwarden",
@@ -419,6 +449,21 @@ function BBQ.Command(cmd)
       local s = route.steps[i]
       msg(string.format("%d. %s%s", i, BBQ.Planner.StepText(R.model, s), s.now and "" or " (after earlier steps)"))
     end
+  elseif sub == "suggest" then
+    R.Update()
+    if arg == "stop" then
+      R.SetTargetZone(nil); msg(L["Heading for a zone: stopped."])
+      return
+    end
+    local list = R.Suggestions()
+    if #list == 0 then msg(L["No other zone has quests for you right now (within your level, with a known giver)."]) return end
+    local n = tonumber(arg)
+    if n and list[n] then
+      R.SetTargetZone(list[n].map); msg(L["Heading for "] .. BBQ.Suggest.Text(list[n]))
+      return
+    end
+    for i, z in ipairs(list) do msg(string.format("%d. %s", i, BBQ.Suggest.Text(z))) end
+    msg(L["/bbq suggest <n> routes there."])
   elseif sub == "why" and id then
     R.Update()
     local st = R.eval and R.eval.state[id]

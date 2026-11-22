@@ -41,6 +41,7 @@ BBQuest/
     Score.lua          normalized scoring and presets
     Planner.lua        action-level route simulation
     Summary.lua        zone totals with explicit denominators, missing list, prerequisite chains
+    Suggest.lua        next-zone suggestions, ranked with the route preset
     Store.lua          saved variables, versioned migrations, Questwarden import, user overrides
     QuestieSource.lua  live adapter for the installed QuestieDB addon
   Data/
@@ -110,6 +111,37 @@ key. **Stability:** the previous first step stays while it costs at most 0.10 mo
 Raw map percentages of different maps are never compared. Unknown routes are labelled and ranked last; they are never
 given a distance.
 
+### Next zone
+
+The route covers only the maps of the scope setting: your zone by default. When nothing is left there, `Suggest.lua`
+ranks the other zones where this character has work waiting.
+
+* **What counts:**
+  * pickups: quests in state `available` whose giver stands in that zone;
+  * turn-ins: quests in state `ready` whose turn-in is there.
+
+  Instances, maps without geometry, and the maps the route already covers are left out. Quests with no known giver
+  position are not counted.
+* **Ranking** uses the route preset's weights, so it keeps the same priorities: lower levels first, nearby wins.
+  * `cost = wL·level + wT·travel + unknown − 0.5·wS·count`.
+  * The level term compares the zone's lowest pickup level with the lowest of all candidates.
+  * The travel term is the estimate from you to the zone's nearest giver, on a zone-sized scale where 2,000 yd gives
+    0.5. The route's 500-yd scale would make every trip between zones look equally far.
+  * The count term (1 − 1/n) is halved, so a far zone with a few more quests does not beat a near one.
+* **Where it shows:**
+  * the next-step frame, when the route is empty and the log is not just full;
+  * the Route view (top three);
+  * `/bbq suggest`.
+* **"Go there"** (frame button, click in the Route view, `/bbq suggest <n>`) saves the zone as the character's target.
+  * The route's maps then include it next to the normal scope, so the planner routes into it with its usual travel
+    estimates.
+  * Arriving in the zone clears the target.
+  * `/bbq suggest stop` clears it by hand.
+* **Offline results on the packaged data:**
+  * A level-1 orc in Durotar gets Orgrimmar, then Mulgore, then Tirisfal Glades.
+  * A level-22 orc in the Barrens who has done everything up to level 14 gets Orgrimmar, Undercity and Thunder Bluff
+    (quests of level 15-25 whose givers stand in the capitals).
+
 ## 5. Performance
 
 * Event-driven. Quest events mark the evaluation dirty, and a 0.4 s debounce merges a burst into one update. Moving
@@ -125,7 +157,7 @@ given a distance.
 
 `/bbq` opens or closes the window. `/bbq help` lists everything else:
 
-* `next`, `why <id>`
+* `next`, `suggest`, `suggest <n>`, `suggest stop`, `why <id>`
 * `preset`, `scope`, `include <kind> on|off`
 * `ignore|restore <id>`, `done|notdone|clear <id>`
 * `source auto|questiedb|packaged`
@@ -164,4 +196,6 @@ The older form `/bbq quests <command>` still works.
 * **Dungeon grouping levels are approximate.** `Data/Dungeons.lua` holds dungeon quests back until OneForAll's grouping
   level for the dungeon. That level is not a verified entry requirement. The lists are a fixed snapshot, so dungeon
   quests that only a newer QuestieDB knows are routed as ordinary quests.
+* **Next-zone suggestions count givers, not the whole trip.** A zone's quests may lead elsewhere (the capitals hold
+  many givers for quests done in other zones), and work inside the zone is not part of the ranking.
 * **English only.** Text goes through `ns.L`, but no translations ship.
