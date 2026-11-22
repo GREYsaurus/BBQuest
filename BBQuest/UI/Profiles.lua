@@ -4,7 +4,7 @@ local UI = FLT.UI
 
 -- Profiles (6.0.1, user 31.10.2026): a profile holds the Settings options, the Quality of Life options and the
 -- shown tabs + their order - not the window size / position and no collected data.
--- Saved account-wide in OneForAllDB.profiles[name]; each character picks one (OneForAllCharDB.profile, new
+-- Saved account-wide in BBQuestDB.profiles[name]; each character picks one (BBQuestCharDB.profile, new
 -- characters "Default"). The live tables stay where they are: at ADDON_LOADED the character's profile is copied
 -- into them, at PLAYER_LOGOUT (also on /reload) they are copied back into that profile. Switching copies the new
 -- profile in and reloads via the secure "/reload" button of UI.Confirm (ReloadUI is protected in Forever).
@@ -26,13 +26,13 @@ local function copy(v)
 end
 
 local function store()
-  OneForAllDB.profiles = OneForAllDB.profiles or {}
-  return OneForAllDB.profiles
+  BBQuestDB.profiles = BBQuestDB.profiles or {}
+  return BBQuestDB.profiles
 end
 
 -- live settings -> profile table
 local function snapshot()
-  local d, c = OneForAllDB, OneForAllCharDB or {}
+  local d, c = BBQuestDB, BBQuestCharDB or {}
   local p = { qol = copy(d.qol), tabs = copy(c.tabs), tabOrder = copy(c.tabOrder),
     windowAlpha = type(d.window) == "table" and d.window.alpha or nil }
   for _, k in ipairs(SCALARS) do p[k] = d[k] end
@@ -45,7 +45,7 @@ end
 
 -- profile table -> live settings (an empty profile = the defaults)
 local function apply(p)
-  local d, c = OneForAllDB, OneForAllCharDB
+  local d, c = BBQuestDB, BBQuestCharDB
   d.qol = copy(p.qol)
   for _, k in ipairs(SCALARS) do d[k] = p[k] end
   d.dungeonBrowse = d.dungeonBrowse or {}
@@ -56,7 +56,7 @@ end
 
 -- renamed profiles: other characters still hold the old name (their CharDB cannot be reached from here)
 local function resolve(name)
-  local list, ren = store(), OneForAllDB.profileRenames
+  local list, ren = store(), BBQuestDB.profileRenames
   for _ = 1, 8 do
     if list[name] or type(ren) ~= "table" or not ren[name] then break end
     name = ren[name]
@@ -65,20 +65,20 @@ local function resolve(name)
 end
 
 function P.Active()
-  return type(OneForAllCharDB) == "table" and OneForAllCharDB.profile or DEFAULT
+  return type(BBQuestCharDB) == "table" and BBQuestCharDB.profile or DEFAULT
 end
 
 -- Core.lua, ADDON_LOADED (before the first-start defaults, so an empty profile gets them)
 function P.Load()
   local list = store()
   if not list[DEFAULT] then list[DEFAULT] = snapshot() end -- first start with profiles: the current settings
-  local name = resolve(OneForAllCharDB.profile or DEFAULT)
-  OneForAllCharDB.profile = name
+  local name = resolve(BBQuestCharDB.profile or DEFAULT)
+  BBQuestCharDB.profile = name
   apply(list[name])
 end
 
 function P.Save()
-  if type(OneForAllDB) ~= "table" or type(OneForAllCharDB) ~= "table" then return end
+  if type(BBQuestDB) ~= "table" or type(BBQuestCharDB) ~= "table" then return end
   store()[P.Active()] = snapshot()
 end
 
@@ -105,7 +105,7 @@ function P.Switch(name)
   if not store()[name] or name == P.Active() then return end
   UI.Confirm(string.format(L["Switch this character to the profile %s?\nThe interface reloads."], "|cffffd100" .. name .. "|r"), function()
     P.Save()
-    OneForAllCharDB.profile = name
+    BBQuestCharDB.profile = name
     apply(store()[name])
   end, L["Reload"], "/reload")
 end
@@ -115,7 +115,7 @@ local function offerSwitch(name, what)
   if InCombatLockdown and InCombatLockdown() then FLT.Msg(what .. " " .. L["Switch to it in Settings > Profiles."]); return end
   UI.Confirm(what .. "\n" .. L["Switch this character to it now? The interface reloads."], function()
     P.Save()
-    OneForAllCharDB.profile = name
+    BBQuestCharDB.profile = name
     apply(store()[name])
   end, L["Switch"], "/reload")
 end
@@ -225,7 +225,7 @@ end
 
 -- Sending (addon messages) -------------------------------------------------------
 -- Only to single players (no guild, user 31.10.). The receiver must have "Receive shared profiles" on
--- (OneForAllDB.profileReceive, account-wide, default OFF - user 31.10.):
+-- (BBQuestDB.profileReceive, account-wide, default OFF - user 31.10.):
 --   sender "Q:<id>"  ->  receiver "A:<id>" (allowed) or "N:<id>" (switched off)  ->  sender "<id>:<i>:<n>:<part>" ...
 -- Parts are only taken from a sender the receiver said yes to; no answer within 5 s = offline / no OneForAll.
 local PREFIX, CHUNK = "OFAProfile", 230
@@ -234,8 +234,8 @@ local function short(name) return (tostring(name or "?"):gsub("%-.*", "")) end
 local function addonSend(msg, target)
   if C_ChatInfo and C_ChatInfo.SendAddonMessage then pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "WHISPER", target) end
 end
-function P.ReceiveEnabled() return type(OneForAllDB) == "table" and OneForAllDB.profileReceive == true end
-function P.SetReceive(v) if type(OneForAllDB) == "table" then OneForAllDB.profileReceive = v and true or nil end end
+function P.ReceiveEnabled() return type(BBQuestDB) == "table" and BBQuestDB.profileReceive == true end
+function P.SetReceive(v) if type(BBQuestDB) == "table" then BBQuestDB.profileReceive = v and true or nil end end
 
 function P.Send(name, target)
   if not store()[name] or not target or target == "" then return end
@@ -317,7 +317,7 @@ end)
 local pop
 local function popup(title, info, opts)
   if not pop then
-    local f = CreateFrame("Frame", "OneForAllProfilePopup", UIParent)
+    local f = CreateFrame("Frame", "BBQuestProfilePopup", UIParent)
     f:SetSize(420, 200); f:SetPoint("CENTER", 0, 80); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true)
     f:SetMovable(true); f:SetClampedToScreen(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
@@ -342,7 +342,7 @@ local function popup(title, info, opts)
     f.box, f.boxHolder = box, sf
     f.ok = UI.GoldButton(f, "OK", 130, 26, nil, 13)
     f.alt = UI.GoldButton(f, "", 130, 26, nil, 13)
-    if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllProfilePopup") end
+    if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestProfilePopup") end
     pop = f
   end
   local f = pop
@@ -407,9 +407,9 @@ function P.Rename()
     name = nameOK(name); if not name then return false end
     local list = store()
     list[name], list[old] = list[old], nil
-    OneForAllDB.profileRenames = OneForAllDB.profileRenames or {}
-    OneForAllDB.profileRenames[old] = name
-    OneForAllCharDB.profile = name; changed()
+    BBQuestDB.profileRenames = BBQuestDB.profileRenames or {}
+    BBQuestDB.profileRenames[old] = name
+    BBQuestCharDB.profile = name; changed()
   end })
 end
 function P.Delete()
@@ -418,10 +418,10 @@ function P.Delete()
   if InCombatLockdown and InCombatLockdown() then FLT.Msg(L["Profiles cannot be deleted in combat."]); return end
   UI.Confirm(string.format(L["Delete the profile %s?\nThis character and all others using it go back to Default. The interface reloads."], "|cffffd100" .. name .. "|r"), function()
     store()[name] = nil
-    if OneForAllDB.profileRenames then
-      for k, v in pairs(OneForAllDB.profileRenames) do if v == name then OneForAllDB.profileRenames[k] = nil end end
+    if BBQuestDB.profileRenames then
+      for k, v in pairs(BBQuestDB.profileRenames) do if v == name then BBQuestDB.profileRenames[k] = nil end end
     end
-    OneForAllCharDB.profile = DEFAULT
+    BBQuestCharDB.profile = DEFAULT
     apply(store()[DEFAULT])
   end, L["Delete"], "/reload")
 end

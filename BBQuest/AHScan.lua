@@ -6,7 +6,7 @@ local _, FLT = ...
 -- per bonus, which Auctionator cannot (it keeps one price per item ID, tested at the AH 21.11.). Used by Armory > Gear
 -- Planner > Cheap Upgrades. A full scan another addon started (Auctionator's "Full Scan") is read along.
 -- QoL "ahScan" (on, user 21.11.): off = no button and nothing read. Lean: nothing runs outside the auction house; the
--- scan is read in parts of 1000 auctions per frame. Saved per auction house: OneForAllDB.ahScan[realm-faction] =
+-- scan is read in parts of 1000 auctions per frame. Saved per auction house: BBQuestDB.ahScan[realm-faction] =
 -- { t = time, fixed = { [item ID] = copper }, var = { ["item:ID:...bonus"] = copper } }
 
 local AS = {}
@@ -21,9 +21,9 @@ local function realmKey()
   return (r ~= "" and r or "?") .. "-" .. ((UnitFactionGroup and UnitFactionGroup("player")) or "?")
 end
 local function store(create)
-  if type(OneForAllDB) ~= "table" then return nil end
-  if create then OneForAllDB.ahScan = OneForAllDB.ahScan or {} end
-  return type(OneForAllDB.ahScan) == "table" and OneForAllDB.ahScan[realmKey()] or nil
+  if type(BBQuestDB) ~= "table" then return nil end
+  if create then BBQuestDB.ahScan = BBQuestDB.ahScan or {} end
+  return type(BBQuestDB.ahScan) == "table" and BBQuestDB.ahScan[realmKey()] or nil
 end
 function AS.Data() return store() end
 
@@ -70,7 +70,7 @@ function AS.Variants(id)
 end
 function AS.Age() local d = store(); return d and d.t and (time() - d.t) or nil end
 function AS.CooldownLeft()
-  local last = type(OneForAllDB) == "table" and OneForAllDB.ahScanLast or 0
+  local last = type(BBQuestDB) == "table" and BBQuestDB.ahScanLast or 0
   return math.max(0, COOLDOWN - (time() - last))
 end
 
@@ -89,9 +89,9 @@ local function readScan()
   local function finish()
     if my ~= token then return end
     -- an empty list (the auction house closed, or nothing came) keeps the old prices
-    if total > 0 and type(OneForAllDB) == "table" then
-      OneForAllDB.ahScan = OneForAllDB.ahScan or {}
-      OneForAllDB.ahScan[realmKey()] = { t = time(), fixed = fixed, var = var }
+    if total > 0 and type(BBQuestDB) == "table" then
+      BBQuestDB.ahScan = BBQuestDB.ahScan or {}
+      BBQuestDB.ahScan[realmKey()] = { t = time(), fixed = fixed, var = var }
       AS.gen = AS.gen + 1
       -- a short line in the chat when it is done (user 21.11.)
       if FLT.Msg then FLT.Msg(string.format(L["Cheap Upgrade Scan complete: %d items scanned."], total)) end
@@ -141,7 +141,7 @@ AS._read = readScan -- tests
 local ev = CreateFrame("Frame")
 local function start()
   if state ~= "idle" or not (C_AuctionHouse and C_AuctionHouse.ReplicateItems) then return end
-  if type(OneForAllDB) == "table" then OneForAllDB.ahScanLast = time() end
+  if type(BBQuestDB) == "table" then BBQuestDB.ahScanLast = time() end
   state = "waiting"; updateButton()
   C_AuctionHouse.ReplicateItems()
   -- no answer (another addon's scan is less than 15 minutes old): read what the client has, if anything
@@ -214,7 +214,7 @@ ev:SetScript("OnEvent", function(_, e)
   elseif e == "REPLICATE_ITEM_LIST_UPDATE" then
     -- ours or another addon's full scan: read once (the event can come more than once), the 15 minutes start now
     if state == "reading" or (state == "idle" and GetTime() - lastDone < 10) then return end
-    if state == "idle" and type(OneForAllDB) == "table" then OneForAllDB.ahScanLast = time() end
+    if state == "idle" and type(BBQuestDB) == "table" then BBQuestDB.ahScanLast = time() end
     FLT.SafeCall("AHScan", readScan)
   end
 end)

@@ -1,0 +1,213 @@
+-- BB Quest - Completionist: quest state for one character (completed, available, blocked ... and why)
+-- Copyright (C) 2026 BB Quest contributors. Adapted from Questwarden's Completionist:Classify (C) 2026 GREYsaurus.
+-- SPDX-License-Identifier: GPL-3.0-only
+--
+-- Classify(id) -> state, info. States (BBQ.STATE_TEXT): completed, inprogress, ready, available, blocked_prereq,
+-- blocked_level, ineligible, excluded, unavailable, unknown, missing. `info` explains: reason, kind, flags, opensAt
+-- (level), needs (prerequisite ids still missing, with AND/OR kept apart), evidence.
+-- Prerequisite semantics are preserved: preAll = every one, preAny = at least one; exclusive branches close the
+-- other side once one is taken; a breadcrumb closes once its target quest is taken or done and is never required.
+-- A quest whose prerequisites can never be met by this character (ineligible / other branch) is "unavailable", so
+-- impossible branches are not shown as ordinary missing work.
+local _, FLT = ...
+FLT.BBQ = FLT.BBQ or {}
+local BBQ = FLT.BBQ
+local U = BBQ.Util
+local EMPTY = U.EMPTY
+
+local E = {}
+E.__index = E
+BBQ.Eligibility = E
+
+E.DEFAULT_AHEAD = 3 -- quests more than this many levels above the character wait (setting "difficulty")
+
+-- ctx: { model, progress, level, raceId, classId, faction, include = {kind = bool}, ignored = {[id] = true},
+--        ahead = n, projected = {[id] = true} (route simulation: treated as completed) }
+function E.New(ctx)
+  local self = setmetatable({ ctx = ctx, memo = {}, busy = {} }, E)
+  self.include = ctx.include or EMPTY
+  self.ignored = ctx.ignored or EMPTY
+  self.ahead = ctx.ahead or E.DEFAULT_AHEAD
+  return self
+end
+
+-- Completed, including what the route simulation has already turned in.
+function E:Done(id)
+  if self.ctx.projected and self.ctx.projected[id] then return true, "planned" end
+  return self.ctx.progress:Completed(id)
+end
+function E:InLog(id)
+  if self.ctx.projectedLog then
+    local v = self.ctx.projectedLog[id]
+    if v ~= nil then return v end
+  end
+  return self.ctx.progress:InLog(id)
+end
+
+local PERMANENT = { ineligible = true, unavailable = true }
+
+local function restricted(mask, bitIndex)
+  if (mask or 0) == 0 then return false end
+  if not bitIndex then return nil end -- restricted, and this character's bit is not known: unknown, not eligible
+  return not U.HasBit(mask, bitIndex)
+end
+
+-- Faction of a quest: from QuestieDB's race mask when it is exactly one side (the classic and Forever race bits).
+-- Used only as a fallback when the character's race id is unknown.
+local ALLIANCE_BITS = { 1, 3, 4, 7, 33 } -- Human, Dwarf, Night Elf, Gnome, (Forever) Skyborne bit 33
+local HORDE_BITS = { 2, 5, 6, 8, 10, 34 }
+local function sideOf(mask)
+  local a, h = false, false
+  for _, b in ipairs(ALLIANCE_BITS) do if U.HasBit(mask, b) then a = true end end
+  for _, b in ipairs(HORDE_BITS) do if U.HasBit(mask, b) then h = true end end
+  if a and not h then return "Alliance" elseif h and not a then return "Horde" end
+end
+
+function E:Classify(id)
+  local m = self.memo[id]
+  if m then return m[1], m[2] end
+  if self.busy[id] then return "blocked_prereq", { reason = "cycle" } end -- prerequisite cycle in the data
+  self.busy[id] = true
+  local state, info = self:classify(id)
+  self.busy[id] = nil
+  self.memo[id] = { state, info }
+  return state, info
+end
+
+function E:classify(id)
+  local ctx, model = self.ctx, self.ctx.model
+  local q = model:Quest(id)
+  if not q or type(q.name) ~= "string" then return "missing", { reason = "no quest record" } end
+  -- character restrictions
+  local r = restricted(q.races, ctx.raceId)
+  if r == nil then
+    local side = sideOf(q.races)
+    if side and ctx.faction and side ~= ctx.faction then return "ineligible", { reason = "faction" } end
+    if not side or not ctx.faction then return "unknown", { reason = "race restriction, your race is not known" } end
+  elseif r then
+    return "ineligible", { reason = "race" }
+  end
+  r = restricted(q.classes, ctx.classId)
+  if r == nil then return "unknown", { reason = "class restriction, your class is not known" }
+  elseif r then return "ineligible", { reason = "class" } end
+  -- what the character has done
+  local done, evidence = self:Done(id)
+  if done == true then return "completed", { evidence = evidence } end
+  if self:InLog(id) then
+    local complete = ctx.projectedComplete and ctx.projectedComplete[id] or ctx.progress:IsComplete(id)
+    return complete and "ready" or "inprogress", { evidence = evidence }
+  end
+  for other in pairs(model:ExclusiveOf(id)) do
+    if self:Done(other) == true or self:InLog(other) then
+      return "unavailable", { reason = "other branch", other = other }
+    end
+  end
+  if q.breadcrumbFor and (self:Done(q.breadcrumbFor) == true or self:InLog(q.breadcrumbFor)) then
+    return "unavailable", { reason = "breadcrumb", other = q.breadcrumbFor }
+  end
+  if q.maxLevel and q.maxLevel > 0 and ctx.level and ctx.level > q.maxLevel then
+    return "ineligible", { reason = "above the quest's maximum level", opensAt = nil }
+  end
+  local kind, flags = model:Special(q, ctx.faction)
+  local info = { kind = kind, flags = flags, evidence = evidence }
+  -- prerequisites (before exclusions, so an excluded quest still says what it needs)
+  local needs, permanent = {}, nil
+  for _, p in ipairs(q.preAll or EMPTY) do
+    if self:Done(p) ~= true then
+      needs[#needs + 1] = { id = p, all = true }
+      local ps = self:Classify(p)
+      if PERMANENT[ps] then permanent = p end
+    end
+  end
+  local any = q.preAny or EMPTY
+  if #any > 0 then
+    local ok, possible = false, false
+    for _, p in ipairs(any) do
+      if self:Done(p) == true then ok = true break end
+      if not PERMANENT[(self:Classify(p))] then possible = true end
+    end
+    if not ok then
+      local alts = {}
+      for _, p in ipairs(any) do alts[#alts + 1] = p end
+      needs[#needs + 1] = { any = alts }
+      if not possible then permanent = any[1] end
+    end
+  end
+  info.needs = needs
+  if permanent then
+    info.reason, info.other = "needs a quest this character can no longer do", permanent
+    return "unavailable", info
+  end
+  if self.ignored[id] then info.reason = "ignored by you"; return "excluded", info end
+  if kind and not self.include[kind] then info.reason = "kind"; return "excluded", info end
+  if done == nil then info.reason = "the client cannot report completion"; return "unknown", info end
+  if #needs > 0 then info.reason = "prerequisite"; return "blocked_prereq", info end
+  local level = ctx.level or 1
+  if q.reqLevel and q.reqLevel > level then info.opensAt = q.reqLevel; info.reason = "required level"; return "blocked_level", info end
+  if q.level and q.level > 0 and q.level > level + self.ahead then
+    info.opensAt = q.level - self.ahead; info.reason = "difficulty"; return "blocked_level", info
+  end
+  local d = flags.dungeon
+  if d and d.min and d.min > level then info.opensAt = d.min; info.reason = "dungeon level"; return "blocked_level", info end
+  if #model:StartPoints(q) == 0 then
+    local item = model:StarterItem(q)
+    if item then info.starter = item
+    else info.reason = "no known quest giver position"; return "missing", info end
+  end
+  if #model:EndPoints(q) == 0 then info.noTurnIn = true end
+  return "available", info
+end
+
+-- Every quest's state: { state = {[id] = s}, info = {[id] = info}, byState = {s = {ids}}, counts = {s = n} }
+function E:Evaluate()
+  local out = { state = {}, info = {}, byState = {}, counts = {} }
+  for _, id in ipairs(self.ctx.model:QuestIds()) do
+    local s, info = self:Classify(id)
+    out.state[id], out.info[id] = s, info
+    out.counts[s] = (out.counts[s] or 0) + 1
+    local l = out.byState[s]
+    if not l then l = {}; out.byState[s] = l end
+    l[#l + 1] = id
+  end
+  return out
+end
+
+-- Human-readable reason for a state (short; the UI adds names).
+function E.Explain(model, state, info)
+  info = info or EMPTY
+  if state == "blocked_prereq" then
+    local parts = {}
+    for _, n in ipairs(info.needs or EMPTY) do
+      if n.all then
+        local q = model:Quest(n.id)
+        parts[#parts + 1] = "turn in " .. (q and q.name or ("quest " .. n.id))
+      elseif n.any then
+        local names = {}
+        for _, p in ipairs(n.any) do local q = model:Quest(p); names[#names + 1] = q and q.name or ("quest " .. p) end
+        parts[#parts + 1] = "turn in one of: " .. table.concat(names, " / ")
+      end
+    end
+    return "Needs: " .. table.concat(parts, "; ")
+  elseif state == "blocked_level" then
+    if info.reason == "difficulty" then return string.format("Above your difficulty setting; opens at level %d", info.opensAt or 0) end
+    return string.format("Opens at level %d", info.opensAt or 0)
+  elseif state == "unavailable" then
+    local o = info.other and model:Quest(info.other)
+    if info.reason == "other branch" then return "You chose the other branch: " .. (o and o.name or "?") end
+    if info.reason == "breadcrumb" then return "Optional lead-in; " .. (o and o.name or "its target") .. " is already taken or done" end
+    return "Needs " .. (o and o.name or "a quest") .. ", which this character can no longer do"
+  elseif state == "excluded" then
+    if info.reason == "ignored by you" then return "Ignored by you" end
+    return "Excluded: " .. (BBQ.KIND_TEXT[info.kind] or tostring(info.kind)) .. " quests are switched off"
+  elseif state == "ineligible" then
+    return "Not for this character (" .. tostring(info.reason) .. ")"
+  elseif state == "unknown" then
+    return "Unknown: " .. tostring(info.reason)
+  elseif state == "missing" then
+    return "Missing data: " .. tostring(info.reason)
+  elseif state == "completed" then
+    local ev = { manual = "marked by you", observed = "turn-in seen by BB Quest", server = "server completion flag", planned = "planned" }
+    return "Completed (" .. (ev[info.evidence] or "?") .. ")"
+  end
+  return BBQ.STATE_TEXT[state] or state
+end

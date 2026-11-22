@@ -244,7 +244,7 @@ local function createDungeonPanel(parent)
 
   local fallbackSettings={}
   local function dungeonSettings()
-    local db=OneForAllDB
+    local db=BBQuestDB
     if type(db)~="table" then db=fallbackSettings end
     db.dungeonBrowse = db.dungeonBrowse or {}
     local cfg=db.dungeonBrowse
@@ -1297,7 +1297,7 @@ local function createDungeonPanel(parent)
       end
 
       -- Recipe drops of this boss (Forever's shared recipe pool), collapsible.
-      local showRecipes = not (type(OneForAllDB)=="table" and OneForAllDB.dungeonRecipes==false)
+      local showRecipes = not (type(BBQuestDB)=="table" and BBQuestDB.dungeonRecipes==false)
       local recipes = (not isTrash) and boss and showRecipes and FLT.GetBossRecipes and FLT.GetBossRecipes(boss.npcID)
       if recipes and #recipes>0 then
         local sk=d.key..":"..newIdx
@@ -1462,7 +1462,7 @@ local function createDungeonPanel(parent)
 
     -- quests of other classes are hidden unless the eye is open (6.2.4, user 10.11.: "quests die ich als priester gar nicht
     -- annehmen kann ... ausblenden"; a quest in the log always shows); the choice is kept per character
-    local showAll=type(OneForAllCharDB)=="table" and OneForAllCharDB.dqShowAll or false
+    local showAll=type(BBQuestCharDB)=="table" and BBQuestCharDB.dqShowAll or false
     local myClass=select(2,UnitClass("player"))
     local viewKey="quests:"..d.key..":"..filter..(showAll and ":all" or "")
     local view=showView(viewKey)
@@ -1524,7 +1524,7 @@ local function createDungeonPanel(parent)
       if eye.icon then eye.icon:ClearAllPoints(); eye.icon:SetSize(18,18); eye.icon:SetPoint("CENTER",0,0); eye.icon:SetTexCoord(showAll and 0 or 0.5,showAll and 0.5 or 1,0,1) end
       eye:SetActive(showAll)
       eye:SetScript("OnClick",function()
-        if type(OneForAllCharDB)=="table" then OneForAllCharDB.dqShowAll=not showAll or nil end
+        if type(BBQuestCharDB)=="table" then BBQuestCharDB.dqShowAll=not showAll or nil end
         questSelection[d.key]=1; GameTooltip:Hide(); renderQuests(d)
       end)
       eye:SetScript("OnEnter",function(self)

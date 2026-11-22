@@ -48,7 +48,7 @@ local frame
 local shotFrame
 local function showShot(shot)
   if not shotFrame then
-    local f = CreateFrame("Button", "OneForAllNewsShot", UIParent)
+    local f = CreateFrame("Button", "BBQuestNewsShot", UIParent)
     f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetFrameLevel(50); f:SetPoint("CENTER", 0, 160)
     UI.FramedPanel(f)
     for _, t in ipairs(UI.OrnateFrame(f, f, 18, 3, "OVERLAY", 4)) do t:SetVertexColor(FLT.SkinC(1, 1, 1, 1)) end
@@ -58,7 +58,7 @@ local function showShot(shot)
     -- movable like the popup (user 09.11.); a drag does not count as the closing click
     f:SetMovable(true); f:SetClampedToScreen(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllNewsShot") end -- Esc closes it
+    if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestNewsShot") end -- Esc closes it
     shotFrame = f
   end
   local f = shotFrame
@@ -69,17 +69,17 @@ end
 
 local function addonVersion()
   local v
-  if C_AddOns and C_AddOns.GetAddOnMetadata then v = C_AddOns.GetAddOnMetadata("OneForAll", "Version")
-  elseif GetAddOnMetadata then v = GetAddOnMetadata("OneForAll", "Version") end
+  if C_AddOns and C_AddOns.GetAddOnMetadata then v = C_AddOns.GetAddOnMetadata("BBQuest", "Version")
+  elseif GetAddOnMetadata then v = GetAddOnMetadata("BBQuest", "Version") end
   return v or NEWS_ID
 end
 
 local function create()
-  local f = CreateFrame("Frame", "OneForAllWhatsNew", UIParent)
+  local f = CreateFrame("Frame", "BBQuestWhatsNew", UIParent)
   f:SetSize(680, 200); f:SetPoint("CENTER", 0, 60); f:SetFrameStrata("FULLSCREEN_DIALOG")
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllWhatsNew") end -- Esc closes it
+  if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestWhatsNew") end -- Esc closes it
 
   UI.FramedPanel(f)
   for _, t in ipairs(UI.OrnateFrame(f, f, 18, 3, "OVERLAY", 4)) do t:SetVertexColor(FLT.SkinC(1, 1, 1, 1)) end
@@ -87,7 +87,7 @@ local function create()
   local dv = f:CreateTexture(nil, "ARTWORK"); FLT.SetTex(dv, UI.ASSET_ROOT .. "divider_ornate"); dv:SetHeight(14); dv:SetPoint("TOPLEFT", 6, -54); dv:SetPoint("TOPRIGHT", -6, -54)
 
   local logo = f:CreateTexture(nil, "OVERLAY"); logo:SetSize(42, 42); logo:SetPoint("TOPLEFT", 12, -8)
-  FLT.SetTex(logo, "Interface\\AddOns\\OneForAll\\Assets\\minimap_icon")
+  FLT.SetTex(logo, "Interface\\AddOns\\BBQuest\\Assets\\minimap_icon")
   local title = UI.SmallCaps(f, L["OneForAll - Noteworthy changes"], 23, 18, {1, 0.82, 0.20}, "GameFontNormalLarge"); title:SetPoint("TOPLEFT", 64, -9)
   local ver = FLT.NewFS(f, nil, "OVERLAY", "GameFontDisableSmall"); ver:SetPoint("TOPLEFT", 64, -36)
   ver:SetText(L["Version"] .. " " .. addonVersion())
@@ -168,16 +168,16 @@ end
 function FLT.ShowNews()
   if not frame then frame = create() end
   frame:Show()
-  if type(OneForAllDB) == "table" then OneForAllDB.newsSeen = NEWS_ID end
+  if type(BBQuestDB) == "table" then BBQuestDB.newsSeen = NEWS_ID end
 end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function()
   if not NEWS_AUTO then return end -- 6.0.0: no news popup, a clean start; only the welcome setup (user 27.10.)
-  if type(OneForAllDB) ~= "table" then return end
+  if type(BBQuestDB) ~= "table" then return end
   if FLT.WelcomeDue and FLT.WelcomeDue() then return end -- the welcome setup first; the news come with the next login
-  local seen = OneForAllDB.newsSeen
+  local seen = BBQuestDB.newsSeen
   if type(seen) == "string" and (seen == NEWS_ID or seen:sub(1, #NEWS_ID + 1) == NEWS_ID .. ".") then return end
   if C_Timer and C_Timer.After then C_Timer.After(6, FLT.ShowNews) else FLT.ShowNews() end
 end)

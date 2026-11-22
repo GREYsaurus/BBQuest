@@ -36,9 +36,9 @@ local lastGroupSize = 0
 local lastShareQuest        -- questID of the last share started from the popup
 
 local function settings()
-  if type(OneForAllDB) ~= "table" then return {} end
-  OneForAllDB.questShare = OneForAllDB.questShare or {}
-  local s = OneForAllDB.questShare
+  if type(BBQuestDB) ~= "table" then return {} end
+  BBQuestDB.questShare = BBQuestDB.questShare or {}
+  local s = BBQuestDB.questShare
   if s.popup == nil then s.popup = true end
   s.emote = nil -- old setting (emote when sharing, removed in 5.6.8)
   return s
@@ -334,7 +334,7 @@ end
 -- Popup
 -- ---------------------------------------------------------------------------
 local function createPopup()
-  popup = CreateFrame("Frame", "OneForAllQuestSharePopup", UIParent, "BasicFrameTemplateWithInset")
+  popup = CreateFrame("Frame", "BBQuestQuestSharePopup", UIParent, "BasicFrameTemplateWithInset")
   popup:SetSize(470, 120)
   popup:SetPoint("TOP", 0, -140)
   popup:SetFrameStrata("FULLSCREEN_DIALOG")

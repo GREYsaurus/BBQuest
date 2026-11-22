@@ -49,10 +49,10 @@ end
 
 -- own weights from before 6.2.5 had no melee / off-hand DPS fields: they count as before (dps; off hand half of it)
 local function migrateCustom(c)
-  if OneForAllCharDB.gearCustomV then return end
+  if BBQuestCharDB.gearCustomV then return end
   if c.dpsmelee == nil then c.dpsmelee = tonumber(c.dps) end
   if c.dpsoh == nil and c.dpsmelee then c.dpsoh = c.dpsmelee * 0.5 end
-  OneForAllCharDB.gearCustomV = 2
+  BBQuestCharDB.gearCustomV = 2
 end
 
 local function buildWeights()
@@ -65,9 +65,9 @@ local function buildWeights()
   for i = 1, 3 do if pts and (pts[i] or 0) > best then tree, best = i, pts[i] end end
   autoTree = tree
   -- chosen in the Gear Planner (per character, user 18.10.); nil = the active spec
-  local pick = type(OneForAllCharDB) == "table" and OneForAllCharDB.gearSpec
-  -- own weights (5.7.3, Discord sparkledooks, user 27.10.): OneForAllCharDB.gearCustom, edited in the planner
-  local custom = pick == "custom" and type(OneForAllCharDB.gearCustom) == "table" and OneForAllCharDB.gearCustom
+  local pick = type(BBQuestCharDB) == "table" and BBQuestCharDB.gearSpec
+  -- own weights (5.7.3, Discord sparkledooks, user 27.10.): BBQuestCharDB.gearCustom, edited in the planner
+  local custom = pick == "custom" and type(BBQuestCharDB.gearCustom) == "table" and BBQuestCharDB.gearCustom
   if custom then
     migrateCustom(custom)
     -- only what the editor shows counts (6.2.5: hidden keys of the copied spec - melee / off-hand weapon DPS, speed,
@@ -97,7 +97,7 @@ end
 function GV.SpecName() if not W then buildWeights() end return specName end
 -- the weights of a spec (nil = the active one) at the player's level, as the Value would use them
 local function specWeights(i)
-  local db = type(OneForAllCharDB) == "table" and OneForAllCharDB
+  local db = type(BBQuestCharDB) == "table" and BBQuestCharDB
   if not db then return {} end
   local keep = db.gearSpec
   db.gearSpec = i; W = nil; buildWeights()
@@ -111,33 +111,33 @@ local function specWeights(i)
 end
 -- own weights: created from the active spec the first time
 function GV.CustomWeights()
-  if type(OneForAllCharDB) ~= "table" then return {} end
-  if type(OneForAllCharDB.gearCustom) ~= "table" then OneForAllCharDB.gearCustom = specWeights(nil); OneForAllCharDB.gearCustomV = 2
-  else migrateCustom(OneForAllCharDB.gearCustom) end
-  return OneForAllCharDB.gearCustom
+  if type(BBQuestCharDB) ~= "table" then return {} end
+  if type(BBQuestCharDB.gearCustom) ~= "table" then BBQuestCharDB.gearCustom = specWeights(nil); BBQuestCharDB.gearCustomV = 2
+  else migrateCustom(BBQuestCharDB.gearCustom) end
+  return BBQuestCharDB.gearCustom
 end
 function GV.SetCustomWeight(k, v)
   local c = GV.CustomWeights()
   v = tonumber(v); c[k] = (v and v ~= 0) and v or nil
-  if OneForAllCharDB.gearSpec == "custom" then GV.SetSpec("custom") end
+  if BBQuestCharDB.gearSpec == "custom" then GV.SetSpec("custom") end
 end
 -- start again from a spec's weights (nil = the active spec)
 function GV.ResetCustom(i)
-  if type(OneForAllCharDB) ~= "table" then return end
-  OneForAllCharDB.gearCustom = specWeights(i); OneForAllCharDB.gearCustomV = 2
-  if OneForAllCharDB.gearSpec == "custom" then GV.SetSpec("custom") end
+  if type(BBQuestCharDB) ~= "table" then return end
+  BBQuestCharDB.gearCustom = specWeights(i); BBQuestCharDB.gearCustomV = 2
+  if BBQuestCharDB.gearSpec == "custom" then GV.SetSpec("custom") end
 end
 -- the planner's spec drop-down: the class's three specs, the one in use (nil = active spec) and the active one
 function GV.Specs()
   if not W then buildWeights() end
   local _, cls = UnitClass("player")
   local data = FLT.GEAR_WEIGHTS and FLT.GEAR_WEIGHTS[cls]
-  local pick = type(OneForAllCharDB) == "table" and OneForAllCharDB.gearSpec or nil
+  local pick = type(BBQuestCharDB) == "table" and BBQuestCharDB.gearSpec or nil
   return data and data.specs or {}, pick, autoTree
 end
 function GV.SetSpec(i)
-  if type(OneForAllCharDB) ~= "table" then return end
-  OneForAllCharDB.gearSpec = i
+  if type(BBQuestCharDB) ~= "table" then return end
+  BBQuestCharDB.gearSpec = i
   W = nil; wipe(values); resetWorn()
   if FLT.GearMarks and FLT.GearMarks.Refresh then FLT.GearMarks.Refresh() end
 end
@@ -475,7 +475,7 @@ function GV.Change(id, link)
 end
 
 -- own arrows (tools/art/arrows.py); the client's Arrow-Up-Up was tiny and odd in the tooltip (beta10)
-local ASSET = (FLT.UI and FLT.UI.ASSET_ROOT) or FLT.ASSET_ROOT or "Interface\\AddOns\\OneForAll\\Assets\\"
+local ASSET = (FLT.UI and FLT.UI.ASSET_ROOT) or FLT.ASSET_ROOT or "Interface\\AddOns\\BBQuest\\Assets\\"
 local OFA = "|cffc8961eOFA|r "  -- dark yellow (user 16.10.)
 local UP = OFA .. "|T" .. ASSET .. "icon_arrow_up:16:16:0:0|t "
 local DOWN = OFA .. "|T" .. ASSET .. "icon_arrow_down:16:16:0:0|t "

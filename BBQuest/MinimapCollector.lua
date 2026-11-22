@@ -8,7 +8,7 @@ local unpack = unpack or table.unpack
 -- not tied to the minimap and can be dragged anywhere. Switching it off puts
 -- every button back where it was. Blizzard's own minimap elements (tracking,
 -- mail, calendar, zoom ...) and map pins are left alone.
--- Setting: QoL "mmCollect"; position: OneForAllDB.qol.mmCollectPos.
+-- Setting: QoL "mmCollect"; position: BBQuestDB.qol.mmCollectPos.
 
 local collector, bar
 local collected = {}   -- frame -> saved state while it sits in the bar
@@ -32,7 +32,7 @@ local function noop() end
 local SKIP_PREFIX = {
   "MiniMap", "Minimap", "GameTimeFrame", "TimeManager", "QueueStatus", "GarrisonLandingPage",
   "ExpansionLandingPage", "LFGMinimap", "BattlefieldMinimap", "AddonCompartment", "HelpOpenWeb",
-  "FeedbackUIButton", "OneForAll",
+  "FeedbackUIButton", "OneForAll", "BBQuest",
 }
 -- "^TTMinimapButton": TomTom's waypoint pins on the minimap (6.2.5, Discord franknol 10.11.: a waypoint landed in our bar)
 local SKIP_WORD = { "Pin", "Questie", "HandyNotes", "GatherMate", "TomTom", "^TTMinimapButton", "Arrow", "Ping", "Blip", "Node",
@@ -41,9 +41,9 @@ local SKIP_WORD = { "Pin", "Questie", "HandyNotes", "GatherMate", "TomTom", "^TT
 local function qol() return FLT.QoL end
 local function enabled() return qol() and qol().Get("mmCollect") and true or false end
 local function db()
-  if type(OneForAllDB) ~= "table" then return nil end
-  OneForAllDB.qol = OneForAllDB.qol or {}
-  return OneForAllDB.qol
+  if type(BBQuestDB) ~= "table" then return nil end
+  BBQuestDB.qol = BBQuestDB.qol or {}
+  return BBQuestDB.qol
 end
 
 local function isCandidate(f)
@@ -191,7 +191,7 @@ end
 
 local function create()
   if collector then return end
-  collector = CreateFrame("Button", "OneForAllMinimapCollector", UIParent)
+  collector = CreateFrame("Button", "BBQuestMinimapCollector", UIParent)
   collector:SetSize(34, 42); collector:SetScale(SCALE) -- the card logo (5.7.3, user 26.10.)
   collector:SetFrameStrata("MEDIUM"); collector:SetFrameLevel(20)
   collector:SetMovable(true); collector:SetClampedToScreen(true)
@@ -209,7 +209,7 @@ local function create()
   FLT.collectorHi = hi
   if FLT.ApplyLogoSize then FLT.ApplyLogoSize() end -- QoL "logoSize" (Minimap.lua)
 
-  bar = CreateFrame("Frame", "OneForAllMinimapCollectorBar", UIParent)
+  bar = CreateFrame("Frame", "BBQuestMinimapCollectorBar", UIParent)
   -- MEDIUM like LibDBIcon buttons (their strata/level may be fixed), low level so they draw on top
   bar:SetFrameStrata("MEDIUM"); bar:SetFrameLevel(2); bar:SetClampedToScreen(true); bar:EnableMouse(true); bar:Hide()
   bar:SetScale(SCALE)
@@ -256,7 +256,7 @@ function FLT.MinimapCollectorRefresh()
     create()
     collector:Show()
     if own then own:Hide() end
-    if ldbi then pcall(ldbi.Hide, ldbi, "OneForAll") end
+    if ldbi then pcall(ldbi.Hide, ldbi, "BBQuest") end
     scan()
   else
     if bar then bar:Hide() end
@@ -267,7 +267,7 @@ function FLT.MinimapCollectorRefresh()
     local show = not (qol() and qol().Get("mmHide"))
     if ldbi then
       if own then own:Hide() end
-      pcall(show and ldbi.Show or ldbi.Hide, ldbi, "OneForAll")
+      pcall(show and ldbi.Show or ldbi.Hide, ldbi, "BBQuest")
     elseif own then own:SetShown(show) end
   end
 end

@@ -9,13 +9,13 @@ local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -
 -- The yellow note is printed during the first minutes after login only; a
 -- newer version seen later is remembered and shown at the next login.
 
-local PREFIX = "OFAVER"
+local PREFIX = "BBQVER"
 local LOGIN_WINDOW = 180 -- seconds after login in which the note may appear
 
 local function myVersion()
   local v
-  if C_AddOns and C_AddOns.GetAddOnMetadata then v = C_AddOns.GetAddOnMetadata("OneForAll", "Version")
-  elseif GetAddOnMetadata then v = GetAddOnMetadata("OneForAll", "Version") end
+  if C_AddOns and C_AddOns.GetAddOnMetadata then v = C_AddOns.GetAddOnMetadata("BBQuest", "Version")
+  elseif GetAddOnMetadata then v = GetAddOnMetadata("BBQuest", "Version") end
   return v or "0"
 end
 
@@ -42,7 +42,7 @@ local loginTime
 
 local function now() return GetTime and GetTime() or 0 end
 local function enabled()
-  return not (type(OneForAllDB) == "table" and OneForAllDB.versionNotice == false)
+  return not (type(BBQuestDB) == "table" and BBQuestDB.versionNotice == false)
 end
 
 local function announce(v)
@@ -57,11 +57,11 @@ local function confirmed(v)
   if not enabled() then return end
   if loginTime and now() - loginTime <= LOGIN_WINDOW then
     announce(v)
-  elseif type(OneForAllDB) == "table" then
+  elseif type(BBQuestDB) == "table" then
     -- too late in the session: remember it for the next login
-    local old = parse(OneForAllDB.pendingNewVersion, false)
+    local old = parse(BBQuestDB.pendingNewVersion, false)
     local t = parse(v, false)
-    if not old or newer(t, old) then OneForAllDB.pendingNewVersion = v end
+    if not old or newer(t, old) then BBQuestDB.pendingNewVersion = v end
   end
 end
 
@@ -125,9 +125,9 @@ ev:SetScript("OnEvent", function(_, event, prefix, msg, channel, sender)
     if C_Timer and C_Timer.After then
       -- a newer version seen in an earlier session
       C_Timer.After(8, function()
-        if type(OneForAllDB) ~= "table" then return end
-        local p = OneForAllDB.pendingNewVersion
-        OneForAllDB.pendingNewVersion = nil
+        if type(BBQuestDB) ~= "table" then return end
+        local p = BBQuestDB.pendingNewVersion
+        BBQuestDB.pendingNewVersion = nil
         local t = parse(p, false)
         if t and newer(t, mine) and enabled() then announce(p) end
       end)

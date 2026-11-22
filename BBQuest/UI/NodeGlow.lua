@@ -12,7 +12,7 @@ local _, FLT = ...
 
 local NG = {}
 FLT.NodeGlow = NG
-local ASSET = (FLT.UI and FLT.UI.ASSET_ROOT) or "Interface\\AddOns\\OneForAll\\Assets\\"
+local ASSET = (FLT.UI and FLT.UI.ASSET_ROOT) or "Interface\\AddOns\\BBQuest\\Assets\\"
 local SOFT = "softinteract"
 local sin, cos, sqrt, random, min, max, pi = math.sin, math.cos, math.sqrt, math.random, math.min, math.max, math.pi
 local GOLD = { 1.00, 0.76, 0.26 } -- like our quest loot sparkles (user 25.10.: the golden dots)
@@ -36,9 +36,9 @@ local function getCVar(n) return call(C_CVar and C_CVar.GetCVar or GetCVar, n) e
 -- only when it differs: every change fires CVAR_UPDATE for Blizzard's frames too
 local function setCVar(n, v) local c = getCVar(n); if c ~= nil and c ~= tostring(v) then pcall(C_CVar and C_CVar.SetCVar or SetCVar, n, tostring(v)) end end
 local function saved()
-  if type(OneForAllDB) ~= "table" then return nil end
-  OneForAllDB.qol = OneForAllDB.qol or {}
-  return OneForAllDB.qol
+  if type(BBQuestDB) ~= "table" then return nil end
+  BBQuestDB.qol = BBQuestDB.qol or {}
+  return BBQuestDB.qol
 end
 local pending, gate -- "apply" / "restore" after combat; nameplate switch state (nil = set it again)
 

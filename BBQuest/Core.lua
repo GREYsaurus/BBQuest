@@ -35,11 +35,11 @@ function FLT.ProfKeyReady() if not profByName then FLT.ProfKey("") end; return p
 
 -- Safe calls for event handlers: an error is caught instead of popping up again and
 -- again (e.g. in combat, when the Forever client hands out "secret" values). The
--- last errors are kept in OneForAllDB.errors; /ofa errors prints them so
+-- last errors are kept in BBQuestDB.errors; /ofa errors prints them so
 -- players can copy them into a bug report.
 local errorSaid = false
 local function logError(tag, err)
-  local db = type(OneForAllDB) == "table" and OneForAllDB
+  local db = type(BBQuestDB) == "table" and BBQuestDB
   if db then
     db.errors = db.errors or {}
     local ver = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or "?"
@@ -88,7 +88,7 @@ function FLT.CharSave(tbl, d, legacy)
   local key = FLT.CharKey(); if not key then return end
   local _, cls = UnitClass("player")
   d.name, d.realm, d.class = UnitName("player"), GetRealmName and GetRealmName() or "", cls
-  if type(OneForAllCharDB) == "table" and OneForAllCharDB.fullName then d.full = OneForAllCharDB.fullName end -- with surname
+  if type(BBQuestCharDB) == "table" and BBQuestCharDB.fullName then d.full = BBQuestCharDB.fullName end -- with surname
   tbl[key] = d
   local old = legacy or oldKey()
   if old and old ~= key then tbl[old] = nil end
@@ -137,7 +137,7 @@ end
 function FLT:RecordObservedTurnIn(qid)
   local book = self:FindBookByQuestID(qid)
   if not book then return end
-  OneForAllCharDB.confirmedDone[book.itemId] = true
+  BBQuestCharDB.confirmedDone[book.itemId] = true
   msg(string.format(L["Confirmed turn-in: %s (quest %d)."], FLT.ItemName and FLT.ItemName(book.itemId, book.name) or book.name, book.questId))
 end
 
@@ -163,8 +163,8 @@ function FLT:ScanBank()
       if id then self.bankItems[id] = true end
     end
   end
-  OneForAllCharDB.bankItems = self.bankItems
-  OneForAllCharDB.bankScanned = time()
+  BBQuestCharDB.bankItems = self.bankItems
+  BBQuestCharDB.bankScanned = time()
 end
 
 -- Deliberately conservative completion logic:
@@ -172,8 +172,8 @@ end
 -- The server quest-completion flag is still shown, but as "questflag" because
 -- some Forever beta characters appear to report unexpected completion flags.
 function FLT:GetBookState(book)
-  if OneForAllCharDB.confirmedDone[book.itemId] then return "done" end
-  if OneForAllCharDB.manualDone[book.itemId] then return "manual" end
+  if BBQuestCharDB.confirmedDone[book.itemId] then return "done" end
+  if BBQuestCharDB.manualDone[book.itemId] then return "manual" end
   if self.bagItems and self.bagItems[book.itemId] then return "bag" end
   if self.bankItems and self.bankItems[book.itemId] then return "bank" end
   if self:IsQuestDone(book.questId) then return "questflag" end
@@ -237,7 +237,7 @@ function FLT:PrintDebug()
   msg("Debug: books where the server says the quest is completed but this addon did not observe the turn-in:")
   local n = 0
   for _, book in ipairs(self.BOOKS) do
-    if self:IsQuestDone(book.questId) and not OneForAllCharDB.confirmedDone[book.itemId] then
+    if self:IsQuestDone(book.questId) and not BBQuestCharDB.confirmedDone[book.itemId] then
       n = n + 1
       msg(string.format("%s | quest=%d | item=%d | state=%s", book.name, book.questId, book.itemId, self:GetBookState(book)))
     end
@@ -255,8 +255,8 @@ local OLD_DB, OLD_CHAR = "ForeverCompanionDB", "ForeverCompanionCharDB"
 local foreignDB, foreignChar = _G[OLD_DB], _G[OLD_CHAR]
 local function moveOldSavedVariables()
   local old, oldChar = _G[OLD_DB], _G[OLD_CHAR]
-  if OneForAllDB == nil and type(old) == "table" and old ~= foreignDB then OneForAllDB = old end
-  if OneForAllCharDB == nil and type(oldChar) == "table" and oldChar ~= foreignChar then OneForAllCharDB = oldChar end
+  if BBQuestDB == nil and type(old) == "table" and old ~= foreignDB then BBQuestDB = old end
+  if BBQuestCharDB == nil and type(oldChar) == "table" and oldChar ~= foreignChar then BBQuestCharDB = oldChar end
   _G[OLD_DB], _G[OLD_CHAR] = foreignDB, foreignChar
 end
 
@@ -270,40 +270,42 @@ f:RegisterEvent("QUEST_TURNED_IN")
 f:SetScript("OnEvent", function(_, event, arg1)
   if event == "ADDON_LOADED" and arg1 == ADDON then
     moveOldSavedVariables()
+    -- BB Quest: first start next to an installed OneForAll -> start from a copy of its settings (read only)
+    if FLT.BBQ and FLT.BBQ.Store then FLT.SafeCall("bbq-host-import", FLT.BBQ.Store.ImportHost, _G) end
     -- Migrate settings/progress from the old Forever Library Tracker name.
-    if not OneForAllDB and ForeverLibraryTrackerDB then OneForAllDB = ForeverLibraryTrackerDB end
-    OneForAllDB = OneForAllDB or {}
+    if not BBQuestDB and ForeverLibraryTrackerDB then BBQuestDB = ForeverLibraryTrackerDB end
+    BBQuestDB = BBQuestDB or {}
 
     -- Book progress and bank contents are per character (SavedVariablesPerCharacter).
     -- Before 4.3 they were stored account-wide: the first character that logs
     -- in with 4.3 takes over the old turn-ins/manual marks. The old bank scan is
     -- dropped because it may belong to another character; it is rebuilt on the
     -- next bank visit.
-    OneForAllCharDB = OneForAllCharDB or {}
-    local char = OneForAllCharDB
+    BBQuestCharDB = BBQuestCharDB or {}
+    local char = BBQuestCharDB
     if not char.initialized then
-      if OneForAllDB.confirmedDone or OneForAllDB.manualDone then
-        char.confirmedDone = OneForAllDB.confirmedDone
-        char.manualDone = OneForAllDB.manualDone
+      if BBQuestDB.confirmedDone or BBQuestDB.manualDone then
+        char.confirmedDone = BBQuestDB.confirmedDone
+        char.manualDone = BBQuestDB.manualDone
       end
       char.initialized = true
     end
-    OneForAllDB.confirmedDone = nil
-    OneForAllDB.manualDone = nil
-    OneForAllDB.bankItems = nil
-    OneForAllDB.bankScanned = nil
+    BBQuestDB.confirmedDone = nil
+    BBQuestDB.manualDone = nil
+    BBQuestDB.bankItems = nil
+    BBQuestDB.bankScanned = nil
     char.manualDone = char.manualDone or {}
     char.confirmedDone = char.confirmedDone or {}
     char.bankItems = char.bankItems or {}
-    OneForAllDB.recipeItemIDs = nil -- obsolete merchant cache (pre-4.1.2)
-    OneForAllDB.talentPlans = OneForAllDB.talentPlans or {}
+    BBQuestDB.recipeItemIDs = nil -- obsolete merchant cache (pre-4.1.2)
+    BBQuestDB.talentPlans = BBQuestDB.talentPlans or {}
     FLT.bankItems = char.bankItems
     -- 6.0.1: the character's profile (UI/Profiles.lua) into the live settings, before the first-start defaults
     if FLT.Profiles then FLT.Profiles.Load() end
     -- 5.6.2: first start (no Quality of Life settings yet): these options start switched on
     -- (chosen by the user 16.10.); existing installs keep what they have
-    if OneForAllDB.qol == nil then
-      OneForAllDB.qol = {
+    if BBQuestDB.qol == nil then
+      BBQuestDB.qol = {
         quickLoot = true, bagsFull = true,
         lootFeed = true, lootFeedMoney = true, lootFeedQuality = 0,
         questSparkles = true,
@@ -313,9 +315,9 @@ f:SetScript("OnEvent", function(_, event, arg1)
         cameraZoom = true, moveWindows = true, -- 5.7.0 (user 22.10.)
       }
     end
-    if OneForAllDB.nearbyAlertsEnabled == nil then OneForAllDB.nearbyAlertsEnabled = true end
+    if BBQuestDB.nearbyAlertsEnabled == nil then BBQuestDB.nearbyAlertsEnabled = true end
     -- 5.7.3: one skin only (Gold Modern, user 27.10.); old skin choices are not read any more - clear them
-    OneForAllDB.skin, OneForAllDB.frameStyle, OneForAllDB.skinDefault561 = nil, nil, nil
+    BBQuestDB.skin, BBQuestDB.frameStyle, BBQuestDB.skinDefault561 = nil, nil, nil
   elseif event == "PLAYER_LOGIN" then
     FLT:Refresh()
     if FLT.CreateMinimapButton then FLT:CreateMinimapButton() end
@@ -332,15 +334,14 @@ f:SetScript("OnEvent", function(_, event, arg1)
   end
 end)
 
-SLASH_ONEFORALL1 = "/oneforall"
-SLASH_ONEFORALL2 = "/ofa"
-SLASH_ONEFORALL3 = "/forever"
-SLASH_ONEFORALL4 = "/flt"
-SLASH_ONEFORALL5 = "/librarybooks"
-SlashCmdList.ONEFORALL = function(cmd)
+SLASH_BBQUEST1 = "/bbquest"
+SLASH_BBQUEST2 = "/bbq"
+SlashCmdList.BBQUEST = function(cmd)
   cmd = (cmd or ""):lower():match("^%s*(.-)%s*$")
-  if cmd == "reset" then
-    OneForAllCharDB.manualDone = {}
+  if cmd:match("^quests") or cmd:match("^import") then
+    if FLT.BBQ and FLT.BBQ.Command then FLT.BBQ.Command(cmd) end
+  elseif cmd == "reset" then
+    BBQuestCharDB.manualDone = {}
     msg(L["Manual marks reset. Observed turn-ins are kept."])
     FLT:Refresh()
   elseif cmd == "craft" then
@@ -383,7 +384,7 @@ SlashCmdList.ONEFORALL = function(cmd)
     -- memory check: the number includes garbage that Lua has not freed yet
     local get = (C_AddOns and C_AddOns.GetAddOnMemoryUsage) or GetAddOnMemoryUsage
     if UpdateAddOnMemoryUsage then UpdateAddOnMemoryUsage() end
-    local kb = get and get("OneForAll")
+    local kb = get and get("BBQuest")
     if kb then msg(string.format(L["Memory: %.1f MB (includes garbage the game has not cleaned up yet)."], kb / 1024)) end
   elseif cmd == "gv" or cmd:match("^gv%s") then
     if FLT.GearValue then FLT.GearValue.Debug(cmd:match("(item:[%-%d:]+)")) end
@@ -392,13 +393,13 @@ SlashCmdList.ONEFORALL = function(cmd)
   elseif cmd == "buttons" then
     if FLT.PrintMinimapCollector then FLT.PrintMinimapCollector() end
   elseif cmd == "errors" then
-    local list = type(OneForAllDB) == "table" and OneForAllDB.errors
+    local list = type(BBQuestDB) == "table" and BBQuestDB.errors
     if not list or #list == 0 then msg(L["No errors caught."]) else
       msg(string.format(L["%d caught error(s), newest first (date | version | client language | where | error):"], #list))
       for i = 1, math.min(10, #list) do msg("  " .. list[i]) end
     end
   elseif cmd == "errors clear" then
-    if type(OneForAllDB) == "table" then OneForAllDB.errors = nil end
+    if type(BBQuestDB) == "table" then BBQuestDB.errors = nil end
     msg(L["Caught errors cleared."])
   elseif cmd == "bug" then
     if FLT.UI and FLT.UI.ShowBugReport then FLT.UI.ShowBugReport() end
@@ -420,7 +421,7 @@ SlashCmdList.ONEFORALL = function(cmd)
     if FLT.QoL and FLT.QoL.PrintThanksLog then FLT.QoL.PrintThanksLog() end
   elseif cmd == "petscan" then
     if FLT.ScanPetAbilities then FLT.ScanPetAbilities() end
-    local t = type(OneForAllCharDB) == "table" and OneForAllCharDB.petAbilities or {}
+    local t = type(BBQuestCharDB) == "table" and BBQuestCharDB.petAbilities or {}
     local parts = {}
     for name, v in pairs(t) do -- each rank on its own since 6.2.11 (an old number = the highest rank)
       local rs = {}

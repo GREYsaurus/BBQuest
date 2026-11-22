@@ -213,7 +213,7 @@ local function createProfessionPanel(parent)
     local count=FLT.NewFS(ph, nil,"OVERLAY","GameFontDisableSmall")
     count:SetPoint("RIGHT",-14,0); count:SetText(string.format(L["%d camping objects"], #(prof.items or {})))
     ph:SetScript("OnClick",function()
-      local expanded=OneForAllDB.campingExpanded
+      local expanded=BBQuestDB.campingExpanded
       expanded[prof.profession]=not expanded[prof.profession] or nil
       layoutCamping()
     end)
@@ -255,10 +255,10 @@ local function createProfessionPanel(parent)
   end
 
   layoutCamping=function()
-    OneForAllDB.campingExpanded = OneForAllDB.campingExpanded or {}
+    BBQuestDB.campingExpanded = BBQuestDB.campingExpanded or {}
     local cy=-2
     for _,group in ipairs(campingGroups) do
-      local expanded=OneForAllDB.campingExpanded[group.prof.profession]==true
+      local expanded=BBQuestDB.campingExpanded[group.prof.profession]==true
       group.header:ClearAllPoints(); group.header:SetPoint("TOPLEFT",0,cy); cy=cy-38
       if expanded then group.toggle:SetTexCoord(0,0.5,0,1) else group.toggle:SetTexCoord(0.5,1,0,1) end
       for _,row in ipairs(group.items) do
@@ -585,8 +585,8 @@ local function createProfessionPanel(parent)
         if not isHeader then add(name,rank,maxRank) end
       end
     end
-    if type(OneForAllCharDB)=="table" and type(OneForAllCharDB.professions)=="table" then
-      for name,p in pairs(OneForAllCharDB.professions) do if p.skill then add(name,p.skill,p.maxSkill) end end
+    if type(BBQuestCharDB)=="table" and type(BBQuestCharDB.professions)=="table" then
+      for name,p in pairs(BBQuestCharDB.professions) do if p.skill then add(name,p.skill,p.maxSkill) end end
     end
     table.sort(out,function(a,b) return a.name<b.name end)
     return out
@@ -864,10 +864,10 @@ local function createProfessionPanel(parent)
     local SUx = FLT.SkillUp
     local ok = function(p) return p and SUx and SUx.PROFS[p] end
     local prof = ok(currentProfession) and currentProfession
-    local last = type(OneForAllCharDB) == "table" and OneForAllCharDB.skillUpLast
+    local last = type(BBQuestCharDB) == "table" and BBQuestCharDB.skillUpLast
     if not prof and type(last) == "table" and ok(last.prof) then prof = last.prof end
     if not prof then
-      local own = type(OneForAllCharDB) == "table" and OneForAllCharDB.professions or {}
+      local own = type(BBQuestCharDB) == "table" and BBQuestCharDB.professions or {}
       for _, p in ipairs(FLT.PROFESSION_ORDER or {}) do
         if ok(p) and type(own[p]) == "table" and (tonumber(own[p].skill) or 0) > 0 then prof = p; break end
       end

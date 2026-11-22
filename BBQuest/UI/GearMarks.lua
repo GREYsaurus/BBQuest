@@ -16,7 +16,7 @@ local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -
 local GM = {}
 FLT.GearMarks = GM
 
-local ASSET = (FLT.UI and FLT.UI.ASSET_ROOT) or "Interface\\AddOns\\OneForAll\\Assets\\"
+local ASSET = (FLT.UI and FLT.UI.ASSET_ROOT) or "Interface\\AddOns\\BBQuest\\Assets\\"
 local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
@@ -313,8 +313,8 @@ if FLT.QoL and FLT.QoL.On then FLT.QoL.On("arrowTiers", function() GM.Refresh() 
 local TEST_ID = 999999
 -- an example: a wishlist item, else an upgrade from the planner's data, else the worn chest
 local function exampleItem()
-  if type(OneForAllCharDB) == "table" and OneForAllCharDB.wishlist then
-    for id in pairs(OneForAllCharDB.wishlist) do return id end
+  if type(BBQuestCharDB) == "table" and BBQuestCharDB.wishlist then
+    for id in pairs(BBQuestCharDB.wishlist) do return id end
   end
   local idx = FLT.GearIndex and FLT.GearIndex() or {}
   for i = 1, math.min(#idx, 3000) do

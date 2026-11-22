@@ -5,7 +5,7 @@ local _, FLT = ...
 -- the user per option (DEFAULTS); most are off so they do not clash with other
 -- QoL addons. Holding Shift pauses the automations
 -- (repair, junk, quests, invites, duels).
--- Settings: OneForAllDB.qol[key].
+-- Settings: BBQuestDB.qol[key].
 
 local QoL = {}
 local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -- (tests without Locales)
@@ -59,9 +59,9 @@ local DEFAULTS = {
 }
 
 local function db()
-  if type(OneForAllDB) ~= "table" then return nil end
-  OneForAllDB.qol = OneForAllDB.qol or {}
-  return OneForAllDB.qol
+  if type(BBQuestDB) ~= "table" then return nil end
+  BBQuestDB.qol = BBQuestDB.qol or {}
+  return BBQuestDB.qol
 end
 
 -- 5.3: Social got own switches; keep what older settings did
@@ -274,12 +274,12 @@ local function autoRepair()
   end
 end
 
--- own junk list (5.7.3, GitHub #22, user 27.10.): item IDs per character (OneForAllCharDB.junkList), sold by
+-- own junk list (5.7.3, GitHub #22, user 27.10.): item IDs per character (BBQuestCharDB.junkList), sold by
 -- "Sell junk" like grey items. The junk click (default Alt + right-click) on an item in the bags puts it on the list or off.
 local function junkList()
-  if type(OneForAllCharDB) ~= "table" then return {} end
-  OneForAllCharDB.junkList = OneForAllCharDB.junkList or {}
-  return OneForAllCharDB.junkList
+  if type(BBQuestCharDB) ~= "table" then return {} end
+  BBQuestCharDB.junkList = BBQuestCharDB.junkList or {}
+  return BBQuestCharDB.junkList
 end
 function QoL.IsJunk(id) return id and junkList()[id] and true or false end
 function QoL.GetJunkItems()
@@ -330,7 +330,7 @@ local function junkChanged()
 end
 QoL.JunkChanged = junkChanged
 function QoL.RemoveJunk(id) junkList()[id] = nil; junkChanged() end
-function QoL.ClearJunk() if type(OneForAllCharDB) == "table" then OneForAllCharDB.junkList = {} end; junkChanged() end
+function QoL.ClearJunk() if type(BBQuestCharDB) == "table" then BBQuestCharDB.junkList = {} end; junkChanged() end
 function QoL.ToggleJunk(link)
   local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
   if not id then return end
@@ -697,16 +697,16 @@ QoL._thanks = { consider = considerAura, fire = fireThanks, settle = thanksSettl
 -- left - or ran out after it was up - a small popup says so; a click on its icon casts the buff again. It goes away by
 -- itself once the buff is back. The popup can be dragged, its place is remembered (qol.buffPopupPos).
 -- Checks: UNIT_AURA (player, short debounce) plus ONE timer to the next moment a buff reaches its time; the 1 s
--- countdown only runs while the popup is shown. The list lives in OneForAllCharDB.buffReminders = { [spell name] = seconds }
+-- countdown only runs while the popup is shown. The list lives in BBQuestCharDB.buffReminders = { [spell name] = seconds }
 -- (per character since 6.2.13; before: qol.buffReminders for the whole account, copied to each character once).
 -- ---------------------------------------------------------------------------
 local checkBuffs, buffAura, syncBuffButton, inCapital, layoutCard, noteRanks -- set in the block below (keeps the file under 200 locals)
 do
-  -- per character since 6.2.13 (user 20.11.: "den buff-reminder characterbezogen machen"): OneForAllCharDB.buffReminders /
+  -- per character since 6.2.13 (user 20.11.: "den buff-reminder characterbezogen machen"): BBQuestCharDB.buffReminders /
   -- .buffIDs; a character without its own list starts with a copy of the old account-wide one (qol.buffReminders), so
   -- nobody loses entries - then each character keeps its own. Without the character table (very early): the account one.
   local function charList(field)
-    local c = OneForAllCharDB
+    local c = BBQuestCharDB
     if type(c) ~= "table" then
       local d = db(); if not d then return {} end
       d[field] = d[field] or {}
@@ -744,7 +744,7 @@ do
     return out
   end
   -- icons of buffs that are no spell of yours (Well Fed, flasks, buffs from others; user 05.11.: question mark):
-  -- taken from the aura when it is up, kept in OneForAllDB.qol.buffIcons
+  -- taken from the aura when it is up, kept in BBQuestDB.qol.buffIcons
   local function noteIcon(name, icon)
     if not icon or FLT.IsSecret(icon) then return end
     local d = db(); if not d then return end
@@ -921,7 +921,7 @@ do
   local function tick() for _, c in ipairs(cards) do if c:IsShown() then paintCard(c) end end end
   local function scale() return math.max(0.5, math.min(1.5, (tonumber(QoL.Get("buffScale")) or 100) / 100)) end
   local function makeHolder()
-    holder = CreateFrame("Frame", "OneForAllBuffReminder", UIParent)
+    holder = CreateFrame("Frame", "BBQuestBuffReminder", UIParent)
     holder:SetScale(scale())
     holder:SetSize(CARD_W, CARD_H); holder:SetFrameStrata("MEDIUM"); holder:SetClampedToScreen(true); holder:SetMovable(true)
     local pos = QoL.Get("buffPopupPos")
@@ -1038,7 +1038,7 @@ do
       local on = c and c:IsShown() and holder:IsShown() and c.spell and c.spell ~= "Example buff"
       local sb = secures[i]
       if on and not sb then
-        sb = CreateFrame("Button", "OneForAllBuffReminderCast" .. i, UIParent, "SecureActionButtonTemplate")
+        sb = CreateFrame("Button", "BBQuestBuffReminderCast" .. i, UIParent, "SecureActionButtonTemplate")
         sb:SetSize(ICON, ICON); sb:SetFrameStrata("MEDIUM"); sb:SetFrameLevel(c:GetFrameLevel() + 20)
         sb:RegisterForClicks("AnyUp", "AnyDown"); sb:SetAttribute("type", "spell")
         sb:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
@@ -1136,7 +1136,7 @@ do
     buffToken = buffToken + 1 -- an older timer is no longer needed
     -- the buffs seen on this character are kept over logging out (6.2.1, user 08.11. "A": a buff that ran out while
     -- logged out gives its card right after the login); the session's list joins the saved one once
-    local cdb = OneForAllCharDB
+    local cdb = BBQuestCharDB
     if type(cdb) == "table" and buffSeen ~= cdb.buffSeen then
       cdb.buffSeen = type(cdb.buffSeen) == "table" and cdb.buffSeen or {}
       for n in pairs(buffSeen) do cdb.buffSeen[n] = true end
@@ -1999,7 +1999,7 @@ local function updateXP()
     xpMarker:SetColorTexture(1, 0.82, 0.25, 0.45)
     -- the pointed end, like the bar's own end (user 11.11. 23:13: "am Ende abrunden")
     xpCap = bar:CreateTexture(nil, "ARTWORK", nil, 2)
-    if xpCap.SetTexture then FLT.SetTex(xpCap, "Interface\\AddOns\\OneForAll\\Assets\\xp_cap") end
+    if xpCap.SetTexture then FLT.SetTex(xpCap, "Interface\\AddOns\\BBQuest\\Assets\\xp_cap") end
     if xpCap.SetVertexColor then xpCap:SetVertexColor(1, 0.82, 0.25, 0.45) end
   elseif xpBar ~= bar then
     xpMarker:SetParent(bar); xpCap:SetParent(bar) -- the shown XP bar changed (reputation tracked / untracked)
@@ -2192,10 +2192,10 @@ end
 
 -- Copy this character's known recipes to the account (for "Twinks: ..."; key FLT.CharKey, 6.2.5).
 function QoL.SnapshotRecipes()
-  if type(OneForAllDB) ~= "table" or type(OneForAllCharDB) ~= "table" or not FLT.CharKey then return end
-  local profs = OneForAllCharDB.professions
+  if type(BBQuestDB) ~= "table" or type(BBQuestCharDB) ~= "table" or not FLT.CharKey then return end
+  local profs = BBQuestCharDB.professions
   if type(profs) ~= "table" then return end
-  OneForAllDB.altRecipes = OneForAllDB.altRecipes or {}
+  BBQuestDB.altRecipes = BBQuestDB.altRecipes or {}
   local snap = {}
   for prof, p in pairs(profs) do
     if type(p) == "table" and type(p.known) == "table" then
@@ -2204,10 +2204,10 @@ function QoL.SnapshotRecipes()
       snap[prof] = t
     end
   end
-  FLT.CharSave(OneForAllDB.altRecipes, snap)
+  FLT.CharSave(BBQuestDB.altRecipes, snap)
 end
 local function twinksKnowing(prof, s)
-  local out, all = {}, type(OneForAllDB) == "table" and OneForAllDB.altRecipes or {}
+  local out, all = {}, type(BBQuestDB) == "table" and BBQuestDB.altRecipes or {}
   for key, data in pairs(all) do
     if not FLT.IsMyChar(key) and type(data) == "table" and type(data[prof]) == "table" and data[prof][s] then
       out[#out + 1] = FLT.CharLabel(all, key, data)
@@ -2577,7 +2577,7 @@ local function feedPos()
 end
 local function feedFrame()
   if feed then return feed end
-  feed = CreateFrame("Frame", "OneForAllLootFeed", UIParent)
+  feed = CreateFrame("Frame", "BBQuestLootFeed", UIParent)
   feed:SetSize(FEED_W, FEED_H); feed:SetFrameStrata("FULLSCREEN_DIALOG"); feed:SetClampedToScreen(true)
   local x, y = feedPos()
   feed:SetPoint("CENTER", UIParent, "CENTER", x, y)
@@ -2761,7 +2761,7 @@ end
 local function copyWindow()
   if copyFrame then return copyFrame end
   local UI = FLT.UI
-  local f = CreateFrame("Frame", "OneForAllCopyChat", UIParent)
+  local f = CreateFrame("Frame", "BBQuestCopyChat", UIParent)
   f:SetSize(620, 420); f:SetPoint("CENTER"); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true)
   f:SetMovable(true); f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
   if UI and UI.FramedPanel then UI.FramedPanel(f) end
@@ -2782,7 +2782,7 @@ local function copyWindow()
   sf:SetScrollChild(eb)
   if UI and UI.AutoHideScrollBar then UI.AutoHideScrollBar(sf) end
   f.eb, f.sf = eb, sf
-  if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllCopyChat") end
+  if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestCopyChat") end
   f:Hide()
   copyFrame = f
   return f
@@ -3065,7 +3065,7 @@ end
 local function helperFrame()
   if helper then return helper end
   local UI = FLT.UI
-  local f = CreateFrame("Frame", "OneForAllBagsFull", UIParent)
+  local f = CreateFrame("Frame", "BBQuestBagsFull", UIParent)
   f:SetSize(W, 172); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true)
   f:SetClampedToScreen(true) -- next to a loot window at the right edge it was cut off (user 06.11. video)
   -- 6.2.10 (Discord scylon77 15.11.): drag it anywhere (the place is kept, qol.bagsFullPos), Esc closes it
@@ -3076,7 +3076,7 @@ local function helperFrame()
     local x, y, d = self:GetLeft(), self:GetTop(), db()
     if x and y and d then d.bagsFullPos = { math.floor(x + 0.5), math.floor(y + 0.5) } end
   end)
-  if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllBagsFull") end
+  if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestBagsFull") end
   f.left, f.ti, f.cands, f.ci = {}, 1, {}, 1
   UI.FramedPanel(f)
   -- header: alert icon, title, subtitle, close

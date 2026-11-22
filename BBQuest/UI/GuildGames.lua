@@ -54,7 +54,7 @@ end
 local myFull -- our own full name, learned (roster GUID / echo of HI)
 local function me()
   if myFull then return myFull end
-  local f = type(OneForAllCharDB) == "table" and OneForAllCharDB.fullName -- with surname (Professions guild sharing)
+  local f = type(BBQuestCharDB) == "table" and BBQuestCharDB.fullName -- with surname (Professions guild sharing)
   return full(f or (UnitName and UnitName("player")))
 end
 local debugOn -- /ofa play debug: every message sent and received in the chat
@@ -86,9 +86,9 @@ local function myInfo()
   return race or "", UnitSex and UnitSex("player") or 2, class or "", UnitLevel and UnitLevel("player") or 0, UnitGUID and UnitGUID("player") or ""
 end
 local function db()
-  if type(OneForAllDB) ~= "table" then return {} end
-  local d = OneForAllDB.guildGames
-  if not d then d = {}; OneForAllDB.guildGames = d end
+  if type(BBQuestDB) ~= "table" then return {} end
+  local d = BBQuestDB.guildGames
+  if not d then d = {}; BBQuestDB.guildGames = d end
   if (d.v or 1) < 2 then -- gg15: results and statistics count copper instead of gold (silver stakes)
     for _, games in pairs(d.stats or {}) do for _, e in pairs(games) do e.gw = (e.gw or 0) * 10000; e.gl = (e.gl or 0) * 10000 end end
     d.v = 2
@@ -132,7 +132,7 @@ local function inGuild(name) return name == me() or members[name] or (bots and b
 -- ---------------------------------------------------------------- gold owed (gg6)
 -- User 14.11.: "eine spalte mit zu zahlenden betraegen ... kann das addon erkennen wer wem gold gibt? und das automatisch zu
 -- pflegen? ... eine eigene liste wer mir noch gold schuldet oder wem ich noch gold schulde". Every client keeps its own
--- list: OneForAllDB.guildGames.debts[guild][short name] = copper, > 0 = they owe me, < 0 = I owe them. A finished game I
+-- list: BBQuestDB.guildGames.debts[guild][short name] = copper, > 0 = they owe me, < 0 = I owe them. A finished game I
 -- played in adds to it; a trade with that player takes gold off it (what I get from someone who owes me, what I give to
 -- someone I owe - never past zero, so other trades do not count); "Settled" clears an entry by hand.
 local sessionPays = {} -- the payments of the games in the room I am in: { from, to, copper }
@@ -588,7 +588,7 @@ local snoozeUntil -- no invites until then (the invite's "Snooze 30 min", gg7)
 function GG.SnoozeLeft() return snoozeUntil and math.max(0, math.ceil((snoozeUntil - GetTime()) / 60)) or 0 end
 local function showInvite(inv)
   if not popup then
-    local f = CreateFrame("Frame", "OneForAllGuildGamesInvite", UIParent)
+    local f = CreateFrame("Frame", "BBQuestGuildGamesInvite", UIParent)
     f:SetSize(400, 120); f:SetPoint("TOP", 0, -140); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true)
     f:SetMovable(true); f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     UI.FramedPanel(f)
@@ -1010,7 +1010,7 @@ local statCells, resetArmed = {}, nil -- My History (gg14)
 local chipGeo = {} -- seat -> { x, y, w } of its chip on the table (gg23)
 local inviteOff = 0 -- first row of the invite list (mouse wheel, gg16)
 local function create()
-  local f = CreateFrame("Frame", "OneForAllGuildGames", UIParent)
+  local f = CreateFrame("Frame", "BBQuestGuildGames", UIParent)
   f:SetSize(W, H); f:SetFrameStrata("FULLSCREEN"); f:SetClampedToScreen(true)
   f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
   local pos = db().pos
@@ -1155,7 +1155,7 @@ local function create()
   f.leave = UI.GoldButton(R, L["Leave"], 104, 24, nil, 12); f.leave:SetScript("OnClick", function() closeRoom() end)
   f.leave:SetPoint("BOTTOMRIGHT", 0, 0)
   f.start:SetPoint("RIGHT", f.leave, "LEFT", -8, 0); f.again:SetPoint("RIGHT", f.leave, "LEFT", -8, 0)
-  if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllGuildGames") end
+  if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestGuildGames") end
   f:Hide()
   GG.window = f
 end
@@ -1330,7 +1330,7 @@ local function checkTurn()
   if turnSaid == key then return end
   turnSaid = key
   if not turnPopup then
-    local f = CreateFrame("Frame", "OneForAllGuildGamesTurn", UIParent)
+    local f = CreateFrame("Frame", "BBQuestGuildGamesTurn", UIParent)
     f:SetSize(300, 104); f:SetPoint("TOP", 0, -180); f:SetFrameStrata("DIALOG"); f:EnableMouse(true)
     f:SetMovable(true); f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     UI.FramedPanel(f)

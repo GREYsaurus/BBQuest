@@ -10,7 +10,7 @@ local function N(s) return s end -- marks an English text translated where it is
 -- Spell list: Data/TrainerSpells.lua (generated from the Forever client data).
 -- Known spells are read from your spellbook. Training costs are not in the
 -- client data: they are remembered when you open a class trainer
--- (OneForAllDB.trainerCosts[class]["Name|rank"] = { c = copper, l = level }).
+-- (BBQuestDB.trainerCosts[class]["Name|rank"] = { c = copper, l = level }).
 -- Spells taught by a quest instead of the trainer get a yellow "!".
 
 local CLASS_TEX = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
@@ -46,13 +46,13 @@ local function classIconCoords(token)
 end
 
 local function costsDB(token)
-  if type(OneForAllDB) ~= "table" or not token then return {} end
+  if type(BBQuestDB) ~= "table" or not token then return {} end
   -- 6.2.9 (Discord 14.11., druids: "Swipe Rank 1 at level 54"): 6.2.8 saved the level and fee of a spell's highest rank
   -- under its rank 1 (see serviceSpellID); those values are dropped once and read again at the next trainer visit
-  if (OneForAllDB.trainerCostsV or 1) < 2 then OneForAllDB.trainerCosts = nil; OneForAllDB.trainerCostsV = 2 end
-  OneForAllDB.trainerCosts = OneForAllDB.trainerCosts or {}
-  OneForAllDB.trainerCosts[token] = OneForAllDB.trainerCosts[token] or {}
-  return OneForAllDB.trainerCosts[token]
+  if (BBQuestDB.trainerCostsV or 1) < 2 then BBQuestDB.trainerCosts = nil; BBQuestDB.trainerCostsV = 2 end
+  BBQuestDB.trainerCosts = BBQuestDB.trainerCosts or {}
+  BBQuestDB.trainerCosts[token] = BBQuestDB.trainerCosts[token] or {}
+  return BBQuestDB.trainerCosts[token]
 end
 
 local function rankOf(text)
@@ -101,7 +101,7 @@ local function serviceSpellID(i)
   local key = name and (name .. "|" .. tostring(sub) .. "|" .. tostring(lvl) .. "|" .. tostring(cost))
   if key and idCache[key] ~= nil then return idCache[key] or nil end
   if not scanTip then
-    scanTip = CreateFrame("GameTooltip", "OneForAllTrainerScanTip", nil, "GameTooltipTemplate")
+    scanTip = CreateFrame("GameTooltip", "BBQuestTrainerScanTip", nil, "GameTooltipTemplate")
   end
   local id
   pcall(function()
@@ -115,11 +115,11 @@ local function serviceSpellID(i)
   return id
 end
 -- Learn level of recipes (6.1.5, user 05.11.: not in the client data, the trainer knows it): read at a profession
--- trainer, kept in OneForAllDB.recipeLearn[profession][spellID] and filled into the recipe data (r.req) where it is missing
+-- trainer, kept in BBQuestDB.recipeLearn[profession][spellID] and filled into the recipe data (r.req) where it is missing
 local function learnDB()
-  if type(OneForAllDB) ~= "table" then return nil end
-  OneForAllDB.recipeLearn = OneForAllDB.recipeLearn or {}
-  return OneForAllDB.recipeLearn
+  if type(BBQuestDB) ~= "table" then return nil end
+  BBQuestDB.recipeLearn = BBQuestDB.recipeLearn or {}
+  return BBQuestDB.recipeLearn
 end
 function FLT.ApplyRecipeLearnLevels()
   local db, all = learnDB(), FLT.PROFESSION_RECIPES
@@ -177,9 +177,9 @@ local function readProfTrainer(all)
           db[skill] = db[skill] or {}; db[skill][r.s] = rank; got = got + 1
           -- the fee as the trainer asks it (6.2.6, Skill-Up Helper; beats Data/ProfessionFees.lua)
           local cost = GetTrainerServiceCost and tonumber((GetTrainerServiceCost(i)))
-          if cost and type(OneForAllDB) == "table" then
-            OneForAllDB.trainerFees = OneForAllDB.trainerFees or {}
-            local f = OneForAllDB.trainerFees[skill] or {}; OneForAllDB.trainerFees[skill] = f
+          if cost and type(BBQuestDB) == "table" then
+            BBQuestDB.trainerFees = BBQuestDB.trainerFees or {}
+            local f = BBQuestDB.trainerFees[skill] or {}; BBQuestDB.trainerFees[skill] = f
             f[r.s] = cost
           end
         end
@@ -329,7 +329,7 @@ FLT._trainerMode = function(m) viewMode = m end -- test hook
 local frame
 local ROW_W = 412
 local function createFrame()
-  local f = CreateFrame("Frame", "OneForAllTrainerSpells", UIParent)
+  local f = CreateFrame("Frame", "BBQuestTrainerSpells", UIParent)
   f:SetSize(470, 632); f:SetPoint("CENTER", 0, 20)
   f:SetFrameStrata("DIALOG"); f:SetToplevel(true); f:EnableMouse(true); f:SetClampedToScreen(true)
   f:SetMovable(true); f:RegisterForDrag("LeftButton")
@@ -419,7 +419,7 @@ local function createFrame()
   lh:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
   f.rows, f.heads = {}, {}
-  if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllTrainerSpells") end
+  if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestTrainerSpells") end
   f:SetScript("OnShow", function() FLT.RefreshTrainerSpells() end)
   f:Hide()
   return f
@@ -830,7 +830,7 @@ function FLT.RefreshTrainerSpells()
   if viewMode == "pet" then
     local own = c.id == myClass
     f.title:SetText(L["Pet training"])
-    f.sub:SetText(own and (type(OneForAllCharDB) == "table" and OneForAllCharDB.petAbilitiesScanned and L["What you can still learn for your pet, and where"]
+    f.sub:SetText(own and (type(BBQuestCharDB) == "table" and BBQuestCharDB.petAbilitiesScanned and L["What you can still learn for your pet, and where"]
       or L["Open Beast Training once so OneForAll knows your ranks"]) or L["What the pet trainers teach, and where (your faction)"])
     f.legend:Hide()
     refreshPet(f, c, own)
@@ -932,7 +932,7 @@ local function addSpellbookButton()
   local sbf = type(psf.SpellBookFrame) == "table" and psf.SpellBookFrame or psf
   -- a tab like the spellbook's own category tabs, right of them (user 27.10.: the book button looked out of place),
   -- with the square OneForAll logo. Uses the game's tab frame art; the tabs row is CategoryTabSystem.
-  local ASSET = (FLT.UI and FLT.UI.ASSET_ROOT) or "Interface\\AddOns\\OneForAll\\Assets\\"
+  local ASSET = (FLT.UI and FLT.UI.ASSET_ROOT) or "Interface\\AddOns\\BBQuest\\Assets\\"
   local tabs = sbf.CategoryTabSystem
   local b = CreateFrame("Button", nil, sbf); b:SetSize(44, 32)
   b:SetFrameLevel(math.max(sbf:GetFrameLevel() or 1, type(tabs) == "table" and tabs.GetFrameLevel and tabs:GetFrameLevel() or 1) + 5)

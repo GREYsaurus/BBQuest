@@ -497,7 +497,7 @@ end
 -- the character has the profession skill an item needs (saved by the profession scan, UI/ProfessionRecipes.lua)
 local function skillOK(e)
   if not e.skProf then return true end
-  local p = type(OneForAllCharDB) == "table" and type(OneForAllCharDB.professions) == "table" and OneForAllCharDB.professions[e.skProf]
+  local p = type(BBQuestCharDB) == "table" and type(BBQuestCharDB.professions) == "table" and BBQuestCharDB.professions[e.skProf]
   return p and (p.skill or 0) >= (e.skRank or 0) or false
 end
 
@@ -510,9 +510,9 @@ end
 
 -- Wishlist (per character) ----------------------------------------------------------
 local function wishlist()
-  if type(OneForAllCharDB) ~= "table" then return {} end
-  OneForAllCharDB.wishlist = OneForAllCharDB.wishlist or {}
-  return OneForAllCharDB.wishlist
+  if type(BBQuestCharDB) ~= "table" then return {} end
+  BBQuestCharDB.wishlist = BBQuestCharDB.wishlist or {}
+  return BBQuestCharDB.wishlist
 end
 function FLT.IsOnWishlist(id) return id and wishlist()[id] and true or false end
 function FLT.ToggleWishlist(id)
@@ -565,7 +565,7 @@ function FLT.ShowQuestChain(qid)
   if not qid then return end
   local p = chainPopup
   if not p then
-    p = CreateFrame("Frame", "OneForAllQuestChain", UIParent); chainPopup = p
+    p = CreateFrame("Frame", "BBQuestQuestChain", UIParent); chainPopup = p
     p:SetSize(460, 200); p:SetPoint("CENTER", 0, 60)
     p:SetFrameStrata("DIALOG"); p:SetToplevel(true); p:EnableMouse(true); p:SetClampedToScreen(true)
     p:SetMovable(true); p:RegisterForDrag("LeftButton")
@@ -583,7 +583,7 @@ function FLT.ShowQuestChain(qid)
     p.child = CreateFrame("Frame", nil, sf); p.child:SetSize(410, 1); sf:SetScrollChild(p.child)
     UI.AutoHideScrollBar(sf)
     p.rows = {}
-    if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllQuestChain") end
+    if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestQuestChain") end
   end
   local steps = FLT.QuestChain(qid)
   local last = FLT.QuestInfo(qid)
@@ -637,7 +637,7 @@ end
 -- The view --------------------------------------------------------------------------
 function UI.CreateGearPlanner(parent)
   local f = CreateFrame("Frame", nil, parent); f:SetAllPoints(); f:Hide()
-  local prefs = (type(OneForAllCharDB) == "table") and OneForAllCharDB or {}
+  local prefs = (type(BBQuestCharDB) == "table") and BBQuestCharDB or {}
   local selected = 1 -- inventory slot
   local allSlots, suggestAllBtn -- "All slots" on Suggested (6.2.3)
   local nextPass -- a follow-up pass is scheduled while items still wait for the server (6.2.10)
@@ -1091,7 +1091,7 @@ function UI.CreateGearPlanner(parent)
   local myProfs = {}
   local function readProfessions()
     wipe(myProfs)
-    local p = type(OneForAllCharDB) == "table" and OneForAllCharDB.professions
+    local p = type(BBQuestCharDB) == "table" and BBQuestCharDB.professions
     if type(p) == "table" then for name in pairs(p) do myProfs[name] = true end end
     if GetNumSkillLines and GetSkillLineInfo then
       for i = 1, tonumber(GetNumSkillLines()) or 0 do
@@ -1936,11 +1936,11 @@ local editor
 function UI.ShowWeightEditor(onChange)
   local GV = FLT.GearValue; if not GV then return end
   if not editor then
-    local f = CreateFrame("Frame", "OneForAllWeightEditor", UIParent)
+    local f = CreateFrame("Frame", "BBQuestWeightEditor", UIParent)
     f:SetSize(560, 640); f:SetPoint("CENTER", 0, 30); f:SetFrameStrata("FULLSCREEN_DIALOG") -- 6.2.13: 39 stats in 2 columns
     f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton"); f:SetClampedToScreen(true)
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllWeightEditor") end
+    if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestWeightEditor") end
     UI.FramedPanel(f)
     local close = UI.CloseButton(f); close:SetPoint("TOPRIGHT", -12, -12)
     local t = FLT.NewFS(f, nil, "OVERLAY", "GameFontNormalLarge"); t:SetPoint("TOPLEFT", 18, -16); t:SetText(L["Custom weights"])

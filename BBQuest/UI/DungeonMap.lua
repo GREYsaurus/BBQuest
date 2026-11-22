@@ -271,7 +271,7 @@ end
 -- Map", owned by one button, only while we are in a dungeon that has a map.
 -- Bindings cannot change in combat, so a change waits for the combat to end.
 -- The button needs a global name for SetOverrideBindingClick.
-local keyButton = CreateFrame("Button", "OneForAllDungeonMapKey", UIParent)
+local keyButton = CreateFrame("Button", "BBQuestDungeonMapKey", UIParent)
 keyButton:SetScript("OnClick", function() FLT.SafeCall("DungeonMapKey", function() if FLT.ToggleDungeonMap then FLT.ToggleDungeonMap() end end) end)
 local applied = ""
 
@@ -284,7 +284,7 @@ function FLT.ApplyDungeonMapKey()
   if type(SetOverrideBindingClick) ~= "function" or type(ClearOverrideBindings) ~= "function" or type(GetBindingKey) ~= "function" then return end
   if InCombatLockdown and InCombatLockdown() then keyButton:RegisterEvent("PLAYER_REGEN_ENABLED"); return end
   keyButton:UnregisterEvent("PLAYER_REGEN_ENABLED")
-  local on = type(OneForAllDB) == "table" and OneForAllDB.dungeonMapKey ~= false and currentMapDungeon() ~= nil
+  local on = type(BBQuestDB) == "table" and BBQuestDB.dungeonMapKey ~= false and currentMapDungeon() ~= nil
   local keys = {}
   if on then for _, k in ipairs({ GetBindingKey("TOGGLEWORLDMAP") }) do if type(k) == "string" then keys[#keys + 1] = k end end end
   local sig = table.concat(keys, "\1")
@@ -292,7 +292,7 @@ function FLT.ApplyDungeonMapKey()
   if sig == applied then return end
   applied = sig
   ClearOverrideBindings(keyButton)
-  for _, k in ipairs(keys) do SetOverrideBindingClick(keyButton, false, k, "OneForAllDungeonMapKey") end
+  for _, k in ipairs(keys) do SetOverrideBindingClick(keyButton, false, k, "BBQuestDungeonMapKey") end
 end
 
 -- test (/ofa dmap): any dungeon with a map when you are not in one

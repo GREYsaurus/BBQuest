@@ -1,0 +1,148 @@
+# BB Quest: architecture and integration
+
+BB Quest is a quest-completionist addon for **WoW Forever** (Interface 16001, client 1.60.1, Lua 5.1). It is a fork
+of **OneForAll_Forever** 6.2.13 (commit `7e1466f`), which stays the host: the window, tabs, settings, localization,
+map helpers and every existing OneForAll feature. **Questwarden**'s completionist logic (commit `0fa8ef0`) was ported
+into a new, isolated module, `BBQuest/Completionist/`. The quest data comes from **QuestieDB**'s Forever data, as
+imported by Questwarden.
+
+Status: **alpha (0.1.0-alpha.1).** The logic is tested offline. No part has been run in a real game client yet.
+See [BBQUEST_TESTING.md](BBQUEST_TESTING.md).
+
+## 1. Audit summary (what was found)
+
+| Repository | Role | Notes |
+|---|---|---|
+| OneForAll_Forever 6.2.13 (GPL-3.0-or-later) | host | Panel registry (`UI.RegisterPanel`), world-map pins (`FLT:ShowOnMap`), zone crossings (`FLT.ZONE_TRANSITIONS`, from Carbonite), dungeon quest lists (`FLT.DUNGEONS`), locale table `FLT.L`, error capture `FLT.SafeCall`. It had no quest completionist feature. |
+| Questwarden `0fa8ef0` (GPL-3.0-only) | completionist logic and data import | `Core/Completionist.lua` holds the eligibility rules, special kinds, exclusive branches and log reserve. It plans one zone segment at a time with fixed priorities. Its `targets/Forever` data is QuestieDB with Questwarden's quest correction layers applied. |
+| QuestieDB | quest, NPC, object and item data | Version 1.0.10 (`a37877c1`) through Questwarden's import. The installed QuestieDB 1.1.4 adds NPC, object and item correction layers that this import does not apply yet (see *Limitations*). |
+
+Decisions:
+
+* **Rename every OneForAll global** (saved variables, frame names, slash commands, bindings, the version-check prefix).
+  `tools/fork/rename_host.py` does this and is idempotent. Without it, running OneForAll and BB Quest together would
+  let each one overwrite the other's saved data.
+* **Coexistence import.** On first start next to an installed OneForAll, BB Quest starts from a deep copy of
+  OneForAll's settings. OneForAll's tables are only read, never modified. `/bbq import oneforall` later fills keys
+  that are missing and never overwrites.
+* **Questwarden import.** Excluded categories and skipped item pickups are copied once, and a kind the user already set
+  in BB Quest is not overridden. Questwarden's visit log and speed-guide state have no equivalent and are not copied.
+* **License.** The combined work is **GPL-3.0-only**, because Questwarden's code is GPL-3.0-only.
+* **Data as a separate addon.** `BBQuest_QuestData` is load-on-demand (about 5,000 quests), so it costs nothing until it
+  is used.
+
+## 2. Module layout
+
+```
+BBQuest/Completionist/
+  Core/            pure Lua, no WoW API, tested offline (tests/)
+    Schema.lua       data layout, states, kinds
+    Util.lua         helpers (64-bit-safe HasBit: Forever race masks reach 2^33)
+    Model.lua        layered data: upstream -> Forever overrides -> user overrides, with provenance; indexes
+    Geo.lua          map geometry, honest travel costs (same map / zone borders / boats / unknown)
+    Progress.lua     completion evidence (manual > observed > server flag > unknown) and the quest log
+    Eligibility.lua  the ten states and their reasons
+    Objectives.lua   objectives as located work; spot choice among many spawns
+    Cluster.lua      shared kills / shared mobs / same object / nearby
+    Score.lua        normalized scoring and presets
+    Planner.lua      action-level route simulation
+    Summary.lua      zone totals with explicit denominators, missing list, prerequisite chains
+    Store.lua        saved variables, versioned migrations, imports, user overrides
+  Data/ForeverOverrides.lua   hand-verified Forever corrections (empty; format documented in the file)
+  Runtime.lua      client glue: data loading, events, debounce, position watcher, /bbq quests commands
+  UI/QuestPanel.lua  the "Quests" tab
+  UI/NextAction.lua  the next-step frame
+  UI/MapPins.lua     numbered route markers, optional TomTom waypoint
+BBQuest_QuestData/   generated data addon (tools/data/build_questdata.py)
+```
+
+## 3. States
+
+| State | Meaning |
+|---|---|
+| `completed` | Done. Evidence comes from your own mark, a turn-in BB Quest saw, or the server's completion flag. |
+| `inprogress` / `ready` | In your quest log; `ready` means it can be turned in. |
+| `available` | Can be picked up now. |
+| `blocked_prereq` | Waits for prerequisite quests. The AND / OR structure of the prerequisites is kept. |
+| `blocked_level` | Waits for a level: the required level, the difficulty setting, or the dungeon's minimum level. |
+| `ineligible` | Not for this race, class or faction, or above the quest's maximum level. |
+| `excluded` | A kind switched off in Settings, or ignored by you. Still counted in zone totals. |
+| `unavailable` | Closed for good: the other branch was taken, a lead-in's target was taken, or the quest needs a quest that can no longer be done. |
+| `unknown` | Completion cannot be determined: no evidence, or the client has no completion API. Never shown as "not done". |
+| `missing` | The data lacks the record or any way to pick the quest up. |
+
+## 4. Routing
+
+The route is a list of **actions**: pick up, work (a cluster of open objectives), and turn in. Travel is implicit
+between them. A follow-up appears as soon as the plan turns in its prerequisite. The planner is a deterministic greedy
+simulation:
+
+1. Candidates:
+   * pickups: available quests inside the level band, while the log has room;
+   * work areas: clusters of open objectives of quests in the simulated log;
+   * turn-ins.
+2. Each candidate gets a cost (`Score.lua`). Every term is normalized to 0..1 and can be tested on its own:
+   `cost = wL·level + wT·travel + wD·difficulty + unknown − wS·shared − wB·batch − wC·chain − wSt·stability`.
+3. **Pickup before travel.** When the chosen work area has an available quest that shares its targets or sits near
+   it, and fetching it is a small detour, that pickup comes first.
+4. The chosen action is applied to the simulation: log, objectives, turn-ins, newly opened follow-ups.
+
+Hard rules: no pickup before its prerequisites are turned in; no work before its pickup; ineligible quests never become
+steps; the quest-log capacity is respected (minus a reserve). Ties break on cost, then turn-in < pickup < work, then
+key. **Stability:** the previous first step stays while it costs at most 0.10 more than the best candidate.
+
+| Preset | Level band | Character |
+|---|---|---|
+| Strict lower level first | 2 | Level dominates. |
+| Balanced completionist (default) | 5 | Lower levels first; nearby work inside the band beats long trips. |
+| Travel-efficient | 8 | Distance dominates, within the difficulty limit. |
+
+**Travel is honest:**
+
+* Same map: straight line in yards.
+* Other maps: through known zone crossings.
+* Other continents: through known boats and zeppelins of your faction. The crossing adds a fixed 1,500-yard penalty,
+  which is a ranking weight, not a travel time.
+* Instances and maps without geometry: **unknown**.
+
+Raw map percentages of different maps are never compared. Unknown routes are labelled and ranked last; they are never
+given a distance.
+
+## 5. Performance
+
+* Event-driven. Quest events mark the evaluation dirty, and a 0.4 s debounce merges a burst into one update. Moving
+  only re-plans; it never re-evaluates. The position check is two API calls every 2 s, and a re-plan needs 40 yards of
+  movement or a map change.
+* Indexes built on first use: prerequisite → follow-ups, kill NPC, item, dropper, object, home map, exclusive pairs.
+* Caches: record views per id, cross-map travel results on a 2 % grid, shortest paths per zone-crossing pin,
+  objectives and start/end points per plan.
+* Measured offline (Lua 5.1 via lupa, desktop CPU): about 45 ms for a full evaluation of 5,232 quests plus a 30-step
+  route. In-game timing is not measured yet; `/bbq quests` → Settings shows the last route time.
+
+## 6. Commands
+
+`/bbq quests` opens the tab. `/bbq quests help` lists everything else: `next`, `why <id>`, `preset`, `scope`,
+`include <kind> on|off`, `ignore|restore <id>`, `done|notdone|clear <id>`, `refresh`, `validate`, `reset`, `undo`.
+`/bbq import oneforall|questwarden`.
+
+## 7. Limitations (known, not hidden)
+
+* **No in-game verification yet.** Everything below "tested" means offline tests (see BBQUEST_TESTING.md).
+* **Coverage is the data's.** QuestieDB's Forever data, through Questwarden's import: 5,232 quests. The build report
+  lists 442 quests whose turn-in NPC is missing, 483 whose start NPC is missing, 482 missing objective items, 148
+  missing objective NPCs, 183 quests with no giver, and 3 prerequisites not in the data
+  (`docs/generated/questdata-report.md`). Forever-only content is partly missing. Example: "Wayward Weapons" (97279)
+  has an item with no known source, so the route says "objective location unknown".
+* **QuestieDB 1.1.4's NPC, object and item correction layers are not applied.** Questwarden's importer reads quest
+  corrections only.
+* **The plan does not project level-ups.** Quests above your level stay out of the route until you reach the level, so
+  a fresh character sees a short route.
+* **No flight paths in routing yet.** The data is packaged in `travel.flights`, but costs use walking plus boats and
+  zeppelins only.
+* **Item-started quests are routed only while the item is in your bags.**
+* **Objective progress is matched by name** (quest-log text against NPC, object and item names). Translated clients
+  may not match, which leaves an objective "open" until the quest is complete.
+* **Distances are straight lines** (approx.). No terrain, walls, cliffs or swimming are modelled.
+* **Dungeon map data blocks public distribution.** The host's dungeon maps come from Forever Simple World Map "with the
+  author's agreement", and that agreement was given to OneForAll (THIRD_PARTY_NOTICES.md). Do not publish BB Quest
+  before that permission is extended or those files are removed.

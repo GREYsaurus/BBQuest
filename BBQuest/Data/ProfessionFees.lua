@@ -4,7 +4,7 @@ local _, FLT = ...
 -- npc_trainer / npc_trainer_template; teaching spell -> recipe via the Forever client SpellEffect (wago).
 -- fees[recipe spell] = { copper, required skill [, specialization spell] }; ranks = { name, spell, cap, copper,
 -- required skill, level [, item = rank book | quest = rank quest, npcs = { vendors / quest givers }] }.
--- Fees read at a trainer in game win (OneForAllDB.trainerFees).
+-- Fees read at a trainer in game win (BBQuestDB.trainerFees).
 FLT.PROFESSION_FEES = {
   ["Alchemy"] = {
     ranks = {
