@@ -4,7 +4,9 @@ BB Quest is a lightweight quest-completionist guide for **WoW Forever** (Interfa
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: by default the user's installed QuestieDB addon, read live.
 
-Status: **alpha (0.2.0-alpha.1).** The logic is tested offline. No part has been run in a real game client yet.
+Status: **alpha (0.2.0-alpha.2).** The logic is tested offline. In-game testing has started: 0.2.0-alpha.1 loaded and
+planned a route for a level-10 undead in Undercity, which exposed the "quests not offered" bug fixed in alpha.2. Most
+in-game checks are still open.
 See [BBQUEST_TESTING.md](BBQUEST_TESTING.md).
 
 ## 1. History and decisions
@@ -70,9 +72,25 @@ BBQuest_QuestData/   optional packaged quest records, load on demand (tools/data
 | `blocked_level` | Waits for a level: the required level, the difficulty setting, or the dungeon's minimum level. |
 | `ineligible` | Not for this race, class or faction, or above the quest's maximum level. |
 | `excluded` | A kind switched off in Settings, or ignored by you. Still counted in zone totals. |
-| `unavailable` | Closed for good: the other branch was taken, a lead-in's target was taken, or the quest needs a quest that can no longer be done. |
+| `unavailable` | Closed for good: the quest is not offered in this game (see below), the other branch was taken, a lead-in's target was taken, or the quest needs a quest that can no longer be done. |
 | `unknown` | Completion cannot be determined: no evidence, or the client has no completion API. Never shown as "not done". |
 | `missing` | The data lacks the record or any way to pick the quest up. |
+
+**Quests not offered in this game.** QuestieDB lists every quest record it knows, including promotion quests,
+removed or duplicate quests, and quests of other game flavors. Example: "Your Reward has Arrived!" (60860) is listed at
+six capital innkeepers but is a promotion quest. The full Questie addon keeps the list of these quests.
+
+* **Where the list comes from:**
+  * With Questie installed and initialised, `Runtime.lua` uses Questie's own computed list
+    (`QuestieCorrections.hiddenQuests`). That list follows Questie's updates.
+  * Otherwise, the snapshot in `Data/Hidden.lua` is used (`tools/data/build_hidden.py`, Questie 12.12.0: 2,442 ids,
+    391 of them in QuestieDB 1.1.4).
+* **What it does:** such a quest is `unavailable`, unless you completed it or it is in your log. Quests that need it
+  close too.
+* **What stays:**
+  * World-event quests on the list keep their seasonal / event category, which is off by default. Questie hides them
+    only while their event isn't running, and BB Quest can't tell when that is.
+  * Questie's "hide on map" entries are real quests and stay routable.
 
 ## 4. Routing
 
@@ -196,6 +214,8 @@ The older form `/bbq quests <command>` still works.
 * **Dungeon grouping levels are approximate.** `Data/Dungeons.lua` holds dungeon quests back until OneForAll's grouping
   level for the dungeon. That level is not a verified entry requirement. The lists are a fixed snapshot, so dungeon
   quests that only a newer QuestieDB knows are routed as ordinary quests.
+* **Questie's event-timed lists are not used.** Questie also hides invasion and AQ war-effort quests outside their
+  events. BB Quest's snapshot leaves those to the record data.
 * **Next-zone suggestions count givers, not the whole trip.** A zone's quests may lead elsewhere (the capitals hold
   many givers for quests done in other zones), and work inside the zone is not part of the ranking.
 * **English only.** Text goes through `ns.L`, but no translations ship.

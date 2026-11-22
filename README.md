@@ -7,7 +7,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon you already have installed, so the data updates whenever QuestieDB does.
 
-**Status: alpha (0.2.0-alpha.1).** It has been tested offline only and has not yet been verified in a game client.
+**Status: alpha (0.2.0-alpha.2).** Tested offline; in-game testing has only just started.
 
 ## Install
 

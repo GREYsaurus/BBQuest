@@ -1,6 +1,6 @@
 # BB Quest: testing
 
-Four kinds of checks, kept apart. Only the first two have been run.
+Four kinds of checks, kept apart. The first two have been run; in-game checks have just started.
 
 ## 1. Automated tests (offline, run)
 
@@ -19,6 +19,7 @@ coverage.
 | `test_store.lua` | Scenario 12: fresh install; migration from schema 1 keeps progress and is idempotent; data from a newer version is untouched; reset and undo; Questwarden import |
 | `test_realdata.lua` | Vertical slice on the real packaged data: a level-1 Orc Warrior in the Valley of Trials. Checks the route's properties, Durotar totals, and travel across zones and continents |
 | `test_questiedb_live.lua` | The live QuestieDB adapter against the **real installed QuestieDB addon**, loaded offline by `tests/questiedb_env.py`, which emulates TOC metadata, base64, zlib and CBOR. Covers the contract check, record layout, live vs packaged comparison, a Valley of Trials route on live data, and the default setup: QuestieDB plus BB Quest's own geometry, with no packaged quest records. Skipped when no QuestieDB folder is found; set `BBQ_QUESTIEDB` to point at one. The emulator is not the client. |
+| `test_hidden.lua` | Quests not offered in this game: unavailable with the reason, never routed or counted, follow-ups close, world-event quests stay with the seasonal setting, completed / in-log beats the list, the shipped snapshot (60860, 60870 hidden; hide-on-map kept). Regression for "Your Reward has Arrived!" in Undercity, also on live QuestieDB data |
 | `test_suggest.lua` | Next-zone suggestions on synthetic maps: ranking (near and busy first, unknown routes last, never an instance or the current zone), lower levels first per preset, only work this character can do, turn-ins counted, no position. On real data: a level-1 orc in Durotar, and a level-22 orc in the Barrens who has done every quest up to level 14 |
 | `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, the fallback data addon loaded on demand when QuestieDB is missing, login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, and zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
 
@@ -34,7 +35,10 @@ coverage.
 * Read the generated report diff after each data rebuild.
 * Review `ForeverOverrides.lua` entries: each one needs a source.
 
-## 4. In-game checks (need a WoW Forever client; none done yet)
+## 4. In-game checks (need a WoW Forever client)
+
+Done so far: 0.2.0-alpha.1 on a level-10 undead paladin in Undercity (2026-11-22). It loaded without visible errors,
+the next-step frame showed, and it found the promotion-quest bug fixed in alpha.2. Everything below is still open.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. For the fallback checks,
 also copy `BBQuest_QuestData`. A fresh character is best.
@@ -68,12 +72,15 @@ also copy `BBQuest_QuestData`. A fresh character is best.
    it. Right-clicking the minimap button switches the frame off and on.
 9. **Minimap button.** Drag it around the minimap, reload: the position is kept. `/bbq minimap off` hides it, and
    `/bbq minimap on` brings it back.
-10. **Next zone.** Use a character that has finished its zone, or ignore the zone's last quests. The next-step frame
+10. **Quests not offered.** In Undercity at level 10+, no step says "Your Reward has Arrived!". Settings shows "Quests
+    not offered in this game: Questie's list" with Questie installed, or "Questie 12.12.0 snapshot" without it.
+    `/bbq why 60860` says "Not offered in this game".
+11. **Next zone.** Use a character that has finished its zone, or ignore the zone's last quests. The next-step frame
     says "Next zone: …". "Map" shows the giver, "Go there" routes into the zone, and arriving clears it (the Route view
     stops showing "Heading for"). With an existing character: does the suggestion make sense for its level?
-11. **Migration.** `/reload` twice: marks and the ignore list are unchanged. A character that used 0.1.0 keeps its
+12. **Migration.** `/reload` twice: marks and the ignore list are unchanged. A character that used 0.1.0 keeps its
     marks.
-12. **Performance.** Watch for stutter on QUEST_LOG_UPDATE bursts (for example looting several quest items).
+13. **Performance.** Watch for stutter on QUEST_LOG_UPDATE bursts (for example looting several quest items).
     Settings → "Last route" gives the time.
 
 Record findings with the client build, and any data errors as overrides with their source.

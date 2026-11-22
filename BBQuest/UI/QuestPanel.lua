@@ -24,6 +24,21 @@ local KIND_LABEL = { pickup = "Pick up", work = "Work", turnin = "Turn in" }
 local PRESETS = { "strict", "balanced", "travel" }
 local SCOPES = { "zone", "continent", "all" }
 
+-- The point nearest to you among a quest's givers / turn-ins (a quest may be given in several cities): your map first,
+-- then the shortest straight line on your continent, else the first listed.
+local function nearest(points)
+  local pos = R.pos
+  if not pos or not pos.map then return points[1] end
+  local best, bd
+  for _, p in ipairs(points) do
+    local d = p.map == pos.map and (pos.x and BBQ.Geo.Straight(R.model, pos, p) or 0) or BBQ.Geo.Straight(R.model, pos, p)
+    if d and p.map == pos.map then d = d - 1e6 end -- same map always wins
+    if d and (not bd or d < bd) then best, bd = p, d end
+  end
+  return best or points[1]
+end
+BBQ.NearestPoint = nearest
+
 local function nextOf(list, v)
   for i, x in ipairs(list) do if x == v then return list[i % #list + 1] end end
   return list[1]
@@ -113,7 +128,7 @@ local function createPanel(frame)
   local ignoreBtn = detailButton(1, "Ignore", function(id) R.SetIgnored(id, not Store.char.ignored[id]) end)
   detailButton(2, "Show giver on map", function(id)
     local q = R.model and R.model:Quest(id)
-    local p = q and (R.model:StartPoints(q)[1] or R.model:EndPoints(q)[1])
+    local p = q and (nearest(R.model:StartPoints(q)) or nearest(R.model:EndPoints(q)))
     if p then ns.ShowOnMap({ mapID = p.map, x = p.x, y = p.y, name = q.name .. " - " .. (p.who or "") }) end
   end)
   detailButton(3, "Mark done", function(id) R.SetManual(id, "done") end)
@@ -135,8 +150,8 @@ local function createPanel(frame)
     lines[#lines + 1] = string.format("|cffffd100%s|r  (%d)", q and q.name or "?", id)
     if q then
       lines[#lines + 1] = string.format(L["Level %s, requires %s"], tostring(q.level or "?"), tostring(q.reqLevel or "?"))
-      local sp = model:StartPoints(q)[1]
-      local ep = model:EndPoints(q)[1]
+      local sp = nearest(model:StartPoints(q))
+      local ep = nearest(model:EndPoints(q))
       lines[#lines + 1] = L["Giver: "] .. (sp and string.format("%s, %s (%.1f, %.1f)", sp.who or "?", model:MapName(sp.map), sp.x, sp.y) or L["unknown"])
       lines[#lines + 1] = L["Turn in: "] .. (ep and string.format("%s, %s (%.1f, %.1f)", ep.who or "?", model:MapName(ep.map), ep.x, ep.y) or L["unknown"])
     end
@@ -300,6 +315,10 @@ local function createPanel(frame)
     add(L["In use: "] .. (R.source == "questiedb" and L["installed QuestieDB"] or L["packaged copy"]), nil, { 0.6, 0.6, 0.6 },
       nil, R.sourceNote and { R.sourceNote } or nil)
     if R.sourceNote then add("  " .. R.sourceNote, nil, { 0.8, 0.6, 0.4 }) end
+    if R.hiddenSource then
+      add(L["Quests not offered in this game: "] .. R.hiddenSource, nil, { 0.6, 0.6, 0.6 }, nil,
+        { L["Promotions, removed and duplicate quests that QuestieDB still lists. Taken from the Questie addon when it is installed, else from BB Quest's copy of its list."] })
+    end
     add(L["Import settings from Questwarden"], nil, nil, function() BBQ.Command("import questwarden") end)
     add(L["Check the quest data for problems"], nil, nil, function() BBQ.Command("quests validate") end)
     add(L["Reset this character's marks, ignore list and route"], L["undo: /bbq quests undo"], { 1, 0.5, 0.4 }, function() R.ResetChar() end)

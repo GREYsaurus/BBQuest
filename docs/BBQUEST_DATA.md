@@ -38,6 +38,7 @@ restriction is ever invented.
 | CMaNGOS classic-db | quest time limits | through Questwarden | GPL-2.0-or-later / GPL-3.0 | timers |
 | Carbonite (through OneForAll's generated table) | zone crossing points | v12.1.0 | GPL-3.0-or-later | `BBQuest/Data/ZoneTransitions.lua`, a fixed copy |
 | OneForAll_Forever 6.2.13 dungeon files | quest ids per dungeon / raid, grouping level | 6.2.13 (`7e1466f`) | GPL-3.0-or-later | `BBQuest/Data/Dungeons.lua`, a fixed copy; the ids themselves come from QuestieDB Forever |
+| Questie (github.com/Questie/Questie) | quests not offered in this game (promotions, removed, duplicates) | 12.12.0 snapshot; live from the installed addon when present | GPLv3 reuse allowed by the Questie team, with an "all rights reserved" caveat for historic contributions (THIRD_PARTY_NOTICES.md) | `BBQuest/Data/Hidden.lua` (ids only, `tools/data/build_hidden.py`), or Questie's own list at runtime |
 | Wowhead (Classic / Forever) | **not imported** | n/a | Terms do not allow bulk reuse | Only to check one fact at a time; cite it in the override's `source`. Never scraped. |
 
 All data is acquired **outside the game**. The addon reads only its own files, the installed QuestieDB addon's API
@@ -47,7 +48,7 @@ and the client's own APIs.
 
 | Folder | Contents | Loaded |
 |---|---|---|
-| `BBQuest/Data` | `Maps.lua` (map rectangles, area to map), `Travel.lua` (boats, zeppelins, flight nodes), `Timers.lua` (quest time limits), `ZoneTransitions.lua`, `Dungeons.lua`, `ForeverOverrides.lua` | always, about 70 KB |
+| `BBQuest/Data` | `Maps.lua` (map rectangles, area to map), `Travel.lua` (boats, zeppelins, flight nodes), `Timers.lua` (quest time limits), `ZoneTransitions.lua`, `Dungeons.lua`, `Hidden.lua` (quests not offered), `ForeverOverrides.lua` | always, about 85 KB |
 | QuestieDB addon (separate) | quests, NPCs, objects, items | its own; BB Quest reads it on first use |
 | `BBQuest_QuestData` (optional) | `Quests`, `Npcs`, `Objects`, `Items`, `Meta` | on demand, only without a usable QuestieDB or with `/bbq source packaged` |
 
@@ -97,3 +98,13 @@ WoW addons cannot reach the internet. Every update happens outside the game. Opt
 2. **Automated rebuild of the packaged fallback.** A scheduled job (for example GitHub Actions) watches QuestieDB releases, runs the import and
    `build_questdata.py`, and opens a pull request with the report diff for review.
 3. **Manual rebuild** with the command above.
+
+## Refreshing the list of quests not offered
+
+```
+python tools/data/build_hidden.py --questie "<WoW>\_forever_\Interface\AddOns\Questie"
+```
+
+It evaluates Questie's `QuestieQuestBlacklist.lua` the way Questie does on WoW Forever (Era content, `IsForever`) and
+writes the quest ids to `BBQuest/Data/Hidden.lua`. Players with Questie installed always get Questie's current list in
+game; the snapshot only matters for players with QuestieDB alone.
