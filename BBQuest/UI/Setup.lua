@@ -1,8 +1,8 @@
 -- BB Quest: the setup wizard, shown once per character
 -- SPDX-License-Identifier: GPL-3.0-only
 --
--- Four short pages for this character's own settings (Store.CHAR_KEYS and the quest kinds): how the route picks
--- quests, the area it covers, the kinds of quests it routes, and travel. Every choice applies at once and starts from
+-- A welcome page (why BB's Tour Guide exists, and thanks), then four short pages for this character's own settings
+-- (Store.CHAR_KEYS and the quest kinds): how the route picks quests, the area it covers, the kinds of quests it routes, and travel. Every choice applies at once and starts from
 -- the character's current values, so "Skip" keeps what is there. Finishing or skipping marks this character as set up
 -- (Store.char.setup); closing with the X asks again next login. `/bbq setup` opens it again any time.
 local _, ns = ...
@@ -17,7 +17,7 @@ local Setup = {}
 BBQ.Setup = Setup
 
 local W, H, PAD = 440, 400, 14
-local PAGES = 4
+local PAGES = 5
 
 local PRESET_HELP = {
   strict = "Always the lowest-level quests first, even if that means more walking.",
@@ -113,7 +113,19 @@ function Setup.Create()
   Wg.TextColor(f.intro, TH.muted)
   f.pages = {}
 
-  -- 1: how the route picks quests, and how far above your level it looks
+  -- 1: welcome, why BB's Tour Guide exists, and thanks
+  local p0 = page(f)
+  p0.heading:SetText(L["Welcome to BB's Tour Guide"])
+  p0.text:SetText(L["Thank you for downloading BB's Tour Guide and giving it a try!"])
+  p0.body = Wg.Text(p0, "GameFontHighlight")
+  p0.body:SetPoint("TOPLEFT", p0.text, "BOTTOMLEFT", 0, -14); p0.body:SetPoint("RIGHT")
+  p0.body:SetSpacing(3)
+  p0.body:SetText(L["I made BB's Tour Guide for my wife, first and foremost. She doesn't care about being efficient or leveling fast. She just wants to do all the things, so I made this to help her with exactly that: it tells her where all the things are."]
+    .. "\n\n" .. L["So it is not a speed-leveling guide. It won't find you the fastest way to the level cap; it shows you every quest your character can still do, and a sensible order to do them in."]
+    .. "\n\n" .. L["The next pages set up the route for this character. Have fun out there!"])
+  f.pages[1] = p0
+
+  -- 2: how the route picks quests, and how far above your level it looks
   local p1 = page(f)
   p1.heading:SetText(L["How should the route pick quests?"])
   p1.text:SetText(L["You can change all of this later in Settings."])
@@ -130,9 +142,9 @@ function Setup.Create()
   p1.minus:SetPoint("RIGHT", p1.plus, "LEFT", -4, 0)
   p1.minus:SetScript("OnClick", function() local s = Store.Settings(); R.SetSetting("ahead", math.max(0, (s.ahead or 3) - 1)); Setup.Sync() end)
   p1.plus:SetScript("OnClick", function() local s = Store.Settings(); R.SetSetting("ahead", math.min(10, (s.ahead or 3) + 1)); Setup.Sync() end)
-  f.pages[1] = p1
+  f.pages[2] = p1
 
-  -- 2: the area the route covers
+  -- 3: the area the route covers
   local p2 = page(f)
   p2.heading:SetText(L["Which area should the route cover?"])
   p2.text:SetText(L["A smaller area keeps the route close by."])
@@ -143,9 +155,9 @@ function Setup.Create()
     rows[#rows + 1] = p2.choices[e[1]]
   end
   stack(p2, rows, 6)
-  f.pages[2] = p2
+  f.pages[3] = p2
 
-  -- 3: the kinds of quests the route includes
+  -- 4: the kinds of quests the route includes
   local p3 = page(f)
   p3.heading:SetText(L["Which kinds of quests should be routed?"])
   p3.text:SetText(L["Switched-off kinds are still counted in the zone totals; they just stay out of the route."])
@@ -156,9 +168,9 @@ function Setup.Create()
     rows[#rows + 1] = p3.toggles[k]
   end
   stack(p3, rows, 2, 8)
-  f.pages[3] = p3
+  f.pages[4] = p3
 
-  -- 4: travel
+  -- 5: travel
   local p4 = page(f)
   p4.heading:SetText(L["Travel"])
   p4.text:SetText(L["BB's Tour Guide only points the way. It never moves your character."])
@@ -168,8 +180,8 @@ function Setup.Create()
   p4.note = Wg.Text(p4, "GameFontHighlightSmall")
   p4.note:SetPoint("TOPLEFT", p4.hearth, "BOTTOMLEFT", 4, -12); p4.note:SetPoint("RIGHT", p4, "RIGHT")
   Wg.TextColor(p4.note, TH.muted)
-  p4.note:SetText(L["Flight paths count once BB's Tour Guide has seen them: open a flight master's map once on this character. The hearthstone is suggested when it is ready and your inn is closer than walking."])
-  f.pages[4] = p4
+  p4.note:SetText(L["Flight paths count once BB's Tour Guide has seen them: open a flight master's map once on this character. The hearthstone is suggested when it is ready and your inn is closer than walking. These two switches also turn on reminders to grab flight points you pass and to make a new inn your home when there are quests around it."])
+  f.pages[5] = p4
 
   -- bottom row: Skip on the left; Back and Next / Finish on the right; the page number in between
   f.skip = UI.makeButton(f, L["Skip"], 70, 22)
@@ -197,12 +209,12 @@ function Setup.Sync()
   local f = Setup.frame
   if not f then return end
   local s = Store.Settings()
-  for k, b in pairs(f.pages[1].choices) do b:Select(s.preset == k) end
-  f.pages[1].ahead:SetText(string.format(L["Quests up to %d levels above you"], s.ahead or 3))
-  for k, b in pairs(f.pages[2].choices) do b:Select(s.scope == k) end
-  for k, b in pairs(f.pages[3].toggles) do b.pill:Set(s.include[k] and true or false) end
-  f.pages[4].flights.pill:Set(s.flights ~= false)
-  f.pages[4].hearth.pill:Set(s.hearth ~= false)
+  for k, b in pairs(f.pages[2].choices) do b:Select(s.preset == k) end
+  f.pages[2].ahead:SetText(string.format(L["Quests up to %d levels above you"], s.ahead or 3))
+  for k, b in pairs(f.pages[3].choices) do b:Select(s.scope == k) end
+  for k, b in pairs(f.pages[4].toggles) do b.pill:Set(s.include[k] and true or false) end
+  f.pages[5].flights.pill:Set(s.flights ~= false)
+  f.pages[5].hearth.pill:Set(s.hearth ~= false)
 end
 
 -- Opens the wizard on a page (default 1).

@@ -15,7 +15,7 @@ If you like the addon too, please favorite it and leave a comment.
 ## What it does
 
 - **Every quest you can still do**, zone by zone, with the reason for each one you can't (level, race, class, a missing earlier quest, already done).
-- **A short setup on each new character** for how the route picks quests, the area it covers, the kinds of quests and travel.
+- **A short setup on each new character**: a welcome page, then how the route picks quests, the area it covers, the kinds of quests and travel.
 - **Quests you took are always routed**, whatever kinds are switched off; **profession quests** are offered only for professions you have, at the skill rank they ask for.
 - **A route that follows your character.** It reads which quests the game says you've completed, your quest log, level, race, class and position, and re-plans when any of them changes.
 - **Lower levels first, shared work together.** Quests that need the same mobs, drops or area are done in one trip.
