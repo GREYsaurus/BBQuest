@@ -53,7 +53,6 @@ function NA.Create()
   Wg.Color(line, TH.accent, 0.8)
   local logo = f:CreateTexture(nil, "ARTWORK")
   logo:SetSize(14, 14); logo:SetPoint("LEFT", strip, "LEFT", 6, 0); logo:SetTexture(Wg.ICON)
-  if logo.SetTexCoord then logo:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
   f.head = Wg.Text(f, "GameFontNormalSmall")
   f.head:SetPoint("LEFT", logo, "RIGHT", 6, 0); f.head:SetPoint("RIGHT", strip, "RIGHT", -8, 0); f.head:SetJustifyV("MIDDLE")
   f.head:SetWordWrap(false)
@@ -71,7 +70,7 @@ function NA.Create()
   f.why:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -4); f.why:SetPoint("RIGHT", -PAD, 0)
   Wg.TextColor(f.why, TH.muted)
 
-  f.report = Wg.IconButton(f, "Interface\\Icons\\INV_Misc_Note_01", 14, L["Report a problem with this step"],
+  f.report = Wg.IconButton(f, Wg.BUG, 14, L["Report a problem with this step"],
     function() ns.UI.ShowReport() end)
   f.report:SetPoint("RIGHT", strip, "RIGHT", -6, 0)
   f.head:SetPoint("RIGHT", f.report, "LEFT", -6, 0)

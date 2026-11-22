@@ -127,7 +127,8 @@ function W.TitleBar(f, text, iconPath)
     icon:SetSize(18, 18)
     icon:SetPoint("LEFT", bar, "LEFT", 8, 0)
     icon:SetTexture(iconPath)
-    if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    -- the game's own icons have a frame to trim; BB's Tour Guide's pictures are shown whole
+    if icon.SetTexCoord and iconPath:find("Interface\\Icons\\", 1, true) then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     fs:SetPoint("LEFT", icon, "RIGHT", 8, 0)
   else
     fs:SetPoint("LEFT", bar, "LEFT", 10, 0)
@@ -278,7 +279,12 @@ W.STEP_ICON = {
   zone = "Interface\\Icons\\INV_Misc_Map_01",
   none = "Interface\\GossipFrame\\GossipGossipIcon",
 }
-W.ICON = "Interface\\Icons\\INV_Misc_Book_08" -- BB Quest's icon (minimap button, title bars)
+-- BB's Tour Guide's own pictures (BBQuest/Media, 32-bit TGA): the logo (title bars, next-step frame, addon list), its
+-- round cut for the minimap button, and the bug on the "report a problem" button.
+W.MEDIA = "Interface\\AddOns\\BBQuest\\Media\\"
+W.ICON = W.MEDIA .. "logo"
+W.ICON_ROUND = W.MEDIA .. "logo_round"
+W.BUG = W.MEDIA .. "bug"
 
 -- Size grip ------------------------------------------------------------------------------------------------------
 

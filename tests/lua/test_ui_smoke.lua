@@ -789,3 +789,22 @@ T("timed quests: the game's timer read from the log, a countdown on the step, a 
   H.eq(NA.TimedLines({ kind = "pickup", quests = { 788 } }), nil, "an untimed quest: nothing")
   H.ok(NA.WhyText({ kind = "pickup", quests = { 812 }, why = { "level 9" } }):find("\nlevel 9$"), "warning first, then why")
 end)
+
+T("BB's Tour Guide's own pictures: the logo, its round cut and the bug are 32-bit TGAs the game can load", function()
+  local W = NS.UI.W
+  for _, path in ipairs({ W.ICON, W.ICON_ROUND, W.BUG }) do
+    local name = path:match("Media\\([%w_]+)$")
+    H.ok(name and path:find("Interface\\AddOns\\BBQuest\\Media\\", 1, true) == 1, "addon path: " .. path)
+    local f = io.open(ROOT .. "/BBQuest/Media/" .. tostring(name) .. ".tga", "rb")
+    H.ok(f, "file exists: " .. tostring(name))
+    if f then
+      local h = f:read(18); f:close()
+      local w, ht = h:byte(13) + 256 * h:byte(14), h:byte(15) + 256 * h:byte(16)
+      local pow2 = function(n) return n > 0 and n <= 1024 and math.floor(math.log(n) / math.log(2) + 0.5) == math.log(n) / math.log(2) end
+      H.eq(h:byte(3), 2, name .. ": uncompressed true-colour"); H.eq(h:byte(17), 32, name .. ": 32 bits with alpha")
+      H.ok(pow2(w) and pow2(ht), name .. ": power-of-two size " .. w .. "x" .. ht)
+    end
+  end
+  local toc = io.open(ROOT .. "/BBQuest/BBQuest.toc", "rb"):read("*a")
+  H.ok(toc:find("## IconTexture: Interface\\AddOns\\BBQuest\\Media\\logo", 1, true), "the addon list shows the logo")
+end)
