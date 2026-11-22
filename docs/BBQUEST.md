@@ -4,12 +4,13 @@ BB Quest is a lightweight quest-completionist guide for **WoW Forever** (Interfa
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **beta (0.3.0-beta.2).** The logic is tested offline. In game
+Status: **beta (0.3.0-beta.3).** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
 the packaged quest copy. 0.3.0-beta.2 adds flight paths, the hearthstone, "coming up", vendor and container
-item sources and problem reports; these are not checked in game yet.
+item sources and problem reports; these are not checked in game yet. 0.3.0-beta.3 reads the quest log through
+`C_QuestLog`, the only quest-log API on WoW Forever (checked in game).
 See [BBQUEST_TESTING.md](BBQUEST_TESTING.md).
 
 ## 1. History and decisions
@@ -207,7 +208,7 @@ ranks the other zones where this character has work waiting.
 
 `/bbq` opens or closes the window. `/bbq help` lists everything else:
 
-* `next`, `suggest`, `suggest <n>`, `suggest stop`, `why <id>`, `report [id]`
+* `next`, `suggest`, `suggest <n>`, `suggest stop`, `why <id>`, `report [id]`, `log`
 * `preset`, `scope`, `include <kind> on|off`
 * `ignore|restore <id>`, `done|notdone|clear <id>`
 * `frame on|off`, `minimap on|off`

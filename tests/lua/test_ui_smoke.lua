@@ -324,3 +324,75 @@ T("hearthstone: the inn recorded at the innkeeper, else the town's flight point;
   NS.UI.Open(); BBQ.QuestPanel.SetView("settings"); BBQ.QuestPanel.SetView("route")
   GetBindLocation, GetItemCount, GetItemCooldown = nil, nil, nil
 end)
+
+T("quests under a collapsed quest-log header still count as in the log", function()
+  -- Classic lists only the expanded part of the log, but GetNumQuestLogEntries' second return counts every quest.
+  -- Proof of Demise (374) sits under a collapsed header; Your Place In The World (4641) is visible.
+  local oldNum, oldTitle, oldBoards = GetNumQuestLogEntries, GetQuestLogTitle, GetNumQuestLeaderBoards
+  local visible = { { header = true, title = "Tirisfal Glades", collapsed = true },
+                    { header = true, title = "Durotar" },
+                    { id = 4641, title = "Your Place In The World" } }
+  GetNumQuestLogEntries = function() return #visible, 2 end
+  GetQuestLogTitle = function(i) local e = visible[i]
+    return e.title, 1, nil, e.header or false, e.collapsed or false, nil, nil, e.id or 0 end
+  GetNumQuestLeaderBoards = function() return 1 end
+  local oldLB = GetQuestLogLeaderBoard
+  GetQuestLogLeaderBoard = function() return "Something slain: 0/1", "monster", false end
+  local asked = 0
+  C_QuestLog.IsOnQuest = function(id) asked = asked + 1; return id == 374 end
+  C_QuestLog.GetQuestObjectives = function(id)
+    return { { text = "Scarlet Warrior slain: 3/10", type = "monster", finished = false } } end
+  local log = R.ReadLog()
+  local byId = {}
+  for _, e in ipairs(log) do byId[e.id] = e end
+  H.eq(#log, 2, "both quests read")
+  H.ok(byId[374] and byId[374].title == "Proof of Demise" and byId[374].complete == false, "the hidden quest, open")
+  H.eq(#byId[374].objectives, 1, "its objectives from C_QuestLog")
+  local n = asked
+  GetNumQuestLogEntries = function() return #visible, 1 end
+  R.ReadLog()
+  H.eq(asked, n, "nothing hidden: no lookups")
+  -- the route no longer asks to pick it up
+  GetNumQuestLogEntries = function() return #visible, 2 end
+  R.dirty = true; R.Update()
+  for _, s in ipairs(R.route.steps) do H.ok(s.key ~= "pickup:374", "no pickup for a quest in the log") end
+  H.ok(R.Progress():InLog(374), "in the log")
+  GetNumQuestLogEntries, GetQuestLogTitle, GetNumQuestLeaderBoards, GetQuestLogLeaderBoard = oldNum, oldTitle, oldBoards, oldLB
+  C_QuestLog.IsOnQuest, C_QuestLog.GetQuestObjectives = nil, nil
+  R.dirty = true; R.Update()
+end)
+
+T("the quest log through C_QuestLog only (no classic calls), and by quest ID with no listing at all", function()
+  local oldNum, oldTitle, oldBoards, oldLB = GetNumQuestLogEntries, GetQuestLogTitle, GetNumQuestLeaderBoards, GetQuestLogLeaderBoard
+  GetNumQuestLogEntries, GetQuestLogTitle, GetNumQuestLeaderBoards, GetQuestLogLeaderBoard = nil, nil, nil, nil
+  local lines = { { title = "Tirisfal Glades", isHeader = true },
+                  { title = "Proof of Demise", questID = 374 },
+                  { title = "Your Place In The World", questID = 4641 } }
+  C_QuestLog.GetNumQuestLogEntries = function() return #lines, 2 end
+  C_QuestLog.GetInfo = function(i) return lines[i] end
+  C_QuestLog.GetQuestObjectives = function(id)
+    if id == 374 then return { { text = "Scarlet Insignia Ring: 4/10", type = "item", finished = false } } end
+    return {}
+  end
+  C_QuestLog.IsComplete = function(id) return id == 4641 end
+  local log = R.ReadLog()
+  H.eq(R.logApi, "modern", "C_QuestLog used")
+  H.eq(#log, 2, "both quests")
+  local byId = {}
+  for _, e in ipairs(log) do byId[e.id] = e end
+  H.ok(byId[374] and not byId[374].complete and #byId[374].objectives == 1, "Proof of Demise open, 1 objective")
+  H.ok(byId[4641] and byId[4641].complete, "a quest without objectives can be turned in")
+  R.dirty = true; R.Update()
+  H.ok(R.Progress():InLog(374), "in the log")
+  for _, s in ipairs(R.route.steps) do H.ok(s.key ~= "pickup:374", "no pickup for a quest in the log") end
+  BBQ.Command("log")
+  -- no listing API at all: found by quest ID
+  C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetInfo = nil, nil
+  C_QuestLog.IsOnQuest = function(id) return id == 374 end
+  log = R.ReadLog()
+  H.eq(R.logApi, "by quest ID", "no listing")
+  H.ok(#log == 1 and log[1].id == 374 and log[1].byId, "found by ID")
+  GetNumQuestLogEntries, GetQuestLogTitle, GetNumQuestLeaderBoards, GetQuestLogLeaderBoard = oldNum, oldTitle, oldBoards, oldLB
+  C_QuestLog.IsOnQuest, C_QuestLog.GetQuestObjectives, C_QuestLog.IsComplete = nil, nil, nil
+  R.dirty = true; R.Update()
+end)

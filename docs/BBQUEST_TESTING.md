@@ -24,7 +24,7 @@ coverage.
 | `test_flights.lua` | Flight paths: a long trip between discovered points is flown; undiscovered points, the other faction and routes through undiscovered points are not used; walking wins when it is shorter |
 | `test_upcoming.lua` | "Coming up": the next two levels, sooner first then nearer; not listed when available now, too far ahead, on another continent or not for this character; the cap keeps the total; no distance without a position |
 | `test_hearth.lua` | Hearthstone: far from home with the stone ready, the route hearths to the inn; only once per plan; near the step or without the stone, it walks |
-| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, flight points read from a mock flight map (Crossroads to Orgrimmar is then flown), setting the home at an innkeeper (Crossroads), the report popup and `/bbq report`, and zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
+| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, the quest log through the classic calls, through `C_QuestLog` only, by quest ID, and under a collapsed header (`/bbq log`), flight points read from a mock flight map (Crossroads to Orgrimmar is then flown), setting the home at an innkeeper (Crossroads), the report popup and `/bbq report`, and zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
 
 ## 2. Static validation (run)
 
@@ -49,6 +49,12 @@ Done so far (2026-11-22):
 * Check 2 was reworked for 0.3.0 (QuestieDB required) and is open again. Checks 3, 6, 7, 8, 9 and 11 are not
   reported.
 
+* 0.3.0-beta.2 on a Forsaken character in Tirisfal Glades: BB Quest saw an empty quest log and asked to pick up
+  quests already in it. WoW Forever has no `GetNumQuestLogEntries` / `GetQuestLogTitle`, only `C_QuestLog`
+  (`GetNumQuestLogEntries`, `GetInfo`, `GetQuestObjectives`, `IsOnQuest`, `IsComplete`, `GetMaxNumQuestsCanAccept`).
+  Fixed in beta.3: `/bbq log` then read all 11 quests with their objectives, log size 40, every quest ID in QuestieDB.
+  Before beta.3 the quest log could not be read on Forever, so the earlier "check 4 (events) works" is open again.
+
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
 1. **Load.** No Lua errors at login (`/bbq errors` says "no errors captured"). The minimap button shows. `/bbq` opens
@@ -63,7 +69,7 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
 5. **Completion.** Check that `C_QuestLog.IsQuestFlaggedCompleted` works on Forever: `/bbq why <id of a quest you
    did>` should say "server completion flag".
 6. **Log size.** Check `C_QuestLog.GetMaxNumQuestsCanAccept` or `MAX_QUESTLOG_QUESTS`. If neither exists, Settings
-   says 20 was assumed.
+   says 20 was assumed. `/bbq log` prints the functions found, the quests read and the log size (40 on Forever).
 7. **Map.** Open the world map. Numbered markers show on the current zone only, never on other zones, and hovering
    one shows the reason for the step. In the window, "Show giver on map" or right-click on a route step does three
    things:
