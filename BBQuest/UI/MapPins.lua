@@ -127,7 +127,8 @@ function Pins.Refresh()
   for i = n + 1, #Pins.pool do Pins.pool[i]:Hide() end
 end
 
--- TomTom: one waypoint for the first step, replaced when the first step changes.
+-- TomTom: one waypoint for the first step, replaced when the first step changes. `crazy = true` makes TomTom's arrow
+-- point at it, whatever TomTom's own "set arrow to new waypoints" setting is.
 function Pins.TomTom()
   local s = Store.Settings()
   local tt = TomTom
@@ -143,7 +144,7 @@ function Pins.TomTom()
   Pins.uid, Pins.uidKey = nil, key
   if key then
     local ok, uid = pcall(tt.AddWaypoint, tt, step.loc.map, step.loc.x / 100, step.loc.y / 100,
-      { title = "BB Quest: " .. BBQ.Planner.StepText(R.model, step), persistent = false, minimap = true, world = true })
+      { title = "BB Quest: " .. BBQ.Planner.StepText(R.model, step), persistent = false, minimap = true, world = true, crazy = true })
     if ok then Pins.uid = uid end
   end
 end

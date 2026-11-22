@@ -21,7 +21,7 @@ local EMPTY = U.EMPTY
 local Store = {}
 BBQ.Store = Store
 
-Store.SCHEMA = 2
+Store.SCHEMA = 3
 
 -- Kinds routed by default: none of the special kinds (counted, not routed) - Questwarden's default, kept.
 Store.DEFAULT_INCLUDE = { dungeon = false, raid = false, group = false, pvp = false, repeatable = false, seasonal = false,
@@ -34,7 +34,7 @@ Store.DEFAULTS = {
   pins = true,         -- world map markers for the route
   pinCount = 8,
   nextAction = true,   -- the small "next step" frame
-  tomtom = false,      -- also set a TomTom waypoint for the next step (when TomTom is loaded)
+  tomtom = true,       -- also set a TomTom waypoint (the arrow) for the next step, when TomTom is loaded
   maxSteps = 30,
   dataSource = "auto", -- quest records: "auto" (installed QuestieDB when compatible, else packaged), "questiedb", "packaged"
   logReserve = 1,
@@ -56,6 +56,16 @@ local ACCOUNT_STEPS = {
       if a.legacy.levelBand == nil then a.legacy.levelBand = s.levelBand end
       if s.levelBand <= 2 then s.preset = "strict" elseif s.levelBand >= 8 then s.preset = "travel" end
       s.levelBand = nil
+    end
+  end,
+  -- 3: the TomTom arrow is on by default (0.2.0-alpha.4). Before, it was off by default and step 1 saved that `false`
+  -- into every install, so it is switched on once; the old value is kept under legacy. Turning it off afterwards sticks.
+  [3] = function(a)
+    local s = a.settings
+    if s.tomtom == false then
+      a.legacy = a.legacy or {}
+      if a.legacy.tomtom == nil then a.legacy.tomtom = false end
+      s.tomtom = true
     end
   end,
 }
@@ -82,6 +92,8 @@ local CHAR_STEPS = {
       c.ignored = set
     end
   end,
+  -- 3: nothing changes in the character record (the schema number is shared with the account record)
+  [3] = function() end,
 }
 
 local function migrate(t, steps)

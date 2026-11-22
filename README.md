@@ -7,7 +7,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon you already have installed, so the data updates whenever QuestieDB does.
 
-**Status: alpha (0.2.0-alpha.3).** Tested offline; in-game testing has only just started.
+**Status: alpha (0.2.0-alpha.4).** Tested offline; in-game testing has only just started.
 
 ## Install
 
@@ -37,7 +37,7 @@ BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-l
 * **Quests that start from an item.** The route sends you where the item drops or lies, names the creatures to kill
   or the object to pick it from, and tells you to right-click the item in your bags to start the quest. The quest's
   details say where its item comes from.
-* The world map shows numbered markers for the next steps. TomTom is optional and can show one waypoint.
+* The world map shows numbered markers for the next steps. If TomTom is installed, its arrow points to the next step (on by default; switch it off in Settings).
 * `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `preset`, `scope`, `include`, `ignore`, `done`,
   `source`, `frame`, `minimap` and the rest.
 

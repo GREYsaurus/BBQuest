@@ -4,10 +4,11 @@ BB Quest is a lightweight quest-completionist guide for **WoW Forever** (Interfa
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: by default the user's installed QuestieDB addon, read live.
 
-Status: **alpha (0.2.0-alpha.3).** The logic is tested offline. In-game testing has started: 0.2.0-alpha.1 loaded and
+Status: **alpha (0.2.0-alpha.4).** The logic is tested offline. In-game testing has started: 0.2.0-alpha.1 loaded and
 planned a route for a level-10 undead in Undercity, which exposed the "quests not offered" bug fixed in alpha.2. Most
 in-game checks are still open; alpha.2 fixed quests showing at the wrong place (confirmed in game). Alpha.3 adds routing
-to the item that starts a quest and Questwarden's look; neither has been checked in game yet.
+to the item that starts a quest and Questwarden's look (reported working in game). Alpha.4 turns the TomTom arrow on by
+default.
 See [BBQUEST_TESTING.md](BBQUEST_TESTING.md).
 
 ## 1. History and decisions
