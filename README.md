@@ -7,7 +7,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: beta (0.3.0-beta.11).** Tested offline, and the main in-game checks pass on three characters (see
+**Status: beta (0.4.0-beta.1).** Tested offline, and the main in-game checks pass on three characters (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Not every check has been run in game.
 
 ## Why I made it
@@ -64,10 +64,10 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   quests and every quest that leads to them, wherever they are, until they're done. "Not now" asks again after your
   next level; "No thanks" stops asking on this character. `/bbq dungeon` lists them; `/bbq dungeon stop` ends a run.
   Objectives inside the dungeon aren't on the map: the route gets the quests into your log and back to turn in.
-* **Library books.** The books you find in the world and bring to the Undercity library (Owen Thadd, Oran
-  Snakewrithe) are picked up at any level when the book is on your way: it is no fight, and it never jumps ahead of nearer work
-  because of its level. The route
-  sends you back to turn them in when you're in Undercity; until then the Route view notes where they go.
+* **Library books.** The books you find in the world for the Undercity library (Owen Thadd, Oran Snakewrithe):
+  the route says "Get <book>" when you're at it or it's on your way, at any level. Picking up a book gives you the
+  book, not a quest: when you're in Undercity the route says to bring it to the librarian, who gives the quest and
+  takes it in one visit.
 * **Coming up.** The Route view lists quests that open in the next two levels near you, with their level and how far
   away the giver is.
 * **Report a problem.** The quest details' "Report a problem" button, the bug icon on the next-step frame, or

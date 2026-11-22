@@ -25,7 +25,7 @@ coverage.
 | `test_upcoming.lua` | "Coming up": the next two levels, sooner first then nearer; not listed when available now, too far ahead, on another continent or not for this character; the cap keeps the total; no distance without a position |
 | `test_hearth.lua` | Hearthstone: far from home with the stone ready, the route hearths to the inn; only once per plan; near the step or without the stone, it walks |
 | `test_dungeonrun.lua` | Dungeon runs: the gray-level rule; suggested within 3 levels of turning gray, never a raid, not when declined, still offered once outleveled; quests for another race or behind a chain that cannot be done are not counted; a run routes the chain on another map and nothing else |
-| `test_books.lua` | Found quests (library books): picked up where the book lies, not from the librarian; an ordinary object-started quest keeps its NPC giver; the turn-in waits until you are at the librarian, with a note naming the place; a book above your level is still picked up; nearer work comes first and a book never leads by level |
+| `test_books.lua` | Found quests (library books): the book is collected where it lies without a quest or log slot, the librarian gives the quest; with the book in your bags, bring it when you are at the librarian (accept, then turn in, no work step), else a note; an ordinary object-started quest keeps its NPC giver; any level; a book right where you stand comes first, otherwise nearer work first and a book never leads by level |
 | `test_counts.lua` | Objective progress in work steps: counts from the log text or the client's numbers, one per quest when quests share a target, the plain label without a count |
 | `test_samequest.lua` | A quest's own objectives in one place are one work step (regression: Rear Guard Patrol's Bleeding Horror was split off); far apart, each still gets a step |
 | `test_counts.lua` (C7, C8) | "Talk to" for creatures marked as talk; an objective the game's quest does not list is left out only when every log line is matched |
@@ -79,9 +79,10 @@ Done so far (2026-11-22):
 * 0.3.0-beta.10: the setup wizard opens on a character and its pages work and look right; the tester
   reports it works (check 21). Not yet checked: a second character starting from the first one's choices and keeping
   its own.
-* 0.3.0-beta.11: in Tirisfal Glades the route picks up The Apothecary's Metaphysical Primer at the book in Brill (seen
-  in game before the last change to its ranking, which only changes the reason line). Not yet checked: the book's new
-  reason line and turn-in in Undercity, dungeon-run offers and runs, and the bug icon.
+* 0.3.0-beta.11: in Brill the route sent the tester to the Apothecary Society Primer. Looting it gave the book but no
+  quest (the quest tracker stayed at 3/40), so the guide kept saying "pick up": the books are not started by the
+  object on WoW Forever. Fixed in 0.4.0-beta.1: get the book, then bring it to the librarian. Not yet checked in game:
+  that fix, dungeon-run offers and runs, and the bug icon.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -154,10 +155,9 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     steps lead to its quests and the ones leading to them, also in other zones. `/bbq dungeon stop` ends it. With
     dungeon quests off, nothing is offered.
 
-23. **Library books.** In Brill (Tirisfal Glades), the route picks up The Apothecary's Metaphysical Primer at the
-    Apothecary Society Primer (about 59.4, 52.3) when it is the nearest thing left, also on a character below level
-    17. Its reason says "a book (or other find) for any level", never "lowest open level (1)" It does not tell you to pick up
-    books from Owen Thadd in Undercity. With the book in your log, the Route view notes "turn in to Owen Thadd in
-    Undercity"; in Undercity the turn-in is a step.
+23. **Library books.** At the Apothecary Society Primer in Brill (59.4, 52.3) the first step is "Get The
+    Apothecary's Metaphysical Primer", also below level 17. After looting it, the step is gone and the Route view notes
+    "bring The Apothecary's Metaphysical Primer to Owen Thadd in Undercity". In Undercity: "Bring ... to Owen Thadd
+    and accept ...", then "Turn in". No step tells you to pick up books from Owen without the book.
 
 Record findings with the client build, and any data errors as overrides with their source.

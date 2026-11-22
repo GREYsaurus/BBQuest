@@ -171,40 +171,49 @@ function Model:ObjectPoints(id, out)
   return spawnList(o and o.spawns, out, "object:" .. tostring(id))
 end
 
--- The objects that both start the quest and give its item objective: a thing you find and bring somewhere (the
--- library books for Owen Thadd in Undercity: the book starts the quest and is the book). nil for other quests.
+-- A found quest: its only objective is an item lying in the world (an object drops it), and the data also lists that
+-- object as a start. On WoW Forever the object only gives the item, no quest: you bring the item to the quest giver,
+-- who offers the quest and takes it at once (the library books for Owen Thadd and Oran Snakewrithe in Undercity, seen
+-- in game). Returns the set of those objects and the item, or nil for other quests.
 function Model:FoundAt(q)
   local items = q.objectives and q.objectives.i or EMPTY
-  if #items == 0 or #(q.startObjects or EMPTY) == 0 then return nil end
+  if #items ~= 1 or #(q.startObjects or EMPTY) == 0 or #(q.startNpcs or EMPTY) == 0 then return nil end
+  local item = self:Item(items[1])
   local out
   for _, oid in ipairs(q.startObjects) do
-    for _, it in ipairs(items) do
-      local item = self:Item(it)
-      for _, d in ipairs(item and item.objectDrops or EMPTY) do
-        if d == oid then out = out or {}; out[oid] = true end
-      end
+    for _, d in ipairs(item and item.objectDrops or EMPTY) do
+      if d == oid then out = out or {}; out[oid] = true end
     end
   end
+  return out, out and items[1] or nil
+end
+
+-- Where a found quest's item lies: { map, x, y, who, kind = "object", id }.
+function Model:FoundPoints(q)
+  local out = {}
+  for oid in pairs(self:FoundAt(q) or EMPTY) do
+    local o = self:Object(oid)
+    for _, p in ipairs(self:ObjectPoints(oid)) do p.who, p.kind, p.id = o.name, "object", oid; out[#out + 1] = p end
+  end
+  table.sort(out, function(x, y) if x.id ~= y.id then return x.id < y.id end return (x.map * 1e6 + x.x * 1e3 + x.y) < (y.map * 1e6 + y.x * 1e3 + y.y) end)
   return out
 end
 
 -- Where a quest is picked up / turned in: list of { map, x, y, who, kind = "npc"|"object"|"item" }.
--- A found quest (FoundAt) is picked up only where the thing lies (when the data places it): the NPC who also offers it
--- is where it is turned in, and offering it there would send you to collect things far away.
+-- A found quest is picked up from its giver only (FoundAt): the object in the world just gives the item.
 function Model:StartPoints(q)
   local out = {}
+  local found = self:FoundAt(q)
+  for _, id in ipairs(q.startNpcs or EMPTY) do
+    local n = self:Npc(id)
+    for _, p in ipairs(self:NpcPoints(id)) do p.who, p.kind, p.id = n.name, "npc", id; out[#out + 1] = p end
+  end
+  if found and #out > 0 then return out end
   for _, id in ipairs(q.startObjects or EMPTY) do
     local o = self:Object(id)
     for _, p in ipairs(self:ObjectPoints(id)) do p.who, p.kind, p.id = o.name, "object", id; out[#out + 1] = p end
   end
-  if #out > 0 and self:FoundAt(q) then return out end
-  local npcs = {}
-  for _, id in ipairs(q.startNpcs or EMPTY) do
-    local n = self:Npc(id)
-    for _, p in ipairs(self:NpcPoints(id)) do p.who, p.kind, p.id = n.name, "npc", id; npcs[#npcs + 1] = p end
-  end
-  for _, p in ipairs(out) do npcs[#npcs + 1] = p end -- NPCs first, as before
-  return npcs
+  return out
 end
 function Model:EndPoints(q)
   local out = {}

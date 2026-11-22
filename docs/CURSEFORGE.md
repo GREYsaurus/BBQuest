@@ -15,6 +15,9 @@ Without the secret the workflow skips the upload and says why; it does not fail.
 ## Each release
 
 1. Bump `## Version` in `BBQuest/BBQuest.toc`, commit, tag `v<version>` and push the tag.
+   **Version numbers stay single-digit.** GitHub lists releases by tag name as text, so `beta.10` sorts below
+   `beta.9`. After `-beta.9` the next version raises the middle number (`0.4.0-beta.9` → `0.5.0-beta.1`). The 0.3.0
+   betas 10 and 11 predate this rule and sit lower in the list.
 2. Build the zip from the tag: `git archive --format=zip -o BBQuest-<version>.zip v<version> BBQuest`.
 3. Create the GitHub release with that zip attached. Mark alpha and beta versions as pre-releases.
 

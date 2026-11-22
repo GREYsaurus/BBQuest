@@ -4,7 +4,7 @@ BB Quest is a lightweight quest-completionist guide for **WoW Forever** (Interfa
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **beta (0.3.0-beta.11).** The logic is tested offline. In game
+Status: **beta (0.4.0-beta.1).** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -198,18 +198,23 @@ ranks the other zones where this character has work waiting.
 
 ### Found quests (library books)
 
-Some quests start from a thing in the world that is also their only objective: the object starts the quest and drops
-the item (`Model:FoundAt`). In QuestieDB 1.1.4 these are the 39 library books turned in to Owen Thadd and Oran
-Snakewrithe in Undercity. The librarian also offers each one, which used to make the route pick up every book in
-Undercity and fill the log with books in other zones.
+Some quests' only objective is an item that lies in the world, and the data also lists that object as a start
+(`Model:FoundAt`). In QuestieDB 1.1.4 these are the 39 library books for Owen Thadd and Oran Snakewrithe in Undercity.
+On WoW Forever the book gives the item only, no quest (seen in game: The Apothecary's Metaphysical Primer in Brill);
+the librarian offers the quest and takes it at once. The route follows that:
 
-* **Picked up only where the book lies**, when the data places it; otherwise the librarian stands in.
-* **Any level, only when close by.** Every book needs only level 1 (the quest levels 20, 35, 45 and 60 are reward
-  tiers). The "levels above you" setting does not hold them back, and they have no level in the ranking, so a book
-  never becomes the "lowest open level" that leads the route. Distance decides: the book comes when it is the
-  nearest thing to do, like any other stop in the route's area.
-* **Turned in when you are there:** outside the route's area, the Route view notes "turn in to Owen Thadd in
-  Undercity; routed when you are there" (the same note now names the place for every turn-in outside the area).
+1. **Get the book** where it lies ("Get The Apothecary's Metaphysical Primer from Apothecary Society Primer"): a
+   `getitem` step that takes no log slot. A book within 60 yards (`P.HUB`) comes first, since it is one click;
+   otherwise distance decides, like any other stop.
+2. **Bring it to the librarian** when you are there ("Bring ... to Owen Thadd and accept ..."), then **turn it in**
+   at once. Away from Undercity the Route view notes "bring <book> to Owen Thadd in Undercity; routed when you are
+   there".
+
+* **Any level.** Every book needs only level 1 (the quest levels 20, 35, 45 and 60 are reward tiers). The "levels
+  above you" setting does not hold them back, and they have no level in the ranking, so a book never becomes the
+  "lowest open level".
+* **Not a reason to travel:** next-zone suggestions do not count books as pickups at the librarian.
+* A turn-in outside the route's area notes who takes it and where, for every quest.
 
 ### Dungeon runs
 

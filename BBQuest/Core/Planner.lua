@@ -30,6 +30,7 @@ P.HUB = 60            -- yards: pickups / turn-ins this close are one stop ("bat
 P.DETOUR_ABS = 150    -- yards: a pickup on the way may add at most max(this, DETOUR_FRAC * trip)
 P.DETOUR_FRAC = 0.5
 P.LOG_RESERVE = 1     -- free quest-log slots kept (looted quest items, follow-ups handed out at a turn-in)
+P.FOUND_HERE = 1      -- cost bonus for a found item (library book) within HUB yards: taken before anything else
 P.LOG_FALLBACK = 20   -- assumed log size when the client does not report one (shown as an assumption)
 
 local function questLevel(q) return (q.level and q.level > 0) and q.level or q.reqLevel end
@@ -152,6 +153,11 @@ end
 
 function Sim:ObjectiveOpen(id, o)
   if self.objDone[id] and self.objDone[id][o.idx] then return false end
+  -- a found quest's item already in your bags (or collected earlier in the plan): nothing left to do but hand it in
+  if o.kind == "item" and (self.haveItem[o.id] or (self.ctx.hasItem and self.ctx.hasItem(o.id))) then
+    local _, fi = self.model:FoundAt(self.model:Quest(id))
+    if fi == o.id then return false end
+  end
   -- not part of the quest in this game (the log lists the rest, and not this one)
   self.unlisted = self.unlisted or {}
   local u = self.unlisted[id]
@@ -256,7 +262,30 @@ function Sim:Candidates(notes)
   for _, e in ipairs(open) do
     if ctx.focus or not e.lvl or not lowest or e.lvl <= lowest + band then -- a run takes its whole chain
       local starter = e.info and e.info.starter
-      if starter and not (ctx.hasItem and ctx.hasItem(starter)) and not self.haveItem[starter] then
+      local found, fitem = model:FoundAt(e.q)
+      if found then
+        -- a library book: first get it where it lies (no quest yet, no log slot), then bring it to the giver, who
+        -- gives the quest and takes it at once
+        if not ((ctx.hasItem and ctx.hasItem(fitem)) or self.haveItem[fitem]) then
+          local p, y, label = O.Nearest(self.travel, model:FoundPoints(e.q), self.pos)
+          if p and self:InScope(p.map, e.id) then
+            cands[#cands + 1] = { kind = "getitem", key = "getitem:" .. e.id, quests = { e.id }, item = fitem, found = true,
+              loc = p, who = p.who, yards = y, label = label }
+          end
+        else
+          local p, y, label = O.Nearest(self.travel, self:StartPoints(e.id), self.pos)
+          if p and self:InScope(p.map, e.id) and room then
+            cands[#cands + 1] = { kind = "pickup", key = "pickup:" .. e.id, quests = { e.id }, item = fitem, found = true,
+              loc = p, who = p.who, yards = y, label = label }
+          elseif p and self:InScope(p.map, e.id) then
+            self.waitingForRoom = self.waitingForRoom + 1
+          elseif notes then
+            local it = model:Item(fitem)
+            notes[e.id] = p and string.format("bring %s to %s in %s; routed when you are there", it and it.name or "the item",
+              p.who or "?", model:MapName(p.map)) or "where to bring it is not in the data"
+          end
+        end
+      elseif starter and not (ctx.hasItem and ctx.hasItem(starter)) and not self.haveItem[starter] then
         -- go where the item drops or lies; the step ends with the quest started from the item
         local src, why = self:StarterSource(starter, e.q)
         local spot = src and O.Spot(model, self.travel, src, self.pos)
@@ -362,6 +391,8 @@ function Sim:Score(c, cands, stepIndex)
   end
   c.level, c.terms, c.found = lvl, t, found and not lvl
   c.cost = Score.Combine(t, self.w)
+  -- a book right where you stand is one click: take it now rather than walk away and come back
+  if c.found and c.kind == "getitem" and c.yards and c.yards <= P.HUB then c.cost = c.cost - P.FOUND_HERE; c.here = true end
 end
 
 -- Explanation lines for a chosen step.
@@ -372,11 +403,18 @@ function Sim:Why(c)
     if self.lowest and c.level <= self.lowest then out[#out + 1] = string.format("lowest open level (%d)", c.level)
     else out[#out + 1] = string.format("level %d (lowest open: %s)", c.level, tostring(self.lowest or "?")) end
   end
-  if c.found then out[#out + 1] = "a book (or other find) for any level: picked up when it is on your way" end
+  if c.found and c.kind == "getitem" then
+    out[#out + 1] = c.here and "a book (or other find) for any level, right here: one click"
+      or "a book (or other find) for any level: picked up when it is on your way"
+  elseif c.found then out[#out + 1] = "it is in your bags: the quest is offered and handed in here, at any level" end
   if c.yards then out[#out + 1] = string.format("about %d yards, %s", math.floor(c.yards + 0.5), c.label or "approx.")
   elseif self.pos then out[#out + 1] = "route unknown: " .. (c.label or "no travel data") end
   if c.kind == "work" then
     for _, line in ipairs(C.Describe(model, c.cluster)) do out[#out + 1] = line end
+  elseif c.kind == "getitem" and c.found then
+    local e = model:EndPoints(model:Quest(c.quests[1]))[1]
+    out[#out + 1] = "then bring it to " .. (e and (e.who .. " in " .. model:MapName(e.map)) or "the quest giver")
+      .. ": the quest is given and taken there"
   elseif c.kind == "getitem" then
     for _, line in ipairs(P.ItemNotes(model, c)) do out[#out + 1] = line end
   end
@@ -424,8 +462,12 @@ end
 
 function Sim:Apply(c)
   local id = c.quests[1]
-  if c.kind == "getitem" then self.haveItem[c.starter] = true end
-  if c.kind == "pickup" or c.kind == "getitem" then
+  if c.kind == "getitem" and c.found then
+    self.haveItem[c.item] = true
+  elseif c.kind == "getitem" then self.haveItem[c.starter] = true end
+  if c.kind == "getitem" and c.found then
+    -- the item only: the quest comes from its giver
+  elseif c.kind == "pickup" or c.kind == "getitem" then
     self.projectedLog[id] = true
     self.logCount = self.logCount + 1
     local hasOpen = false
@@ -605,6 +647,7 @@ function P.ShortText(model, s)
   local name = q and q.name or ("quest " .. tostring(s.quests[1]))
   local kind = SHORT_KIND[s.kind] or "Go"
   if s.kind == "pickup" and s.starter then kind = "Start" end
+  if s.kind == "pickup" and s.found then kind = "Bring" end
   local more = #s.quests > 1 and string.format(" (+%d)", #s.quests - 1) or ""
   return kind .. ": " .. name .. more
 end
@@ -615,6 +658,14 @@ function P.WorkHeading(model, s) return "Work on " .. questNames(model, s.quests
 -- Text for a step ("Pick up X from Y", "Work on A and B: kill Mottled Boar 3/8, ...", "Turn in X at Y").
 function P.StepText(model, s)
   local function names(ids) return questNames(model, ids) end
+  if s.kind == "getitem" and s.found then
+    local it = model:Item(s.item)
+    return string.format("Get %s from %s", it and it.name or "the item", s.who or "?")
+  end
+  if s.kind == "pickup" and s.found then
+    local it = model:Item(s.item)
+    return string.format("Bring %s to %s and accept %s", it and it.name or "the item", s.who or "?", names(s.quests))
+  end
   if s.kind == "getitem" then
     local it = model:Item(s.starter)
     local item = it and it.name or "the item"

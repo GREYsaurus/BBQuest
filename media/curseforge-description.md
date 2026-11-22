@@ -2,7 +2,7 @@
 
 A lightweight quest-completionist guide for **WoW Forever**. It lists every quest your character can still do, tells you why it can't do the others, and plans a route that does lower-level quests first while staying geographically sensible. Quests that share mobs, drops, objects or a nearby area are grouped together.
 
-**Beta.** Checked in the live game: quest tracking (your quest log, completed quests, objective progress), routing and grouping, item-started quests with the Use item button, saved data, performance and the window. Flight paths, the hearthstone, the coming-up list and the problem report are new and not checked in game yet, and the routes are not perfect. Please report anything wrong in the comments.
+**Beta.** Checked in the live game: quest tracking (your quest log, completed quests, objective progress), routing and grouping, item-started quests with the Use item button, the setup on each new character, saved data, performance and the window. Flight paths, the hearthstone, the coming-up list, the problem report, dungeon suggestions and the library-book changes are new and not fully checked in game yet, and the routes are not perfect. Please report anything wrong in the comments.
 
 **Requires QuestieDB.** BB Quest reads all its quest data from the QuestieDB addon, so its data updates whenever QuestieDB does. Questie and TomTom are optional.
 
@@ -24,7 +24,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **Flight paths and your hearthstone.** Travel estimates count flights between the flight points you have discovered (open a flight master's map once so BB Quest learns them), and suggest your hearthstone when it is ready and your inn is closer.
 - **Coming up.** The Route view lists quests that open in your next two levels nearby.
 - **Dungeons before you outlevel them.** With dungeon quests switched on, BB Quest suggests a dungeon when its quests are about to turn gray for you. "Route it" follows that dungeon's quests and every quest that leads to them, wherever they are.
-- **Library books.** The books you bring to the Undercity library are picked up where they lie, at any level, when they're on your way, and turned in when you're in Undercity.
+- **Library books.** The route sends you to the books for the Undercity library when you're near them, at any level, and to the librarian with them when you're in Undercity.
 - **Next zone.** When your zone has nothing left, it suggests where to go next.
 - **Quests the game does not offer** are left out (Questie's list when Questie is installed, otherwise a built-in list).
 - **Map markers** for the next steps, and the **TomTom arrow** on the next step when TomTom is installed.
@@ -35,6 +35,7 @@ If you like the addon too, please favorite it and leave a comment.
 
 - `/bbq` or the minimap button opens the window: Route, Zones, Missing here, Ignored and Settings.
 - The next-step frame shows the first step, with Map, Ignore and Route buttons, Use item when there is an item to use, and a bug icon to report a problem.
+- `/bbq setup` runs this character's setup again; `/bbq dungeon` lists dungeons you will soon outlevel.
 - `/bbq why <quest id>` explains why a quest is or isn't in the route; `/bbq report` writes a problem report; `/bbq help` lists the rest.
 
 ## Credits and license
