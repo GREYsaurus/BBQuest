@@ -1,6 +1,6 @@
 # Publishing to CurseForge
 
-BB Quest is CurseForge project **1823317** (`bb-quest`). Publishing a GitHub release uploads its zip there
+BB's Tour Guide is CurseForge project **1823317** (`bb-quest`). Publishing a GitHub release uploads its zip there
 automatically (`.github/workflows/curseforge.yml`, adapted from Questwarden's).
 
 ## One-time setup
@@ -24,7 +24,7 @@ Without the secret the workflow skips the upload and says why; it does not fail.
 On publish, the workflow:
 
 * downloads `BBQuest-<version>.zip` from the release and checks that its TOC says `## Version: <version>`;
-* uploads it as "BB Quest &lt;version&gt;" for game version 1.60.1 (WoW Forever), with the release notes as the
+* uploads it as "BB's Tour Guide &lt;version&gt;" for game version 1.60.1 (WoW Forever), with the release notes as the
   changelog;
 * sets the release type from the tag: "alpha" in the tag → Alpha, other pre-releases → Beta, normal releases → Release;
 * lists QuestieDB as a required dependency, Questie and TomTom as optional.

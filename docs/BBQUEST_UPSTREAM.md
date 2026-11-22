@@ -1,13 +1,13 @@
-# BB Quest: upstream sources
+# BB's Tour Guide: upstream sources
 
-BB Quest is now a standalone addon. It has no host addon to merge from. These are the sources it still follows.
+BB's Tour Guide is now a standalone addon. It has no host addon to merge from. These are the sources it still follows.
 
 ## QuestieDB (quest data)
 
-* **At runtime:** the installed QuestieDB addon is read live, so no update is needed in BB Quest.
+* **At runtime:** the installed QuestieDB addon is read live, so no update is needed in BB's Tour Guide.
 * **If QuestieDB's public API changes:** check `BBQuest/Core/QuestieSource.lua` (`QS.CONTRACT`). A newer contract is
   refused until the adapter is updated and `tests/lua/test_questiedb_live.lua` passes against it.
-* **Updating BB Quest's geometry (maps, travel, timers):** see BBQUEST_DATA.md, "Regenerating the geometry".
+* **Updating the guide's geometry (maps, travel, timers):** see BBQUEST_DATA.md, "Regenerating the geometry".
 
 ## Questwarden (completionist logic)
 

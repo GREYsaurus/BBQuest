@@ -8,7 +8,7 @@
 # One-time setup (see docs/CURSEFORGE.md):
 #   - repository secret CF_API_KEY = a CurseForge API token (CurseForge for Authors > API tokens)
 # Optional repository variables:
-#   - CURSEFORGE_PROJECT_ID    (default 1823317, BB Quest)
+#   - CURSEFORGE_PROJECT_ID    (default 1823317, BB's Tour Guide)
 #   - CURSEFORGE_GAME_VERSIONS (default "1.60.1", WoW Forever): comma-separated, each matched by exact name
 # Without the secret the workflow skips the upload instead of failing.
 #
@@ -85,7 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           jq -n \
-            --arg name "BB Quest $VERSION" \
+            --arg name "BB's Tour Guide $VERSION" \
             --arg tag "$TAG" \
             --argjson versions "$GAME_VERSION_IDS" \
             --slurpfile rel release.json \
@@ -103,4 +103,4 @@ jobs:
             -F "metadata=<metadata.json" \
             -F "file=@dist/${ADDON}-${VERSION}.zip" \
             "$CF_HOST/api/projects/$CF_PROJECT/upload-file" | tee response.json
-          echo "::notice::Uploaded BB Quest $VERSION to CurseForge (file id $(jq -r .id response.json)). New files go through CurseForge moderation before they are public."
+          echo "::notice::Uploaded BB's Tour Guide $VERSION to CurseForge (file id $(jq -r .id response.json)). New files go through CurseForge moderation before they are public."

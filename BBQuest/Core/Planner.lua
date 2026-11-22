@@ -543,7 +543,7 @@ function P.Plan(model, ctx)
   table.sort(sim.logIds)
   local route = { steps = {}, notes = {}, actual = actual, preset = sim.preset, logAssumed = sim.logAssumed }
   for id in pairs(ctx.progress.log or EMPTY) do
-    if not model:Quest(id) then route.notes[id] = "not in BB Quest's data" end
+    if not model:Quest(id) then route.notes[id] = "not in the guide's data" end
   end
   if ctx.prev and ctx.prev.keys and not ctx.prev.set then ctx.prev.set = U.Set(ctx.prev.keys) end
   local maxSteps = ctx.maxSteps or P.MAX_STEPS
@@ -607,19 +607,22 @@ function P.ShortList(list)
   return U.Join(head, "or")
 end
 
--- The notes of a "get the item" step: who drops it (with elite / rare marks), that the drop chance is not known, and
--- what to do with the item.
+-- The notes of a "get the item" step: who drops it (with elite / rare marks), its drop chance from QuestieDB's drop
+-- tables or that it is not known, and what to do with the item.
 function P.ItemNotes(model, s)
   local out, src = {}, s.source or EMPTY
   local it = model:Item(s.starter)
   local item = it and it.name or "the item"
   if #(src.npcs or EMPTY) > 0 then
-    local l = {}
+    local l, ids = {}, {}
     for _, n in ipairs(src.npcs) do
       local rank = n.rank and n.rank > 0 and BBQ.Schema.RANK[n.rank]
       l[#l + 1] = rank and (n.name .. " (" .. rank .. ")") or n.name
+      ids[#ids + 1] = n.id
     end
-    out[#out + 1] = item .. " drops from " .. P.ShortList(l) .. "; the drop chance is not in the data, so it may take several kills"
+    local chance = model.dropRates and BBQ.DropRates.Text(model.dropRates:Range(s.starter, ids))
+    out[#out + 1] = item .. " drops from " .. P.ShortList(l) .. (chance and ("; drop chance about " .. chance .. " per kill (Questie's data)")
+      or "; the drop chance is not in the data, so it may take several kills")
   end
   if #(src.objects or EMPTY) > 0 then
     out[#out + 1] = item .. " is found in " .. P.ShortList(src.objects) .. "; click it to pick the item up"
@@ -643,14 +646,18 @@ end
 
 -- The targets of a work step, one per target: { label = "kill Mottled Boar", counts = { {have, need}, ... } }, with
 -- progress from the quest log (one count per quest when quests share a target; none when the log has no count).
-function P.WorkTargets(s)
+-- model (optional): adds e.drop, the drop chance of a collect target ("35%"), from QuestieDB's drop tables.
+function P.WorkTargets(s, model)
   local order, byLabel = {}, {}
   for _, t in ipairs(s.cluster and s.cluster.tasks or EMPTY) do
     local label = (t.obj.verb == "talk" and "talk to " or t.obj.kind == "kill" and "kill " or t.obj.kind == "object" and "use "
       or t.obj.kind == "item" and "collect " or "explore ")
       .. (t.obj.name or "?")
     local e = byLabel[label]
-    if not e then e = { label = label, counts = {} }; byLabel[label] = e; order[#order + 1] = e end
+    if not e then
+      e = { label = label, counts = {} }; byLabel[label] = e; order[#order + 1] = e
+      if model then e.drop = O.DropText(model, t.obj, t.spot) end
+    end
     -- one count per quest: a quest's log line shows once even when several of its objectives match it
     e.quests = e.quests or {}
     if t.have and t.need and not e.quests[t.quest] then e.quests[t.quest] = true; e.counts[#e.counts + 1] = { t.have, t.need } end
@@ -715,8 +722,9 @@ function P.StepText(model, s)
     return string.format("Turn in %s at %s", names(s.quests), s.who or "?")
   end
   local what = {}
-  for _, e in ipairs(P.WorkTargets(s)) do
-    what[#what + 1] = #e.counts > 0 and (e.label .. " " .. P.CountText(e.counts)) or e.label
+  for _, e in ipairs(P.WorkTargets(s, model)) do
+    local label = e.drop and (e.label .. " (" .. e.drop .. ")") or e.label
+    what[#what + 1] = #e.counts > 0 and (label .. " " .. P.CountText(e.counts)) or label
   end
   return string.format("Work on %s: %s", names(s.quests), table.concat(what, ", "))
 end

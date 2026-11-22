@@ -74,7 +74,7 @@ local function targetPin()
   p:SetScript("OnEnter", function(self)
     if not Pins.target then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(Pins.target.name or "BB Quest", 1, 0.82, 0, true)
+    GameTooltip:AddLine(Pins.target.name or "BB's Tour Guide", 1, 0.82, 0, true)
     GameTooltip:AddLine(L["Click to remove this marker"], 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)

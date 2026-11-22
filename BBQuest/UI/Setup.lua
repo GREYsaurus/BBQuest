@@ -25,7 +25,7 @@ local PRESET_HELP = {
   travel = "As little walking as possible, within a wider level range.",
 }
 local SCOPE = {
-  { "zone", "This zone", "Only the zone you are in. When it is done, BB Quest suggests the next zone." },
+  { "zone", "This zone", "Only the zone you are in. When it is done, BB's Tour Guide suggests the next zone." },
   { "continent", "This continent", "Every zone on your continent." },
   { "all", "Everywhere", "The whole world, boats and zeppelins included." },
 }
@@ -106,7 +106,7 @@ function Setup.Create()
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  Wg.TitleBar(f, L["BB Quest setup"], Wg.ICON)
+  Wg.TitleBar(f, L["BB's Tour Guide setup"], Wg.ICON)
   Wg.CloseButton(f, function() f:Hide() end) -- asks again next login
   f.intro = Wg.Text(f, "GameFontHighlightSmall")
   f.intro:SetPoint("TOPLEFT", PAD, -(Wg.TITLE_H + 10)); f.intro:SetPoint("RIGHT", -PAD, 0)
@@ -161,14 +161,14 @@ function Setup.Create()
   -- 4: travel
   local p4 = page(f)
   p4.heading:SetText(L["Travel"])
-  p4.text:SetText(L["BB Quest only points the way. It never moves your character."])
+  p4.text:SetText(L["BB's Tour Guide only points the way. It never moves your character."])
   p4.flights = toggle(p4, "Count flight paths", function() R.SetSetting("flights", not Store.Settings().flights); Setup.Sync() end)
   p4.hearth = toggle(p4, "Suggest the hearthstone", function() R.SetSetting("hearth", not Store.Settings().hearth); Setup.Sync() end)
   stack(p4, { p4.flights, p4.hearth }, 4, 12)
   p4.note = Wg.Text(p4, "GameFontHighlightSmall")
   p4.note:SetPoint("TOPLEFT", p4.hearth, "BOTTOMLEFT", 4, -12); p4.note:SetPoint("RIGHT", p4, "RIGHT")
   Wg.TextColor(p4.note, TH.muted)
-  p4.note:SetText(L["Flight paths count once BB Quest has seen them: open a flight master's map once on this character. The hearthstone is suggested when it is ready and your inn is closer than walking."])
+  p4.note:SetText(L["Flight paths count once BB's Tour Guide has seen them: open a flight master's map once on this character. The hearthstone is suggested when it is ready and your inn is closer than walking."])
   f.pages[4] = p4
 
   -- bottom row: Skip on the left; Back and Next / Finish on the right; the page number in between

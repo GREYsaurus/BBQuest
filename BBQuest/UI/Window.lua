@@ -30,7 +30,7 @@ function UI.Create()
   local pos = BBQuestDB.ui.window
   if type(pos) == "table" and type(pos[1]) == "string" then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER") end
 
-  Wg.TitleBar(f, "BB Quest  " .. Wg.Hex(Wg.THEME.muted) .. "Version " .. ns.VERSION .. "|r", Wg.ICON)
+  Wg.TitleBar(f, "BB's Tour Guide  " .. Wg.Hex(Wg.THEME.muted) .. "Version " .. ns.VERSION .. "|r", Wg.ICON)
   Wg.CloseButton(f)
   -- Escape closes it
   if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestFrame") end

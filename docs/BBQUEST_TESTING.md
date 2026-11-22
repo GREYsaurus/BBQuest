@@ -1,4 +1,4 @@
-# BB Quest: testing
+# BB's Tour Guide: testing
 
 Four kinds of checks, kept apart. The first two have been run; in-game checks have just started.
 
@@ -18,7 +18,7 @@ coverage.
 | `test_scenarios.lua` | Acceptance scenarios 1-11 and 13-17: shared mobs, nearby objectives, level vs distance (balanced vs strict), prerequisite chains, pickup before travel, map correctness, character restrictions (including race bits above 32), completion uncertainty, shared-drop limits, dynamic updates, route stability, overrides, exclusive branches, many spawns, missing travel data, quest-log capacity |
 | `test_store.lua` | Scenario 12: fresh install; migration from schema 1 keeps progress and is idempotent; data from a newer version is untouched; reset and undo; Questwarden import; route settings and quest kinds per character (schema 4), new characters start from the last choice, display settings shared |
 | `test_realdata.lua` | Vertical slice on real data (the installed QuestieDB, loaded offline; skipped without it): a level-1 Orc Warrior in the Valley of Trials. Checks the route's properties, Durotar totals, and travel across zones and continents |
-| `test_questiedb_live.lua` | The live QuestieDB adapter against the **real installed QuestieDB addon**, loaded offline by `tests/questiedb_env.py`, which emulates TOC metadata, base64, zlib and CBOR. Covers the contract check, record layout, time limits from BB Quest's own table, a Valley of Trials route on live data, and the promotion quests. Skipped when no QuestieDB folder is found; set `BBQ_QUESTIEDB` to point at one. The emulator is not the client. |
+| `test_questiedb_live.lua` | The live QuestieDB adapter against the **real installed QuestieDB addon**, loaded offline by `tests/questiedb_env.py`, which emulates TOC metadata, base64, zlib and CBOR. Covers the contract check, record layout, time limits from the guide's own table, a Valley of Trials route on live data, and the promotion quests. Skipped when no QuestieDB folder is found; set `BBQ_QUESTIEDB` to point at one. The emulator is not the client. |
 | `test_hidden.lua` | Quests not offered in this game: unavailable with the reason, never routed or counted, follow-ups close, world-event quests stay with the seasonal setting, completed / in-log beats the list, the shipped snapshot (60860, 60870 hidden; hide-on-map kept). Regression for "Your Reward has Arrived!" in Undercity, also on live QuestieDB data |
 | `test_suggest.lua` | Next-zone suggestions on synthetic maps: ranking (near and busy first, unknown routes last, never an instance or the current zone), lower levels first per preset, only work this character can do, turn-ins counted, no position. On real data (installed QuestieDB): a level-1 orc in Durotar, and a level-22 orc in the Barrens who has done every quest up to level 14 |
 | `test_flights.lua` | Flight paths: a long trip between discovered points is flown; undiscovered points, the other faction and routes through undiscovered points are not used; walking wins when it is shorter |
@@ -26,6 +26,7 @@ coverage.
 | `test_hearth.lua` | Hearthstone: far from home with the stone ready, the route hearths to the inn; only once per plan; near the step or without the stone, it walks |
 | `test_dungeonrun.lua` | Dungeon runs: suggested from 2 levels below the top of the level range, never a raid, not when declined, listed but not popped up once outleveled, never without a level range; a faction dungeon only for its faction; quests for another race or behind a chain that cannot be done are not counted; a run routes the chain on another map and nothing else |
 | `test_books.lua` | Found quests (library books): the book is collected where it lies without a quest or log slot, the librarian gives the quest; with the book in your bags, bring it when you are at the librarian (accept, then turn in, no work step), else a note; an ordinary object-started quest keeps its NPC giver; any level; a book right where you stand comes first, otherwise nearer work first and a book never leads by level |
+| `test_droprates.lua` | Drop chances from the installed QuestieDB's drop tables (needs it): Questie's order (cMaNGOS before Wowhead, corrections first), only the items asked for are read, the text (35%, 0.5%, 44-63%), and a collect target carries the chance of the creatures near the work area, none without the tables |
 | `test_professions.lua` | A quest in your log is routed (objective and turn-in) with its kind switched off, while other quests of that kind stay off; profession quests only for professions the character has and at their rank (by required skill or by quest category), unfiltered when the professions are not known, none with the kind off |
 | `test_lowest.lua` | The lowest open level counts only quests picked up in the route's area; regression for "lowest open: 1" from a quest in another zone, which hid the zone's level-12 pickup; with the scope everywhere it counts again |
 | `test_counts.lua` | Objective progress in work steps: counts from the log text or the client's numbers, one per quest when quests share a target, the plain label without a count |
@@ -56,7 +57,7 @@ Done so far (2026-11-22):
 * Check 2 was reworked for 0.3.0 (QuestieDB required) and is open again. Checks 3, 6, 7, 8, 9 and 11 are not
   reported.
 
-* 0.3.0-beta.2 on a Forsaken character in Tirisfal Glades: BB Quest saw an empty quest log and asked to pick up
+* 0.3.0-beta.2 on a Forsaken character in Tirisfal Glades: BB's Tour Guide saw an empty quest log and asked to pick up
   quests already in it. WoW Forever has no `GetNumQuestLogEntries` / `GetQuestLogTitle`, only `C_QuestLog`
   (`GetNumQuestLogEntries`, `GetInfo`, `GetQuestObjectives`, `IsOnQuest`, `IsComplete`, `GetMaxNumQuestsCanAccept`).
   Fixed in beta.3: `/bbq log` then read all 11 quests with their objectives, log size 40, every quest ID in QuestieDB.
@@ -105,7 +106,7 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
 1. **Load.** No Lua errors at login (`/bbq errors` says "no errors captured"). The minimap button shows. `/bbq` opens
    the window; Escape and the close button close it; a dragged window keeps its place after `/reload`.
 2. **Data.** Settings → "Quest data" says "installed QuestieDB" with its version, and `/bbq source` prints the
-   quest count. Disable QuestieDB in the addon list: the game then lists BB Quest as missing a dependency and does
+   quest count. Disable QuestieDB in the addon list: the game then lists BB's Tour Guide as missing a dependency and does
    not load it. If an old `BBQuest_QuestData` folder is still in AddOns, delete it; nothing loads it any more.
 3. **Valley of Trials (orc or troll).** The first step is "Pick up Your Place In The World from Kaltunk", and the route
    matches the offline slice (`python tests/run.py realdata`).
@@ -160,7 +161,7 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     clicking it starts the quest. In combat the button does not change until combat ends. `/bbq log` lists the bag
     functions found (`GetItemCount`, `C_Item.GetItemCount`, `C_Container.GetContainerItemID`).
 
-21. **Setup wizard.** On a character BB Quest has not met, the setup opens a few seconds after login. Choices change
+21. **Setup wizard.** On a character BB's Tour Guide has not met, the setup opens a few seconds after login. Choices change
     the route at once. Finish or Skip: it does not open again after `/reload`; the X: it opens again after `/reload`.
     On a second character, the setup opens again and starts from the first character's choices; changing them there
     does not change the first character's Settings. Display settings are the same on both. `/bbq setup` reopens it.
@@ -184,5 +185,8 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
 25. **Professions.** With profession quests off, accept a profession quest: its objectives and turn-in are routed.
     With them on, a character with Mining only is offered mining quests, not fishing or tailoring ones; `/bbq report`
     lists "Professions: Mining <rank> [GetProfessions]" (or "[skill list]"). Learn a profession or skill up: its quests show up without a reload.
+
+26. **Drop chances.** On a collect step (for example Practical Prey in Durotar) each item shows its chance in gray after
+    its name: "Collect Durotar Tiger Fur (35%) 3/4". Compare with Questie's tooltip on the creature, if installed.
 
 Record findings with the client build, and any data errors as overrides with their source.

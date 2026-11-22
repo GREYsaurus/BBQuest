@@ -614,3 +614,13 @@ T("professions read from the skill list; a weapon skill-up does not evaluate aga
   H.ok(R.ReportText(1):find("Professions: Cooking 1, Mining 21 [GetProfessions]", 1, true), "report says which API")
   _G.GetProfessions, _G.GetProfessionInfo = nil, nil
 end)
+
+T("drop chances: read from QuestieDB's drop tables and shown in gray on collect targets", function()
+  R.dirty = true; R.Update()
+  H.ok(R.model.dropRates, "drop tables found")
+  H.eq(R.model.dropRates:Rate(4892, 3121), 35, "Durotar Tiger Fur from Durotar Tiger")
+  local step = { kind = "work", quests = { 1 }, cluster = { tasks = { {
+    quest = 1, obj = BBQ.Objectives.ItemSource(R.model, 4892, 8), spot = { map = 1411, x = 50, y = 50 }, have = 1, need = 4 } } } }
+  local text = BBQ.NextAction.StepText(step)
+  H.ok(text:find("Collect Durotar Tiger Fur |c", 1, true) and text:find("(35%)|r", 1, true), text)
+end)

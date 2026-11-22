@@ -26,7 +26,7 @@ local function create()
   f.close = close
   local hint = Wg.Text(f, "GameFontHighlightSmall")
   hint:SetPoint("TOPLEFT", 12, -(Wg.TITLE_H + 10)); hint:SetPoint("RIGHT", -12, 0)
-  hint:SetText(L["Press Ctrl+C to copy, then paste it into a comment on BB Quest's CurseForge page and add what looks wrong."])
+  hint:SetText(L["Press Ctrl+C to copy, then paste it into a comment on the guide's CurseForge page and add what looks wrong."])
   Wg.TextColor(hint, TH.muted)
   local box = Wg.Box(f)
   box:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", -2, -8); box:SetPoint("BOTTOMRIGHT", -10, 40)
@@ -54,7 +54,7 @@ function UI.ShowReport(id)
   local R = BBQ.Runtime
   local text, why = R.ReportText(id)
   if not text then
-    print("|cff33ff99BB Quest|r: " .. tostring(why))
+    print("|cff33ff99BB's Tour Guide|r: " .. tostring(why))
     return
   end
   popup = popup or create()
