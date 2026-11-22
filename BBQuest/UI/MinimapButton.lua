@@ -4,7 +4,7 @@ local _, ns = ...
 local UI, BBQ = ns.UI, ns.BBQ
 local L = ns.L
 
-local ICON = ns.UI.W and ns.UI.W.ICON or "Interface\\Icons\\INV_Misc_Book_08"
+local ICON = ns.UI.W.ICON_ROUND -- the logo cut round, under the game's round border
 
 -- On the minimap edge at `angle` (degrees). Square minimaps (GetMinimapShape, set by minimap addons) push the button
 -- out to the corners instead of a circle (Questwarden's placement).
@@ -39,7 +39,6 @@ local function create()
   icon:SetTexture(ICON)
   icon:SetSize(20, 20)
   icon:SetPoint("CENTER", 0, 1)
-  if icon.SetTexCoord then icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
   local border = b:CreateTexture(nil, "OVERLAY")
   border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
   border:SetSize(53, 53)

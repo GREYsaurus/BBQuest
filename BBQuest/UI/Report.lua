@@ -21,7 +21,7 @@ local function create()
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  Wg.TitleBar(f, L["Report a problem"], Wg.ICON)
+  Wg.TitleBar(f, L["Report a problem"], Wg.BUG)
   local close = Wg.CloseButton(f, function() f:Hide() end)
   f.close = close
   local hint = Wg.Text(f, "GameFontHighlightSmall")
