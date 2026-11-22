@@ -47,8 +47,9 @@ function Suggest.Zones(model, eval, o)
   end
   for _, id in ipairs(model:QuestIds()) do
     local st = eval.state[id]
-    if st == "available" or st == "ready" then
-      local q = model:Quest(id)
+    local q = model:Quest(id)
+    -- a library book is picked up where it lies, not at its giver: not a reason to go to the giver's zone
+    if (st == "available" and not model:FoundAt(q)) or st == "ready" then
       local pts = st == "available" and model:StartPoints(q) or model:EndPoints(q)
       local counted = {}
       for _, p in ipairs(pts) do
