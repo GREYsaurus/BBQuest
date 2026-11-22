@@ -5,16 +5,18 @@ the reason for each quest it can't do, and plans a route that does lower-level q
 geographically sensible. Quests that share mobs, drops, objects or a nearby area are grouped together.
 
 BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
-**QuestieDB** addon you already have installed, so the data updates whenever QuestieDB does.
+**QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: alpha (0.2.0-alpha.4).** Tested offline; in-game testing has only just started.
+**Status: beta (0.3.0-beta.1).** Tested offline, and the main in-game checks pass on three characters (see
+[docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Not every check has been run in game.
 
 ## Install
 
-1. Install **QuestieDB** (CurseForge or Wago). This is recommended; it is where the quest data comes from.
+1. Install **QuestieDB** (CurseForge or Wago). It is required: it is where the quest data comes from, and the game does
+   not load BB Quest without it.
 2. Copy the `BBQuest` folder into `World of Warcraft\_forever_\Interface\AddOns`.
-3. Optional: also copy `BBQuest_QuestData`. This is an older packaged copy of the quest data that is used only when
-   QuestieDB is missing. It is not loaded otherwise.
+3. Optional: **Questie** (BB Quest then uses Questie's current list of quests the game does not offer) and **TomTom**
+   (an arrow to the next step).
 
 ## Use
 

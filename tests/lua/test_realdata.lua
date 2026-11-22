@@ -1,10 +1,14 @@
--- Vertical slice on the REAL packaged data (BBQuest_QuestData, QuestieDB Forever via Questwarden): a fresh level-1 Orc
--- Warrior in the Valley of Trials (Durotar, uiMap 1411). Checks properties that must hold for any route; it does NOT
--- prove the data matches WoW Forever.
+-- needs: QuestieDB
+-- Vertical slice on REAL data (the installed QuestieDB addon, loaded offline, with BB Quest's maps and travel data): a
+-- fresh level-1 Orc Warrior in the Valley of Trials (Durotar, uiMap 1411), built the way the game builds it (Forever
+-- overrides, the hidden-quest list). Checks properties that must hold for any route; it does NOT prove the data matches
+-- WoW Forever.
 local BBQ = NS.BBQ
-LoadAllData()
-local data = BBQuestQuestData
-local model = BBQ.Model.New(data, { { "forever", BBQ.FOREVER_OVERRIDES } }, {})
+local data = LiveData()
+LoadAddonFile("Data/Hidden.lua")
+local hidden = {}
+for _, id in ipairs(NS.HIDDEN_QUESTS.ids) do hidden[id] = true end
+local model = BBQ.Model.New(data, { { "forever", BBQ.FOREVER_OVERRIDES } }, { hidden = hidden })
 local function clock() return os.clock() end
 
 local ORC, WARRIOR = 2, 1
@@ -21,7 +25,7 @@ local function plan(o)
 end
 
 T("real data loads and validates", function()
-  H.eq(#model:QuestIds(), data.meta.counts.quests, "quest count")
+  H.ok(#model:QuestIds() > 1000 and #model:QuestIds() <= data.meta.counts.quests, "quest count " .. #model:QuestIds())
   local problems = model:Validate()
   local cycles = 0
   for _, s in ipairs(problems) do if s:find("cycle") then cycles = cycles + 1 end end
@@ -35,8 +39,15 @@ T("level-1 orc in the Valley of Trials: sensible first route", function()
   H.eq(route.steps[1].kind, "pickup", "first step is a pickup")
   H.eq(route.steps[1].loc.map, 1411, "in Durotar")
   local eval = route.actual
-  -- Forever-only "Wayward Weapons" (97279): its item has no known source in the data -> said, not hidden
-  if H.StepIndex(route, "pickup", 97279) then H.ok(route.notes[97279] and route.notes[97279]:find("unknown"), "unplaceable quest noted: " .. tostring(route.notes[97279])) end
+  -- every quest the route picks up is either worked on later in the route or has a note saying why not (never dropped
+  -- silently). Example from older data: "Wayward Weapons" (97279), whose item had no known source.
+  for _, s in ipairs(route.steps) do
+    local id = s.quests[1]
+    if s.kind == "pickup" and #BBQ.Objectives.For(model, model:Quest(id)) > 0 then
+      H.ok(H.StepIndex(route, "work", id) or H.StepIndex(route, "turnin", id) or route.notes[id],
+        "quest " .. id .. " picked up, then neither worked on nor noted")
+    end
+  end
   -- properties over the whole route
   local turnedIn, inLog = {}, {}
   for i, s in ipairs(route.steps) do

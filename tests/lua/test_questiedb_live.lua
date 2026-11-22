@@ -1,10 +1,9 @@
 -- The live QuestieDB adapter against the REAL installed QuestieDB addon, loaded offline (tests/questiedb_env.py).
--- Compares it with the packaged data (QuestieDB 1.0.10 via Questwarden). Differences are expected (newer QuestieDB,
--- its NPC/object/item corrections); the test checks the adapter reads correctly and reports the differences.
+-- QuestieDB is BB Quest's only quest source; BB Quest adds its own maps, travel and timers (BBQuest/Data).
 local BBQ = NS.BBQ
 local QS = BBQ.QuestieSource
 LoadAllData()
-local packaged = BBQuestQuestData
+local geo = BBQuestQuestData -- BB Quest's own maps, areas, travel and timers
 local lib = LibQuestieDB
 
 T("contract check", function()
@@ -13,10 +12,10 @@ T("contract check", function()
   H.no((QS.Check({ RequireContract = function() return false, "too new" end })), "contract mismatch refused")
 end)
 
-local live = QS.Build(lib, packaged, { version = QDB_INFO.version, commit = QDB_INFO.commit })
+local live = QS.Build(lib, geo, { version = QDB_INFO.version, commit = QDB_INFO.commit })
 local LM = BBQ.Model.New(live, {}, {})
 
-T("live records have the packaged layout", function()
+T("live records have BB Quest's layout (Schema.lua)", function()
   local ids = LM:QuestIds()
   H.ok(#ids > 1000, "quest ids listed: " .. #ids)
   local q = LM:Quest(788)
@@ -30,41 +29,11 @@ T("live records have the packaged layout", function()
   H.eq(live.stats.errors, nil, "no conversion errors: " .. tostring(live.stats.lastError))
 end)
 
-T("live vs packaged: same quests agree on the essentials", function()
-  local PM = BBQ.Model.New(packaged, {}, {})
-  local liveSet, onlyLive, onlyPack, diffs, same = {}, 0, 0, {}, 0
-  for _, id in ipairs(LM:QuestIds()) do liveSet[id] = true end
-  for _, id in ipairs(PM:QuestIds()) do if not liveSet[id] then onlyPack = onlyPack + 1 end end
-  local packSet = {}
-  for _, id in ipairs(PM:QuestIds()) do packSet[id] = true end
-  local checked = 0
-  for _, id in ipairs(LM:QuestIds()) do
-    if not packSet[id] then onlyLive = onlyLive + 1
-    else
-      local a, b = LM:Quest(id), PM:Quest(id)
-      checked = checked + 1
-      local fields = {}
-      for _, f in ipairs({ "name", "level", "reqLevel", "races", "classes" }) do
-        if a[f] ~= b[f] then fields[#fields + 1] = f end
-      end
-      if #(a.startNpcs or {}) ~= #(b.startNpcs or {}) then fields[#fields + 1] = "startNpcs" end
-      if #(a.preAll or {}) ~= #(b.preAll or {}) or #(a.preAny or {}) ~= #(b.preAny or {}) then fields[#fields + 1] = "prerequisites" end
-      if #fields > 0 then for _, f in ipairs(fields) do diffs[f] = (diffs[f] or 0) + 1 end else same = same + 1 end
-    end
-  end
-  local parts = {}
-  for f, n in pairs(diffs) do parts[#parts + 1] = f .. " " .. n end
-  table.sort(parts)
-  H.note(string.format("QuestieDB %s live: %d quests (%d only live, %d only in the packaged copy); of %d shared, %d identical on name/level/restrictions/givers/prerequisites; differing: %s",
-    tostring(QDB_INFO.version), #LM:QuestIds(), onlyLive, onlyPack, checked, same, #parts > 0 and table.concat(parts, ", ") or "none"))
-  H.ok(checked > 1000 and same / checked > 0.8, "most shared quests agree (" .. same .. "/" .. checked .. ")")
-end)
-
 T("Valley of Trials route on live data", function()
   local p = H.Progress({})
   p:SetLog({})
   local ctx = H.Ctx(LM, p, { level = 1, raceId = 2, classId = 1, faction = "Horde", pos = { map = 1411, x = 43.3, y = 68.5 },
-    transitions = NS.ZONE_TRANSITIONS, transports = packaged.travel.transports, scope = { [1411] = true } })
+    transitions = NS.ZONE_TRANSITIONS, transports = geo.travel.transports, scope = { [1411] = true } })
   local t0 = os.clock()
   local route = BBQ.Planner.Plan(LM, ctx)
   local secs = os.clock() - t0
@@ -76,24 +45,13 @@ T("Valley of Trials route on live data", function()
   H.note(string.format("live first plan incl. lazy conversion of %d quests: %.0f ms offline (CBOR decoding runs in Python here; in-game cost unmeasured)", live.stats.converted, secs * 1000))
 end)
 
-T("QuestieDB alone: no packaged quest records needed", function()
-  -- the default setup: BB Quest's own geometry (Data/) and QuestieDB, without the BBQuest_QuestData addon
-  local geo = { maps = packaged.maps, areas = packaged.areas, travel = packaged.travel, timers = packaged.timers }
-  local d = QS.Build(lib, geo, { version = QDB_INFO.version })
-  local M = BBQ.Model.New(d, {}, {})
-  H.eq(#M:QuestIds(), #LM:QuestIds(), "same quest list as with the packaged copy loaded")
+T("time limits come from BB Quest's own table", function()
   local timed
-  for id, secs in pairs(packaged.timers) do
-    local q = M:Quest(id)
+  for id, secs in pairs(geo.timers) do
+    local q = LM:Quest(id)
     if q then H.eq(q.timeLimit, secs, "time limit of quest " .. id .. " from Data/Timers.lua"); timed = true; break end
   end
   H.ok(timed, "a timed quest checked")
-  local p = H.Progress({})
-  p:SetLog({})
-  local route = BBQ.Planner.Plan(M, H.Ctx(M, p, { level = 1, raceId = 2, classId = 1, faction = "Horde",
-    pos = { map = 1411, x = 43.3, y = 68.5 }, transitions = NS.ZONE_TRANSITIONS, transports = geo.travel.transports,
-    scope = { [1411] = true } }))
-  H.eq(route.steps[1] and route.steps[1].loc.map, 1411, "route starts in Durotar")
 end)
 
 T("live: the promotion quest 60860 is not offered to a level-10 undead in Undercity", function()
@@ -105,7 +63,7 @@ T("live: the promotion quest 60860 is not offered to a level-10 undead in Underc
   local p = H.Progress({})
   p:SetLog({})
   local ctx = H.Ctx(M, p, { level = 10, raceId = 5, classId = 2, faction = "Horde", pos = { map = 1458, x = 67.9, y = 38.3 },
-    transitions = NS.ZONE_TRANSITIONS, transports = packaged.travel.transports, scope = { [1458] = true } })
+    transitions = NS.ZONE_TRANSITIONS, transports = geo.travel.transports, scope = { [1458] = true } })
   local route = BBQ.Planner.Plan(M, ctx)
   for _, s in ipairs(route.steps) do H.ok(not H.contains(s.quests, 60860), "never a step: " .. BBQ.Planner.StepText(M, s)) end
   local hiddenLive = 0
@@ -119,7 +77,7 @@ T("live: a level-12 tauren in Mulgore is sent to Ghost Howl for the Demon Scarre
   for _, id in ipairs(NS.HIDDEN_QUESTS.ids) do set[id] = true end
   local M = BBQ.Model.New(live, {}, { hidden = set })
   local ctx = H.Ctx(M, H.Progress({}), { level = 12, raceId = 6, classId = 1, faction = "Horde", pos = { map = 1412, x = 47, y = 58 },
-    transitions = NS.ZONE_TRANSITIONS, transports = packaged.travel.transports, scope = { [1412] = true } })
+    transitions = NS.ZONE_TRANSITIONS, transports = geo.travel.transports, scope = { [1412] = true } })
   ctx.progress:SetLog({})
   local ev = BBQ.Eligibility.New(ctx):Evaluate()
   H.eq(ev.state[770], "available", "770")

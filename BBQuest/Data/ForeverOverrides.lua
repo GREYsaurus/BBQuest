@@ -1,7 +1,7 @@
 -- BB Quest: hand-maintained WoW Forever corrections (layer 2 of 3)
 -- SPDX-License-Identifier: GPL-3.0-only
 --
--- The packaged data (BBQuest_QuestData) is QuestieDB's Forever data as Questwarden imported it. Where WoW Forever
+-- Quest data comes from the installed QuestieDB addon (its Forever data, with its own corrections). Where WoW Forever
 -- differs and the difference is VERIFIED, add an entry here. Never bulk-copy from a website: one entry per checked
 -- fact, with where it was checked.
 --

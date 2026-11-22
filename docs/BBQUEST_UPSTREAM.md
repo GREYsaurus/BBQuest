@@ -7,7 +7,7 @@ BB Quest is now a standalone addon. It has no host addon to merge from. These ar
 * **At runtime:** the installed QuestieDB addon is read live, so no update is needed in BB Quest.
 * **If QuestieDB's public API changes:** check `BBQuest/Core/QuestieSource.lua` (`QS.CONTRACT`). A newer contract is
   refused until the adapter is updated and `tests/lua/test_questiedb_live.lua` passes against it.
-* **Updating the optional packaged copy and the geometry:** see BBQUEST_DATA.md, "Keeping up with QuestieDB".
+* **Updating BB Quest's geometry (maps, travel, timers):** see BBQUEST_DATA.md, "Regenerating the geometry".
 
 ## Questwarden (completionist logic)
 

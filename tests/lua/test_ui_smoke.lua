@@ -1,3 +1,4 @@
+-- needs: QuestieDB
 -- Smoke test of the in-game files (every file of BBQuest.toc: Init, Runtime, the window, quest panel, next-step frame,
 -- map pins, minimap button) against a MOCK client: every frame method exists and does nothing. It proves the files load
 -- in TOC order, wire up and run their code paths without Lua errors; it proves NOTHING about layout, real API
@@ -67,18 +68,15 @@ function GetNumQuestLeaderBoards(i) return #LOG[i].obj end
 function GetQuestLogLeaderBoard(j, i) local o = LOG[i].obj[j]; return o[1], "monster", o[2] end
 local flagged = {}
 C_QuestLog = { IsQuestFlaggedCompleted = function(id) return flagged[id] == true end }
--- no QuestieDB in this test: "auto" falls back to the optional packaged addon, loaded on demand
-local loadRequests = 0
-C_AddOns = {
-  GetAddOnMetadata = function(name, key) if name == "BBQuest" and key == "Version" then return "test" end end,
-  LoadAddOn = function(name)
-    if name == "BBQuest_QuestData" then
-      loadRequests = loadRequests + 1
-      for _, f in ipairs({ "Meta.lua", "Quests.lua", "Npcs.lua", "Objects.lua", "Items.lua" }) do LoadDataFile(f) end
-    end
-    return true
+-- the installed QuestieDB is loaded offline (tests/questiedb_env.py, which also provides its C_AddOns metadata);
+-- BB Quest's own version is added on top
+local qdbAddOns = C_AddOns or {}
+C_AddOns = setmetatable({
+  GetAddOnMetadata = function(name, key)
+    if name == "BBQuest" and key == "Version" then return "test" end
+    return qdbAddOns.GetAddOnMetadata and qdbAddOns.GetAddOnMetadata(name, key)
   end,
-}
+}, { __index = qdbAddOns })
 C_Map = { GetBestMapForUnit = function() return 1411 end,
           GetPlayerMapPosition = function() return { GetXY = function() return 0.433, 0.685 end } end }
 
@@ -105,20 +103,18 @@ T("every TOC file loads standalone", function()
   H.ok(R and BBQ.QuestPanel and BBQ.MapPins and BBQ.NextAction and NS.UI.Toggle, "modules present")
   H.ok(SlashCmdList.BBQUEST and SLASH_BBQUEST1 == "/bbq", "slash command registered")
   H.ok(BBQuestQuestData and BBQuestQuestData.maps and BBQuestQuestData.travel and BBQuestQuestData.timers, "geometry is part of the addon")
-  H.eq(BBQuestQuestData.quests, nil, "no quest records before they are needed")
+  H.eq(BBQuestQuestData.quests, nil, "BB Quest ships no quest records")
   H.eq(#NS.DUNGEON_QUESTS > 30, true, "dungeon table")
 end)
 
-T("login creates saved variables, loads the fallback data on demand and plans a route", function()
+T("login creates saved variables, reads QuestieDB and plans a route", function()
   -- keys 0.1.0 (the OneForAll-hosted build) left in the account table must not be misread
   BBQuestDB = { window = { height = 500, alpha = 0.9 }, minimap = 7 }
   fire("ADDON_LOADED", "BBQuest")
   H.ok(type(BBQuestDB) == "table" and type(BBQuestCharDB) == "table", "saved variables created")
   H.eq(BBQuestDB.window.height, 500, "0.1.0 keys left alone")
   fire("PLAYER_LOGIN")
-  H.ok(R.model, "model built"); H.eq(R.source, "packaged", "no QuestieDB: packaged copy")
-  H.ok(R.sourceNote, "the reason is kept: " .. tostring(R.sourceNote))
-  H.eq(loadRequests, 1, "BBQuest_QuestData loaded once")
+  H.ok(R.model, "model built: " .. tostring(R.dataError)); H.eq(R.source, "questiedb", "quest records from QuestieDB")
   H.ok(R.route and #R.route.steps > 0, "route planned")
   H.eq(R.route.steps[1].key, "pickup:4641", "first step: Your Place In The World")
   H.ok(BBQ.NextAction.frame and BBQ.NextAction.frame.text._text:find("Your Place"), "next-step frame shows it")

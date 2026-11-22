@@ -6,11 +6,10 @@
 -- included, already applied. Reading it at runtime means BB Quest's data updates whenever QuestieDB updates (CurseForge
 -- / Wago app), without a BB Quest release.
 --
--- This file converts QuestieDB records into BB Quest's positional layout (Schema.lua), the same layout
--- tools/data/build_questdata.py produces from Questwarden's import, so the rest of the addon cannot tell the sources
--- apart. Records are converted LAZILY (on first use) and cached.
--- What still comes from the packaged BBQuest_QuestData: map geometry, area names, boats / zeppelins, flight nodes and
--- quest time limits - QuestieDB has no map rectangles or transports.
+-- This file converts QuestieDB records into BB Quest's positional layout (Schema.lua). Records are converted LAZILY (on
+-- first use) and cached. QuestieDB is BB Quest's only quest source (a required dependency).
+-- What comes from BB Quest itself (Data/Maps.lua, Travel.lua, Timers.lua): map geometry, area names, boats /
+-- zeppelins, flight nodes and quest time limits - QuestieDB has no map rectangles or transports.
 -- Pure Lua: `lib` is passed in, so tests can use the real QuestieDB loaded offline or a fake.
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
@@ -34,7 +33,7 @@ function QS.Check(lib)
   return true
 end
 
--- Area id -> uiMap: the packaged area table first (client data), then QuestieDB's ZoneDB, walking subzone parents.
+-- Area id -> uiMap: BB Quest's area table first (client data), then QuestieDB's ZoneDB, walking subzone parents.
 local function areaResolver(lib, base)
   local zone = lib.Support and lib.Support.Get and lib.Support.Get("ZoneDB")
   local private = zone and zone.private or EMPTY
@@ -124,13 +123,12 @@ local function objectives(obj, trigger, mapOf, stats)
 end
 
 -- Builds the data table the Model reads: { meta, maps, areas, travel (from `base`), quests, npcs, objects, items (live,
--- lazy), questIds (sorted list) }. `base` is BBQuestQuestData: maps/areas/travel/timers (Data/), quests optional.
+-- lazy), questIds (sorted list) }. `base` is BBQuestQuestData: maps/areas/travel/timers (Data/).
 function QS.Build(lib, base, info)
   base = base or {}
   local stats = { unmappedAreas = 0, converted = 0 }
   local mapOf = areaResolver(lib, base)
   local Q, N, O, I = lib.Quest, lib.Npc, lib.Object, lib.Item
-  local baseQuests = base.quests or EMPTY
   local QPOS = BBQ.Schema.QUEST
 
   local function convertQuest(id)
@@ -152,8 +150,7 @@ function QS.Build(lib, base, info)
     rec[QPOS.reqSkill], rec[QPOS.reqRep], rec[QPOS.sourceItem] = v[17], v[18], nz(v[19])
     rec[QPOS.reqSource], rec[QPOS.questFlags] = ids(v[20]), v[21] or 0
     -- time limits are not in QuestieDB: BB Quest's own table (Data/Timers.lua, CMaNGOS via Questwarden)
-    local b = baseQuests[id]
-    rec[QPOS.timeLimit] = (base.timers and base.timers[id]) or (b and b[QPOS.timeLimit]) or nil
+    rec[QPOS.timeLimit] = base.timers and base.timers[id] or nil
     rec[QPOS.text] = text
     return rec
   end
@@ -202,7 +199,6 @@ function QS.Build(lib, base, info)
     questiedb = { version = info.version, commit = info.commit, contract = QS.CONTRACT, mode = lib.readMode },
     counts = { quests = #questIds },
     generated = info.version and ("QuestieDB " .. info.version) or "QuestieDB (installed)",
-    packaged = base.meta, -- the packaged quest copy, when it is loaded too
   }
   return data
 end
