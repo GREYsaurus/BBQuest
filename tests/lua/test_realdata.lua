@@ -92,6 +92,19 @@ T("travel across zones uses known borders, never raw coordinates", function()
   H.note("Durotar -> Barrens: " .. math.floor(y) .. " yd (" .. label .. "); Durotar -> Elwynn: " .. tostring(y2 and math.floor(y2)) .. " (" .. tostring(l2) .. ")")
 end)
 
+T("the arrow leads zone by zone: out of Durotar, out of the Barrens, then Thunder Bluff", function()
+  local tr = BBQ.Geo.Travel.New(model, NS.ZONE_TRANSITIONS, data.travel.transports, "Horde")
+  local tb = { map = 1456, x = 60, y = 50 }
+  local h1 = tr:NextHop({ map = 1411, x = 43, y = 68 }, tb)
+  H.ok(h1 and h1.kind == "border" and h1.to == 1413 and h1.map == 1411, "Durotar: to the Barrens first, got " .. tostring(h1 and h1.to))
+  local h2 = tr:NextHop({ map = 1413, x = 52, y = 30 }, tb)
+  H.ok(h2 and h2.kind == "border" and h2.to == 1412 and h2.map == 1413, "the Barrens: to Mulgore, got " .. tostring(h2 and h2.to))
+  local h3 = tr:NextHop({ map = 1412, x = 48, y = 60 }, tb)
+  H.ok(h3 and h3.to == 1456, "Mulgore: up into Thunder Bluff, got " .. tostring(h3 and h3.to))
+  H.eq(tr:NextHop(tb, { map = 1456, x = 40, y = 40 }), nil, "same map: no hop")
+  H.note(string.format("hops: Durotar %.1f,%.1f; Barrens %.1f,%.1f; Mulgore %.1f,%.1f", h1.x, h1.y, h2.x, h2.y, h3.x, h3.y))
+end)
+
 T("a timed quest comes first even from Orgrimmar with the route set to that zone (Need for a Cure, Finding the Antidote)", function()
   local route = plan({ level = 9, pos = { map = 1454, x = 50, y = 50 }, scope = { [1454] = true },
     log = { H.Log(812, false), H.Log(813, false) }, maxSteps = 6 })

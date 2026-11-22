@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: 0.4.4, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.4.5, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -95,7 +95,7 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 * **Report a problem.** The quest details' "Report a problem" button, the note icon on the next-step frame, or
   `/bbq report [id]` show a short text about the quest, the step, your position, level, race and class (never your
   name or realm). Press Ctrl+C and paste it into a comment on the guide's CurseForge page.
-* The world map shows numbered markers for the next steps. The TomTom arrow points to the next step, labelled briefly ("Objectives: Proof of Demise"); on by default, switch it off in Settings.
+* The world map shows numbered markers for the next steps. The TomTom arrow points to the next step, labelled briefly ("Objectives: Proof of Demise"). When the step is in another zone, it leads the way: to the border of the zone you are in first ("To The Barrens, then: ..."), then the next zone, and so on (or to the flight master or dock when that is the shorter way). Border points come from the zone-transition data and are approximate; on by default, switch it off in Settings.
 * `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `setup`, `dungeon`, `preset`, `scope`, `include`, `ignore`, `done`,
   `source`, `frame`, `minimap` and the rest.
 * **World-event quests** are routed only while their event runs (Questie's event dates when Questie is installed),
