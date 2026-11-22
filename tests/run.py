@@ -1,0 +1,105 @@
+"""BB Quest offline test runner.
+
+Runs the pure-Lua Completionist modules in Lua 5.1 (lupa.lua51) - the game's Lua version - and the test files in
+tests/lua/*.lua. Each test file gets a fresh Lua state with the addon namespace loaded the way the game loads it
+(`local ADDON, FLT = ...`). No game client is involved: these tests check logic, not in-game behaviour.
+
+  python tests/run.py            all test files
+  python tests/run.py planner    only files whose name contains "planner"
+  python tests/run.py --compile  also syntax-check every .lua file of the addon (static validation)
+
+Requires: pip install lupa   (lupa >= 2.0, which ships Lua 5.1 as lupa.lua51)
+"""
+import sys
+import time
+from pathlib import Path
+
+try:
+    import lupa.lua51 as lupa
+except ImportError:  # pragma: no cover
+    sys.exit("lupa with Lua 5.1 is required: pip install lupa")
+
+ROOT = Path(__file__).resolve().parents[1]
+ADDON = ROOT / "BBQuest"
+DATA = ROOT / "BBQuest_QuestData"
+TESTS = ROOT / "tests" / "lua"
+
+CORE = ["Schema", "Util", "Model", "Geo", "Progress", "Eligibility", "Objectives", "Cluster", "Score", "Planner",
+        "Summary", "Store"]
+
+
+def new_state():
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    g = lua.globals()
+    g.ROOT = str(ROOT).replace("\\", "/")
+
+    def load_file(path, *args):
+        src = Path(path).read_text(encoding="utf-8")
+        fn = lua.eval("function(src, name) local f, err = loadstring(src, '@' .. name); if not f then error(err, 0) end return f end")(src, Path(path).name)
+        return fn(*args)
+
+    g.py_load = load_file
+    lua.execute("""
+      FLT = {}
+      function LoadAddonFile(rel) return py_load(ROOT .. '/BBQuest/' .. rel, 'BBQuest', FLT) end
+      function LoadDataFile(rel) return py_load(ROOT .. '/BBQuest_QuestData/' .. rel) end
+      function LoadTestFile(rel) return py_load(ROOT .. '/tests/lua/' .. rel) end
+    """)
+    for name in CORE:
+        g.LoadAddonFile(f"Completionist/Core/{name}.lua")
+    g.LoadAddonFile("Completionist/Data/ForeverOverrides.lua")
+    g.LoadTestFile("harness.lua")
+    return lua, g
+
+
+def compile_all():
+    lua = lupa.LuaRuntime()
+    check = lua.eval("function(src, name) local f, err = loadstring(src, '@' .. name); return err end")
+    files = sorted(list(ADDON.rglob("*.lua")) + list(DATA.glob("*.lua")) + list(TESTS.glob("*.lua")))
+    bad = []
+    for f in files:
+        err = check(f.read_text(encoding="utf-8", errors="replace"), str(f.relative_to(ROOT)))
+        if err:
+            bad.append(err)
+    print(f"static: {len(files)} Lua files compiled with Lua 5.1, {len(bad)} syntax errors")
+    for e in bad:
+        print("  ", e)
+    return not bad
+
+
+def main(argv):
+    filt = [a for a in argv if not a.startswith("--")]
+    ok = True
+    if "--compile" in argv:
+        ok = compile_all() and ok
+    files = sorted(p for p in TESTS.glob("test_*.lua") if not filt or any(f in p.name for f in filt))
+    total = failed = 0
+    for path in files:
+        lua, g = new_state()
+        t0 = time.perf_counter()
+        try:
+            g.LoadTestFile(path.name)
+        except Exception as e:  # a file that fails to load counts as one failure
+            print(f"[FAIL] {path.name}: {e}")
+            failed += 1
+            total += 1
+            continue
+        res = g.H.results
+        n = len(res)
+        for i in range(1, n + 1):
+            r = res[i]
+            total += 1
+            if r.ok:
+                print(f"[ ok ] {path.stem} :: {r.name}")
+            else:
+                failed += 1
+                print(f"[FAIL] {path.stem} :: {r.name}\n       {r.err}")
+        for i in range(1, len(g.H.notes) + 1):
+            print(f"       note: {g.H.notes[i]}")
+        print(f"       ({(time.perf_counter() - t0) * 1000:.0f} ms)")
+    print(f"\n{total - failed} passed, {failed} failed, {total} total")
+    return 0 if (failed == 0 and ok) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

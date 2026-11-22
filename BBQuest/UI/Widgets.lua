@@ -7,7 +7,7 @@ local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -
 local UI = {}
 FLT.UI = UI
 
-UI.DISPLAY_NAME = FLT.DISPLAY_NAME or "OneForAll"
+UI.DISPLAY_NAME = FLT.DISPLAY_NAME or "BB Quest"
 UI.ASSET_ROOT = FLT.ASSET_ROOT or ("Interface\\AddOns\\" .. ADDON .. "\\Assets\\")
 local ASSET_ROOT = UI.ASSET_ROOT
 
@@ -1088,7 +1088,7 @@ local confirmFrame
 -- altLabel / onAlt: an optional third button between Yes and Cancel (6.2.10: "Clear list" / "Keep and add" / Cancel)
 function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
   if not confirmFrame then
-    local f = CreateFrame("Frame", "OneForAllConfirm", UIParent)
+    local f = CreateFrame("Frame", "BBQuestConfirm", UIParent)
     f:SetSize(380, 130); f:SetPoint("CENTER", 0, 80); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true)
     UI.FramedPanel(f)
     for _, t in ipairs(OrnateFrame(f, f, 16, 3, "OVERLAY", 4)) do t:SetVertexColor(FLT.SkinC(1, 1, 1, 1)) end
@@ -1100,7 +1100,7 @@ function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
     f:SetScript("OnHide", function()
       if f.secureYes and not (InCombatLockdown and InCombatLockdown()) then f.secureYes:Hide(); f.yes:SetAlpha(1) end
     end)
-    if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllConfirm") end
+    if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestConfirm") end
     confirmFrame = f
   end
   local f = confirmFrame
@@ -1121,7 +1121,7 @@ function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
   f.yes:SetScript("OnClick", function() f:Hide(); if onYes then onYes() end end)
   local combat = InCombatLockdown and InCombatLockdown()
   if secureMacro and not combat and not f.secureYes then
-    local sy = CreateFrame("Button", "OneForAllConfirmSecure", f, "SecureActionButtonTemplate")
+    local sy = CreateFrame("Button", "BBQuestConfirmSecure", f, "SecureActionButtonTemplate")
     -- on the parent at the "Yes" spot, not anchored to the button (6.1.5: the live client does not let a secure
     -- button hang on a normal one - "Cannot anchor protected frames to regions")
     sy:SetSize(110, 26); sy:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -8, 18); sy:SetFrameLevel(f.yes:GetFrameLevel() + 5)
@@ -1151,7 +1151,7 @@ function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
 end
 
 -- Bug report window: where to report (Discord #bug-reports) in a box that can be copied (WoW cannot open a
--- browser), version / class / level and the last caught errors (OneForAllDB.errors, see FLT.SafeCall) to paste along.
+-- browser), version / class / level and the last caught errors (BBQuestDB.errors, see FLT.SafeCall) to paste along.
 -- GitHub issues are switched off (user 07.11.2026); CurseForge comments too (user 07.11.2026), so Discord only.
 UI.DISCORD_URL = "https://discord.gg/bQhjSpdA3S" -- the invite does not expire (user 24.10.)
 local bugFrame
@@ -1179,7 +1179,7 @@ local function copyBox(parent, w, h, multi)
 end
 function UI.ShowBugReport()
   if not bugFrame then
-    local f = CreateFrame("Frame", "OneForAllBugReport", UIParent)
+    local f = CreateFrame("Frame", "BBQuestBugReport", UIParent)
     f:SetSize(440, 302); f:SetPoint("CENTER", 0, 80); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true)
     f:SetMovable(true); f:SetClampedToScreen(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
@@ -1200,7 +1200,7 @@ function UI.ShowBugReport()
     f.err = copyBox(f, 384, 116, true); f.err.holder:SetPoint("TOPLEFT", 28, -128)
     local ok = GoldButton(f, L["Close"], 110, 26, nil, 13); ok:SetPoint("BOTTOM", 0, 16)
     ok:SetScript("OnClick", function() f:Hide() end)
-    if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllBugReport") end
+    if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestBugReport") end
     bugFrame = f
   end
   local f = bugFrame
@@ -1211,7 +1211,7 @@ function UI.ShowBugReport()
   local level = UnitLevel and UnitLevel("player")
   local lines = { string.format("OneForAll %s | %s | Level %s | %s", tostring(ver or "?"), tostring(class or "?"),
     tostring(level or "?"), GetLocale and GetLocale() or "?") }
-  local errs = type(OneForAllDB) == "table" and OneForAllDB.errors
+  local errs = type(BBQuestDB) == "table" and BBQuestDB.errors
   if type(errs) == "table" and #errs > 0 then
     lines[#lines + 1] = L["Last caught errors:"]
     for i = 1, math.min(5, #errs) do lines[#lines + 1] = tostring(errs[i]) end
@@ -1228,7 +1228,7 @@ end
 local discordFrame
 function UI.ShowDiscord()
   if not discordFrame then
-    local f = CreateFrame("Frame", "OneForAllDiscord", UIParent)
+    local f = CreateFrame("Frame", "BBQuestDiscord", UIParent)
     f:SetSize(400, 170); f:SetPoint("CENTER", 0, 80); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true)
     f:SetMovable(true); f:SetClampedToScreen(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
@@ -1243,7 +1243,7 @@ function UI.ShowDiscord()
     f.link = copyBox(f, 300, 20); f.link:SetPoint("TOP", 0, -84)
     local ok = GoldButton(f, L["Close"], 110, 26, nil, 13); ok:SetPoint("BOTTOM", 0, 16)
     ok:SetScript("OnClick", function() f:Hide() end)
-    if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllDiscord") end
+    if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestDiscord") end
     discordFrame = f
   end
   discordFrame.link:SetValue(UI.DISCORD_URL)

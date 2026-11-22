@@ -424,7 +424,7 @@ local marker
 local function ensureMarker()
   if marker or not WorldMapFrame then return marker end
   local parent = WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child or WorldMapFrame
-  marker = CreateFrame("Button", "OneForAllMapPin", parent)
+  marker = CreateFrame("Button", "BBQuestMapPin", parent)
   marker:SetSize(46, 46)
   marker:SetFrameStrata("TOOLTIP")
   marker:SetFrameLevel(1000)

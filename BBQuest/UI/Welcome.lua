@@ -12,7 +12,7 @@ local WELCOME_ID = "6.0.0" -- shown once to everyone with 6.0.0, also to those w
 local FOREVER_LOGO = 8205333 -- interface/glues/common/glues-wow-foreverlogo.blp
 
 local Q = FLT.QoL
-local function db() return type(OneForAllDB) == "table" and OneForAllDB or {} end
+local function db() return type(BBQuestDB) == "table" and BBQuestDB or {} end
 local function qset(k) return function(v) Q.Set(k, v) end end
 local function qget(k) return function() return Q.Get(k) and true or false end end
 local function cvar(k) return function() return Q.GetCVarSwitch(k) end, function(v) Q.SetCVarSwitch(k, v) end end
@@ -55,7 +55,7 @@ local PAGES = {
     { N"Remove Fog", N"Shows the parts of a zone you have not explored yet.", "mapFog", rec = true },
     { N"Dungeon map on M", N"Inside a dungeon, M opens OneForAll's dungeon map.", rec = true,
       get = function() return db().dungeonMapKey ~= false end,
-      set = function(v) if type(OneForAllDB) == "table" then OneForAllDB.dungeonMapKey = v and true or false end
+      set = function(v) if type(BBQuestDB) == "table" then BBQuestDB.dungeonMapKey = v and true or false end
         if FLT.ApplyDungeonMapKey then FLT.ApplyDungeonMapKey() end end },
   } },
   { N"Unit Frames & Spells", {
@@ -75,8 +75,8 @@ local PAGES = {
       set = function(v) if FLT.SetPetTeachAlertsEnabled then FLT:SetPetTeachAlertsEnabled(v) end end },
     { N"Quest share popup in dungeons", N"When a group member can still accept one of your dungeon quests.", rec = true,
       get = function() local s = db().questShare; return not (type(s) == "table" and s.popup == false) end,
-      set = function(v) if type(OneForAllDB) == "table" then OneForAllDB.questShare = OneForAllDB.questShare or {}
-        OneForAllDB.questShare.popup = v and true or false end end },
+      set = function(v) if type(BBQuestDB) == "table" then BBQuestDB.questShare = BBQuestDB.questShare or {}
+        BBQuestDB.questShare.popup = v and true or false end end },
   } },
 }
 -- get / set for every switch row
@@ -198,11 +198,11 @@ local function textPage(parent, first)
 end
 
 local function create()
-  local f = CreateFrame("Frame", "OneForAllWelcome", UIParent)
+  local f = CreateFrame("Frame", "BBQuestWelcome", UIParent)
   f:SetSize(W, H); f:SetPoint("CENTER", 0, 40); f:SetFrameStrata("FULLSCREEN_DIALOG")
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton"); f:SetClampedToScreen(true)
   f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllWelcome") end -- Esc closes it
+  if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestWelcome") end -- Esc closes it
   UI.FramedPanel(f)
   for _, t in ipairs(UI.OrnateFrame(f, f, 18, 3, "OVERLAY", 4)) do t:SetVertexColor(FLT.SkinC(1, 1, 1, 1)) end
   local logo = f:CreateTexture(nil, "OVERLAY"); logo:SetSize(30, 30); logo:SetPoint("TOPLEFT", 14, -10)
@@ -253,11 +253,11 @@ end
 function FLT.ShowWelcome()
   if not frame then frame = create() end
   page = 1
-  if type(OneForAllDB) == "table" then OneForAllDB.welcomeSeen = WELCOME_ID end
+  if type(BBQuestDB) == "table" then BBQuestDB.welcomeSeen = WELCOME_ID end
   if frame:IsShown() then refresh() else frame:Show() end
 end
 -- the news popup waits a login while this one is due
-function FLT.WelcomeDue() return type(OneForAllDB) == "table" and OneForAllDB.welcomeSeen ~= WELCOME_ID end
+function FLT.WelcomeDue() return type(BBQuestDB) == "table" and BBQuestDB.welcomeSeen ~= WELCOME_ID end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")

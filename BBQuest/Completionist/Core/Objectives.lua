@@ -1,0 +1,118 @@
+-- BB Quest - Completionist: a quest's objectives as located work, and where to do them
+-- Copyright (C) 2026 BB Quest contributors. Dropper filtering and spawn picking adapted from Questwarden's
+-- Database/QuestDB.lua (QuestItemDroppers, GetObjectiveLocation) (C) 2026 GREYsaurus.
+-- SPDX-License-Identifier: GPL-3.0-only
+--
+-- A quest is modelled per objective, not as one point: each objective has its targets (NPC / object ids) and every
+-- known place they are. A quest whose objectives are in two zones gives two pieces of work.
+-- Objective kinds: kill (NPC or kill credit), object (use / loot an object), item (dropped by NPCs or found in
+-- objects), explore (an area trigger). Shared work between quests is detected from these ids (Cluster.lua).
+local _, FLT = ...
+FLT.BBQ = FLT.BBQ or {}
+local BBQ = FLT.BBQ
+local U = BBQ.Util
+local EMPTY = U.EMPTY
+
+local O = {}
+BBQ.Objectives = O
+
+O.DROPPER_LEVEL_GAP = 3   -- Questwarden: elite/rare droppers or mobs far above the quest only count when nothing else drops it
+O.SPOT_RADIUS = 120       -- yards: spawn points this close to the chosen one form the "spot" (its centre is the target)
+
+-- The NPCs worth hunting for a quest item (Questwarden's rule): ordinary mobs near the quest's level when there are
+-- any, else every dropper.
+function O.Droppers(model, itemId, questLevel)
+  local it = model:Item(itemId)
+  local drops = it and it.npcDrops or EMPTY
+  local fit = {}
+  for _, id in ipairs(drops) do
+    local n = model:Npc(id)
+    if n and (n.rank or 0) == 0 and (not questLevel or questLevel <= 0 or (n.minLevel or 0) <= questLevel + O.DROPPER_LEVEL_GAP) then
+      fit[#fit + 1] = id
+    end
+  end
+  if #fit > 0 then return fit end
+  local all = {}
+  for _, id in ipairs(drops) do all[#all + 1] = id end
+  return all
+end
+
+-- List of objectives: { idx, kind, id, name, targets = { "npc:3098", ... } (set), points = { {map,x,y,src} },
+-- droppers = {npc ids} (item), objects = {object ids} (item from objects) }.
+function O.For(model, q)
+  local out = {}
+  local obj = q.objectives or EMPTY
+  local function add(o) o.idx = #out + 1; o.quest = q.id; out[#out + 1] = o end
+  for _, id in ipairs(obj.c or EMPTY) do
+    local n = model:Npc(id)
+    add({ kind = "kill", id = id, name = n and n.name, targets = { ["npc:" .. id] = true }, points = model:NpcPoints(id) })
+  end
+  for _, id in ipairs(obj.k or EMPTY) do
+    local n = model:Npc(id)
+    add({ kind = "kill", id = id, credit = true, name = n and n.name, targets = { ["npc:" .. id] = true }, points = model:NpcPoints(id) })
+  end
+  for _, id in ipairs(obj.o or EMPTY) do
+    local o = model:Object(id)
+    add({ kind = "object", id = id, name = o and o.name, targets = { ["object:" .. id] = true }, points = model:ObjectPoints(id) })
+  end
+  for _, id in ipairs(obj.i or EMPTY) do
+    local it = model:Item(id)
+    local e = { kind = "item", id = id, name = it and it.name, targets = {}, points = {}, droppers = O.Droppers(model, id, q.level), objects = {} }
+    for _, n in ipairs(e.droppers) do e.targets["npc:" .. n] = true; model:NpcPoints(n, e.points) end
+    for _, o in ipairs(it and it.objectDrops or EMPTY) do
+      e.objects[#e.objects + 1] = o
+      e.targets["object:" .. o] = true
+      model:ObjectPoints(o, e.points)
+    end
+    add(e)
+  end
+  if obj.t then
+    local e = { kind = "explore", name = obj.t[1], targets = {}, points = {} }
+    for _, map in ipairs(U.SortedKeys(obj.t[2])) do
+      for _, p in ipairs(obj.t[2][map]) do e.points[#e.points + 1] = { map = map, x = p[1], y = p[2], src = "area" } end
+    end
+    add(e)
+  end
+  return out
+end
+
+-- Is this objective done according to the quest log? true / false / nil (unknown: no matching log line).
+function O.Done(progress, questId, o)
+  return progress:ObjectiveFinished(questId, o.name)
+end
+
+-- The place to do an objective, given where the route is (`from` = {map,x,y}) and a travel graph: the reachable
+-- spawn point with the lowest travel cost, then the centre of the spawn points within SPOT_RADIUS of it on that
+-- map. One place, not a tour of every spawn. Returns { map, x, y, n = points used, yards, label } or nil.
+function O.Spot(model, travel, o, from)
+  local best, bestCost, bestLabel
+  for _, p in ipairs(o.points) do
+    local c, label
+    if from then c, label = travel:Cost(from, p) end
+    -- without a position, prefer the first map in id order and its first point (deterministic)
+    local cmp = c or (from and math.huge or 0)
+    if not best or cmp < bestCost then best, bestCost, bestLabel = p, cmp, label end
+  end
+  if not best then return nil end
+  local sx, sy, n = 0, 0, 0
+  for _, p in ipairs(o.points) do
+    if p.map == best.map then
+      local d = BBQ.Geo.Straight(model, best, p)
+      if (d and d <= O.SPOT_RADIUS) or p == best then sx, sy, n = sx + p.x, sy + p.y, n + 1 end
+    end
+  end
+  return { map = best.map, x = sx / n, y = sy / n, n = n, yards = bestCost ~= math.huge and bestCost or nil, label = bestLabel }
+end
+
+-- Nearest point of a list to `from` by travel cost: point, yards, label (yards nil when unknown).
+function O.Nearest(travel, points, from)
+  local best, bc, bl
+  for _, p in ipairs(points or EMPTY) do
+    local c, l
+    if from then c, l = travel:Cost(from, p) end
+    local cmp = c or math.huge
+    if not best or cmp < bc then best, bc, bl = p, cmp, l end
+  end
+  if not best then return nil end
+  return best, bc ~= math.huge and bc or nil, bl
+end

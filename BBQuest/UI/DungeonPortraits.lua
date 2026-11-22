@@ -13,9 +13,9 @@ local UNKNOWN_PORTRAIT = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 -- account-wide store for what we learn about bosses in game
 local function bossStore()
-  if type(OneForAllDB) ~= "table" then return nil end
-  local s = OneForAllDB.bossInfo
-  if type(s) ~= "table" then s = {}; OneForAllDB.bossInfo = s end
+  if type(BBQuestDB) ~= "table" then return nil end
+  local s = BBQuestDB.bossInfo
+  if type(s) ~= "table" then s = {}; BBQuestDB.bossInfo = s end
   return s
 end
 local function learned(npcID, field)
@@ -176,7 +176,7 @@ end
 -- Boss: gold frame that runs into a point at the bottom right (like the player
 -- frame) with an optional level badge. Pets: plain round gold ring; pet
 -- abilities: silver ring with gems. Geometry matches the 256px design files.
-local ASSET = "Interface\\AddOns\\OneForAll\\Assets\\"
+local ASSET = "Interface\\AddOns\\BBQuest\\Assets\\"
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 local function roundMask(owner, tex)

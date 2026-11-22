@@ -1,4 +1,25 @@
-# OneForAll
+# BB Quest
+
+Quest-completionist companion for **WoW Forever**: every quest your character can still do, the reason for every
+quest it cannot, and a route that does lower-level quests first while staying geographically sensible. Shared mobs,
+drops, objects and nearby objectives are grouped together. Built as a fork of **OneForAll_Forever** (all of its
+features stay), with completionist logic adapted from **Questwarden** and quest data from **QuestieDB**.
+
+**Status: alpha (0.1.0-alpha.1). Tested offline only; not yet verified in a game client.**
+**Not for public distribution yet:** see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+* Install: copy `BBQuest` and `BBQuest_QuestData` into `World of Warcraft\_forever_\Interface\AddOns`.
+* Open the Quests tab with `/bbq quests`; `/bbq quests help` lists the commands.
+* Docs: [architecture and limits](docs/BBQUEST.md) · [data and overrides](docs/BBQUEST_DATA.md) ·
+  [testing](docs/BBQUEST_TESTING.md) · [taking upstream updates](docs/BBQUEST_UPSTREAM.md)
+* Tests: `pip install lupa` then `python tests/run.py --compile`.
+* License: GPL-3.0-only for the combined work (OneForAll is GPL-3.0-or-later, Questwarden GPL-3.0-only).
+
+The original OneForAll README follows.
+
+---
+
+## OneForAll (upstream)
 
 All-in-one companion addon for **WoW Forever**. No other addons required.
 

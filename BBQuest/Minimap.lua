@@ -33,7 +33,7 @@ local function positionButton(angle)
   button:ClearAllPoints()
   button:SetPoint("CENTER", Minimap, "CENTER", x * radius, y * radius)
 end
-FLT.PositionMinimapButton = function() positionButton(OneForAllDB and OneForAllDB.minimapAngle or 225) end
+FLT.PositionMinimapButton = function() positionButton(BBQuestDB and BBQuestDB.minimapAngle or 225) end
 
 local function stopDragging(self)
   self:SetScript("OnUpdate", nil)
@@ -51,7 +51,7 @@ local function updateDragging(self)
   local angle = math.deg(getAngle(cy - my, cx - mx))
   if angle < 0 then angle = angle + 360 end
 
-  OneForAllDB.minimapAngle = angle
+  BBQuestDB.minimapAngle = angle
   positionButton(angle)
 end
 
@@ -62,7 +62,7 @@ local LOGO_COLORS = { red = true, blue = true, green = true, teal = true, violet
 function FLT.LogoTexture(kind)
   local c = FLT.QoL and FLT.QoL.Get and FLT.QoL.Get("logoColor")
   if not LOGO_COLORS[c] then c = "teal" end
-  return "Interface\\AddOns\\OneForAll\\Assets\\logo_" .. kind .. "_" .. c
+  return "Interface\\AddOns\\BBQuest\\Assets\\logo_" .. kind .. "_" .. c
 end
 function FLT.TintLogo(tex, color)
   if not tex then return tex end
@@ -80,7 +80,7 @@ function FLT.ApplyLogoColor()
   -- of minimap button" - guessed cause: it always showed its own fixed picture); LibDataBroker passes the new icon on
   if FLT.ldbObj then
     FLT.ldbObj.icon = FLT.LogoTexture("round")
-    local b = FLT.ldbIcon and FLT.ldbIcon.GetMinimapButton and FLT.ldbIcon:GetMinimapButton("OneForAll")
+    local b = FLT.ldbIcon and FLT.ldbIcon.GetMinimapButton and FLT.ldbIcon:GetMinimapButton("BBQuest")
     if b and b.icon then FLT.TintLogo(b.icon) end
   end
 end
@@ -97,7 +97,7 @@ end
 function FLT:CreateMinimapButton()
   if button or not Minimap then return end
 
-  button = CreateFrame("Button", "OneForAllMinimapButton", Minimap)
+  button = CreateFrame("Button", "BBQuestMinimapButton", Minimap)
   FLT.minimapButton = button
   button:SetSize(31, 31)
   button:SetFrameStrata("MEDIUM")
@@ -154,12 +154,12 @@ function FLT:CreateMinimapButton()
   end)
   button:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-  positionButton((OneForAllDB and OneForAllDB.minimapAngle) or 225)
+  positionButton((BBQuestDB and BBQuestDB.minimapAngle) or 225)
   -- also in the game's AddOns list at the minimap (with ElvUI or a hidden button it is the way in, user 22.10.)
   if type(AddonCompartmentFrame) == "table" and type(AddonCompartmentFrame.RegisterAddon) == "function" and not FLT.compartmentAdded then
     FLT.compartmentAdded = true
     pcall(AddonCompartmentFrame.RegisterAddon, AddonCompartmentFrame, {
-      text = FLT.DISPLAY_NAME or "OneForAll", icon = "Interface\\AddOns\\OneForAll\\Assets\\minimap_icon", notCheckable = true,
+      text = FLT.DISPLAY_NAME or "OneForAll", icon = "Interface\\AddOns\\BBQuest\\Assets\\minimap_icon", notCheckable = true,
       func = function() if FLT.ToggleUI then FLT:ToggleUI() end end,
       funcOnEnter = function(b)
         GameTooltip:SetOwner(b, "ANCHOR_LEFT"); GameTooltip:AddLine(FLT.DISPLAY_NAME or "OneForAll", 1, 0.82, 0)
@@ -186,7 +186,7 @@ function FLT.RegisterLDBIcon()
   if not (loaded and loaded("Leatrix_Plus")) or type(LibStub) ~= "table" then return false end
   local LDB, LDBI = LibStub("LibDataBroker-1.1", true), LibStub("LibDBIcon-1.0", true)
   if not (LDB and LDBI and LDB.NewDataObject and LDBI.Register) then return false end
-  local obj = LDB:NewDataObject("OneForAll", {
+  local obj = LDB:NewDataObject("BBQuest", {
     type = "launcher", icon = FLT.LogoTexture("round"), -- in the chosen logo color (6.2.13-beta23)
     OnClick = function(_, mouse)
       if mouse == "RightButton" then
@@ -203,11 +203,11 @@ function FLT.RegisterLDBIcon()
   })
   if not obj then return false end
   FLT.ldbObj = obj
-  if type(OneForAllDB) ~= "table" then return false end
-  OneForAllDB.ldbIcon = OneForAllDB.ldbIcon or {}
-  if not pcall(LDBI.Register, LDBI, "OneForAll", obj, OneForAllDB.ldbIcon) then return false end
+  if type(BBQuestDB) ~= "table" then return false end
+  BBQuestDB.ldbIcon = BBQuestDB.ldbIcon or {}
+  if not pcall(LDBI.Register, LDBI, "BBQuest", obj, BBQuestDB.ldbIcon) then return false end
   FLT.ldbIcon = LDBI
-  local b = LDBI.GetMinimapButton and LDBI:GetMinimapButton("OneForAll")
+  local b = LDBI.GetMinimapButton and LDBI:GetMinimapButton("BBQuest")
   if b and b.icon then FLT.TintLogo(b.icon) end -- bronze
   return LDBI
 end
@@ -217,7 +217,7 @@ do
   local f = CreateFrame("Frame")
   f:RegisterEvent("ADDON_LOADED")
   f:SetScript("OnEvent", function(self, _, name)
-    if name ~= "OneForAll" then return end
+    if name ~= "BBQuest" then return end
     self:UnregisterAllEvents()
     pcall(FLT.RegisterLDBIcon)
   end)
@@ -366,7 +366,7 @@ do
       FLT.QoL.On("mmSquare", FLT.ApplySquareMinimap); FLT.QoL.On("logoColor", FLT.ApplyLogoColor); FLT.QoL.On("logoSize", FLT.ApplyLogoSize)
     end
     if FLT.SafeCall then FLT.SafeCall("SquareMinimap", FLT.ApplySquareMinimap) else pcall(FLT.ApplySquareMinimap) end
-    local q = type(OneForAllDB) == "table" and OneForAllDB.qol
+    local q = type(BBQuestDB) == "table" and BBQuestDB.qol
     if type(q) == "table" then q.mmMove, q.mmPos = nil, nil end
   end)
 end

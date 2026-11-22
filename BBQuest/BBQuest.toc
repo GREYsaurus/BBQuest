@@ -1,13 +1,14 @@
 ## Interface: 16001
-## Title: OneForAll
-## Notes: All-in-one WoW Forever companion: dungeons, quests, loot, item sets and reputation rewards, Library Books, professions, talent planning, hunter pets and quality of life helpers.
-## Author: Smoergi
-## X-License: GPL-3.0-or-later
-## Version: 6.2.13
-## IconTexture: Interface\AddOns\OneForAll\Assets\minimap_icon
-## OptionalDeps: Baganator
-## SavedVariables: OneForAllDB, ForeverCompanionDB, ForeverLibraryTrackerDB
-## SavedVariablesPerCharacter: OneForAllCharDB, ForeverCompanionCharDB
+## Title: BB Quest
+## Notes: Quest-completionist companion for WoW Forever (fork of OneForAll): every eligible quest, routed lower levels first and by shared work; plus dungeons, quests, loot, item sets and reputation rewards, Library Books, professions, talent planning, hunter pets and quality of life helpers.
+## Author: BB Quest contributors; OneForAll by Smoergi; completionist logic adapted from Questwarden by GREYsaurus
+## X-License: GPL-3.0-only
+## Version: 0.1.0-alpha.1
+## X-Upstream: OneForAll 6.2.13 (7e1466f), Questwarden 0fa8ef0
+## IconTexture: Interface\AddOns\BBQuest\Assets\minimap_icon
+## OptionalDeps: Baganator, OneForAll, Questwarden, TomTom
+## SavedVariables: BBQuestDB
+## SavedVariablesPerCharacter: BBQuestCharDB
 
 Locales\Locale.lua
 Locales\deDE.lua
@@ -158,3 +159,20 @@ UI\KeyBindings.lua
 UI\VersionCheck.lua
 UI\InfoBar.lua
 UI\GuildGames.lua
+Completionist\Core\Schema.lua
+Completionist\Core\Util.lua
+Completionist\Core\Model.lua
+Completionist\Core\Geo.lua
+Completionist\Core\Progress.lua
+Completionist\Core\Eligibility.lua
+Completionist\Core\Objectives.lua
+Completionist\Core\Cluster.lua
+Completionist\Core\Score.lua
+Completionist\Core\Planner.lua
+Completionist\Core\Summary.lua
+Completionist\Core\Store.lua
+Completionist\Data\ForeverOverrides.lua
+Completionist\Runtime.lua
+Completionist\UI\MapPins.lua
+Completionist\UI\NextAction.lua
+Completionist\UI\QuestPanel.lua

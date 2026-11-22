@@ -8,16 +8,16 @@ local GetItemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 -- Rezepte durchsucht und prueft wo anhand des Herstellungspreises ein Profit geholt werden kann indem man es im AH
 -- verkauft"; "only known recipes" on by default; when the AH was scanned; shopping list for Auctionator; into the
 -- Crafting List). Logic: SkillUp.lua SU.Profit. Lean: worked out only when "Search" is clicked.
--- Saved: OneForAllDB.skillUp.profitAll = true when "Only known recipes" is switched off.
+-- Saved: BBQuestDB.skillUp.profitAll = true when "Only known recipes" is switched off.
 
 local SU = FLT.SkillUp
 if not SU then return end
 local GOLD = UI.GOLD or { 1, 0.82, 0.20 }
 
 local function sdb()
-  if type(OneForAllDB) ~= "table" then return {} end
-  OneForAllDB.skillUp = OneForAllDB.skillUp or {}
-  return OneForAllDB.skillUp
+  if type(BBQuestDB) ~= "table" then return {} end
+  BBQuestDB.skillUp = BBQuestDB.skillUp or {}
+  return BBQuestDB.skillUp
 end
 local function money(c) if FLT.QoL and FLT.QoL.Money then return FLT.QoL.Money(math.floor((c or 0) + 0.5)) end return tostring(c) end
 local function itemName(id) local n = GetItemInfo and GetItemInfo(id); return n or (L["Item"] .. " " .. id) end
@@ -41,7 +41,7 @@ function UI.CreateProfitPage(parent)
   end
   local scanFS = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlightSmall"); scanFS:SetPoint("TOPRIGHT", -12, -38); scanFS:SetJustifyH("RIGHT")
   -- filters (beta32, user 12.11.: "mehr einstellen ... Skill von bis, und Profit von"): learn level from - to and the
-  -- least profit in gold, applied to the search result at once; empty = no limit (OneForAllDB.skillUp.profitFilter)
+  -- least profit in gold, applied to the search result at once; empty = no limit (BBQuestDB.skillUp.profitFilter)
   local function fdb() local d = sdb(); d.profitFilter = d.profitFilter or {}; return d.profitFilter end
   local apply -- forward
   local function numBox(w, letters, key)

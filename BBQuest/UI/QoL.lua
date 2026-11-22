@@ -59,7 +59,7 @@ local previewFrame
 local function showPreview(key)
   local pv = PREVIEWS[key]; if not pv then return end
   if not previewFrame then
-    local f = CreateFrame("Frame", "OneForAllPreviewFrame", UIParent)
+    local f = CreateFrame("Frame", "BBQuestPreviewFrame", UIParent)
     f:SetFrameStrata("DIALOG"); f:SetToplevel(true); f:EnableMouse(true); f:SetClampedToScreen(true)
     f:SetMovable(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
@@ -71,7 +71,7 @@ local function showPreview(key)
     UI.OrnateFrame(f.picFrame, f.picFrame, 10, 2, "OVERLAY", 1)
     f.note = FLT.NewFS(f, nil, "OVERLAY", "GameFontDisableSmall"); f.note:SetPoint("BOTTOMLEFT", 16, 10)
     f.note:SetText(L["Example from the game. Click and drag to move, Escape to close."])
-    if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllPreviewFrame") end
+    if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestPreviewFrame") end
     previewFrame = f
   end
   local f = previewFrame
@@ -771,8 +771,8 @@ local function createQoLPanel(parent)
   g = group(c, N"Dungeons")
   -- moved from Settings (5.6.8, user 22.10.); on by default: only an explicit "off" turns it off
   check(g, N"Dungeon map on M", N"Inside a dungeon, M opens OneForAll's dungeon map.", N"Inside a dungeon that has a map, the world map key (M) opens OneForAll's dungeon map instead of the world map. Press it again to close. Takes effect outside combat.", nil, nil,
-    function() return type(OneForAllDB) == "table" and OneForAllDB.dungeonMapKey ~= false end,
-    function(v) if type(OneForAllDB) == "table" then OneForAllDB.dungeonMapKey = v and true or false end; if FLT.ApplyDungeonMapKey then FLT.ApplyDungeonMapKey() end end)
+    function() return type(BBQuestDB) == "table" and BBQuestDB.dungeonMapKey ~= false end,
+    function(v) if type(BBQuestDB) == "table" then BBQuestDB.dungeonMapKey = v and true or false end; if FLT.ApplyDungeonMapKey then FLT.ApplyDungeonMapKey() end end)
 
   -- UNIT FRAMES
   c = category("frames", N"Unit Frames", "Interface\\Icons\\INV_Misc_Head_Human_01", N"Colors and bars of the unit and raid frames.")
@@ -914,8 +914,8 @@ local function createQoLPanel(parent)
   -- 6.2.11 (user 17.11.: "schalter fuer popup bei niedrigeren raengen, standard aus")
   check(g, N"Also lower ranks", N"Also a popup for a lower rank you have not learned yet (for lower level pets).", nil, "petAlertLower", 24)
   check(g, N"Quest share popup in dungeons", N"Opens when a group member can still accept one of your dungeon quests.", nil, nil, nil,
-    function() return not (type(OneForAllDB) == "table" and type(OneForAllDB.questShare) == "table" and OneForAllDB.questShare.popup == false) end,
-    function(v) if type(OneForAllDB) == "table" then OneForAllDB.questShare = OneForAllDB.questShare or {}; OneForAllDB.questShare.popup = v and true or false end end)
+    function() return not (type(BBQuestDB) == "table" and type(BBQuestDB.questShare) == "table" and BBQuestDB.questShare.popup == false) end,
+    function(v) if type(BBQuestDB) == "table" then BBQuestDB.questShare = BBQuestDB.questShare or {}; BBQuestDB.questShare.popup = v and true or false end end)
   ---------------------------------------------------------------------------------------------------
   -- MISCELLANEOUS (6.2.13-beta11, user 20.11.: the NPC shortcuts, the chat options (the Chat entry is gone), camera zoom,
   -- error messages, flight times and thanking for buffs in one place)

@@ -14,8 +14,8 @@ local COL_W = 488
 local COL_X = {8, 508}
 
 local function db()
-  if type(OneForAllDB) ~= "table" then return {} end
-  return OneForAllDB
+  if type(BBQuestDB) ~= "table" then return {} end
+  return BBQuestDB
 end
 
 local function createSettingsPanel(parent)

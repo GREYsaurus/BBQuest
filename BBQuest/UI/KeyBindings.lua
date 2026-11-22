@@ -2,7 +2,7 @@ local _, FLT = ...
 local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end })
 
 -- Key bindings (6.2.6, user 12.11.: "jeden hauptreiter als einzelnen keybind ... crafting list ... skill-up helper und
--- profit"): Options > Keybindings > OneForAll (Bindings.xml calls OneForAll_Binding(key)). A tab key opens the window on
+-- profit"): Options > Keybindings > OneForAll (Bindings.xml calls BBQuest_Binding(key)). A tab key opens the window on
 -- that tab, or closes it when it already shows that tab. Names are set at login, when the language is known.
 local UI = FLT.UI
 local TABS = { dungeons = "Dungeons & Raids", armory = "Armory", professions = "Professions",
@@ -29,20 +29,20 @@ local ACTIONS = {
 }
 for key in pairs(TABS) do ACTIONS[key] = function() openTab(key) end end
 
-function OneForAll_Binding(key)
+function BBQuest_Binding(key)
   local f = ACTIONS[key]
   if f and FLT.SafeCall then FLT.SafeCall("Binding", f) elseif f then f() end
 end
 
 local function names()
-  _G.BINDING_HEADER_ONEFORALL = "OneForAll"
-  _G.BINDING_NAME_ONEFORALL_WINDOW = "OneForAll"
-  for key, label in pairs(TABS) do _G["BINDING_NAME_ONEFORALL_TAB_" .. key:upper()] = L[label] end
-  _G.BINDING_NAME_ONEFORALL_CRAFTLIST = L["Crafting List"]
-  _G.BINDING_NAME_ONEFORALL_SKILLUP = L["Skill-Up Helper"]
-  _G.BINDING_NAME_ONEFORALL_GUIDE = L["Skill-Up Helper"] .. ": " .. L["Open guide"]
-  _G.BINDING_NAME_ONEFORALL_PROFIT = L["Profit"]
-  _G.BINDING_NAME_ONEFORALL_GAMES = L["Guild Games"]
+  _G.BINDING_HEADER_BBQUEST = "BB Quest"
+  _G.BINDING_NAME_BBQUEST_WINDOW = "BB Quest"
+  for key, label in pairs(TABS) do _G["BINDING_NAME_BBQUEST_TAB_" .. key:upper()] = L[label] end
+  _G.BINDING_NAME_BBQUEST_CRAFTLIST = L["Crafting List"]
+  _G.BINDING_NAME_BBQUEST_SKILLUP = L["Skill-Up Helper"]
+  _G.BINDING_NAME_BBQUEST_GUIDE = L["Skill-Up Helper"] .. ": " .. L["Open guide"]
+  _G.BINDING_NAME_BBQUEST_PROFIT = L["Profit"]
+  _G.BINDING_NAME_BBQUEST_GAMES = L["Guild Games"]
 end
 names()
 local ev = CreateFrame("Frame")

@@ -65,7 +65,7 @@ end
 
 -- the button left of the chat, next to the chat menu button (it stays visible while the chat is hidden)
 local function makeButton()
-  local b = CreateFrame("Button", "OneForAllChatHideButton", UIParent); b:SetSize(22, 22)
+  local b = CreateFrame("Button", "BBQuestChatHideButton", UIParent); b:SetSize(22, 22)
   local anchor = ChatFrameMenuButton or ChatFrame1
   if anchor == ChatFrameMenuButton then b:SetPoint("BOTTOM", anchor, "TOP", 0, 4)
   else b:SetPoint("TOPRIGHT", ChatFrame1, "TOPLEFT", -6, 0) end
@@ -107,15 +107,15 @@ local function hookAll()
 end
 
 -- key binding (Bindings.xml)
--- (BINDING_HEADER_ONEFORALL: UI/KeyBindings.lua)
-BINDING_NAME_ONEFORALL_TOGGLECHAT = "Hide / show chat"
-function OneForAll_ToggleChat() CH.Toggle() end
+-- (BINDING_HEADER_BBQUEST: UI/KeyBindings.lua)
+BINDING_NAME_BBQUEST_TOGGLECHAT = "Hide / show chat"
+function BBQuest_ToggleChat() CH.Toggle() end
 
 local boot = CreateFrame("Frame")
 boot:RegisterEvent("PLAYER_LOGIN")
 boot:SetScript("OnEvent", function(self)
   self:UnregisterAllEvents()
-  BINDING_NAME_ONEFORALL_TOGGLECHAT = L["Hide / show chat"] -- the chosen language is known from ADDON_LOADED on
+  BINDING_NAME_BBQUEST_TOGGLECHAT = L["Hide / show chat"] -- the chosen language is known from ADDON_LOADED on
   hookAll()
   Q.On("chatHide", CH.Apply); Q.On("chatAutoHide", CH.Apply)
   CH.Apply()

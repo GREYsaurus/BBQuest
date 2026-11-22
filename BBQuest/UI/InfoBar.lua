@@ -6,8 +6,8 @@ local _, FLT = ...
 -- It never moves Blizzard frames (the minimap / Edit Mode trouble of 6.2.0).
 -- Lean: events only for the chosen elements and only while the bar is on; changes are gathered and drawn once (0.2 s);
 -- the one 1 s ticker runs only while the band is open and an element needs it (clock, FPS, location, hearthstone).
--- Settings: OneForAllDB.qol.infoBar (on), .infoBarItems { element keys in order }, .infoBarPinned;
--- gold per character for the gold tooltip: OneForAllDB.infoGold[FLT.CharKey()] = { copper, class token, name =, realm = }
+-- Settings: BBQuestDB.qol.infoBar (on), .infoBarItems { element keys in order }, .infoBarPinned;
+-- gold per character for the gold tooltip: BBQuestDB.infoGold[FLT.CharKey()] = { copper, class token, name =, realm = }
 -- (6.2.5: GUID key, Core.lua; old entries "Realm|Name").
 
 local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -- (tests without Locales)
@@ -18,7 +18,7 @@ local UI = FLT.UI
 local floor, max, fmt = math.floor, math.max, string.format
 local unpack = unpack or table.unpack
 
-local function db() return type(OneForAllDB) == "table" and OneForAllDB.qol or nil end
+local function db() return type(BBQuestDB) == "table" and BBQuestDB.qol or nil end
 local function on() local d = db(); return d and d.infoBar == true end
 -- the look from Quality of Life (6.2.2-beta43, user 09.11.): qol.infoBarColor { r, g, b } tints the background only
 -- (the gold line stays), qol.infoBarAlpha (10 - 100 %) is the whole bar; nil = the defaults
@@ -89,9 +89,9 @@ local sessionStart, moneyEvent, goldSaved
 -- 6.2.5 (Discord amalae. 11.11.: every alt had 0 gold): the money read too early after login or at logout can be 0 -
 -- a 0 replaces a stored amount only after a PLAYER_MONEY event (the money really changed); nothing saved at logout
 local function saveGold()
-  if type(OneForAllDB) ~= "table" or not GetMoney or not FLT.CharKey then return end
-  OneForAllDB.infoGold = OneForAllDB.infoGold or {}
-  local t, c = OneForAllDB.infoGold, GetMoney() or 0
+  if type(BBQuestDB) ~= "table" or not GetMoney or not FLT.CharKey then return end
+  BBQuestDB.infoGold = BBQuestDB.infoGold or {}
+  local t, c = BBQuestDB.infoGold, GetMoney() or 0
   local legacy = (GetRealmName and GetRealmName() or "?") .. "|" .. (UnitName("player") or "?")
   local old = t[FLT.CharKey()]
   if c == 0 and not moneyEvent and type(old) == "table" and (old[1] or 0) > 0 then return end
@@ -123,7 +123,7 @@ add({ key = "gold", label = N"Gold", icon = "Interface\\Icons\\INV_Misc_Coin_02"
     tt:AddDoubleLine(L["This session"], (diff < 0 and "-" or "+") .. money(math.abs(diff)), 1, 0.82, 0,
       diff < 0 and 1 or 0.3, diff < 0 and 0.3 or 1, 0.3)
     local all, total, realm = {}, 0, GetRealmName and GetRealmName() or "?"
-    local t = type(OneForAllDB) == "table" and OneForAllDB.infoGold or {}
+    local t = type(BBQuestDB) == "table" and BBQuestDB.infoGold or {}
     for k, v in pairs(t) do
       local _, r, cls = FLT.CharOf(k, v)
       if r == realm and type(v) == "table" then
@@ -681,7 +681,7 @@ end
 local lit = {} -- secure button -> the cell it lights up while the mouse is on it
 local function unlight(b) if lit[b] then lit[b]:UnlockHighlight(); lit[b] = nil end end
 local function newSecure(n)
-  local b = CreateFrame("Button", "OneForAllInfoBarUse" .. (n > 1 and n or ""), UIParent, "SecureActionButtonTemplate")
+  local b = CreateFrame("Button", "BBQuestInfoBarUse" .. (n > 1 and n or ""), UIParent, "SecureActionButtonTemplate")
   b:SetFrameStrata("HIGH"); b:SetFrameLevel((band:GetFrameLevel() or 1) + 10)
   b:RegisterForClicks("LeftButtonUp", "LeftButtonDown", "RightButtonUp")
   -- act on the release, never on the press (beta45, user 09.11.: dragging the hearthstone / Looking for Group used it -
@@ -855,7 +855,7 @@ end
 -- the other characters of this realm in the gold list (6.2.12-beta15, user 18.11.: "eine moeglichkeit charactere zu entfernen,
 -- geloeschte charactere verschwinden oben nicht"): key, label (with class colour), copper; never the one we play
 local function goldChars()
-  local t, out, realm = type(OneForAllDB) == "table" and OneForAllDB.infoGold or nil, {}, GetRealmName and GetRealmName() or "?"
+  local t, out, realm = type(BBQuestDB) == "table" and BBQuestDB.infoGold or nil, {}, GetRealmName and GetRealmName() or "?"
   if not t then return out end
   for k, v in pairs(t) do
     local _, r, cls = FLT.CharOf(k, v)
@@ -876,7 +876,7 @@ local function fillSub()
   if subKind == "#gold" then -- a click takes the character off the list (he comes back when he logs in again)
     for _, c in ipairs(goldChars()) do
       opts[#opts + 1] = { key = c.key, label = c.label, pick = function()
-        OneForAllDB.infoGold[c.key] = nil
+        BBQuestDB.infoGold[c.key] = nil
         if #goldChars() == 0 then hideSub() else fillSub() end
         fillMain()
       end }
@@ -1043,7 +1043,7 @@ local function applyLook()
 end
 
 local function build()
-  band = CreateFrame("Frame", "OneForAllInfoBar", UIParent)
+  band = CreateFrame("Frame", "BBQuestInfoBar", UIParent)
   band:SetFrameStrata("HIGH"); band:SetHeight(H); band:SetPoint("TOP", UIParent, "TOP", 0, 2)
   band:EnableMouse(true); band:Hide()
   shape(band, H)

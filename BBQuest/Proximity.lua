@@ -93,7 +93,7 @@ end
 local function createAlertFrame()
   if alertFrame then return alertFrame end
 
-  local f = CreateFrame("Frame", "OneForAllNearbyAlert", UIParent)
+  local f = CreateFrame("Frame", "BBQuestNearbyAlert", UIParent)
   f:SetSize(470, 128)
   f:SetPoint("TOP", UIParent, "TOP", 0, -145)
   -- under the game's dialogs (group invites, ready checks ...), they share this place on the screen (6.2.11)
@@ -151,7 +151,7 @@ local function createAlertFrame()
   snooze:SetPoint("LEFT", dismiss, "RIGHT", 8, 0)
   snooze:SetText(L["Snooze 30 min"])
   snooze:SetScript("OnClick", function()
-    if type(OneForAllDB) == "table" and time then OneForAllDB.bookAlertSnooze = time() + 30 * 60 end
+    if type(BBQuestDB) == "table" and time then BBQuestDB.bookAlertSnooze = time() + 30 * 60 end
     f:Hide()
   end)
   if FLT.UI and FLT.UI.SkinBlizzButton then FLT.UI.SkinBlizzButton(snooze, 25) end
@@ -185,7 +185,7 @@ end
 local secureTarget, secureHidePending, secureFor
 local function getSecureTarget()
   if secureTarget then return secureTarget end
-  local b = CreateFrame("Button", "OneForAllAlertTargetButton", UIParent, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+  local b = CreateFrame("Button", "BBQuestAlertTargetButton", UIParent, "SecureActionButtonTemplate,UIPanelButtonTemplate")
   b:SetSize(84, 25); b:SetFrameStrata("HIGH"); b:SetFrameLevel(50)
   b:RegisterForClicks("AnyUp", "AnyDown")
   b:SetAttribute("type", "macro")
@@ -222,7 +222,7 @@ function FLT:ShowAlert(opts)
   local f = createAlertFrame()
   f.book = nil
   f.snoozeButton:Hide()
-  f.eyebrow:SetText(opts.eyebrow or "ONEFORALL")
+  f.eyebrow:SetText(opts.eyebrow or "BBQUEST")
   FLT.SetTex(f.icon, opts.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
   f.title:SetText(opts.title or "")
   f.where:SetText(opts.where or "")
@@ -328,7 +328,7 @@ function FLT:ShowNearbyBookAlert(book, distance)
 end
 
 function FLT:SetNearbyAlertsEnabled(enabled)
-  OneForAllDB.nearbyAlertsEnabled = enabled and true or false
+  BBQuestDB.nearbyAlertsEnabled = enabled and true or false
   if not enabled then
     wipe(activeNearby)
     if alertFrame then alertFrame:Hide() end
@@ -337,7 +337,7 @@ function FLT:SetNearbyAlertsEnabled(enabled)
 end
 
 function FLT:IsNearbyAlertsEnabled()
-  return OneForAllDB and OneForAllDB.nearbyAlertsEnabled ~= false
+  return BBQuestDB and BBQuestDB.nearbyAlertsEnabled ~= false
 end
 
 -- The check runs once a second, so it avoids creating new tables where it
@@ -376,10 +376,10 @@ end
 
 function FLT:CheckNearbyBooks()
   if not self:IsNearbyAlertsEnabled() then return end
-  local snoozed = OneForAllDB and OneForAllDB.bookAlertSnooze
+  local snoozed = BBQuestDB and BBQuestDB.bookAlertSnooze
   if snoozed then
     if time and time() < snoozed then return end
-    OneForAllDB.bookAlertSnooze = nil
+    BBQuestDB.bookAlertSnooze = nil
   end
   if not C_Map or not C_Map.GetBestMapForUnit then return end
   if IsInInstance and IsInInstance() then return end

@@ -27,7 +27,7 @@ function SU.HasAuctionator() local a = atr(); return a and type(a.GetAuctionPric
 local function call(fn, ...) if type(fn) ~= "function" then return nil end local ok, v = pcall(fn, ...); if ok then return v end end
 function SU.AHPrice(id) local a = atr(); local p = a and call(a.GetAuctionPriceByItemID, CALLER, id); return type(p) == "number" and p > 0 and p or nil end
 function SU.AHAge(id) local a = atr(); local d = a and call(a.GetAuctionAgeByItemID, CALLER, id); return type(d) == "number" and d or nil end
-local function seenDB(key) return type(OneForAllDB) == "table" and type(OneForAllDB[key]) == "table" and OneForAllDB[key] or nil end
+local function seenDB(key) return type(BBQuestDB) == "table" and type(BBQuestDB[key]) == "table" and BBQuestDB[key] or nil end
 function SU.VendorPrice(id)
   local seen = seenDB("merchantPrices")
   if seen and seen[id] then return seen[id] end
@@ -71,7 +71,7 @@ end
 
 -- the switch "Without other characters' materials" (6.2.7, Discord 13.11.: twinks may need their materials themselves),
 -- shared by the Skill-Up Helper and Profit; off = they count
-function SU.NoAlts() local d = type(OneForAllDB) == "table" and OneForAllDB.skillUp; return d and d.noAlts == true or false end
+function SU.NoAlts() local d = type(BBQuestDB) == "table" and BBQuestDB.skillUp; return d and d.noAlts == true or false end
 -- what you have of an item (bags, bank, other characters of the realm / faction unless SU.NoAlts)
 function SU.Have(id)
   local CL = FLT.CraftList
@@ -81,7 +81,7 @@ end
 -- the switch "Don't use own materials" (6.2.12-beta19, user 18.11.: "damit nichts aus der bank oder den eigenen taschen
 -- verwendet wird", off by default): materials you have count as not there - the plan and the Profit shopping list buy or
 -- farm everything. Tools (rods, hammers) are not used up and still count (SU.Have).
-function SU.NoOwn() local d = type(OneForAllDB) == "table" and OneForAllDB.skillUp; return d and d.noOwn == true or false end
+function SU.NoOwn() local d = type(BBQuestDB) == "table" and BBQuestDB.skillUp; return d and d.noOwn == true or false end
 function SU.HaveMat(id)
   if SU.NoOwn() and not (FLT.TOOL_ITEMS and FLT.TOOL_ITEMS[id]) then return 0 end
   return SU.Have(id)
@@ -274,9 +274,9 @@ end
 -- again (cut to the current skill) while target and switches are the same and every recipe of it can still be had;
 -- opts.fresh (the "Recalculate" button) works it out anew with today's prices and stock.
 local function routeDB()
-  if type(OneForAllCharDB) ~= "table" then return nil end
-  OneForAllCharDB.skillUpRoute = OneForAllCharDB.skillUpRoute or {}
-  return OneForAllCharDB.skillUpRoute
+  if type(BBQuestCharDB) ~= "table" then return nil end
+  BBQuestCharDB.skillUpRoute = BBQuestCharDB.skillUpRoute or {}
+  return BBQuestCharDB.skillUpRoute
 end
 local function keptRoute(prof, opts, from, to, avail, list)
   local db = routeDB(); local k = db and db[prof]
@@ -296,21 +296,21 @@ local function keptRoute(prof, opts, from, to, avail, list)
   if #segs == 0 or segs[1].a ~= from or segs[#segs].b ~= to then return nil end
   return segs
 end
--- steps marked done by hand in the guide (right-click, beta19): OneForAllCharDB.skillUpDone[prof][key]; a new route
+-- steps marked done by hand in the guide (right-click, beta19): BBQuestCharDB.skillUpDone[prof][key]; a new route
 -- starts without them
 function SU.StepDone(prof, key)
-  local d = type(OneForAllCharDB) == "table" and OneForAllCharDB.skillUpDone
+  local d = type(BBQuestCharDB) == "table" and BBQuestCharDB.skillUpDone
   return d and d[prof] and d[prof][key] and true or false
 end
 function SU.SetStepDone(prof, key, on)
-  if type(OneForAllCharDB) ~= "table" then return end
-  local d = OneForAllCharDB.skillUpDone or {}; OneForAllCharDB.skillUpDone = d
+  if type(BBQuestCharDB) ~= "table" then return end
+  local d = BBQuestCharDB.skillUpDone or {}; BBQuestCharDB.skillUpDone = d
   d[prof] = d[prof] or {}
   d[prof][key] = on and true or nil
 end
 local function keepRoute(prof, opts, to, segs)
   local db = routeDB(); if not db then return end
-  if type(OneForAllCharDB.skillUpDone) == "table" then OneForAllCharDB.skillUpDone[prof] = nil end
+  if type(BBQuestCharDB.skillUpDone) == "table" then BBQuestCharDB.skillUpDone[prof] = nil end
   local t = { to = to, ah = opts.ah and true or false, vendor = opts.vendor == true, segs = {} }
   for _, g in ipairs(segs) do t.segs[#t.segs + 1] = { g.r.s, g.a, g.b } end
   db[prof] = t
@@ -453,15 +453,15 @@ local function toolFor(r, got)
   return owned or exact
 end
 
--- buy an intermediate ready-made or craft it (6.2.12-beta18): OneForAllCharDB.skillUpPrep[prof][itemID] = "buy" / "craft";
+-- buy an intermediate ready-made or craft it (6.2.12-beta18): BBQuestCharDB.skillUpPrep[prof][itemID] = "buy" / "craft";
 -- nil = the cheaper way
 function SU.PrepChoice(prof, id)
-  local d = type(OneForAllCharDB) == "table" and OneForAllCharDB.skillUpPrep
+  local d = type(BBQuestCharDB) == "table" and BBQuestCharDB.skillUpPrep
   return type(d) == "table" and type(d[prof]) == "table" and d[prof][id] or nil
 end
 function SU.SetPrepChoice(prof, id, v)
-  if type(OneForAllCharDB) ~= "table" then return end
-  local d = type(OneForAllCharDB.skillUpPrep) == "table" and OneForAllCharDB.skillUpPrep or {}; OneForAllCharDB.skillUpPrep = d
+  if type(BBQuestCharDB) ~= "table" then return end
+  local d = type(BBQuestCharDB.skillUpPrep) == "table" and BBQuestCharDB.skillUpPrep or {}; BBQuestCharDB.skillUpPrep = d
   d[prof] = type(d[prof]) == "table" and d[prof] or {}
   d[prof][id] = (v == "buy" or v == "craft") and v or nil
 end
@@ -809,7 +809,7 @@ local function wantedItems()
   return wanted
 end
 function SU.ReadMerchant()
-  if not (GetMerchantNumItems and GetMerchantItemInfo and type(OneForAllDB) == "table") then return end
+  if not (GetMerchantNumItems and GetMerchantItemInfo and type(BBQuestDB) == "table") then return end
   local w = wantedItems()
   for i = 1, GetMerchantNumItems() or 0 do
     local id = GetMerchantItemID and GetMerchantItemID(i)
@@ -817,13 +817,13 @@ function SU.ReadMerchant()
     if id and w[id] then
       local _, _, price, qty, avail, _, _, extended = GetMerchantItemInfo(i)
       if type(avail) == "number" then -- -1 = no limit, else the stock left
-        OneForAllDB.merchantLimited = OneForAllDB.merchantLimited or {}
-        local ml = OneForAllDB.merchantLimited
+        BBQuestDB.merchantLimited = BBQuestDB.merchantLimited or {}
+        local ml = BBQuestDB.merchantLimited
         if avail < 0 then ml[id] = "u" elseif ml[id] ~= "u" then ml[id] = true end
       end
       if type(price) == "number" and price > 0 and not extended then
-        OneForAllDB.merchantPrices = OneForAllDB.merchantPrices or {}
-        OneForAllDB.merchantPrices[id] = math.floor(price / math.max(1, tonumber(qty) or 1) + 0.5)
+        BBQuestDB.merchantPrices = BBQuestDB.merchantPrices or {}
+        BBQuestDB.merchantPrices[id] = math.floor(price / math.max(1, tonumber(qty) or 1) + 0.5)
       end
     end
   end
@@ -831,7 +831,7 @@ end
 -- when the auction house was last scanned: our own note of Auctionator's database updates, and Auctionator's own scan
 -- times (its saved state; read only)
 function SU.LastScan()
-  local t = type(OneForAllDB) == "table" and type(OneForAllDB.skillUp) == "table" and OneForAllDB.skillUp.lastAH or nil
+  local t = type(BBQuestDB) == "table" and type(BBQuestDB.skillUp) == "table" and BBQuestDB.skillUp.lastAH or nil
   local st = type(Auctionator) == "table" and type(Auctionator.SavedState) == "table" and Auctionator.SavedState or nil
   if st then
     for _, k in ipairs({ "TimeOfLastGetAllScan", "TimeOfLastReplicateScan", "TimeOfLastBrowseScan" }) do
@@ -849,7 +849,7 @@ ev:SetScript("OnEvent", function(_, event)
   local a = atr()
   if a and type(a.RegisterForDBUpdate) == "function" then
     pcall(a.RegisterForDBUpdate, CALLER, function()
-      if type(OneForAllDB) == "table" then OneForAllDB.skillUp = OneForAllDB.skillUp or {}; OneForAllDB.skillUp.lastAH = time and time() or nil end
+      if type(BBQuestDB) == "table" then BBQuestDB.skillUp = BBQuestDB.skillUp or {}; BBQuestDB.skillUp.lastAH = time and time() or nil end
       if SU._onDB then SU._onDB() end
     end)
   end

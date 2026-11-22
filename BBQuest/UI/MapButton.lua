@@ -31,9 +31,9 @@ local ROWS = {
   { key = "mapFog", label = N"Remove Fog" },
   { key = "mapZoneLevel", label = N"Zone level range" },
   { key = "dungeonMapKey", label = N"Dungeon map on M",
-    get = function() return type(OneForAllDB) == "table" and OneForAllDB.dungeonMapKey ~= false end,
+    get = function() return type(BBQuestDB) == "table" and BBQuestDB.dungeonMapKey ~= false end,
     set = function(v)
-      if type(OneForAllDB) == "table" then OneForAllDB.dungeonMapKey = v and true or false end
+      if type(BBQuestDB) == "table" then BBQuestDB.dungeonMapKey = v and true or false end
       if FLT.ApplyDungeonMapKey then FLT.ApplyDungeonMapKey() end
     end },
 }
@@ -67,7 +67,7 @@ local function paintMenu()
   menu.fog:SetAlpha(fogOn and 1 or 0.4); menu.fog:EnableMouse(fogOn); menu.fog:EnableMouseWheel(fogOn)
 end
 local function buildMenu()
-  menu = CreateFrame("Frame", "OneForAllWorldMapMenu", UIParent)
+  menu = CreateFrame("Frame", "BBQuestWorldMapMenu", UIParent)
   menu:SetFrameStrata("FULLSCREEN_DIALOG"); menu:EnableMouse(true); menu:Hide()
   FLT.UI.FramedPanel(menu); menu:SetAlpha(0.9) -- a little see-through (user 01.11.)
   local catcher = CreateFrame("Button", nil, UIParent); catcher:SetAllPoints(UIParent)
@@ -76,7 +76,7 @@ local function buildMenu()
   menu:SetFrameLevel(20)
   menu:SetScript("OnShow", function() catcher:Show() end)
   menu:SetScript("OnHide", function() catcher:Hide() end)
-  if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllWorldMapMenu") end
+  if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestWorldMapMenu") end
   menu.rows = {}
   local y, w = -6, 0
   for i, r in ipairs(ROWS) do
@@ -165,7 +165,7 @@ local function place()
 end
 
 local function create()
-  btn = CreateFrame("Button", "OneForAllWorldMapButton", WorldMapFrame.ScrollContainer or WorldMapFrame)
+  btn = CreateFrame("Button", "BBQuestWorldMapButton", WorldMapFrame.ScrollContainer or WorldMapFrame)
   btn:SetSize(24, 24); btn:SetFrameStrata("HIGH"); btn:SetFrameLevel(510)
   btn.icon = btn:CreateTexture(nil, "ARTWORK"); btn.icon:SetAllPoints()
   btn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")

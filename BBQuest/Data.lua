@@ -7,9 +7,9 @@ _G[ADDON] = FLT
 -- paths derive from ADDON automatically. SavedVariables intentionally keep the
 -- legacy names so existing user progress survives that migration.
 FLT.INTERNAL_ADDON_NAME = ADDON
-FLT.DISPLAY_NAME = FLT.DISPLAY_NAME or "OneForAll"
+FLT.DISPLAY_NAME = FLT.DISPLAY_NAME or "BB Quest"
 FLT.ASSET_ROOT = FLT.ASSET_ROOT or ("Interface\\AddOns\\" .. ADDON .. "\\Assets\\")
-FLT.LEGACY_SAVED_VARIABLES = { "OneForAllDB", "ForeverLibraryTrackerDB" }
+FLT.LEGACY_SAVED_VARIABLES = { "BBQuestDB", "ForeverLibraryTrackerDB" }
 
 FLT.SETS = {
   starter = "Set 1 - Level 20",

@@ -12,7 +12,7 @@ local makeTexture, makeButton = UI.makeTexture, UI.makeButton
 -- "All recipes" browser for the Professions tab (no "(beta)" in the title since 6.2.1, user 08.11.). Data: Data/Professions/*.lua
 -- (extracted from the Forever client database). Known recipes and the current
 -- skill are read from the profession window and stored per character in
--- OneForAllCharDB.professions[profession] = { skill, maxSkill, known = {spellID=true} }.
+-- BBQuestCharDB.professions[profession] = { skill, maxSkill, known = {spellID=true} }.
 
 local GOLD = {1, 0.82, 0.20}
 local DIFF = {
@@ -62,22 +62,22 @@ FLT._reagentText = reagentText -- tests
 local function NM(s) return FLT.Name and FLT.Name(s) or s end -- NPC / object / item names (6.2.0 step 2b)
 local function DN(s) return FLT.DungeonName and FLT.DungeonName(s) or s end
 local function profDB(prof)
-  if type(OneForAllCharDB) ~= "table" then return {known = {}} end
-  OneForAllCharDB.professions = OneForAllCharDB.professions or {}
-  local p = OneForAllCharDB.professions[prof]
-  if not p then p = {known = {}}; OneForAllCharDB.professions[prof] = p end
+  if type(BBQuestCharDB) ~= "table" then return {known = {}} end
+  BBQuestCharDB.professions = BBQuestCharDB.professions or {}
+  local p = BBQuestCharDB.professions[prof]
+  if not p then p = {known = {}}; BBQuestCharDB.professions[prof] = p end
   p.known = p.known or {}
   return p
 end
 FLT.GetProfessionState = profDB
 FLT.ReadSkillLines = function() if FLT._readSkillLines then FLT._readSkillLines() end end
 
--- Favourite recipes (account wide): OneForAllDB.recipeFavorites[prof][spell]
+-- Favourite recipes (account wide): BBQuestDB.recipeFavorites[prof][spell]
 local function favDB(prof, create)
-  if type(OneForAllDB) ~= "table" then return nil end
-  OneForAllDB.recipeFavorites = OneForAllDB.recipeFavorites or {}
-  local t = OneForAllDB.recipeFavorites[prof]
-  if not t and create then t = {}; OneForAllDB.recipeFavorites[prof] = t end
+  if type(BBQuestDB) ~= "table" then return nil end
+  BBQuestDB.recipeFavorites = BBQuestDB.recipeFavorites or {}
+  local t = BBQuestDB.recipeFavorites[prof]
+  if not t and create then t = {}; BBQuestDB.recipeFavorites[prof] = t end
   return t
 end
 local function isFavorite(prof, spell) local t = favDB(prof); return t and t[spell] and true or false end
@@ -139,10 +139,10 @@ local function readSkillLines()
   -- an unlearned profession is forgotten (6.2.12-beta16, user 18.11.: "wenn man eine verlernt bleibt die fuer immer im OFA
   -- gelernt"): only when the skill list is surely complete, and only professions with recipes (the only ones saved here);
   -- learned again, its recipes come back with the next look into the profession window
-  if full and type(OneForAllCharDB) == "table" and type(OneForAllCharDB.professions) == "table" then
+  if full and type(BBQuestCharDB) == "table" and type(BBQuestCharDB.professions) == "table" then
     local recipes = FLT.PROFESSION_RECIPES or {}
-    for prof in pairs(OneForAllCharDB.professions) do
-      if not seen[prof] and recipes[prof] then OneForAllCharDB.professions[prof] = nil end
+    for prof in pairs(BBQuestCharDB.professions) do
+      if not seen[prof] and recipes[prof] then BBQuestCharDB.professions[prof] = nil end
     end
   end
 end
@@ -188,8 +188,8 @@ end
 -- has (wrong entries written by 4.18.0). Learn level, or yellow - 50.
 local function cleanImplausible(prof)
   local list = FLT.PROFESSION_RECIPES and FLT.PROFESSION_RECIPES[prof]
-  if not list or type(OneForAllCharDB) ~= "table" or type(OneForAllCharDB.professions) ~= "table" then return end
-  local p = OneForAllCharDB.professions[prof]
+  if not list or type(BBQuestCharDB) ~= "table" or type(BBQuestCharDB.professions) ~= "table" then return end
+  local p = BBQuestCharDB.professions[prof]
   if not (p and p.known and p.skill) then return end
   for _, r in ipairs(list) do
     if p.known[r.s] then
@@ -216,10 +216,10 @@ end
 
 -- Reagents as the server has them (user 13.11.2026: Green Silk Pack needs 5 Bolts of Silk Cloth in the game, 4 in the
 -- client files and on wowtbc.gg - a server-side change): read from the open profession window and, when they differ from
--- the data, saved account wide (OneForAllDB.recipeReagents[spell] = {{item, count, name}, ...}) and laid over the data
+-- the data, saved account wide (BBQuestDB.recipeReagents[spell] = {{item, count, name}, ...}) and laid over the data
 -- (Crafting List, Skill-Up Helper, Profit all read r.r). Compared first, a new table only when something differs.
 local function applyReagentFixes()
-  local db = type(OneForAllDB) == "table" and OneForAllDB.recipeReagents
+  local db = type(BBQuestDB) == "table" and BBQuestDB.recipeReagents
   if type(db) ~= "table" then return end
   for _, recipes in pairs(FLT.PROFESSION_RECIPES or {}) do
     for _, r in ipairs(recipes) do local l = db[r.s]; if type(l) == "table" and #l > 0 then r.r = l end end
@@ -246,9 +246,9 @@ local function takeReagents(r, n, get, src)
     list[k] = { id, count, name or oldName }
   end
   r.r = list
-  if type(OneForAllDB) == "table" then
-    OneForAllDB.recipeReagents = OneForAllDB.recipeReagents or {}
-    OneForAllDB.recipeReagents[r.s] = list
+  if type(BBQuestDB) == "table" then
+    BBQuestDB.recipeReagents = BBQuestDB.recipeReagents or {}
+    BBQuestDB.recipeReagents[r.s] = list
   end
   return true
 end
@@ -694,11 +694,11 @@ function UI.CreateRecipeBrowser(parent)
   clear:SetScript("OnLeave", function() GameTooltip:Hide() end)
   box:SetScript("OnTextChanged", function(self) search = (self:GetText() or ""):lower(); hint:SetShown(search == ""); clear:SetShown(search ~= ""); f:Refresh() end)
   -- who knows it (6.2.0, user 07.11.: "Meine Rezepte / Gilde / Beides" and back to "Alle"): the funnel like the source
-  -- filter of the Gear Planner; OneForAllDB.recipeKnowFilter = "mine" / "guild" / "both" (you or the guild), nil = all
+  -- filter of the Gear Planner; BBQuestDB.recipeKnowFilter = "mine" / "guild" / "both" (you or the guild), nil = all
   -- "notmine" (6.2.1, user 08.11.): the recipes this character has not learned yet
   local KNOW = { { key = "all", label = N"All recipes" }, { key = "mine", label = N"My recipes" },
     { key = "notmine", label = N"Not learned" }, { key = "guild", label = N"Guild" }, { key = "both", label = N"Mine or guild" } }
-  local function knowFilter() local v = type(OneForAllDB) == "table" and OneForAllDB.recipeKnowFilter; return v ~= "all" and v or nil end
+  local function knowFilter() local v = type(BBQuestDB) == "table" and BBQuestDB.recipeKnowFilter; return v ~= "all" and v or nil end
   local function knowLabel(k) for _, o in ipairs(KNOW) do if o.key == k then return L[o.label] end end end
   local funnel = CreateFrame("Button", nil, f); funnel:SetSize(22, 22); funnel:SetPoint("LEFT", box, "RIGHT", 34, 0)
   funnel.tex = funnel:CreateTexture(nil, "ARTWORK"); funnel.tex:SetAllPoints(); FLT.SetTex(funnel.tex, UI.ASSET_ROOT .. "icon_filter")
@@ -715,7 +715,7 @@ function UI.CreateRecipeBrowser(parent)
     local opts = {}
     for _, o in ipairs(KNOW) do opts[#opts + 1] = { key = o.key, label = L[o.label] } end
     UI.OpenDropDown(self, opts, knowFilter() or "all", function(k)
-      if type(OneForAllDB) == "table" then OneForAllDB.recipeKnowFilter = k ~= "all" and k or nil end
+      if type(BBQuestDB) == "table" then BBQuestDB.recipeKnowFilter = k ~= "all" and k or nil end
       paintFunnel(); f:Refresh()
     end, 180)
   end)
@@ -724,7 +724,7 @@ function UI.CreateRecipeBrowser(parent)
   box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 
   -- "Show offline": also list guild members / players who are offline (off by default).
-  local function showOffline() return type(OneForAllDB) == "table" and OneForAllDB.recipeShowOffline == true end
+  local function showOffline() return type(BBQuestDB) == "table" and BBQuestDB.recipeShowOffline == true end
 
   -- list (left) and detail (right)
   local left = CreateFrame("Frame", nil, f); left:SetPoint("TOPLEFT", 0, -82); left:SetPoint("BOTTOMLEFT", 0, 0); left:SetWidth(336)
@@ -1087,7 +1087,7 @@ function UI.CreateRecipeBrowser(parent)
         cb:SetPoint("LEFT", hk, "RIGHT", 14, 0); cb:SetChecked(showOffline())
         local cl = dtext("GameFontHighlightSmall"); cl:SetPoint("LEFT", cb, "RIGHT", 2, 0); cl:SetText(L["Show offline"])
         cb:SetScript("OnClick", function(self)
-          if type(OneForAllDB) == "table" then OneForAllDB.recipeShowOffline = self:GetChecked() and true or false end
+          if type(BBQuestDB) == "table" then BBQuestDB.recipeShowOffline = self:GetChecked() and true or false end
           f:Refresh(true)
         end)
       end
@@ -1380,7 +1380,7 @@ function UI.CreateRecipeBrowser(parent)
     -- an old search or recipe filter would hide the recipe: clear both first (user 11.11.)
     search = ""
     box:SetText(""); box:ClearFocus()
-    if knowFilter() and type(OneForAllDB) == "table" then OneForAllDB.recipeKnowFilter = nil; paintFunnel() end
+    if knowFilter() and type(BBQuestDB) == "table" then BBQuestDB.recipeKnowFilter = nil; paintFunnel() end
     f:ShowProfession(name, "all")
     for _, r in ipairs(recipesFor(prof)) do
       if r.s == spell then

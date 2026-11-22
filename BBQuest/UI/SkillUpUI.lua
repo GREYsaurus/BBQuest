@@ -8,7 +8,7 @@ local unpack = unpack or table.unpack
 
 -- Skill-Up Helper page (Professions > a profession > "Skill-Up Helper", 6.2.6) and the guide window that walks you
 -- through a plan (buy at the auction house, vendors, materials, then step by step). Logic: SkillUp.lua.
--- Saved: OneForAllDB.skillUp = { target = { [prof] = n }, ah = bool, vendor = bool, guidePos = {...} }.
+-- Saved: BBQuestDB.skillUp = { target = { [prof] = n }, ah = bool, vendor = bool, guidePos = {...} }.
 -- Lean: the plan is worked out on Calculate / when the page opens; the guide listens to bags and skill only while shown.
 
 local SU = FLT.SkillUp
@@ -18,9 +18,9 @@ local _RANKS = { N"Apprentice", N"Journeyman", N"Expert", N"Artisan" } -- rank n
 local GOLD = UI.GOLD or { 1, 0.82, 0.20 }
 
 local function sdb()
-  if type(OneForAllDB) ~= "table" then return { target = {} } end
-  OneForAllDB.skillUp = OneForAllDB.skillUp or {}
-  local d = OneForAllDB.skillUp
+  if type(BBQuestDB) ~= "table" then return { target = {} } end
+  BBQuestDB.skillUp = BBQuestDB.skillUp or {}
+  local d = BBQuestDB.skillUp
   d.target = d.target or {}
   return d
 end
@@ -499,7 +499,7 @@ function SU.OnSkill()
 end
 
 local function createGuide()
-  guide = CreateFrame("Frame", "OneForAllSkillUpGuide", UIParent)
+  guide = CreateFrame("Frame", "BBQuestSkillUpGuide", UIParent)
   guide:SetSize(W, 520); guide:SetFrameStrata("FULLSCREEN"); guide:SetClampedToScreen(true)
   guide:SetMovable(true); guide:EnableMouse(true); guide:RegisterForDrag("LeftButton")
   local pos = sdb().guidePos
@@ -519,7 +519,7 @@ local function createGuide()
   gsf:SetPoint("TOPLEFT", 8, -36); gsf:SetPoint("BOTTOMRIGHT", -30, 40)
   gchild = CreateFrame("Frame", nil, gsf); gchild:SetSize(W - 38, 10); gsf:SetScrollChild(gchild)
   if UI.PlaceScrollBar then UI.PlaceScrollBar(gsf) end
-  ghover = FLT.CraftList and FLT.CraftList.CraftOverlay and FLT.CraftList.CraftOverlay(guide, "OneForAllSkillUpCraft")
+  ghover = FLT.CraftList and FLT.CraftList.CraftOverlay and FLT.CraftList.CraftOverlay(guide, "BBQuestSkillUpCraft")
   gsend = UI.GoldButton(guide, L["Send to Auctionator"], 150, 22, nil, 11); gsend:SetPoint("BOTTOMRIGHT", -14, 12)
   -- beta28 (user 12.11.: a hint bottom left how to open this window)
   local ghint = FLT.NewFS(guide, nil, "OVERLAY", "GameFontDisableSmall"); ghint:SetPoint("BOTTOMLEFT", 16, 16)
@@ -540,7 +540,7 @@ local function createGuide()
     self:RegisterEvent("BAG_UPDATE_DELAYED")
     -- beta27 (user 12.11.: learned Runed Truesilver Rod, no check until the profession window is opened)
     pcall(self.RegisterEvent, self, "LEARNED_SPELL_IN_TAB"); pcall(self.RegisterEvent, self, "NEW_RECIPE_LEARNED")
-    local w = type(OneForAllDB) == "table" and OneForAllDB.window
+    local w = type(BBQuestDB) == "table" and BBQuestDB.window
     local sc = w and tonumber(w.scale)
     if sc and sc > 0 then self:SetScale(sc) end
     refreshGuide()
@@ -551,7 +551,7 @@ local function createGuide()
 end
 function SU.ShowGuide(plan, prof)
   if not plan then return end
-  if type(OneForAllCharDB) == "table" then OneForAllCharDB.skillUpLast = { prof = prof, to = plan.to } end
+  if type(BBQuestCharDB) == "table" then BBQuestCharDB.skillUpLast = { prof = prof, to = plan.to } end
   if not guide then createGuide() end
   gplan, gprof = plan, prof
   if guide:IsShown() then refreshGuide() else guide:Show() end
@@ -561,7 +561,7 @@ end
 -- geoeffnet war"): the last guide of this character, worked out with its stored route, or closed when it is open
 function SU.ToggleLastGuide()
   if guide and guide:IsShown() then guide:Hide(); return end
-  local last = type(OneForAllCharDB) == "table" and OneForAllCharDB.skillUpLast
+  local last = type(BBQuestCharDB) == "table" and BBQuestCharDB.skillUpLast
   if type(last) ~= "table" or not last.prof then
     if FLT.Msg then FLT.Msg(L["No Skill-Up guide opened yet: open one in Professions > Skill-Up Helper."]) end
     return

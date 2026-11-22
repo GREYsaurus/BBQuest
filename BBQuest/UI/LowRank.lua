@@ -9,7 +9,7 @@ local UI = FLT.UI
 -- window is closed (you usually learn several spells), otherwise a few seconds
 -- after the last spell was learned. Runs out of combat only.
 -- Spells you keep low on purpose (downranking): "Keep" puts that rank on a
--- list (OneForAllDB.qol.lowRankKeep[spellID] = true), managed in the tab.
+-- list (BBQuestDB.qol.lowRankKeep[spellID] = true), managed in the tab.
 -- Macros are not checked, only spells placed on the bars directly.
 
 local LR = {}
@@ -27,10 +27,10 @@ local function inCombat() return InCombatLockdown and InCombatLockdown() end
 local function msg(text) if FLT.Msg then FLT.Msg(text) end end
 
 local function keepList()
-  if type(OneForAllDB) ~= "table" then return {} end
-  OneForAllDB.qol = OneForAllDB.qol or {}
-  OneForAllDB.qol.lowRankKeep = OneForAllDB.qol.lowRankKeep or {}
-  return OneForAllDB.qol.lowRankKeep
+  if type(BBQuestDB) ~= "table" then return {} end
+  BBQuestDB.qol = BBQuestDB.qol or {}
+  BBQuestDB.qol.lowRankKeep = BBQuestDB.qol.lowRankKeep or {}
+  return BBQuestDB.qol.lowRankKeep
 end
 
 local function rankOf(sub)
@@ -214,7 +214,7 @@ local function fill()
 end
 
 local function createPopup()
-  local f = CreateFrame("Frame", "OneForAllLowRank", UIParent)
+  local f = CreateFrame("Frame", "BBQuestLowRank", UIParent)
   f:SetSize(440, 200); f:SetPoint("CENTER", 0, 120)
   f:SetFrameStrata("DIALOG"); f:SetToplevel(true); f:EnableMouse(true); f:SetClampedToScreen(true)
   f:SetMovable(true); f:RegisterForDrag("LeftButton")
@@ -243,7 +243,7 @@ local function createPopup()
   end)
   upd:SetScript("OnLeave", function() GameTooltip:Hide() end)
   later:SetScript("OnClick", function() f:Hide() end)
-  if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllLowRank") end
+  if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestLowRank") end
   f:Hide()
   return f
 end
@@ -325,7 +325,7 @@ function LR.GetKept()
 end
 function LR.RemoveKept(id) keepList()[id] = nil end
 function LR.ClearKept()
-  if type(OneForAllDB) == "table" and OneForAllDB.qol then OneForAllDB.qol.lowRankKeep = {} end
+  if type(BBQuestDB) == "table" and BBQuestDB.qol then BBQuestDB.qol.lowRankKeep = {} end
 end
 -- test hooks
 LR._bestRanks, LR._update, LR._onEvent = bestRanks, update, onEvent

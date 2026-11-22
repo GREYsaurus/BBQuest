@@ -201,7 +201,7 @@ local function acquire(parent)
     if pin.tex.SetAtlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("PlayerPartyBlip") then
       pin.tex:SetAtlas("PlayerPartyBlip")
     else
-      FLT.SetTex(pin.tex, (FLT.UI and FLT.UI.ASSET_ROOT or "Interface\\AddOns\\OneForAll\\Assets\\") .. "gem_fill")
+      FLT.SetTex(pin.tex, (FLT.UI and FLT.UI.ASSET_ROOT or "Interface\\AddOns\\BBQuest\\Assets\\") .. "gem_fill")
     end
     pin:EnableMouse(true)
     pin:SetScript("OnEnter", onEnter); pin:SetScript("OnLeave", onLeave)
