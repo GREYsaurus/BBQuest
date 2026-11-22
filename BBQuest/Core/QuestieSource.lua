@@ -113,11 +113,13 @@ local function objectives(obj, trigger, mapOf, stats)
       out.cv[e[1]] = "talk"
     end
   end
-  local kc = {}
+  -- each NPC once: the root NPC is often also in the credited list (e.g. The Tarnished, 91317)
+  local kc, inKc = {}, {}
+  local function credit(n) if type(n) == "number" and n > 0 and not inKc[n] then inKc[n] = true; kc[#kc + 1] = n end end
   for _, e in ipairs(type(obj[5]) == "table" and obj[5] or EMPTY) do
     if type(e) == "table" then
-      for _, n in ipairs(type(e[1]) == "table" and e[1] or EMPTY) do kc[#kc + 1] = n end
-      if type(e[2]) == "number" and e[2] > 0 then kc[#kc + 1] = e[2] end
+      for _, n in ipairs(type(e[1]) == "table" and e[1] or EMPTY) do credit(n) end
+      credit(e[2])
     end
   end
   if #kc > 0 then out.k = kc; any = true end

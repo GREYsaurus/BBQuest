@@ -127,7 +127,7 @@ function Pins.Refresh()
   for i = n + 1, #Pins.pool do Pins.pool[i]:Hide() end
 end
 
--- TomTom: one waypoint for the first step, replaced when the first step changes. `crazy = true` makes TomTom's arrow
+-- TomTom: one waypoint for the first step, replaced when the first step or its place changes. `crazy = true` makes TomTom's arrow
 -- point at it, whatever TomTom's own "set arrow to new waypoints" setting is.
 function Pins.TomTom()
   local s = Store.Settings()
@@ -138,7 +138,8 @@ function Pins.TomTom()
     return
   end
   local step = R.route and R.route.steps[1]
-  local key = step and step.loc and step.loc.x and step.key
+  -- the step's key and place: a step can keep its key while its place moves (the next target of the same quest)
+  local key = step and step.loc and step.loc.x and string.format("%s@%d:%.1f,%.1f", step.key, step.loc.map, step.loc.x, step.loc.y)
   if key == Pins.uidKey then return end
   if Pins.uid and tt.RemoveWaypoint then pcall(tt.RemoveWaypoint, tt, Pins.uid) end
   Pins.uid, Pins.uidKey = nil, key

@@ -68,8 +68,12 @@ Done so far (2026-11-22):
   the "Use item" button shows and starts the quest (A Letter Undelivered); checked in game (check 20).
 * 0.3.0-beta.8: the next-step frame grows to fit a long work step (three quests, three targets) without the buttons
   covering the notes. Creatures to talk to read "Talk to" (Touring the Grounds), and a resident the data lists but the
-  game's quest does not (Danitha Morr) is left out. `/bbq log 91294` showed the game's three objective lines. Checked
+  game's quest log does not list yet (Danitha Morr, added after the others) is left out until it does. `/bbq log 91294` showed the game's three objective lines. Checked
   in game.
+* 0.3.0-beta.9: TomTom's arrow moves when a step keeps its quest but its target moves (Touring
+  the Grounds: Jorin, then Danitha Morr, whom the game adds to the log after the others); checked in game.
+* 0.3.0-beta.9: kill-credit creatures are read once, so counts no longer repeat (The Tarnished:
+  "Kill Tarnished Drudge 3/8", not "0/8 + 0/8"); checked in game.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
