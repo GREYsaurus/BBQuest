@@ -7,8 +7,15 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: beta (0.3.0-beta.7).** Tested offline, and the main in-game checks pass on three characters (see
+**Status: beta (0.3.0-beta.8).** Tested offline, and the main in-game checks pass on three characters (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Not every check has been run in game.
+
+## Why I made it
+
+I made BB Quest for my wife, first and foremost. She doesn't care about being efficient or leveling fast. She just
+wants to do all the things. So I made this to help her with exactly that: it tells her where all the things are.
+
+If you like the addon too, please favorite it on CurseForge and leave a comment.
 
 ## Install
 

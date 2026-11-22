@@ -142,6 +142,11 @@ end
 
 function Sim:ObjectiveOpen(id, o)
   if self.objDone[id] and self.objDone[id][o.idx] then return false end
+  -- not part of the quest in this game (the log lists the rest, and not this one)
+  self.unlisted = self.unlisted or {}
+  local u = self.unlisted[id]
+  if u == nil then u = O.Unlisted(self.ctx.progress, id, self:Objs(id)) or false; self.unlisted[id] = u end
+  if u and u[o.idx] then return false end
   return O.Done(self.ctx.progress, id, o) ~= true
 end
 
@@ -559,7 +564,8 @@ end
 function P.WorkTargets(s)
   local order, byLabel = {}, {}
   for _, t in ipairs(s.cluster and s.cluster.tasks or EMPTY) do
-    local label = (t.obj.kind == "kill" and "kill " or t.obj.kind == "object" and "use " or t.obj.kind == "item" and "collect " or "explore ")
+    local label = (t.obj.verb == "talk" and "talk to " or t.obj.kind == "kill" and "kill " or t.obj.kind == "object" and "use "
+      or t.obj.kind == "item" and "collect " or "explore ")
       .. (t.obj.name or "?")
     local e = byLabel[label]
     if not e then e = { label = label, counts = {} }; byLabel[label] = e; order[#order + 1] = e end
