@@ -195,25 +195,91 @@ function R.Position()
   return { map = map, x = x * 100, y = y * 100 }
 end
 
--- The quest log as Progress:SetLog entries (classic API; C_QuestLog where the classic calls are missing).
+-- The quest log as Progress:SetLog entries. Three ways in, whichever the client has (R.logApi says which was used):
+--   * "classic": GetNumQuestLogEntries / GetQuestLogTitle / GetQuestLogLeaderBoard (by log line);
+--   * "modern": C_QuestLog.GetNumQuestLogEntries / C_QuestLog.GetInfo, objectives by quest ID;
+--   * quests the listing missed (under a collapsed header, or no listing API at all) are found by quest ID with
+--     C_QuestLog.IsOnQuest, for every quest in the data, stopping once the log's quest count is reached.
+-- The log itself is never expanded or collapsed (that would change the player's quest log and fire more log events).
+local function cq() return C_QuestLog or EMPTY end
+
+-- objectives, completion and failure of a quest in the log, by quest ID (C_QuestLog)
+local function entryById(id, title)
+  local C = cq()
+  local e = { id = id, title = title, objectives = {} }
+  local objs = C.GetQuestObjectives and C.GetQuestObjectives(id) or EMPTY
+  local all = true
+  for _, o in ipairs(objs) do
+    e.objectives[#e.objectives + 1] = { text = o.text, type = o.type, finished = o.finished and true or false }
+    if not o.finished then all = false end
+  end
+  local done
+  if C.IsComplete then done = C.IsComplete(id)
+  elseif IsQuestComplete then done = IsQuestComplete(id) end
+  if done == nil then done = all end
+  e.complete = done and true or false
+  e.failed = C.IsFailed and C.IsFailed(id) and true or false
+  -- a quest without objectives (talk-to, deliver) can be turned in as soon as it is accepted
+  if #objs == 0 and not e.failed then e.noObjectives = true; e.complete = true end
+  return e
+end
+
 function R.ReadLog()
   local out = {}
-  local n = GetNumQuestLogEntries and GetNumQuestLogEntries() or 0
-  for i = 1, n do
-    local title, _, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
-    if not isHeader and questID and questID > 0 then
-      local e = { id = questID, title = title, complete = isComplete == 1 or isComplete == true, failed = isComplete == -1, objectives = {} }
-      local nObj = GetNumQuestLeaderBoards and GetNumQuestLeaderBoards(i) or 0
-      for j = 1, nObj do
-        local text, typ, finished = GetQuestLogLeaderBoard(j, i)
-        e.objectives[#e.objectives + 1] = { text = text, type = typ, finished = finished and true or false }
+  local C = cq()
+  local numQuests
+  if GetNumQuestLogEntries and GetQuestLogTitle then
+    R.logApi = "classic"
+    local n, q = GetNumQuestLogEntries()
+    numQuests = q
+    for i = 1, n or 0 do
+      local title, _, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
+      if not isHeader and questID and questID > 0 then
+        local e = { id = questID, title = title, complete = isComplete == 1 or isComplete == true, failed = isComplete == -1, objectives = {} }
+        local nObj = GetNumQuestLeaderBoards and GetNumQuestLeaderBoards(i) or 0
+        for j = 1, nObj do
+          local text, typ, finished = GetQuestLogLeaderBoard(j, i)
+          e.objectives[#e.objectives + 1] = { text = text, type = typ, finished = finished and true or false }
+        end
+        if nObj == 0 and not e.failed then e.noObjectives = true; e.complete = true end
+        out[#out + 1] = e
       end
-      -- a quest without objectives (talk-to, deliver) can be turned in as soon as it is accepted
-      if nObj == 0 and not e.failed then e.noObjectives = true; e.complete = true end
+    end
+  elseif C.GetNumQuestLogEntries and C.GetInfo then
+    R.logApi = "modern"
+    local n, q = C.GetNumQuestLogEntries()
+    numQuests = q
+    for i = 1, n or 0 do
+      local info = C.GetInfo(i)
+      local id = info and info.questID
+      if info and not info.isHeader and not info.isHidden and id and id > 0 then out[#out + 1] = entryById(id, info.title) end
+    end
+  else
+    R.logApi = "by quest ID"
+  end
+  R.ReadHiddenLog(out, numQuests)
+  return out
+end
+
+-- Quests the listing missed, found by quest ID. With a quest count, only while some are missing; without one (no
+-- listing API), every quest in the data is asked, up to the log's capacity.
+function R.ReadHiddenLog(out, numQuests)
+  local C = cq()
+  if not R.model or not C.IsOnQuest then return end
+  local missing = numQuests and (numQuests - #out) or (R.LogMax() or 40)
+  if missing <= 0 then return end
+  local seen = {}
+  for _, e in ipairs(out) do seen[e.id] = true end
+  for _, id in ipairs(R.model:QuestIds()) do
+    if not seen[id] and C.IsOnQuest(id) then
+      local q = R.model:Quest(id)
+      local e = entryById(id, q and q.name)
+      e.byId = true
       out[#out + 1] = e
+      missing = missing - 1
+      if missing == 0 then return end
     end
   end
-  return out
 end
 
 function R.LogMax()
@@ -511,6 +577,7 @@ local HELP = {
   "/bbq - open or close the quest window",
   "/bbq next - print the next steps",
   "/bbq why <id> - state of a quest and why",
+  "/bbq log - what BB Quest reads from your quest log",
   "/bbq report [id] - a text about a quest (default: the next step's) to paste into a CurseForge comment",
   "/bbq preset strict|balanced|travel",
   "/bbq scope zone|continent|all",
@@ -584,6 +651,26 @@ function BBQ.Command(cmd)
     end
     for i, z in ipairs(list) do msg(string.format("%d. %s", i, BBQ.Suggest.Text(z))) end
     msg(L["/bbq suggest <n> routes there."])
+  elseif sub == "log" then
+    -- what BB Quest reads from the quest log, and through which API (for problem reports)
+    local C = C_QuestLog or EMPTY
+    local has = {}
+    for _, f in ipairs({ "GetNumQuestLogEntries", "GetQuestLogTitle", "GetQuestLogLeaderBoard", "IsQuestComplete" }) do
+      if _G[f] then has[#has + 1] = f end
+    end
+    for _, f in ipairs({ "GetNumQuestLogEntries", "GetInfo", "GetQuestObjectives", "IsOnQuest", "IsComplete", "GetMaxNumQuestsCanAccept" }) do
+      if C[f] then has[#has + 1] = "C_QuestLog." .. f end
+    end
+    msg("API: " .. (#has > 0 and table.concat(has, ", ") or "none"))
+    local log = R.ReadLog()
+    msg(string.format("Read %d quests (%s); log size %s", #log, tostring(R.logApi), tostring(R.LogMax() or "unknown")))
+    for _, e in ipairs(log) do
+      local done = 0
+      for _, o in ipairs(e.objectives) do if o.finished then done = done + 1 end end
+      msg(string.format("  %d %s: %s, objectives %d/%d%s%s", e.id, tostring(e.title), e.complete and "complete" or "open", done,
+        #e.objectives, e.byId and ", found by ID" or "", R.model and not R.model:Quest(e.id) and ", NOT IN THE DATA" or ""))
+    end
+    R.dirty = true; R.Update()
   elseif sub == "report" then
     R.Update()
     ns.UI.ShowReport(id)
