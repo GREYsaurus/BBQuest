@@ -100,6 +100,9 @@ Done so far (2026-11-22):
   "coming up" list (check 18), the problem report (check 19) and the library-book flow (check 23: get the book,
   bring it to the librarian) tested and working in game. Still not checked in game: vendor and container item
   sources, the dungeon level ranges and faction filter, the Settings button, the lowest-open fix.
+* 0.4.0-beta.3 (2026-11-22): drop chances work in game (check 26): "Collect Scorpid Worker Tail (80%) 0/10" in gray
+  on a Durotar work step; Cactus Apple, picked from an object, shows none, as intended. The new name shows in the
+  next-step frame's header.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
