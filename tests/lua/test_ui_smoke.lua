@@ -182,3 +182,28 @@ T("show on map opens the map there with one target marker", function()
   BBQ.MapPins.Refresh()
   H.eq(BBQ.MapPins.targetPin._shown, false, "not on another map")
 end)
+
+T("zone suggestions: commands, heading for a zone, and the frame when nothing is left", function()
+  slash("suggest")
+  local list = R.Suggestions()
+  H.ok(#list > 0, "suggestions for the orc in Durotar")
+  slash("suggest 1")
+  local target = BBQuestCharDB.completionist.targetZone
+  H.eq(target, list[1].map, "heading for the first suggestion")
+  H.ok(R.scopeMaps and R.scopeMaps[target] and R.scopeMaps[1411], "route covers here and there")
+  slash("suggest stop")
+  H.eq(BBQuestCharDB.completionist.targetZone, nil, "stopped")
+  -- nothing left here: the frame suggests the next zone and "Go there" heads for it
+  R.route = { steps = {}, notes = {}, keys = {}, waitingForRoom = 0 }
+  BBQ.NextAction.Refresh(R.route)
+  local f = BBQ.NextAction.frame
+  H.ok(BBQ.NextAction.cur.zone and f.text._text:find("Next zone"), "frame suggests: " .. tostring(f.text._text))
+  H.eq(f.skip._text, "Go there", "button relabelled")
+  local zone = BBQ.NextAction.cur.zone
+  f.skip._scripts.OnClick(f.skip)
+  H.eq(BBQuestCharDB.completionist.targetZone, zone.map, "Go there heads for it")
+  -- arriving there ends the detour
+  R.ScopeMaps({ map = zone.map, x = 50, y = 50 })
+  H.eq(BBQuestCharDB.completionist.targetZone, nil, "cleared on arrival")
+  H.eq(#NS.errors, 0, "no captured errors: " .. (NS.errors[1] and NS.errors[1].err or ""))
+end)

@@ -23,6 +23,7 @@ Core\Planner.lua
 Core\Summary.lua
 Core\Store.lua
 Core\QuestieSource.lua
+Core\Suggest.lua
 Data\ForeverOverrides.lua
 Data\Maps.lua
 Data\Travel.lua

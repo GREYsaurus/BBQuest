@@ -210,6 +210,28 @@ local function createPanel(frame)
       end
     end
     if route and route.logAssumed then add(L["Quest log size not reported by the client: 20 assumed."], nil, { 0.6, 0.6, 0.6 }) end
+    -- other zones worth going to (Core/Suggest.lua); click: route there until you arrive, right-click: map
+    local target = Store.char.targetZone
+    if target then
+      add(" ", nil)
+      add(L["Heading for: "] .. R.model:MapName(target), L["click: stop"], { 0.55, 0.85, 1 }, function() R.SetTargetZone(nil) end,
+        { L["The route covers this zone too until you arrive there."] })
+    end
+    local zones = R.Suggestions()
+    if #zones > 0 then
+      add(" ", nil)
+      add(#route.steps == 0 and L["Nothing left here. Zones worth going to next:"] or L["Other zones with quests for you:"], nil, { 1, 0.82, 0.2 })
+      for i, z in ipairs(zones) do
+        local tip = { z.name }
+        for _, w in ipairs(z.why) do tip[#tip + 1] = w end
+        tip[#tip + 1] = L["Click: route there until you arrive. Right-click: show on the map."]
+        add(string.format("  %d. %s", i, BBQ.Suggest.Text(z)), L["click: go"], nil, function(btn)
+          if btn == "RightButton" and z.point then
+            ns.ShowOnMap({ mapID = z.point.map, x = z.point.x, y = z.point.y, name = z.name .. " - " .. (z.point.who or "") })
+          else R.SetTargetZone(z.map) end
+        end, tip)
+      end
+    end
   end
 
   local function fillZones()

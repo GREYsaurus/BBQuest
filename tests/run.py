@@ -25,7 +25,7 @@ DATA = ROOT / "BBQuest_QuestData"
 TESTS = ROOT / "tests" / "lua"
 
 CORE = ["Schema", "Util", "Model", "Geo", "Progress", "Eligibility", "Objectives", "Cluster", "Score", "Planner",
-        "Summary", "Store", "QuestieSource"]
+        "Summary", "Store", "QuestieSource", "Suggest"]
 
 
 def new_state(raw_bytes=False):
