@@ -106,6 +106,16 @@ end
 
 function R.Faction() return UnitFactionGroup and UnitFactionGroup("player") or nil end
 
+-- A quest that may be too hard alone: the game's suggested group size (2 or more) when the log has shown it, else
+-- "elite" when its targets include an elite hostile to you. nil for an ordinary quest.
+function R.GroupHint(id)
+  local n = Store.char and Store.char.groupSize and Store.char.groupSize[id]
+  if n and n > 1 then return n end
+  local q = R.model and R.model:Quest(id)
+  if q and R.model:IsEliteQuest(q, R.Faction()) then return "elite" end
+  return nil
+end
+
 function R.Travel()
   if not R.travel and R.model then
     local tr = BBQuestQuestData and BBQuestQuestData.travel or EMPTY
@@ -183,6 +193,32 @@ function R.Hearth()
   return at
 end
 
+-- Innkeepers of your faction (Data/Inns.lua ids, names and places from QuestieDB): { {id, name, map, x, y} }.
+function R.Inns()
+  local faction = R.Faction()
+  if R.innsCache and R.innsCache.faction == faction then return R.innsCache.list end
+  local letter = faction == "Alliance" and "A" or "H"
+  local list = {}
+  for _, id in ipairs(ns.INNKEEPERS or EMPTY) do
+    local n = R.model and R.model:Npc(id)
+    if n and type(n.friendly) == "string" and n.friendly:find(letter, 1, true) then
+      for map, pts in pairs(n.spawns or EMPTY) do
+        for _, p in ipairs(pts) do list[#list + 1] = { id = id, name = n.name, map = map, x = p[1], y = p[2] } end
+      end
+    end
+  end
+  R.innsCache = { faction = faction, list = list }
+  return list
+end
+
+-- Skips an errand step (a flight point or an inn) on this character: not suggested again.
+function R.DeclineErrand(key)
+  if not (Store.char and key) then return end
+  Store.char.declined = Store.char.declined or {}
+  Store.char.declined[key] = true
+  R.Schedule(false, "skip")
+end
+
 function R.FlightCount()
   local n = 0
   for _ in pairs(Store.char and Store.char.flights or EMPTY) do n = n + 1 end
@@ -240,10 +276,11 @@ function R.ReadLog()
     local n, q = GetNumQuestLogEntries()
     numQuests = q
     for i = 1, n or 0 do
-      local title, _, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
+      local title, _, suggestedGroup, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
       if not isHeader and questID and questID > 0 then
         byIndex[i] = questID
-        local e = { id = questID, title = title, complete = isComplete == 1 or isComplete == true, failed = isComplete == -1, objectives = {} }
+        local e = { id = questID, title = title, complete = isComplete == 1 or isComplete == true, failed = isComplete == -1, objectives = {},
+          group = tonumber(suggestedGroup) }
         local nObj = GetNumQuestLeaderBoards and GetNumQuestLeaderBoards(i) or 0
         for j = 1, nObj do
           local text, typ, finished = GetQuestLogLeaderBoard(j, i)
@@ -262,7 +299,9 @@ function R.ReadLog()
       local id = info and info.questID
       if info and not info.isHeader and not info.isHidden and id and id > 0 then
         byIndex[i] = id
-        out[#out + 1] = entryById(id, info.title)
+        local e = entryById(id, info.title)
+        e.group = tonumber(info.suggestedGroup)
+        out[#out + 1] = e
       end
     end
   else
@@ -270,6 +309,10 @@ function R.ReadLog()
   end
   R.ReadHiddenLog(out, numQuests)
   R.ReadTimers(out, byIndex)
+  -- the game's suggested group size ("Group 3") of quests in the log, kept per character for when you pick one up again
+  local groups = Store.char and Store.char.groupSize
+  if Store.char and not groups then groups = {}; Store.char.groupSize = groups end
+  for _, e in ipairs(out) do if groups and e.group and e.group > 1 then groups[e.id] = e.group end end
   return out
 end
 
@@ -721,7 +764,15 @@ function R.Replan(async)
   for k, v in pairs(R.ctx) do ctx[k] = v end
   ctx.pos = pos and pos.x and pos or nil
   ctx.travel = R.Travel()
-  ctx.hearth = R.Hearth()
+  local hearthAt, bind = R.Hearth()
+  ctx.hearth = hearthAt
+  -- errands: flight points not discovered yet, and making an inn in a new area your home
+  local flightsOn = s.flights ~= false
+  ctx.flightNodes = flightsOn and BBQuestQuestData and BBQuestQuestData.travel and BBQuestQuestData.travel.flights or nil
+  ctx.knownFlights = flightsOn and Store.char.flights or nil
+  ctx.bind = hearthAt or bind
+  ctx.inns = s.hearth ~= false and R.Inns() or nil
+  ctx.declined = Store.char.declined
   ctx.preset = s.preset
   ctx.logMax = R.LogMax()
   ctx.logReserve = s.logReserve
@@ -852,6 +903,8 @@ ev:SetScript("OnEvent", function(_, event, a1)
     -- you are at an innkeeper, asked to make this your home: remember where (it counts once the game confirms)
     local p = R.Position()
     if Store.char and a1 and p and p.x then Store.char.pendingInn = { name = a1, map = p.map, x = p.x, y = p.y } end
+  elseif event == "HEARTHSTONE_BOUND" then
+    R.Schedule(false, "home")
   elseif event == "TAXIMAP_OPENED" then
     ns.SafeCall("bbq-flights", R.ReadFlights)
   elseif event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" then
@@ -878,7 +931,7 @@ function R.Login()
     if rep then msg(string.format(L["Imported from Questwarden: %d category settings, %d skipped item pickups."], rep.kinds, rep.items)) end
   end
   for _, e in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP",
-                       "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "BAG_UPDATE_DELAYED", "TAXIMAP_OPENED", "CONFIRM_BINDER",
+                       "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "BAG_UPDATE_DELAYED", "TAXIMAP_OPENED", "CONFIRM_BINDER", "HEARTHSTONE_BOUND",
                        "SKILL_LINES_CHANGED" }) do
     pcall(ev.RegisterEvent, ev, e)
   end

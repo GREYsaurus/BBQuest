@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **beta (0.4.0-beta.6).** The logic is tested offline. In game
+Status: **0.4.0, out of beta.** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -185,6 +185,20 @@ above level 6 (Balanced). With the scope "everywhere", every open quest counts.
   loading screen), when the stone is in your bags and off cooldown. The inn's place is recorded at the innkeeper
   (`CONFIRM_BINDER`) and counts once `GetBindLocation` names it; until then the flight point of the same name stands
   in, marked approximate. The cooldown is checked at each re-plan.
+* **Elite and group warnings:** a pick-up or objectives step whose quest has a kill target that is elite, rare elite
+  or a boss (QuestieDB rank 1-3) and hostile to you, outside the dungeon and raid lists, or whose suggested group size
+  (`GetQuestLogTitle` / `C_QuestLog.GetInfo`, kept per character once seen in the log) is 2 or more, shows an orange
+  "find a group if it is too hard alone" line. A "get the item" step whose item drops only from such elites (no normal
+  creature, object or vendor for it at that spot) shows "Elite drop: ...". Escorts keep their own warning. This is a hint, not a difficulty rating.
+* **Errands** (steps of their own, not part of a quest): a flight point of your faction on your map, undiscovered by
+  this character, within 250 yards (straight line) becomes "Grab the flight point at <place>"; an inn of your faction
+  on your map within 250 yards, when your home is on another map or over 1,000 yards from it, and at least 3 pick-up,
+  objectives or turn-in candidates lie within 800 yards of the inn, becomes "Set your hearthstone at <innkeeper>".
+  Both score as travel only, with the "found here" bonus, so they come early when you are next to them. Innkeepers are
+  QuestieDB NPCs with the innkeeper flag (`BBQuest/Data/Inns.lua`, ids only, built by `tools/data/build_inns.py`);
+  their names and places are read live from the installed QuestieDB. Skip stores the errand per character. Flight
+  errands need the known flight points (switched off with flight paths); home errands need the bind place (switched
+  off with the hearthstone).
 
 Raw map percentages of different maps are never compared. Unknown routes are labelled and ranked last; they are never
 given a distance.
@@ -370,6 +384,10 @@ The older form `/bbq quests <command>` still works.
   flight map and the hearthstone work on WoW Forever (checked in game, 2026-11-22).
 * **Hearthstone:** before you set your home with BB's Tour Guide running, the inn's place is the town's flight point
   (approx.); a home with no flight point of that name is not used. Hearthing is suggested once per plan.
+* **Errands are only as good as the data.** Forever-only flight points are missing from the flight snapshot, so no
+  reminder is given for them; an inn whose innkeeper QuestieDB places wrongly is suggested in the wrong spot. Both
+  reminders work in game (Orgrimmar's flight point, an inn in the Sepulcher, 2026-11-22). A flight point on a continent
+  whose flight map this character never opened is not known, so it may be suggested though you have it.
 * **Coming up** shows quests that open by level only; ones waiting on a prerequisite are not listed.
 * **Item-started quests are routed only when the data says where the item comes from.** Of 371 such quests in
   QuestieDB 1.1.4 (after the hidden list), a place to get the item is known for 93: drops or objects for 81, a vendor

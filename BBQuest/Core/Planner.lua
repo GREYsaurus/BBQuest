@@ -32,6 +32,11 @@ P.DETOUR_FRAC = 0.5
 P.LOG_RESERVE = 1     -- free quest-log slots kept (looted quest items, follow-ups handed out at a turn-in)
 P.FOUND_HERE = 1      -- cost bonus for a found item (library book) within HUB yards: taken before anything else
 P.TIMED_FIRST = 10    -- cost bonus for the objectives and turn-in of a timed quest in the log: done before anything else
+P.FP_NEAR = 250       -- yards: an undiscovered flight point this close is worth the stop
+P.INN_NEAR = 250      -- yards: an inn this close may become your home
+P.HEARTH_MOVE = 1000  -- yards between the inn your hearthstone is set to and this one, or another map
+P.HEARTH_AREA = 800   -- yards around the inn ...
+P.HEARTH_AREA_MIN = 3 -- ... with at least this many pick-ups, objectives or turn-ins
 P.LOG_FALLBACK = 20   -- assumed log size when the client does not report one (shown as an assumption)
 
 local function questLevel(q) return (q.level and q.level > 0) and q.level or q.reqLevel end
@@ -82,6 +87,7 @@ local function newSim(model, ctx)
   s.objectives = {}
   s.points = { start = {}, ends = {} }
   s.haveItem, s.itemSources = {}, {}  -- quest-starting items the plan has collected; where such items come from
+  s.fpTaken, s.innSet = {}, false     -- errands done in the plan
   return s
 end
 
@@ -369,7 +375,63 @@ function Sim:Candidates(notes)
       end
     end
   end
+  self:Errands(cands)
   return cands
+end
+
+-- Errands (no quest): a flight point not discovered yet close by, and making an inn your home when the route's work
+-- has moved far from the inn your hearthstone is set to.
+--   ctx.flightNodes: Data/Travel.lua flights { id, name, map, x, y, factions }; ctx.knownFlights: { [id] = true } (nil:
+--   unknown, no flight point errands); ctx.inns: { {id, name, map, x, y} } of your faction; ctx.bind: { map, x, y,
+--   name } where the hearthstone takes you (nil: unknown, no inn errands); ctx.declined: { [key] = true } skipped ones.
+function Sim:Errands(cands)
+  local ctx, model, pos = self.ctx, self.model, self.pos
+  if not (pos and pos.map and pos.x) then return end
+  local G = BBQ.Geo
+  local declined = ctx.declined or EMPTY
+  if ctx.flightNodes and ctx.knownFlights then
+    local letter = ctx.faction == "Alliance" and "A" or "H"
+    for _, f in ipairs(ctx.flightNodes) do
+      local id = f[1]
+      local key = "flight:" .. id
+      if f[3] == pos.map and (f[6] or ""):find(letter, 1, true) and not ctx.knownFlights[id] and not self.fpTaken[id]
+        and not declined[key] then
+        local loc = { map = f[3], x = f[4], y = f[5] }
+        local d = G.Straight(model, pos, loc)
+        if d and d <= P.FP_NEAR then
+          local y, label = self:Cost(loc)
+          cands[#cands + 1] = { kind = "flight", key = key, quests = {}, loc = loc, yards = y or d, label = label,
+                                fp = id, place = f[2] }
+        end
+      end
+    end
+  end
+  local bind = ctx.bind
+  if ctx.inns and bind and bind.map and not self.innSet then
+    for _, inn in ipairs(ctx.inns) do
+      local key = "inn:" .. inn.id
+      if inn.map == pos.map and not declined[key] then
+        local loc = { map = inn.map, x = inn.x, y = inn.y }
+        local d = G.Straight(model, pos, loc)
+        local far = bind.map ~= inn.map or (G.Straight(model, bind, loc) or math.huge) > P.HEARTH_MOVE
+        if d and d <= P.INN_NEAR and far then
+          -- only where there is work to come back to: pick-ups, objectives or turn-ins around the inn
+          local around = 0
+          for _, c in ipairs(cands) do
+            if (c.kind == "pickup" or c.kind == "work" or c.kind == "turnin") and c.loc and c.loc.map == inn.map then
+              local dc = G.Straight(model, c.loc, loc)
+              if dc and dc <= P.HEARTH_AREA then around = around + 1 end
+            end
+          end
+          if around >= P.HEARTH_AREA_MIN then
+            local y, label = self:Cost(loc)
+            cands[#cands + 1] = { kind = "sethearth", key = key, quests = {}, loc = loc, yards = y or d, label = label,
+                                  who = inn.name, inn = inn.id, around = around }
+          end
+        end
+      end
+    end
+  end
 end
 
 -- Scoring ---------------------------------------------------------------------------------------------------------
@@ -393,6 +455,9 @@ end
 
 function Sim:FollowUps(id)
   local out = {}
+  -- try the turn-in, then put the simulated state back as it was (a quest picked up earlier in the plan stays in the
+  -- simulated log; clearing it made the plan pick the same quest up again)
+  local wasProjected, wasLog = self.projected[id], self.projectedLog[id]
   self.projected[id] = true
   self.projectedLog[id] = false
   local probe = E.New({ model = self.model, progress = self.ctx.progress, level = self.ctx.level, raceId = self.ctx.raceId,
@@ -402,14 +467,20 @@ function Sim:FollowUps(id)
     local st = probe:Classify(f)
     if st == "available" or st == "blocked_level" then out[#out + 1] = f end
   end
-  self.projected[id] = nil
-  self.projectedLog[id] = nil
+  self.projected[id] = wasProjected
+  self.projectedLog[id] = wasLog
   table.sort(out)
   return out
 end
 
 function Sim:Score(c, cands, stepIndex)
   local model, ctx = self.model, self.ctx
+  if c.kind == "flight" or c.kind == "sethearth" then
+    -- an errand on the way: the walk there, minus the same bonus a book on the way gets
+    c.terms = { L = 0, T = Score.Travel(c.yards), D = 0, S = 0, B = 0, C = 0, St = 0 }
+    c.cost = Score.Combine(c.terms, self.w) - P.FOUND_HERE
+    return
+  end
   local lvl, elite, found
   for _, id in ipairs(c.quests) do
     local q = model:Quest(id)
@@ -464,6 +535,19 @@ end
 -- Explanation lines for a chosen step.
 function Sim:Why(c)
   local model, t, out = self.model, c.terms, {}
+  if c.kind == "flight" then
+    out[#out + 1] = "a flight point you have not discovered yet, close by: talk to the flight master once"
+    out[#out + 1] = "(already have it? open any flight master's map once so the guide knows which you have)"
+    if c.yards then out[#out + 1] = string.format("about %d yards, %s", math.floor(c.yards + 0.5), c.label or "approx.") end
+    return out
+  elseif c.kind == "sethearth" then
+    local b = self.ctx.bind
+    out[#out + 1] = string.format("your hearthstone is set to %s, far from here; %d pick-ups, objectives and turn-ins are around this inn",
+      b and b.name or "another inn", c.around or 0)
+    out[#out + 1] = "talk to the innkeeper and choose \"Make this inn your home\""
+    if c.yards then out[#out + 1] = string.format("about %d yards, %s", math.floor(c.yards + 0.5), c.label or "approx.") end
+    return out
+  end
   if c.forced then out[#out + 1] = c.forced end
   if c.timed and c.timedVia ~= c.timed then
     local tq, vq = model:Quest(c.timed), model:Quest(c.timedVia)
@@ -533,6 +617,12 @@ end
 
 function Sim:Apply(c)
   local id = c.quests[1]
+  if c.kind == "flight" or c.kind == "sethearth" then
+    if c.kind == "flight" then self.fpTaken[c.fp] = true else self.innSet = true end
+    if c.loc and c.loc.map then self.pos = { map = c.loc.map, x = c.loc.x, y = c.loc.y } end
+    self:Changed()
+    return
+  end
   if c.kind == "getitem" and c.found then
     self.haveItem[c.item] = true
   elseif c.kind == "getitem" then self.haveItem[c.starter] = true end
@@ -572,6 +662,7 @@ end
 
 -- Is a step doable in the real current state (not only after earlier steps of the plan)?
 function Sim:IsNow(c, actual)
+  if c.kind == "flight" or c.kind == "sethearth" then return true end
   if c.kind == "pickup" or c.kind == "getitem" then return actual.state[c.quests[1]] == "available" end
   if c.kind == "turnin" then return actual.state[c.quests[1]] == "ready" end
   for _, id in ipairs(c.quests) do if not self.ctx.progress:InLog(id) then return false end end
@@ -729,6 +820,8 @@ end
 -- A short label for a step, for waypoint arrows: "Objectives: A (+1)", "Pick up: A", "Turn in: A", "Get item: A".
 local SHORT_KIND = { work = "Objectives", pickup = "Pick up", turnin = "Turn in", getitem = "Get item" }
 function P.ShortText(model, s)
+  if s.kind == "flight" then return "Flight point: " .. (s.place or "?") end
+  if s.kind == "sethearth" then return "Hearthstone: " .. (s.who or "innkeeper") end
   local q = model:Quest(s.quests[1])
   local name = q and q.name or ("quest " .. tostring(s.quests[1]))
   local kind = SHORT_KIND[s.kind] or "Go"
@@ -744,6 +837,8 @@ function P.WorkHeading(model, s) return "Objectives for " .. questNames(model, s
 -- Text for a step ("Pick up X from Y", "Objectives for A and B: kill Mottled Boar 3/8, ...", "Turn in X at Y").
 function P.StepText(model, s)
   local function names(ids) return questNames(model, ids) end
+  if s.kind == "flight" then return string.format("Grab the flight point at %s", s.place or "?") end
+  if s.kind == "sethearth" then return string.format("Set your hearthstone at %s", s.who or "the innkeeper") end
   if s.kind == "getitem" and s.found then
     local it = model:Item(s.item)
     return string.format("Get %s from %s", it and it.name or "the item", s.who or "?")

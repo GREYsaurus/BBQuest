@@ -9,9 +9,10 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: beta (0.4.0-beta.6).** Tested offline, and the main in-game checks pass on three characters (see
-[docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Flight paths, the hearthstone,
-"coming up", problem reports and library books work in game too. Not every check has been run in game.
+**Status: 0.4.0, the first release out of beta.** Tested offline, and the main in-game checks pass (see
+[docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
+suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
+perfect.
 
 ## Why I made it
 
@@ -68,6 +69,16 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 * **Hearthstone.** When the stone is in your bags and ready, and your inn is nearer the next step than walking, the
   step says "hearth to <inn>, then ...". The inn's place is recorded when you set your home; until then the flight
   point of the same name stands in. Both can be switched off in Settings.
+* **Elite and group quests.** The pick-up and objectives steps of a quest with elite enemies, or one the game tags
+  "Group", carry an orange line: if it is too hard alone, find a group. Elite comes from the quest's targets in the data;
+  the game's suggested group size is known once the quest has been in your log. A quest-starting item that only
+  elites drop gets the same line on its "get the item" step.
+* **Errands: flight points and your home.** Near a flight point of your faction this character has not discovered
+  (within about 250 yards), the route adds "Grab the flight point at <place>". Near an inn far from your current home
+  (another zone, or over 1,000 yards away) with at least 3 pick-ups, objectives or turn-ins around it, it adds "Set your
+  hearthstone at <innkeeper>". Skip on either step means it is not suggested again on this character. The flight
+  reminder needs the flight master's map opened once (so the guide knows which points you have); the home reminder
+  needs your home known.
 * **Dungeons before you outlevel them.** With dungeon quests switched on in Settings, BB's Tour Guide suggests a dungeon from
   2 levels below the top of its level range, only for your faction (no Hall of Thanes for the Horde, no Ragefire Chasm
   for the Alliance) and only while you have quests left there. "Route it" makes the route follow that dungeon's

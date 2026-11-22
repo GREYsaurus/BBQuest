@@ -322,6 +322,20 @@ function Model:Special(q, faction)
   return kind, flags
 end
 
+-- An NPC that is elite, rare elite or a boss and hostile to you (or of unknown faction).
+function Model:IsHostileElite(npcId, faction) return hostileElite(self, npcId, faction) end
+
+-- A quest that may be too hard alone, outside dungeons and raids (they are group content anyway): its kill targets
+-- include an elite hostile to you (rank elite, rare elite or boss in QuestieDB). The game's own "Group" tag is only
+-- known for quests in your log (Runtime reads the suggested group size there).
+function Model:IsEliteQuest(q, faction)
+  if not q or self.dungeonQuests[q.id] then return false end
+  local obj = q.objectives or EMPTY
+  for _, n in ipairs(obj.c or EMPTY) do if hostileElite(self, n, faction) then return true end end
+  for _, n in ipairs(obj.k or EMPTY) do if hostileElite(self, n, faction) then return true end end
+  return false
+end
+
 -- Escort quests: the event objective's wording ("Escort Miran to the excavation site", "Protect Kinelory", "Help Volcor
 -- to the road", "Lead Mist safely to ...", "Take Shay Leafrunner to ...", "Erland must reach Rane Yorick"). QuestieDB has
 -- no escort flag; the "party accept" quest flag also marks scripted events, trials and duels, and WoW Forever's own

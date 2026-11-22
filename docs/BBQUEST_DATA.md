@@ -38,6 +38,7 @@ restriction is ever invented.
 | Carbonite (through OneForAll's generated table) | zone crossing points | v12.1.0 | GPL-3.0-or-later | `BBQuest/Data/ZoneTransitions.lua`, a fixed copy |
 | OneForAll_Forever 6.2.13 dungeon files | quest ids per dungeon / raid, grouping level | 6.2.13 (`7e1466f`) | GPL-3.0-or-later | `BBQuest/Data/Dungeons.lua`, a fixed copy; the ids themselves come from QuestieDB Forever |
 | Questie (github.com/Questie/Questie) | quests not offered in this game (promotions, removed, duplicates) | 12.12.0 snapshot; live from the installed addon when present | GPLv3 reuse allowed by the Questie team, with an "all rights reserved" caveat for historic contributions (THIRD_PARTY_NOTICES.md) | `BBQuest/Data/Hidden.lua` (ids only, `tools/data/build_hidden.py`), or Questie's own list at runtime |
+| QuestieDB (installed addon) | innkeeper NPC ids | the installed version when built | GPL | `BBQuest/Data/Inns.lua` (ids only, `tools/data/build_inns.py`); names and places read live |
 | Wowhead (Classic / Forever) | **not imported** | n/a | Terms do not allow bulk reuse | Only to check one fact at a time; cite it in the override's `source`. Never scraped. |
 
 All data is acquired **outside the game**. The addon reads only its own files, the installed QuestieDB addon's API
