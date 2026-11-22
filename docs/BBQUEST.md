@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **beta (0.4.0-beta.5).** The logic is tested offline. In game
+Status: **beta (0.4.0-beta.6).** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -87,7 +87,7 @@ BBQuest/
 | `unknown` | Completion cannot be determined: no evidence, or the client has no completion API. Never shown as "not done". |
 | `missing` | The data lacks the record or any way to pick the quest up. |
 
-**Drop chances.** A collect target on a work step shows the item's drop chance in gray ("Collect Durotar Tiger Fur
+**Drop chances.** A collect target on an objectives step shows the item's drop chance in gray ("Collect Durotar Tiger Fur
 (35%)"), and a "get the item" step's notes say "drop chance about N% per kill". The rate comes from the drop tables the
 installed QuestieDB ships for Questie (`Core/DropRates.lua`), in Questie's order: Questie's correction, then cMaNGOS
 (quest-only drops), then Wowhead. Several creatures near the work area give a range ("44-63%"). The tables are about
@@ -268,6 +268,8 @@ the librarian offers the quest and takes it at once. The route follows that:
     header names the dungeon.
   * Not now (or the X): asks again after the next level-up or login.
   * No thanks: not suggested again on this character (`dungeonDeclined` in its saved data).
+* **A done dungeon:** when none of a dungeon's quests is left for this character (all turned in, or none it can do),
+  the dungeon counts as done: it is never suggested, and `/bbq dungeon <name>` says so instead of starting a run.
 * **The run ends** when none of its quests is left (turned in, or no longer doable), or with `/bbq dungeon stop`,
   "Stop run" on the next-step frame or a click on the run in the Route view.
 * **Inside the dungeon:** the data has no spawn positions inside instances, so dungeon objectives are not placed.
@@ -316,12 +318,20 @@ migrated by copying the account's values to the character, so nothing changes un
 else. The setup wizard opens about four seconds after login on a character whose data has no `setup` mark; Finish and
 Skip set the mark, closing it with the X asks again at the next login.
 
+**Timed quests.** A quest is timed when the game shows a timer for it in the log (`GetQuestTimers` matched to its log
+line by `GetQuestIndexForTimer`, else `C_QuestLog.GetTimeAllowed`; `R.timers` holds the deadlines) or when the data has
+a time limit (Data/Timers.lua, cMaNGOS via Questwarden). Once one is in the (simulated) log, the planner takes its
+objectives and turn-in first (`P.TIMED_FIRST`, a cost bonus larger than any other term) and routes them on any map,
+outside the selected zones and during a dungeon run. Picking a timed quest up gets no priority, and no pick-up is put before a timed step (the "pick up first" rule is off for it). A quest in the log that rewards an item a timed quest in the log asks for runs on its clock (Finding the Antidote gives the Venomtail Antidote for Need for a Cure): same priority, same countdown, and no trip for that item itself, since turning the other quest in gives it. The next-step frame
+shows a red warning on its pick-up ("you have 45:00 to finish it once you take it"), and a countdown once it is in the
+log, updated every second (orange, red in the last 5 minutes); the Route view tags it "(timed)".
+
 **Escort quests.** QuestieDB has no escort marker, and the "party accept" quest flag also marks trials, duels and
 scripted events while WoW Forever's own escorts lack it. `Model:IsEscort` reads the quest's event objective
 (triggerEnd, kept as `trigger`): "escort", "protect", "defend", "rescue", "escape", "must reach", or starting "Help",
 "Lead" or "Take ... to". On QuestieDB 1.1.4 that finds 49 quests, all escort or protect-the-NPC quests; three more are
 listed by id (Jail Break!, The Great Masquerade, Corrupted Sabers). Escorts with other wording are missed. Pick-up and
-work steps of an escort show a red warning on the next-step frame, the Route view marks them "(escort)", and the quest
+objectives steps of an escort show a red warning on the next-step frame, the Route view marks them "(escort)", and the quest
 details add a red line.
 
 **Frame size.** A grip in the bottom-right corner of the next-step frame and of the main window (UI/Widgets.lua

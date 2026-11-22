@@ -12,7 +12,7 @@ local NA = { cur = {} } -- cur: what the frame shows: { step } or { zone } (a su
 BBQ.NextAction = NA
 
 local L = ns.L
-local KIND = { pickup = "Pick up", getitem = "Get item", work = "Work", turnin = "Turn in" }
+local KIND = { pickup = "Pick up", getitem = "Get item", work = "Objectives", turnin = "Turn in" }
 
 local function button(parent, text, w)
   return ns.UI.makeButton(parent, text, w, 20)
@@ -136,13 +136,23 @@ function NA.Create()
     if NA.pendingUse ~= nil then local id = NA.pendingUse; NA.pendingUse = nil; NA.SetUseItem(id or nil) end
   end)
   f.useWait = wait
+  -- the countdown of a timed quest: the notes once a second while one shows
+  local clock, acc = CreateFrame("Frame", nil, f), 0
+  clock:SetScript("OnUpdate", function(_, dt)
+    acc = acc + (dt or 0)
+    if acc < 1 then return end
+    acc = 0
+    local step = NA.cur and NA.cur.step
+    if NA.ticking and step and f:IsShown() then f.why:SetText(NA.WhyText(step)) end
+  end)
+  f.clock = clock
   f:Hide()
   NA.frame = f
   return f
 end
 
 -- The step for the frame. A work step gets one line per target under the quest names, its progress in colour:
--- "Work on A and B" / "  kill Mottled Boar   3/8" (accent while open, green once done).
+-- "Objectives for A and B" / "  kill Mottled Boar   3/8" (accent while open, green once done).
 function NA.StepText(step)
   local Pl = BBQ.Planner
   if step.kind ~= "work" or not step.cluster then return Pl.StepText(R.model, step) end
@@ -170,6 +180,53 @@ function NA.EscortNames(step)
     if q and R.model:IsEscort(q) then names[#names + 1] = q.name end
   end
   return #names > 0 and names or nil
+end
+
+-- "45:00" / "1:02:03"
+function NA.Clock(secs)
+  secs = math.max(0, math.floor(secs + 0.5))
+  local h, m, s = math.floor(secs / 3600), math.floor(secs / 60) % 60, secs % 60
+  if h > 0 then return string.format("%d:%02d:%02d", h, m, s) end
+  return string.format("%d:%02d", m, s)
+end
+NA.TIME_LOW = 300 -- seconds: the countdown turns red
+
+-- Timed quests of a step: a countdown for one in your log (orange, red in the last 5 minutes), a red warning before
+-- you take one. Returns lines (or nil) and whether a countdown is shown.
+function NA.TimedLines(step)
+  if not (step and R.model) then return nil, false end
+  local Wg = ns.UI.W
+  local lines, ticking = {}, false
+  -- the step's quests, and the timed quest it serves (Finding the Antidote runs on Need for a Cure's clock)
+  local ids, seen = {}, {}
+  for _, id in ipairs(step.quests or {}) do ids[#ids + 1] = id; seen[id] = true end
+  if step.timed and not seen[step.timed] then ids[#ids + 1] = step.timed end
+  for _, id in ipairs(ids) do
+    local q = R.model:Quest(id)
+    local left = R.TimeLeft and R.TimeLeft(id)
+    if left then
+      ticking = true
+      lines[#lines + 1] = Wg.Hex(left <= NA.TIME_LOW and Wg.THEME.bad or Wg.THEME.warn)
+        .. string.format(L["Timed quest: %s left for %s"], NA.Clock(left), q and q.name or tostring(id)) .. "|r"
+    elseif q and q.timeLimit and (step.kind == "pickup" or step.kind == "getitem") then
+      lines[#lines + 1] = Wg.Hex(Wg.THEME.bad) .. string.format(
+        L["Timed quest: you have %s to finish %s once you take it. Take it when you are ready to do it."],
+        NA.Clock(q.timeLimit), q.name) .. "|r"
+    end
+  end
+  return #lines > 0 and lines or nil, ticking
+end
+
+-- The step's notes: warnings first (timed, escort), then why.
+function NA.WhyText(step)
+  local parts = {}
+  local timed, ticking = NA.TimedLines(step)
+  NA.ticking = ticking
+  for _, l in ipairs(timed or {}) do parts[#parts + 1] = l end
+  local warn = NA.EscortWarning(step)
+  if warn then parts[#parts + 1] = warn end
+  for _, w in ipairs(step and step.why or {}) do parts[#parts + 1] = w end
+  return table.concat(parts, "\n")
 end
 
 -- A red warning for a step with an escort quest, or nil.
@@ -231,6 +288,7 @@ function NA.Refresh(route)
   local muted = Wg.Hex(Wg.THEME.muted)
   local prevKey = NA.cur.step and NA.cur.step.key
   NA.cur = { step = step }
+  NA.ticking = false
   f.skip:SetText(L["Ignore"])
   local icon = Wg.STEP_ICON.none
   if not R.model then
@@ -267,10 +325,7 @@ function NA.Refresh(route)
     f.head:SetText(string.format("BB's Tour Guide  %s%s%s%s|r", muted, L[KIND[step.kind]], step.now and "" or (" " .. L["(after earlier steps)"]),
       run and ("  -  " .. run.dungeon[1]) or ""))
     f.text:SetText(NA.StepText(step))
-    local why = table.concat(step.why or {}, "\n")
-    local warn = NA.EscortWarning(step)
-    if warn then why = warn .. (why ~= "" and ("\n" .. why) or "") end
-    f.why:SetText(why)
+    f.why:SetText(NA.WhyText(step))
   end
   f.icon:SetTexture(icon)
   NA.SetUseItem(NA.UsableItem(step))

@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: beta (0.4.0-beta.5).** Tested offline, and the main in-game checks pass on three characters (see
+**Status: beta (0.4.0-beta.6).** Tested offline, and the main in-game checks pass on three characters (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Flight paths, the hearthstone,
 "coming up", problem reports and library books work in game too. Not every check has been run in game.
 
@@ -42,7 +42,7 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   has are offered, at the skill rank they ask for (a Mining 200 quest waits until your Mining is 200). If the game
   doesn't report your professions, profession quests are not filtered; `/bbq report` shows what was read.
 * `/bbq`, or the minimap button, opens the quest window. It has five views:
-  * Route: the next steps, and why each one was chosen. Work steps show your progress, for example "kill Dark Neophyte 3/8",
+  * Route: the next steps, and why each one was chosen. Objectives steps show your progress, for example "kill Dark Neophyte 3/8",
     and for items the drop chance in gray when QuestieDB's drop tables know it ("Collect Durotar Tiger Fur (35%) 3/4").
   * Zones: totals for each zone.
   * Missing here: open quests in the current zone, with the reason each isn't done.
@@ -83,12 +83,15 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 * **Report a problem.** The quest details' "Report a problem" button, the note icon on the next-step frame, or
   `/bbq report [id]` show a short text about the quest, the step, your position, level, race and class (never your
   name or realm). Press Ctrl+C and paste it into a comment on the guide's CurseForge page.
-* The world map shows numbered markers for the next steps. If TomTom is installed, its arrow points to the next step, labelled briefly ("Work: Proof of Demise"); on by default, switch it off in Settings.
+* The world map shows numbered markers for the next steps. If TomTom is installed, its arrow points to the next step, labelled briefly ("Objectives: Proof of Demise"); on by default, switch it off in Settings.
 * `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `setup`, `dungeon`, `preset`, `scope`, `include`, `ignore`, `done`,
   `source`, `frame`, `minimap` and the rest.
 * **World-event quests** are routed only while their event runs (Questie's event dates when Questie is installed),
   even with the seasonal and event settings on.
-* **Escort quests** are marked in red: a warning on their pick-up and work steps ("stay close and keep them alive, or
+* **Timed quests.** Before you take one, a red warning says how long you will have. Once it is in your log, its
+  objectives and turn-in come before anything else, wherever they lead, and the next-step frame counts down the time
+  left (red in the last 5 minutes).
+* **Escort quests** are marked in red: a warning on their pick-up and objectives steps ("stay close and keep them alive, or
   the quest fails"), "(escort)" in the Route view and a line in the quest details.
 * **Bigger frames for a TV.** Drag the grip in the bottom-right corner of the next-step frame or the main window to
   make it (text and buttons included) bigger or smaller; right-click the grip for normal size. `/bbq size 1.5` sets

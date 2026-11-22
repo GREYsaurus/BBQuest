@@ -22,7 +22,7 @@ local STATE_COLOR = {
   blocked_prereq = { 0.85, 0.55, 0.3 }, blocked_level = { 0.65, 0.65, 0.8 }, excluded = { 0.55, 0.55, 0.55 },
   unavailable = { 0.45, 0.45, 0.45 }, ineligible = { 0.4, 0.4, 0.4 }, unknown = { 0.8, 0.5, 0.8 }, missing = { 0.9, 0.3, 0.3 },
 }
-local KIND_LABEL = { pickup = "Pick up", getitem = "Get item", work = "Work", turnin = "Turn in" }
+local KIND_LABEL = { pickup = "Pick up", getitem = "Get item", work = "Objectives", turnin = "Turn in" }
 local PRESETS = { "strict", "balanced", "travel" }
 local SCOPES = { "zone", "continent", "all" }
 
@@ -295,8 +295,11 @@ local function createPanel(frame)
         local where = s.loc and s.loc.map and R.model:MapName(s.loc.map) or "?"
         local escort = BBQ.NextAction and BBQ.NextAction.EscortNames(s)
         if escort then table.insert(tip, 2, Wg.Hex(TH.bad) .. L["Escort quest: keep the NPC alive, or the quest fails."] .. "|r") end
-        add(string.format("%d. %s%s", i, BBQ.Planner.StepText(R.model, s),
-            escort and (" " .. Wg.Hex(TH.bad) .. L["(escort)"] .. "|r") or ""), where, color,
+        local timed = BBQ.NextAction and BBQ.NextAction.TimedLines(s)
+        for _, l in ipairs(timed or EMPTY) do table.insert(tip, 2, l) end
+        add(string.format("%d. %s%s%s", i, BBQ.Planner.StepText(R.model, s),
+            escort and (" " .. Wg.Hex(TH.bad) .. L["(escort)"] .. "|r") or "",
+            timed and (" " .. Wg.Hex(TH.bad) .. L["(timed)"] .. "|r") or ""), where, color,
           function(btn)
             if btn == "RightButton" and s.loc and s.loc.x then
               ns.ShowOnMap({ mapID = s.loc.map, x = s.loc.x, y = s.loc.y, name = BBQ.Planner.StepText(R.model, s) })
