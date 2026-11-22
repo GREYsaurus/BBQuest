@@ -53,6 +53,31 @@ function Progress:InLog(id) return self.log[id] ~= nil end
 function Progress:IsComplete(id) local e = self.log[id]; return e ~= nil and e.complete == true end
 function Progress:Entry(id) return self.log[id] end
 
+-- The log line about `name` (an NPC, object or item name), or nil.
+local function line(e, name)
+  if type(name) ~= "string" or name == "" then return nil end
+  local lname = name:lower()
+  for _, o in ipairs(e.objectives or EMPTY) do
+    if type(o.text) == "string" and o.text:lower():find(lname, 1, true) then return o end
+  end
+  return nil
+end
+
+-- Progress on the log objective about `name`: have, need (numbers), or nil when there is no matching line or it has
+-- no count. From the objective's numbers when the client gives them, else from "3/8" in its text.
+function Progress:ObjectiveCount(id, name)
+  local e = self.log[id]
+  local o = e and line(e, name)
+  if not o then return nil end
+  local have, need = tonumber(o.have), tonumber(o.need)
+  if not (have and need) and type(o.text) == "string" then
+    local h, n = o.text:match("(%d+)%s*/%s*(%d+)")
+    have, need = tonumber(h), tonumber(n)
+  end
+  if not (have and need) or need <= 0 then return nil end
+  return have, need
+end
+
 -- Is the log objective about `name` (an NPC, object or item name) finished? true / false / nil (no matching line).
 function Progress:ObjectiveFinished(id, name)
   local e = self.log[id]

@@ -210,7 +210,8 @@ local function entryById(id, title)
   local objs = C.GetQuestObjectives and C.GetQuestObjectives(id) or EMPTY
   local all = true
   for _, o in ipairs(objs) do
-    e.objectives[#e.objectives + 1] = { text = o.text, type = o.type, finished = o.finished and true or false }
+    e.objectives[#e.objectives + 1] = { text = o.text, type = o.type, finished = o.finished and true or false,
+      have = o.numFulfilled, need = o.numRequired }
     if not o.finished then all = false end
   end
   local done

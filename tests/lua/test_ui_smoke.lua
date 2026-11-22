@@ -386,6 +386,15 @@ T("the quest log through C_QuestLog only (no classic calls), and by quest ID wit
   H.ok(R.Progress():InLog(374), "in the log")
   for _, s in ipairs(R.route.steps) do H.ok(s.key ~= "pickup:374", "no pickup for a quest in the log") end
   BBQ.Command("log")
+  -- a work step in the next-step frame: the quest names, then one line per target with its count
+  for _, s in ipairs(R.route.steps) do
+    if s.kind == "work" then
+      local t = BBQ.NextAction.StepText(s)
+      H.ok(t:find("^Work on ") and t:find("\n  ", 1, true), "one line per target:\n" .. t)
+      if s.key:find("374") or t:find("Proof of Demise", 1, true) then H.ok(t:find("4/10", 1, true), "count shown:\n" .. t) end
+      break
+    end
+  end
   -- no listing API at all: found by quest ID
   C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetInfo = nil, nil
   C_QuestLog.IsOnQuest = function(id) return id == 374 end
