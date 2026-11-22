@@ -217,6 +217,7 @@ function Setup.Show(n)
   f.back:SetShown(n > 1)
   f.next:SetText(n < PAGES and L["Next"] or L["Finish"])
   Setup.Sync()
+  f:SetScale(Wg.ClampScale(f, UI.WindowScale()))
   f:Show()
 end
 

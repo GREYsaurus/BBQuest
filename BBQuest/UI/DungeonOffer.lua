@@ -59,12 +59,18 @@ function Offer.Create()
   return f
 end
 
--- Under the next-step frame when it shows, else near the top of the screen.
+-- Under the next-step frame when it shows, else near the top of the screen; the same size as the next-step frame.
 local function place(f)
+  f:SetScale(BBQ.Store.account.settings.nextScale or 1)
   f:ClearAllPoints()
   local na = BBQ.NextAction and BBQ.NextAction.frame
   if na and na:IsShown() then f:SetPoint("TOP", na, "BOTTOM", 0, -6)
   else f:SetPoint("TOP", UIParent, "TOP", 0, -140) end
+end
+
+-- After the next-step frame was resized.
+function Offer.Place()
+  if Offer.frame and Offer.frame:IsShown() then place(Offer.frame) end
 end
 
 function Offer.Refresh()

@@ -32,7 +32,7 @@ coverage.
 | `test_counts.lua` | Objective progress in work steps: counts from the log text or the client's numbers, one per quest when quests share a target, the plain label without a count |
 | `test_samequest.lua` | A quest's own objectives in one place are one work step (regression: Rear Guard Patrol's Bleeding Horror was split off); far apart, each still gets a step |
 | `test_counts.lua` (C7, C8) | "Talk to" for creatures marked as talk; an objective the game's quest does not list is left out only when every log line is matched |
-| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, the quest log through the classic calls, through `C_QuestLog` only, by quest ID, and under a collapsed header (`/bbq log`), flight points read from a mock flight map (Crossroads to Orgrimmar is then flown), setting the home at an innkeeper (Crossroads), the report popup and `/bbq report`, dungeon runs (nothing offered with dungeon quests off; at level 18 the popup offers Ragefire Chasm and no Alliance dungeon is listed; Not now, Route it, the run's steps all belong to it, `/bbq dungeon stop`, No thanks, `/bbq dungeon <name>`), the setup wizard (opens once on a new character, writes this character's settings, Back / Next / Finish / Skip, `/bbq setup`), zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival), the walking re-plan run in slices over several frames (same route as at once; a full update replaces it), and quest-log and bag events that change nothing skipped (a zone change still re-plans, an accepted quest evaluates again; `/bbq perf`), and professions read from the skill list (a weapon skill-up does not evaluate again, a profession rank does; a collapsed header means not known; the modern `GetProfessions` API used first; listed in the report). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
+| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, the quest log through the classic calls, through `C_QuestLog` only, by quest ID, and under a collapsed header (`/bbq log`), flight points read from a mock flight map (Crossroads to Orgrimmar is then flown), setting the home at an innkeeper (Crossroads), the report popup and `/bbq report`, dungeon runs (nothing offered with dungeon quests off; at level 18 the popup offers Ragefire Chasm and no Alliance dungeon is listed; Not now, Route it, the run's steps all belong to it, `/bbq dungeon stop`, No thanks, `/bbq dungeon <name>`), the setup wizard (opens once on a new character, writes this character's settings, Back / Next / Finish / Skip, `/bbq setup`), zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival), the walking re-plan run in slices over several frames (same route as at once; a full update replaces it), and quest-log and bag events that change nothing skipped (a zone change still re-plans, an accepted quest evaluates again; `/bbq perf`), and professions read from the skill list (a weapon skill-up does not evaluate again, a profession rank does; a collapsed header means not known; the modern `GetProfessions` API used first; listed in the report), and the size grip (a drag scales the next-step frame from its top-left corner and saves the size and position, at most twice the size; right-click and `/bbq size reset` give normal size; `/bbq size 1.5` scales the main window too). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
 
 ## 2. Static validation (run)
 
@@ -103,6 +103,8 @@ Done so far (2026-11-22):
 * 0.4.0-beta.3 (2026-11-22): drop chances work in game (check 26): "Collect Scorpid Worker Tail (80%) 0/10" in gray
   on a Durotar work step; Cactus Apple, picked from an object, shows none, as intended. The new name shows in the
   next-step frame's header.
+* After 0.4.0-beta.3 (2026-11-22): the size grip works in game (check 27), reported as working by the tester; the
+  separate parts of check 27 (popups, after a reload, `/bbq size`) were not reported one by one.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -191,5 +193,11 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
 
 26. **Drop chances.** On a collect step (for example Practical Prey in Durotar) each item shows its chance in gray after
     its name: "Collect Durotar Tiger Fur (35%) 3/4". Compare with Questie's tooltip on the creature, if installed.
+
+27. **Frame size (for a TV).** Drag the grip in the next-step frame's bottom-right corner: the frame, its text and
+    buttons grow or shrink from the top-left corner, and the grip does not cover the Use item button. Right-click the
+    grip: normal size. Do the same on the main window; then open Settings (the setup) and a problem report: they use the
+    main window's size. Reload: both sizes and positions are kept. `/bbq size 1.5` sets both frames, `/bbq size reset`
+    puts them back. A dungeon popup has the next-step frame's size.
 
 Record findings with the client build, and any data errors as overrides with their source.

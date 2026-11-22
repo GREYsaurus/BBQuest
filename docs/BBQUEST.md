@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **beta (0.4.0-beta.3).** The logic is tested offline. In game
+Status: **beta (0.4.0-beta.4).** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -311,6 +311,12 @@ migrated by copying the account's values to the character, so nothing changes un
 else. The setup wizard opens about four seconds after login on a character whose data has no `setup` mark; Finish and
 Skip set the mark, closing it with the X asks again at the next login.
 
+**Frame size.** A grip in the bottom-right corner of the next-step frame and of the main window (UI/Widgets.lua
+`W.ScaleGrip`) sets the frame's scale, 0.6 to 2 and never larger than the screen, keeping its top-left corner; a
+right-click gives normal size. The sizes are display settings (`nextScale`, `windowScale`), saved with the positions.
+The dungeon popup uses the next-step frame's size, the setup and the report popup the main window's. `/bbq size <n> |
+reset` sets both frames.
+
 ## 6. Commands
 
 `/bbq` opens or closes the window. `/bbq help` lists everything else:
@@ -318,7 +324,7 @@ Skip set the mark, closing it with the X asks again at the next login.
 * `next`, `suggest`, `suggest <n>`, `suggest stop`, `why <id>`, `report [id]`, `log`
 * `setup`, `dungeon [n|name|stop]`, `preset`, `scope`, `include <kind> on|off`
 * `ignore|restore <id>`, `done|notdone|clear <id>`
-* `frame on|off`, `minimap on|off`
+* `frame on|off`, `minimap on|off`, `size <0.6-2>|reset`
 * `refresh`, `validate`, `reset`, `undo`, `errors`
 * `import questwarden`
 

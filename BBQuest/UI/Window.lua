@@ -15,6 +15,12 @@ local function savePos(f)
   BBQuestDB.ui.window = { p, rp, x, y }
 end
 
+-- The size the main window was set to (1 = normal); the setup and report popups use it too.
+function UI.WindowScale()
+  local st = BBQ.Store and BBQ.Store.account and BBQ.Store.account.settings
+  return st and st.windowScale or 1
+end
+
 function UI.Create()
   if UI.frame then return UI.frame end
   local Wg = UI.W
@@ -29,6 +35,9 @@ function UI.Create()
   f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos(self) end)
   local pos = BBQuestDB.ui.window
   if type(pos) == "table" and type(pos[1]) == "string" then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER") end
+  -- size grip in the bottom-right corner; the setup and report popups use the same size
+  local st = BBQ.Store.account.settings
+  Wg.ScaleGrip(f, function() return st.windowScale end, function(sc) st.windowScale = sc end, savePos)
 
   Wg.TitleBar(f, "BB's Tour Guide  " .. Wg.Hex(Wg.THEME.muted) .. "Version " .. ns.VERSION .. "|r", Wg.ICON)
   Wg.CloseButton(f)

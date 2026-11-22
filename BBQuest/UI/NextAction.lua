@@ -30,14 +30,18 @@ function NA.Create()
   f:SetMovable(true)
   f:EnableMouse(true)
   f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
+  local function savePos(self)
     local p, _, rp, x, y = self:GetPoint()
     Store.account.settings.nextPos = { p, rp, x, y }
-  end)
+  end
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos(self) end)
   local pos = Store.account.settings.nextPos
   if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("TOP", UIParent, "TOP", 0, -120) end
+  -- size grip (bottom-right corner; the Use item button sits left of it)
+  Wg.ScaleGrip(f, function() return Store.account.settings.nextScale end,
+    function(sc) Store.account.settings.nextScale = sc end,
+    function(self) savePos(self); if BBQ.DungeonOffer and BBQ.DungeonOffer.Place then BBQ.DungeonOffer.Place() end end)
 
   -- header strip: "BB Quest - <kind>" on the left, a thin accent line under it
   local strip = f:CreateTexture(nil, "BORDER")
@@ -103,7 +107,7 @@ function NA.Create()
   -- the item (the game allows that only for a click by you, and it cannot be changed during combat).
   local tpl = "SecureActionButtonTemplate" .. (Wg.BACKDROP_TEMPLATE and (", " .. Wg.BACKDROP_TEMPLATE) or "")
   local use = CreateFrame("Button", "BBQuestUseItem", f, tpl)
-  use:SetSize(92, 20); use:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+  use:SetSize(88, 20); use:SetPoint("BOTTOMRIGHT", -20, PAD)
   Wg.Skin(use, "raised")
   if use.SetBackdropBorderColor then use:SetBackdropBorderColor(TH.accent[1], TH.accent[2], TH.accent[3], 1) end
   use:RegisterForClicks("AnyUp", "AnyDown")
