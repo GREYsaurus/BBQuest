@@ -281,9 +281,73 @@ function Travel:Continental(a, b)
     end
   end
   if best and (not w or best < w) then
-    return best, string.format("fly %s to %s (flight counted as a quarter of walking, approx.)", bf.name, bt.name)
+    return best, string.format("fly %s to %s (flight counted as a quarter of walking, approx.)", bf.name, bt.name), bf, bt
   end
   return w, label
+end
+
+-- The border crossing to walk to first on the way from a to b (both on one continent, different maps): the pin on
+-- a's map that starts the shortest walk, or nil without border data.
+function Travel:ExitPin(a, b)
+  local best, bp
+  for _, pa in ipairs(self.byMap[a.map] or EMPTY) do
+    local d1 = Geo.Straight(self.model, a, pa)
+    if d1 then
+      local dist = self:FromPin(pa)
+      for _, pb in ipairs(self.byMap[b.map] or EMPTY) do
+        local mid = dist[pb.i]
+        local d2 = mid and Geo.Straight(self.model, pb, b)
+        if d2 and (not best or d1 + mid + d2 < best) then best, bp = d1 + mid + d2, pa end
+      end
+    end
+  end
+  return bp
+end
+
+-- Where to head first from a to reach b, on a's own map, for an arrow that leads the way instead of pointing across
+-- the continent: nil when b is on a's map (go straight there), else { map, x, y, kind, to, name }:
+--   kind "border": the zone crossing into map `to` (walk out of this zone);
+--   kind "flight": the flight master `name`, when flying is the cheaper way (Travel:Continental);
+--   kind "boat" / "zeppelin" / ...: the dock `name` of the cheapest crossing to b's continent.
+-- The same choices Travel:Cost makes, so the arrow follows the route the estimate assumes.
+function Travel:NextHop(a, b, depth)
+  if not (a and b and a.map and b.map) or a.map == b.map then return nil end
+  if Geo.IsInstance(self.model, a.map) or Geo.IsInstance(self.model, b.map) then return nil end
+  depth = (depth or 0) + 1
+  if depth > 3 then return nil end
+  local ca, cb = Geo.World(self.model, a.map, a.x, a.y), Geo.World(self.model, b.map, b.x, b.y)
+  if not (ca and cb) then return nil end
+  -- p on another map: head for it first (a flight master is walked to; a dock may be flown to)
+  local function onMyMap(p, hop, walk)
+    if p.map == a.map then return hop end
+    if walk then
+      local pin = self:ExitPin(a, p)
+      return pin and { map = pin.map, x = pin.x, y = pin.y, kind = "border", to = pin.to } or hop
+    end
+    return self:NextHop(a, p, depth) or hop
+  end
+  if ca ~= cb then
+    local y, pick
+    for _, tr in ipairs(self.transports) do
+      for _, dir in ipairs({ { tr.a, tr.b }, { tr.b, tr.a } }) do
+        local from, to = dir[1], dir[2]
+        if Geo.World(self.model, from.map, from.x, from.y) == ca and Geo.World(self.model, to.map, to.x, to.y) == cb then
+          local d1 = self:Cost(a, from)
+          local d2 = d1 and self:Cost(to, b)
+          if d2 and (not y or d1 + d2 < y) then y, pick = d1 + d2, { from = from, to = to, kind = tr.kind } end
+        end
+      end
+    end
+    if not pick then return nil end
+    local f = pick.from
+    return onMyMap(f, { map = f.map, x = f.x, y = f.y, kind = pick.kind, name = f.name, to = pick.to.name })
+  end
+  local _, _, bf, bt = self:Continental(a, b)
+  if bf then
+    return onMyMap(bf, { map = bf.map, x = bf.x, y = bf.y, kind = "flight", name = bf.name, to = bt.name }, true)
+  end
+  local pin = self:ExitPin(a, b)
+  return pin and { map = pin.map, x = pin.x, y = pin.y, kind = "border", to = pin.to } or nil
 end
 
 -- Travel cost from a to b: yards (or nil when unknown), a short label saying how it was estimated.

@@ -460,7 +460,8 @@ T("TomTom: the waypoint follows the step when its place moves but its key stays"
   local added, removed = {}, 0
   TomTom = { AddWaypoint = function(_, map, x, y, o) added[#added + 1] = { map, x, y, o.title }; return #added end,
              RemoveWaypoint = function() removed = removed + 1 end }
-  local saved = R.route
+  local saved, savedPos = R.route, R.pos
+  R.pos = { map = 1420, x = 50, y = 50 } -- on the step's map: the arrow points straight at it
   local step = { kind = "work", key = "work:91294@1420", quests = { 4641 }, loc = { map = 1420, x = 22.7, y = 44.7 }, why = {} }
   R.route = { steps = { step }, keys = { step.key } }
   BBQ.MapPins.uidKey = nil
@@ -472,7 +473,17 @@ T("TomTom: the waypoint follows the step when its place moves but its key stays"
   BBQ.MapPins.TomTom()
   H.eq(#added, 2, "same key, new place: a new point")
   H.eq(added[2][2], 0.30, "at the new place"); H.eq(removed, 1, "the old point removed")
-  R.route, TomTom = saved, nil
+  -- on another map: the arrow leads to the next hop first, with a label saying where, and stays until the zone changes
+  local hopTo
+  local realHop = BBQ.MapPins.Hop
+  BBQ.MapPins.Hop = function(t) return hopTo end
+  R.pos = { map = 1411, x = 50, y = 50 }
+  hopTo = { map = 1411, x = 34.0, y = 42.0, kind = "border", to = 1413 }
+  BBQ.MapPins.TomTom()
+  H.eq(#added, 3, "a hop: a new point"); H.eq(added[3][1], 1411, "on your map"); H.eq(added[3][2], 0.34, "at the border")
+  H.ok(added[3][4]:find("^To ") and added[3][4]:find("then: ", 1, true), "labelled: " .. tostring(added[3][4]))
+  BBQ.MapPins.Hop = realHop
+  R.route, R.pos, TomTom = saved, savedPos, nil
   BBQ.MapPins.TomTom()
 end)
 

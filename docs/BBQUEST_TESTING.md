@@ -118,6 +118,7 @@ Done so far (2026-11-22):
   reminder (Innkeeper Grosk, the Sepulcher, gone after making it home) (check 31); the elite and group warnings
   (check 32); no more ADDON_ACTION_BLOCKED from a re-plan during combat; the red last 5 minutes of a timed quest
   (check 30); the setup's welcome page and all five steps, with the Travel page's reminder note (check 21).
+* 0.4.5 (2026-11-22): the tester reports the TomTom arrow leads zone by zone in game (check 33).
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -236,5 +237,9 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     shows an orange "Elite quest: ... find a group." line; one the quest log tags "Group" says
     "suggested group: N". The Route view marks them "(group)"; turn-ins and escorts get no such line. A quest-starting
     item that only elites drop: its "get the item" step reads "Elite drop: <item> comes from <elite> ...".
+33. **Arrow zone by zone.** With the next step in another zone (in Durotar, Searching for the Lost Satchel to Thunder
+    Bluff), TomTom's arrow points at the border out of the zone you are in, labelled "To The Barrens, then: ...". It
+    stays when you get close and moves on once you cross: to Mulgore, then up to Thunder Bluff. With known flight
+    points and a long way to go, it points at the flight master ("Fly from ... to ..., then: ...").
 
 Record findings with the client build, and any data errors as overrides with their source.

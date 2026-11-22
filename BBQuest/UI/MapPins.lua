@@ -1,4 +1,4 @@
--- BB Quest: route markers on the world map (and an optional TomTom waypoint)
+-- BB Quest: route markers on the world map, and the TomTom waypoint (leading zone by zone to a step elsewhere)
 -- SPDX-License-Identifier: GPL-3.0-only
 --
 -- Numbered markers for the next route steps on the map being viewed. Markers only show on their own map (raw
@@ -8,12 +8,12 @@ local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
 local R, Store = BBQ.Runtime, BBQ.Store
+local L = ns.L
 
 local Pins = { pool = {} }
 BBQ.MapPins = Pins
 
 local COLORS = { pickup = { 1, 0.82, 0.2 }, getitem = { 1, 0.55, 0.15 }, work = { 0.4, 0.8, 1 }, turnin = { 0.4, 1, 0.4 } }
-local L = ns.L
 
 local function canvas()
   return WorldMapFrame and (WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child or WorldMapFrame)
@@ -138,16 +138,46 @@ function Pins.TomTom()
     return
   end
   local step = R.route and R.route.steps[1]
+  local target = step and step.loc and step.loc.x and step.loc
+  -- on another map, the arrow leads the way: the next zone border (or flight master, or dock) on this map first,
+  -- then the next one after each zone change (the route re-plans then), instead of pointing across the continent
+  local hop = target and Pins.Hop(target)
+  local at = hop or target
   -- the step's key and place: a step can keep its key while its place moves (the next target of the same quest)
-  local key = step and step.loc and step.loc.x and string.format("%s@%d:%.1f,%.1f", step.key, step.loc.map, step.loc.x, step.loc.y)
+  local key = at and string.format("%s@%d:%.1f,%.1f", step.key, at.map, at.x, at.y)
   if key == Pins.uidKey then return end
   if Pins.uid and tt.RemoveWaypoint then pcall(tt.RemoveWaypoint, tt, Pins.uid) end
   Pins.uid, Pins.uidKey = nil, key
   if key then
-    local ok, uid = pcall(tt.AddWaypoint, tt, step.loc.map, step.loc.x / 100, step.loc.y / 100,
-      { title = BBQ.Planner.ShortText(R.model, step), persistent = false, minimap = true, world = true, crazy = true })
+    local short = BBQ.Planner.ShortText(R.model, step)
+    -- a hop stays until the zone changes (TomTom would clear it on arrival, a few steps before the border)
+    local ok, uid = pcall(tt.AddWaypoint, tt, at.map, at.x / 100, at.y / 100,
+      { title = hop and Pins.HopText(hop, short) or short, persistent = false, minimap = true, world = true, crazy = true,
+        cleardistance = hop and 0 or nil })
     if ok then Pins.uid = uid end
   end
+end
+
+-- The first stop on the way to `target` when it is on another map than you (Travel:NextHop), or nil.
+function Pins.Hop(target)
+  local pos, tr = R.pos, R.model and R.Travel()
+  if not (pos and pos.map and tr and tr.NextHop) or pos.map == target.map then return nil end
+  local ok, hop = pcall(tr.NextHop, tr, pos, target)
+  return ok and hop or nil
+end
+
+-- The arrow's label for a hop: where it leads, then the step. "To The Barrens, then: Pick up ..."
+function Pins.HopText(hop, short)
+  local M = R.model
+  local first
+  if hop.kind == "border" then
+    first = string.format(L["To %s"], M:MapName(hop.to) or "?")
+  elseif hop.kind == "flight" then
+    first = string.format(L["Fly from %s to %s"], hop.name or "?", hop.to or "?")
+  else
+    first = string.format(L["Take the %s at %s to %s"], hop.kind, hop.name or "?", hop.to or "?")
+  end
+  return first .. ", " .. L["then: "] .. short
 end
 
 R.OnUpdate(function()
