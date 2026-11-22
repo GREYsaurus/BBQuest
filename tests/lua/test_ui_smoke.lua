@@ -248,3 +248,79 @@ T("a quest started from an item: details say where the item comes from, and the 
     source = { npcs = { { name = "Test Mob", rank = 0 } }, objects = {} }, now = true, index = 1, key = "getitem:" .. q.id }
   H.ok(BBQ.Planner.StepText(R.model, step):find("kill Test Mob", 1, true), "step text")
 end)
+
+T("a flight master's map records discovered flight points, and travel then flies", function()
+  BBQ.Store.char.flights = {}
+  R.travel = nil
+  GetTaxiMapID = function() return 1414 end
+  -- Crossroads (25) and Orgrimmar (23) discovered; Thunder Bluff (22) shown but not reachable
+  C_TaxiMap = { GetAllTaxiNodes = function() return {
+    { nodeID = 25, state = 0 }, { nodeID = 23, state = 1 }, { nodeID = 22, state = 2 } } end }
+  H.eq(R.ReadFlights(), 2, "two new points")
+  H.ok(BBQ.Store.char.flights[25] and BBQ.Store.char.flights[23] and not BBQ.Store.char.flights[22], "only the reachable ones")
+  H.eq(R.ReadFlights(), 0, "nothing new the second time")
+  H.eq(R.FlightCount(), 2, "count")
+  -- Crossroads (The Barrens) to the middle of Orgrimmar: flown now
+  local y, label = R.Travel():Cost({ map = 1413, x = 51.5, y = 30.5 }, { map = 1454, x = 50, y = 60 })
+  H.ok(y and label:find("fly Crossroads to Orgrimmar", 1, true), "Crossroads -> Orgrimmar: " .. tostring(label))
+  -- the older name-based API
+  C_TaxiMap = nil
+  BBQ.Store.char.flights = {}
+  NumTaxiNodes = function() return 2 end
+  TaxiNodeName = function(i) return ({ "Crossroads, The Barrens", "Orgrimmar, Durotar" })[i] end
+  TaxiNodeGetType = function(i) return ({ "CURRENT", "REACHABLE" })[i] end
+  H.eq(R.ReadFlights(), 2, "two points by name")
+  H.ok(BBQ.Store.char.flights[25] and BBQ.Store.char.flights[23], "names matched to node ids")
+  -- switching flights off falls back to walking
+  R.SetSetting("flights", false)
+  local y2, l2 = R.Travel():Cost({ map = 1413, x = 51.5, y = 30.5 }, { map = 1454, x = 50, y = 60 })
+  H.ok(not l2:find("fly"), "flights off: " .. tostring(l2)); H.ok(not y2 or y2 > y, "walking costs more")
+  R.SetSetting("flights", true)
+  NumTaxiNodes, TaxiNodeName, TaxiNodeGetType, GetTaxiMapID = nil, nil, nil, nil
+  H.note(string.format("Crossroads -> Orgrimmar: %d yd flying (%s), %s walking", y, label, tostring(y2 and math.floor(y2))))
+end)
+
+T("report a problem: a text about the quest, without the character's name", function()
+  R.Update()
+  R.pos = { map = 1411, x = 43.5, y = 68.2 }
+  local step = R.route and R.route.steps[1]
+  H.ok(step, "a route to report on")
+  local id = step.quests[1]
+  local text = R.ReportText()
+  H.ok(text:find("Quest: " .. R.model:Quest(id).name .. " (" .. id .. ")", 1, true), "defaults to the next step's quest:\n" .. text)
+  H.ok(text:find("Route step 1: ", 1, true), "names the step")
+  H.ok(text:find("You: Durotar (1411) 43.5, 68.2", 1, true), "where you stand")
+  H.ok(text:find("What looks wrong: ", 1, true), "ends with a prompt")
+  local name = UnitName and UnitName("player")
+  if name then H.no(text:find(name, 1, true), "no character name") end
+  local t2 = R.ReportText(60860)
+  H.ok(t2:find("(60860)", 1, true) and t2:find("Not offered in this game", 1, true), "any quest, with its state:\n" .. t2)
+  BBQ.Command("report")
+  H.ok(_G.BBQuestReport and _G.BBQuestReport:IsShown(), "the popup opens")
+  BBQ.Command("report 60860")
+  H.note(t2)
+end)
+
+T("hearthstone: the inn recorded at the innkeeper, else the town's flight point; nothing while on cooldown; settings render", function()
+  GetBindLocation = function() return "Crossroads" end
+  GetItemCount = function(id) return id == 6948 and 1 or 0 end
+  local cooling = false
+  GetItemCooldown = function() if cooling then return 100, 3600, 1 end return 0, 0, 1 end
+  GetTime = function() return 200 end
+  BBQ.Store.char.inn, BBQ.Store.char.pendingInn = nil, nil
+  local h = R.Hearth()
+  H.ok(h and h.approx and h.map == 1413, "no inn recorded: the Crossroads flight point stands in")
+  BBQ.Store.char.pendingInn = { name = "Crossroads", map = 1413, x = 51.5, y = 29.8 }
+  h = R.Hearth()
+  H.ok(h and not h.approx and h.x == 51.5, "the recorded inn once the game agrees")
+  H.eq(BBQ.Store.char.inn.name, "Crossroads", "kept")
+  cooling = true
+  local ready, home = R.Hearth()
+  H.eq(ready, nil, "on cooldown: no hearth"); H.eq(home.name, "Crossroads", "but the home is still known")
+  cooling = false
+  R.SetSetting("hearth", false)
+  H.eq(R.Hearth(), nil, "switched off")
+  R.SetSetting("hearth", true)
+  NS.UI.Open(); BBQ.QuestPanel.SetView("settings"); BBQ.QuestPanel.SetView("route")
+  GetBindLocation, GetItemCount, GetItemCooldown = nil, nil, nil
+end)

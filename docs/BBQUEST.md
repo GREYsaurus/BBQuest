@@ -4,11 +4,12 @@ BB Quest is a lightweight quest-completionist guide for **WoW Forever** (Interfa
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **beta (0.3.0-beta.1).** The logic is tested offline. In game
+Status: **beta (0.3.0-beta.2).** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
-the packaged quest copy.
+the packaged quest copy. 0.3.0-beta.2 adds flight paths, the hearthstone, "coming up", vendor and container
+item sources and problem reports; these are not checked in game yet.
 See [BBQUEST_TESTING.md](BBQUEST_TESTING.md).
 
 ## 1. History and decisions
@@ -46,6 +47,7 @@ BBQuest/
     Planner.lua        action-level route simulation
     Summary.lua        zone totals with explicit denominators, missing list, prerequisite chains
     Suggest.lua        next-zone suggestions, ranked with the route preset
+    Upcoming.lua       "coming up": quests that open in the next levels
     Store.lua          saved variables, versioned migrations, Questwarden import, user overrides
     QuestieSource.lua  live adapter for the installed QuestieDB addon
   Data/
@@ -57,6 +59,7 @@ BBQuest/
   UI/Widgets.lua     the look (Questwarden's flat dark theme, one accent colour) and the widgets built from it
   UI/QuestPanel.lua  the window's content: Route, Zones, Missing here, Ignored, Settings, quest details
   UI/NextAction.lua  the next-step frame
+  UI/Report.lua      "report a problem": a copyable text about one quest
   UI/MapPins.lua     numbered route markers, the "show on map" target, optional TomTom waypoint
   UI/Window.lua      the main window and ns.ShowOnMap
   UI/MinimapButton.lua
@@ -106,7 +109,10 @@ simulation:
      item drops (`Objectives.ItemSource`: the same dropper rule as quest items) or lies (an object), names the
      creatures or objects there (elite and rare marked), and says to right-click the item to start the quest. The drop
      chance is not in the data, so the step says it may take several kills. Items that more than 20 creatures drop
-     are random drops: they get a note, not a step. With the item in your bags, the step is "use it from your bags";
+     are random drops: they get a note, not a step. Vendors that sell the item count as places too ("buy it from").
+     When the item comes out of another item, the places that container drops or lies count, and the step adds "it
+     comes out of ..." (unless the container is itself a random drop). When the item is only a quest reward, there is
+     no place to send you: the note names the quest. With the item in your bags, the step is "use it from your bags";
    * work areas: clusters of open objectives of quests in the simulated log;
    * turn-ins.
 2. Each candidate gets a cost (`Score.lua`). Every term is normalized to 0..1 and can be tested on its own:
@@ -132,9 +138,24 @@ key. **Stability:** the previous first step stays while it costs at most 0.10 mo
 * Other continents: through known boats and zeppelins of your faction. The crossing adds a fixed 1,500-yard penalty,
   which is a ranking weight, not a travel time.
 * Instances and maps without geometry: **unknown**.
+* **Flights:** between flight points of your faction that this character has discovered, and only through discovered
+  points. BB Quest reads them when a flight master's map opens (`C_TaxiMap`, or the older `TaxiNode*` calls) and keeps
+  them per character. A flight counts as its straight distance x 1.15 (the path bends), divided by 4 (flying is
+  faster than running), plus a fixed 200 yards for taking off and landing. Only the 3 flight points nearest each end
+  are tried. These are ranking weights, not flight times. Before you open a flight master's map, no flights count.
+* **Hearthstone:** once per plan, any trip may start at your inn instead, for a fixed 300 yards (the cast and the
+  loading screen), when the stone is in your bags and off cooldown. The inn's place is recorded at the innkeeper
+  (`CONFIRM_BINDER`) and counts once `GetBindLocation` names it; until then the flight point of the same name stands
+  in, marked approximate. The cooldown is checked at each re-plan.
 
 Raw map percentages of different maps are never compared. Unknown routes are labelled and ranked last; they are never
 given a distance.
+
+### Coming up
+
+`Upcoming.lua` lists quests in state `blocked_level` that open within 2 levels of yours, on your continent: sooner
+first, then nearer. Candidates are ranked by straight line; the travel cost is worked out only for the 8 shown. They
+never enter the route until you reach the level.
 
 ### Next zone
 
@@ -177,12 +198,16 @@ ranks the other zones where this character has work waiting.
   objectives and start/end points per plan.
 * Measured offline (Lua 5.1 via lupa, desktop CPU): about 45 ms for a full evaluation of 5,232 quests plus a 30-step
   route. In-game timing is not measured yet; `/bbq` → Settings shows the last route time.
+* Flights: the flight-point graph is built once (all pairs over discovered points), the walk from each flight point
+  to every zone-crossing pin is precomputed, and same-map trips are cached on the 2 % grid. Offline, a real-data
+  route takes about the same time with known flight points as without (about 0.4 s for the whole check, data
+  loading included), and about 0.5 s with the hearthstone ready.
 
 ## 6. Commands
 
 `/bbq` opens or closes the window. `/bbq help` lists everything else:
 
-* `next`, `suggest`, `suggest <n>`, `suggest stop`, `why <id>`
+* `next`, `suggest`, `suggest <n>`, `suggest stop`, `why <id>`, `report [id]`
 * `preset`, `scope`, `include <kind> on|off`
 * `ignore|restore <id>`, `done|notdone|clear <id>`
 * `frame on|off`, `minimap on|off`
@@ -202,11 +227,18 @@ The older form `/bbq quests <command>` still works.
   has an item with no known source, so the route says "objective location unknown".
 * **The plan does not project level-ups.** Quests above your level stay out of the route until you reach the level, so
   a fresh character sees a short route.
-* **No flight paths in routing yet.** The data is in `travel.flights`, but costs use walking plus boats and
-  zeppelins only.
+* **Flight paths are only as good as what BB Quest has seen.** Flight points count once you open a flight master's
+  map on this character; ones discovered before installing BB Quest are learned the same way. The flight network is a
+  fixed snapshot (68 points); Forever-only flight points are missing. Flight costs are weights, not times. Reading the
+  flight map and the hearthstone events are not verified on a Forever client yet.
+* **Hearthstone:** before you set your home with BB Quest running, the inn's place is the town's flight point
+  (approx.); a home with no flight point of that name is not used. Hearthing is suggested once per plan.
+* **Coming up** shows quests that open by level only; ones waiting on a prerequisite are not listed.
 * **Item-started quests are routed only when the data says where the item comes from.** Of 371 such quests in
-  QuestieDB 1.1.4 (after the hidden list), the place to get the item is known for 81. The others come from earlier quest
-  rewards, vendors or random drops, or their source has no spawn positions; the Route view notes say which.
+  QuestieDB 1.1.4 (after the hidden list), a place to get the item is known for 93: drops or objects for 81, a vendor
+  for 2, another item it comes out of for 69 (counts overlap). For 4 more, the data names only the quest that rewards
+  the item, and the note says so. The others are random drops or have no spawn positions; the Route view notes say
+  which.
 * **Objective progress is matched by name** (quest-log text against NPC, object and item names). Translated clients
   may not match, which leaves an objective "open" until the quest is complete.
 * **Distances are straight lines** (approx.). No terrain, walls, cliffs or swimming are modelled.

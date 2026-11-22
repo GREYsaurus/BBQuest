@@ -6,6 +6,8 @@
 --   * same map, with the map's size known: straight line in yards ("approx.": no terrain, walls or cliffs);
 --   * different maps on one continent: through known zone crossings (Data/ZoneTransitions.lua, from
 --     Carbonite through OneForAll), straight lines inside each map; without a crossing path, the straight world line (approx.);
+--   * flight paths: between flight points this character has discovered, when walking to one, flying and walking on
+--     beats walking (flight legs counted as a fraction of walking plus a fixed overhead: ranking weights, not times);
 --   * different continents: through a known boat or zeppelin of your faction, with a fixed transfer penalty (a
 --     ranking weight, NOT a travel time); without one: unknown;
 --   * an instance interior, a map without geometry or a continent without connection: unknown (nil), never 0.
@@ -20,6 +22,10 @@ local Geo = {}
 BBQ.Geo = Geo
 
 Geo.TRANSFER_PENALTY = 1500  -- yards-equivalent added for a boat / zeppelin ride (ranking only)
+Geo.FLIGHT_SPEEDUP = 4      -- a flown yard counts as 1/4 of a walked one (taxis are roughly 4x running speed)
+Geo.FLIGHT_DETOUR = 1.15    -- flight routes bend: straight node-to-node distance times this
+Geo.FLIGHT_OVERHEAD = 200   -- yards-equivalent per flight: talking to the flight master, take-off and landing
+Geo.FLIGHT_NEAREST = 3      -- flight points tried at each end of a trip (the nearest by straight line)
 Geo.CACHE_GRID = 2           -- map percent: endpoints within the same 2% cell share a cached cross-map result
 
 -- World position (continent, wx, wy in yards) of a map point; nil when the map has no geometry.
@@ -61,8 +67,11 @@ Geo.Travel = Travel
 
 -- transitions: list of { mapID, x, y, targetMapID } (one pin on each side of a crossing);
 -- transports: list of { kind, faction ("A"|"H"|"AH"), {map, x, y, name}, {map, x, y, name} }; faction: "Alliance"|"Horde".
-function Travel.New(model, transitions, transports, faction)
-  local t = setmetatable({ model = model, pins = {}, byMap = {}, transports = {}, cache = {}, dist = {} }, Travel)
+-- flights: list of { nodeId, name, map, x, y, faction, { linked nodeIds } } (Data/Travel.lua); known: set of node ids
+-- this character has discovered. Only known nodes of the character's faction are used; nil or empty: no flights.
+function Travel.New(model, transitions, transports, faction, flights, known)
+  local t = setmetatable({ model = model, pins = {}, byMap = {}, transports = {}, cache = {}, dist = {},
+                           nodes = {}, fly = {}, walkCache = {} }, Travel)
   for _, p in ipairs(transitions or EMPTY) do
     if model:Map(p[1]) and model:Map(p[1]).rect then
       local pin = { map = p[1], x = p[2], y = p[3], to = p[4], i = #t.pins + 1 }
@@ -89,7 +98,47 @@ function Travel.New(model, transitions, transports, faction)
                                           b = { map = tr[4][1], x = tr[4][2], y = tr[4][3], name = tr[4][4] } }
     end
   end
+  if letter and known then t:BuildFlights(flights, known, letter) end
   return t
+end
+
+-- Known flight nodes and the flight cost between every pair of them (shortest over the known network; a flight may
+-- not pass a node the character has not discovered).
+function Travel:BuildFlights(flights, known, letter)
+  local byId = {}
+  for _, f in ipairs(flights or EMPTY) do
+    local id = f[1]
+    local cont = known[id] and f[6]:find(letter, 1, true) and Geo.World(self.model, f[3], f[4], f[5])
+    if cont then
+      local n = { id = id, name = f[2], map = f[3], x = f[4], y = f[5], continent = cont, links = f[7] or EMPTY }
+      byId[id] = n
+      self.nodes[#self.nodes + 1] = n
+      self.nodesOn = self.nodesOn or {}
+      self.nodesOn[cont] = self.nodesOn[cont] or {}
+      table.insert(self.nodesOn[cont], n)
+    end
+  end
+  local function hop(a, b)
+    local y = Geo.Straight(self.model, a, b)
+    return y and y * Geo.FLIGHT_DETOUR / Geo.FLIGHT_SPEEDUP
+  end
+  for _, src in ipairs(self.nodes) do
+    local d, done = { [src.id] = 0 }, {}
+    while true do
+      local u, du
+      for id, v in pairs(d) do
+        if not done[id] and (not du or v < du or (v == du and id < u)) then u, du = id, v end
+      end
+      if not u then break end
+      done[u] = true
+      for _, lid in ipairs(byId[u].links) do
+        local o = byId[lid]
+        local w = o and hop(byId[u], o)
+        if w and (d[lid] == nil or du + w < d[lid]) then d[lid] = du + w end
+      end
+    end
+    self.fly[src.id] = d
+  end
 end
 
 -- Single-source shortest paths from pin `src` over the pin graph (cached per pin).
@@ -116,8 +165,8 @@ function Travel:FromPin(src)
   return d
 end
 
--- Cost between two points on one continent: yards, label. Uses zone crossings when the maps differ.
-function Travel:Continental(a, b)
+-- Walking cost between two points on one continent: yards, label. Uses zone crossings when the maps differ.
+function Travel:Walk(a, b)
   if a.map == b.map then
     local y, q = Geo.Straight(self.model, a, b)
     if y then return y, "straight line on this map (approx.)" end
@@ -143,17 +192,102 @@ end
 
 local function cell(p) return math.floor((p.x or 0) / Geo.CACHE_GRID) .. ":" .. math.floor((p.y or 0) / Geo.CACHE_GRID) end
 
+-- Walking distance from a flight node to every zone-crossing pin (computed once per node): [pin index] = yards.
+function Travel:NodePins(n)
+  local d = self.nodePins and self.nodePins[n.id]
+  if d then return d end
+  self.nodePins = self.nodePins or {}
+  d = {}
+  for _, pb in ipairs(self.byMap[n.map] or EMPTY) do
+    local leg = Geo.Straight(self.model, pb, n)
+    if leg then
+      for i, v in pairs(self:FromPin(pb)) do
+        if d[i] == nil or v + leg < d[i] then d[i] = v + leg end
+      end
+    end
+  end
+  self.nodePins[n.id] = d
+  return d
+end
+
+-- Walking cost between a point and a flight node (walking is symmetric here), cached per map cell. Same as
+-- Travel:Walk, through the node's precomputed distances to the zone crossings.
+function Travel:WalkNode(p, n)
+  local key = p.map .. ":" .. cell(p) .. ">" .. n.id
+  local c = self.walkCache[key]
+  if c ~= nil then return c or nil end
+  if p.map == n.map then
+    c = Geo.Straight(self.model, p, n)
+  else
+    local d = self:NodePins(n)
+    for _, pa in ipairs(self.byMap[p.map] or EMPTY) do
+      local mid = d[pa.i]
+      local leg = mid and Geo.Straight(self.model, p, pa)
+      if leg and (not c or leg + mid < c) then c = leg + mid end
+    end
+    c = c or Geo.Straight(self.model, p, n) -- no border data: the straight line, as Travel:Walk does
+  end
+  self.walkCache[key] = c or false
+  return c
+end
+
+-- Cost between two points on one continent: yards, label. Walking, or walking to a known flight point, flying and
+-- walking on, whichever is less.
+function Travel:Continental(a, b)
+  local w, label = self:Walk(a, b)
+  if #self.nodes < 2 then return w, label end
+  local cont, s = Geo.World(self.model, a.map, a.x, a.y), Geo.Straight(self.model, a, b)
+  if not cont then return w, label end
+  -- no flight can beat walking that is shorter than one flight's overhead plus the straight line flown
+  if w and s and w <= Geo.FLIGHT_OVERHEAD + s / Geo.FLIGHT_SPEEDUP then return w, label end
+  -- the flight points nearest each end (by straight line) get an exact walking estimate; farther ones are not tried
+  local on = self.nodesOn and self.nodesOn[cont]
+  if not on or #on < 2 then return w, label end
+  local function nearest(p)
+    local _, px, py = Geo.World(self.model, p.map, p.x, p.y)
+    local list = {}
+    for _, n in ipairs(on) do
+      local _, nx, ny = Geo.World(self.model, n.map, n.x, n.y)
+      list[#list + 1] = { n = n, d = (px - nx) ^ 2 + (py - ny) ^ 2 }
+    end
+    table.sort(list, function(x, y) if x.d ~= y.d then return x.d < y.d end return x.n.id < y.n.id end)
+    local out = {}
+    for i = 1, math.min(Geo.FLIGHT_NEAREST, #list) do out[i] = { n = list[i].n, y = self:WalkNode(p, list[i].n) } end
+    return out
+  end
+  local from, to = nearest(a), nearest(b)
+  local best, bf, bt
+  for _, f in ipairs(from) do
+    local d = f.y and self.fly[f.n.id]
+    if d then
+      for _, t in ipairs(to) do
+        local air = t.y and t.n ~= f.n and d[t.n.id]
+        if air then
+          local y = f.y + Geo.FLIGHT_OVERHEAD + air + t.y
+          if not best or y < best then best, bf, bt = y, f.n, t.n end
+        end
+      end
+    end
+  end
+  if best and (not w or best < w) then
+    return best, string.format("fly %s to %s (flight counted as a quarter of walking, approx.)", bf.name, bt.name)
+  end
+  return w, label
+end
+
 -- Travel cost from a to b: yards (or nil when unknown), a short label saying how it was estimated.
 function Travel:Cost(a, b)
   if not (a and b and a.map and b.map) then return nil, "position unknown" end
-  if a.map == b.map then return self:Continental(a, b) end
-  if Geo.IsInstance(self.model, a.map) or Geo.IsInstance(self.model, b.map) then return nil, "inside an instance" end
+  if a.map == b.map and #self.nodes < 2 then return self:Continental(a, b) end
+  if a.map ~= b.map and (Geo.IsInstance(self.model, a.map) or Geo.IsInstance(self.model, b.map)) then return nil, "inside an instance" end
   local key = a.map .. ":" .. cell(a) .. ">" .. b.map .. ":" .. cell(b)
   local c = self.cache[key]
   if c then return c[1], c[2] end
   local ca, cb = Geo.World(self.model, a.map, a.x, a.y), Geo.World(self.model, b.map, b.x, b.y)
   local y, label
-  if ca and cb and ca == cb then
+  if a.map == b.map then
+    y, label = self:Continental(a, b)
+  elseif ca and cb and ca == cb then
     y, label = self:Continental(a, b)
   elseif ca and cb then
     for _, tr in ipairs(self.transports) do

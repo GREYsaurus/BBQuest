@@ -7,7 +7,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: beta (0.3.0-beta.1).** Tested offline, and the main in-game checks pass on three characters (see
+**Status: beta (0.3.0-beta.2).** Tested offline, and the main in-game checks pass on three characters (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)). Not every check has been run in game.
 
 ## Install
@@ -26,7 +26,7 @@ BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-l
   * Missing here: open quests in the current zone, with the reason each isn't done.
   * Ignored
   * Settings
-* The next-step frame shows the first step. It has three buttons:
+* The next-step frame shows the first step. The note icon in its header opens a problem report. It has three buttons:
   * Map: open the map at the step.
   * Ignore: skip the quest.
   * Route: open the window.
@@ -37,10 +37,21 @@ BB Quest does one thing. It has no gear planner, dungeon browser or quality-of-l
   "Next zone: Ashenvale". "Go there" adds that zone to the route until you arrive. The Route view always lists the
   top three other zones, and `/bbq suggest` prints them.
 * **Quests that start from an item.** The route sends you where the item drops or lies, names the creatures to kill
-  or the object to pick it from, and tells you to right-click the item in your bags to start the quest. The quest's
-  details say where its item comes from.
+  or the object to pick it from, or the vendor that sells it, and tells you to right-click the item in your bags to
+  start the quest. When the item comes out of another item (a box, a bag), the step says so; when it is an earlier
+  quest's reward, the route notes say which quest. The quest's details say where its item comes from.
+* **Flight paths.** Travel estimates count flights between the flight points this character has discovered. BB Quest
+  learns them when you open a flight master's map, so talk to one once per character. Settings shows how many it knows.
+* **Hearthstone.** When the stone is in your bags and ready, and your inn is nearer the next step than walking, the
+  step says "hearth to <inn>, then ...". The inn's place is recorded when you set your home; until then the flight
+  point of the same name stands in. Both can be switched off in Settings.
+* **Coming up.** The Route view lists quests that open in the next two levels near you, with their level and how far
+  away the giver is.
+* **Report a problem.** The quest details' "Report a problem" button, the note icon on the next-step frame, or
+  `/bbq report [id]` show a short text about the quest, the step, your position, level, race and class (never your
+  name or realm). Press Ctrl+C and paste it into a comment on BB Quest's CurseForge page.
 * The world map shows numbered markers for the next steps. If TomTom is installed, its arrow points to the next step (on by default; switch it off in Settings).
-* `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `preset`, `scope`, `include`, `ignore`, `done`,
+* `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `preset`, `scope`, `include`, `ignore`, `done`,
   `source`, `frame`, `minimap` and the rest.
 
 Navigation is advisory only. BB Quest never moves, targets or fights for you.

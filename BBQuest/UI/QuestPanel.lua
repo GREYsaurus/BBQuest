@@ -45,8 +45,8 @@ BBQ.NearestPoint = nearest
 local function starterPoints(model, q)
   local item = model:StarterItem(q)
   if not item then return {} end
-  local src = BBQ.Objectives.ItemSource(model, item, q.level)
-  if src.allDroppers > BBQ.Objectives.WORLD_DROP then return {} end
+  local src = BBQ.Objectives.ItemSource(model, item, q.level, true)
+  if BBQ.Objectives.RandomDrop(src) then return {} end
   local it = model:Item(item)
   for _, p in ipairs(src.points) do p.who = it and it.name end
   return src.points
@@ -180,6 +180,7 @@ local function createPanel(frame)
   detailButton(3, "Mark done", function(id) R.SetManual(id, "done") end)
   detailButton(4, "Mark not done", function(id) R.SetManual(id, "notdone") end)
   detailButton(5, "Clear my mark", function(id) R.SetManual(id, nil) end)
+  detailButton(6, "Report a problem", function(id) ns.UI.ShowReport(id) end)
 
   local function showDetail()
     local model, eval = R.model, R.eval
@@ -202,14 +203,21 @@ local function createPanel(frame)
       local starter = not sp and model:StarterItem(q)
       if starter then
         local it = model:Item(starter)
-        local src = BBQ.Objectives.ItemSource(model, starter, q.level)
+        local src = BBQ.Objectives.ItemSource(model, starter, q.level, true)
         local where = BBQ.Objectives.SourceNames(model, src, nearest(src.points))
         local how = {}
         local npcs = {}
         for _, n in ipairs(where.npcs) do npcs[#npcs + 1] = n.name end
+        if #where.vendors > 0 then how[#how + 1] = L["sold by "] .. BBQ.Planner.ShortList(where.vendors) end
         if #npcs > 0 then how[#how + 1] = L["drops from "] .. BBQ.Planner.ShortList(npcs) end
         if #where.objects > 0 then how[#how + 1] = L["found in "] .. BBQ.Planner.ShortList(where.objects) end
-        if src.allDroppers > BBQ.Objectives.WORLD_DROP then how = { L["a random drop from many creatures"] } end
+        if #where.containers > 0 then how[#how + 1] = L["comes out of "] .. BBQ.Planner.ShortList(where.containers) end
+        if #src.rewards > 0 then
+          local rn = {}
+          for _, r in ipairs(src.rewards) do local rq = model:Quest(r); rn[#rn + 1] = rq and rq.name or ("quest " .. r) end
+          how[#how + 1] = L["reward of "] .. BBQ.Planner.ShortList(rn)
+        end
+        if BBQ.Objectives.RandomDrop(src) then how = { L["a random drop from many creatures"] } end
         lines[#lines + 1] = L["Starts from: "] .. (it and it.name or ("item " .. starter))
           .. (#how > 0 and (" (" .. table.concat(how, "; ") .. ")") or (" (" .. L["source not in the data"] .. ")"))
       else
@@ -257,6 +265,7 @@ local function createPanel(frame)
 
   local function selectQuest(id) selected = id; showDetail() end
   BBQ.QuestPanel.Select = selectQuest -- show a quest's details (commands, tests)
+  BBQ.QuestPanel.SetView = function(v) view = v; panel:Refresh() end -- switch view (tests)
 
   local function fillRoute()
     local route = R.route
@@ -293,6 +302,21 @@ local function createPanel(frame)
       section(L["Heading for"])
       add(R.model:MapName(target), L["click: stop"], TH.text, function() R.SetTargetZone(nil) end,
         { L["The route covers this zone too until you arrive there."] }, { icon = Wg.STEP_ICON.zone })
+    end
+    local soon, soonTotal = R.Upcoming()
+    if #soon > 0 then
+      section(string.format(L["Coming up in the next %d levels"], BBQ.Upcoming.LEVELS))
+      for _, e in ipairs(soon) do
+        local tip = { e.name, string.format(L["Opens at level %d. Not in the route yet."], e.opensAt) }
+        if e.how then tip[#tip + 1] = e.how end
+        tip[#tip + 1] = L["Click: details. Right-click: show the giver on the map."]
+        add(BBQ.Upcoming.Text(R.model, e), nil, TH.muted, function(btn)
+          if btn == "RightButton" and e.point and e.point.x then
+            ns.ShowOnMap({ mapID = e.point.map, x = e.point.x, y = e.point.y, name = e.name .. " - " .. (e.point.who or "") })
+          else selectQuest(e.id) end
+        end, tip, { icon = Wg.STEP_ICON.pickup })
+      end
+      if soonTotal > #soon then add(string.format(L["and %d more"], soonTotal - #soon), nil, TH.muted) end
     end
     local zones = R.Suggestions()
     if #zones > 0 then
@@ -351,6 +375,17 @@ local function createPanel(frame)
       { L["Strict: lowest levels first, narrow level band."], L["Balanced: lower levels first, nearby work within the band wins over long trips."], L["Travel-efficient: wider band, distance weighs most."] })
     add(L["Route scope: "] .. s.scope, L["click: change"], nil, function() R.SetSetting("scope", nextOf(SCOPES, s.scope)) end,
       { L["zone: your current map; continent: maps of this continent; all: everywhere (cross-continent only by known boats/zeppelins)"] })
+    add(string.format(L["Flight paths (%d known)"], R.FlightCount()), nil, nil, function() R.SetSetting("flights", not s.flights) end,
+      { L["Flight paths"], L["Counts flights between the flight points this character has discovered when estimating travel."],
+        L["Discovered points are read from a flight master's map: open one once to update the list."] },
+      { toggle = s.flights and true or false })
+    local hearth, home = R.Hearth()
+    home = hearth or home
+    add(L["Hearthstone"] .. (home and (": " .. home.name .. (home.approx and (" " .. L["(near its flight point)"]) or "")) or ""),
+      nil, nil, function() R.SetSetting("hearth", not s.hearth) end,
+      { L["Hearthstone"], L["Suggests hearthing when the stone is ready and your inn is nearer the next step than walking."],
+        L["Your inn's place is recorded when you set your home at an innkeeper; until then the flight point of the same name stands in."] },
+      { toggle = s.hearth and true or false })
     add(string.format(L["Quests up to %d levels above you"], s.ahead), L["left +1 / right -1"], nil, function(btn)
       R.SetSetting("ahead", math.max(0, math.min(10, s.ahead + (btn == "RightButton" and -1 or 1)))) end)
     section(L["Display"])

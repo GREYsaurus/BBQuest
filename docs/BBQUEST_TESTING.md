@@ -21,7 +21,10 @@ coverage.
 | `test_questiedb_live.lua` | The live QuestieDB adapter against the **real installed QuestieDB addon**, loaded offline by `tests/questiedb_env.py`, which emulates TOC metadata, base64, zlib and CBOR. Covers the contract check, record layout, time limits from BB Quest's own table, a Valley of Trials route on live data, and the promotion quests. Skipped when no QuestieDB folder is found; set `BBQ_QUESTIEDB` to point at one. The emulator is not the client. |
 | `test_hidden.lua` | Quests not offered in this game: unavailable with the reason, never routed or counted, follow-ups close, world-event quests stay with the seasonal setting, completed / in-log beats the list, the shipped snapshot (60860, 60870 hidden; hide-on-map kept). Regression for "Your Reward has Arrived!" in Undercity, also on live QuestieDB data |
 | `test_suggest.lua` | Next-zone suggestions on synthetic maps: ranking (near and busy first, unknown routes last, never an instance or the current zone), lower levels first per preset, only work this character can do, turn-ins counted, no position. On real data (installed QuestieDB): a level-1 orc in Durotar, and a level-22 orc in the Barrens who has done every quest up to level 14 |
-| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, and zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
+| `test_flights.lua` | Flight paths: a long trip between discovered points is flown; undiscovered points, the other faction and routes through undiscovered points are not used; walking wins when it is shorter |
+| `test_upcoming.lua` | "Coming up": the next two levels, sooner first then nearer; not listed when available now, too far ahead, on another continent or not for this character; the cap keeps the total; no distance without a position |
+| `test_hearth.lua` | Hearthstone: far from home with the stone ready, the route hearths to the inn; only once per plan; near the step or without the stone, it walks |
+| `test_ui_smoke.lua` | Every file of `BBQuest.toc`, loaded in TOC order against a **mock** client. Covers: saved variables created, quest records read from the installed QuestieDB (needs it, like the real-data tests), login, quest events, the window and every view, every `/bbq` command (old `quests` prefix included), the minimap button, map-pin filtering, the "show on map" target, flight points read from a mock flight map (Crossroads to Orgrimmar is then flown), setting the home at an innkeeper (Crossroads), the report popup and `/bbq report`, and zone suggestions (`/bbq suggest`, heading for a zone, the frame's "Go there", arrival). Shows the code paths run without Lua errors; says nothing about layout or real API behaviour |
 
 ## 2. Static validation (run)
 
@@ -90,5 +93,16 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     marks.
 15. **Performance.** Watch for stutter on QUEST_LOG_UPDATE bursts (for example looting several quest items).
     Settings → "Last route" gives the time.
+
+16. **Flight paths.** Settings says "Flight paths (0 known)" on a character that has not opened a flight map since
+    installing. Talk to a flight master and open the map: the count becomes the number of points you know. A far step
+    in another zone now reads "fly A to B ...". Undiscovered points are not used.
+17. **Hearthstone.** Set your home at an innkeeper (accept the dialog). Settings shows that inn. Travel far away with
+    the stone ready: a step back near home reads "hearth to <inn>, then ...". Use the stone: the next re-plan walks.
+18. **Coming up.** Near a level-up, the Route view lists "Coming up in the next 2 levels" with quests near you.
+    Right-click one: the map shows its giver. After the level-up, they join the route.
+19. **Report a problem.** The note icon on the next-step frame, "Report a problem" in the quest details and
+    `/bbq report` open the popup with the text selected; Ctrl+C copies it; typing does not change it; Escape closes
+    it. The text has no character name or realm.
 
 Record findings with the client build, and any data errors as overrides with their source.

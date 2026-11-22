@@ -66,6 +66,10 @@ function NA.Create()
   f.why:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -4); f.why:SetPoint("RIGHT", -PAD, 0)
   Wg.TextColor(f.why, TH.muted)
 
+  f.report = Wg.IconButton(f, "Interface\\Icons\\INV_Misc_Note_01", 14, L["Report a problem with this step"],
+    function() ns.UI.ShowReport() end)
+  f.report:SetPoint("RIGHT", strip, "RIGHT", -6, 0)
+  f.head:SetPoint("RIGHT", f.report, "LEFT", -6, 0)
   f.map = button(f, L["Map"], 64); f.map:SetPoint("BOTTOMLEFT", PAD, PAD)
   f.skip = button(f, L["Ignore"], 64); f.skip:SetPoint("LEFT", f.map, "RIGHT", 4, 0)
   f.open = button(f, L["Route"], 64); f.open:SetPoint("LEFT", f.skip, "RIGHT", 4, 0)

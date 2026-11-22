@@ -166,9 +166,9 @@ function QS.Build(lib, base, info)
     return { v[1], v[2], spawns(v[3], mapOf, stats) }
   end
   local function convertItem(id)
-    local v = I.GetAll(id, { "name", "npcDrops", "objectDrops", "startQuest" })
+    local v = I.GetAll(id, { "name", "npcDrops", "objectDrops", "startQuest", "vendors", "questRewards", "itemDrops" })
     if not v or type(v[1]) ~= "string" then return nil end
-    return { v[1], ids(v[2]), ids(v[3]), nz(v[4]) }
+    return { v[1], ids(v[2]), ids(v[3]), nz(v[4]), ids(v[5]), ids(v[6]), ids(v[7]) }
   end
 
   -- lazy tables: a record is converted on first read and kept; a miss is remembered too

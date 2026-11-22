@@ -40,17 +40,46 @@ end
 -- Where an item comes from, as an objective: { kind = "item", id, name, targets, points, droppers = {npc ids},
 -- objects = {object ids}, allDroppers = number of NPCs the data says drop it }. Used for quest items and for the
 -- items that start a quest.
-function O.ItemSource(model, itemId, questLevel)
+-- more = true (items that start a quest) also counts vendors (vendors = {npc ids}, their spots join `points`), items
+-- it comes out of (containers = {item ids}; where those drop or lie joins droppers / objects / points, unless the
+-- container is itself a random drop) and quests that give it (rewards = {quest ids}; no place to send you).
+function O.ItemSource(model, itemId, questLevel, more)
   local it = model:Item(itemId)
   local e = { kind = "item", id = itemId, name = it and it.name, targets = {}, points = {},
-              droppers = O.Droppers(model, itemId, questLevel), objects = {}, allDroppers = #(it and it.npcDrops or EMPTY) }
+              droppers = O.Droppers(model, itemId, questLevel), objects = {}, allDroppers = #(it and it.npcDrops or EMPTY),
+              vendors = {}, containers = {}, rewards = {} }
   for _, n in ipairs(e.droppers) do e.targets["npc:" .. n] = true; model:NpcPoints(n, e.points) end
   for _, o in ipairs(it and it.objectDrops or EMPTY) do
     e.objects[#e.objects + 1] = o
     e.targets["object:" .. o] = true
     model:ObjectPoints(o, e.points)
   end
+  if more and it then
+    for _, v in ipairs(it.vendors or EMPTY) do
+      if model:Npc(v) then e.vendors[#e.vendors + 1] = v; model:NpcPoints(v, e.points) end
+    end
+    for _, q in ipairs(it.questRewards or EMPTY) do e.rewards[#e.rewards + 1] = q end
+    for _, c in ipairs(it.itemDrops or EMPTY) do
+      local ci = model:Item(c)
+      if ci then
+        e.containers[#e.containers + 1] = c
+        if #(ci.npcDrops or EMPTY) <= O.WORLD_DROP then
+          for _, n in ipairs(O.Droppers(model, c, questLevel)) do
+            e.droppers[#e.droppers + 1] = n; e.targets["npc:" .. n] = true; model:NpcPoints(n, e.points)
+          end
+        end
+        for _, o in ipairs(ci.objectDrops or EMPTY) do
+          e.objects[#e.objects + 1] = o; e.targets["object:" .. o] = true; model:ObjectPoints(o, e.points)
+        end
+      end
+    end
+  end
   return e
+end
+
+-- True when the only thing known about where an item comes from is that many creatures drop it.
+function O.RandomDrop(src)
+  return src.allDroppers > O.WORLD_DROP and #(src.vendors or EMPTY) == 0 and #(src.containers or EMPTY) == 0
 end
 
 O.WORLD_DROP = 20   -- an item that more NPCs than this drop is a random drop: no place to send the player
@@ -85,12 +114,14 @@ function O.SourceNames(model, src, spot)
   local npcPts = function(id) return model:NpcPoints(id) end
   local objPts = function(id) return model:ObjectPoints(id) end
   local npcs, objects = collect(src.droppers, npc, npcPts), collect(src.objects, obj, objPts)
-  if #npcs == 0 and #objects == 0 then
+  local vendors = collect(src.vendors or EMPTY, npc, npcPts)
+  if #npcs == 0 and #objects == 0 and #vendors == 0 then
     npcs, objects = collect(src.droppers, npc, npcPts, true), collect(src.objects, obj, objPts, true)
+    vendors = collect(src.vendors or EMPTY, npc, npcPts, true)
   end
-  local names = {}
-  for _, o in ipairs(objects) do names[#names + 1] = o.name end
-  return { npcs = npcs, objects = names }
+  local function plain(list) local out = {} for _, o in ipairs(list) do out[#out + 1] = o.name end return out end
+  local containers = collect(src.containers or EMPTY, function(id) return model:Item(id) end, nil, true)
+  return { npcs = npcs, objects = plain(objects), vendors = plain(vendors), containers = plain(containers) }
 end
 
 -- List of objectives: { idx, kind, id, name, targets = { "npc:3098", ... } (set), points = { {map,x,y,src} },

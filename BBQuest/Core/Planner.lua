@@ -39,11 +39,32 @@ local function questLevel(q) return (q.level and q.level > 0) and q.level or q.r
 local Sim = {}
 Sim.__index = Sim
 
+P.HEARTH_OVERHEAD = 300 -- yards-equivalent for using the hearthstone: the cast and the loading screen (ranking only)
+
+-- Travel with the hearthstone: while the plan has not used it, any trip may start at the inn instead (ctx.hearth =
+-- { map, x, y, name } when the stone is ready). Wraps the travel graph; everything else is read through.
+local function withHearth(sim, travel)
+  local proxy = setmetatable({}, { __index = travel })
+  function proxy.Cost(_, a, b)
+    local y, label = travel:Cost(a, b)
+    local h = sim.ctx.hearth
+    if h and not sim.hearthUsed then
+      local y2, l2 = travel:Cost(h, b)
+      if y2 then
+        y2 = y2 + P.HEARTH_OVERHEAD
+        if not y or y2 < y then return y2, "hearth to " .. (h.name or "your inn") .. ", then " .. (l2 or "approx.") end
+      end
+    end
+    return y, label
+  end
+  return proxy
+end
+
 local function newSim(model, ctx)
   local s = setmetatable({ model = model, ctx = ctx }, Sim)
   s.projected, s.projectedLog, s.projectedComplete, s.objDone = {}, {}, {}, {}
   s.pos = ctx.pos
-  s.travel = ctx.travel
+  s.travel = ctx.hearth and ctx.travel and withHearth(s, ctx.travel) or ctx.travel
   s.w = Score.Preset(ctx.preset)
   s.preset = ctx.preset or "balanced"
   local cap = ctx.logMax
@@ -88,10 +109,14 @@ function Sim:StarterSource(itemId, q)
   local cache = self.itemSources
   local e = cache[itemId]
   if e == nil then
-    local src = O.ItemSource(self.model, itemId, questLevel(q))
+    local src = O.ItemSource(self.model, itemId, questLevel(q), true)
     local why
-    if src.allDroppers > O.WORLD_DROP then why = "starts from an item that drops at random from many creatures"
-    elseif #src.droppers == 0 and #src.objects == 0 then why = "starts from an item you do not have yet; where it drops is not in the data"
+    if O.RandomDrop(src) then why = "starts from an item that drops at random from many creatures"
+    elseif #src.points == 0 and #src.rewards > 0 then
+      local names = {}
+      for _, r in ipairs(src.rewards) do local rq = self.model:Quest(r); names[#names + 1] = rq and rq.name or ("quest " .. r) end
+      why = "starts from an item that is the reward of " .. P.ShortList(names)
+    elseif #src.droppers == 0 and #src.objects == 0 and #src.vendors == 0 then why = "starts from an item you do not have yet; where it drops is not in the data"
     elseif #src.points == 0 then why = "starts from an item; where its source is found is not in the data" end
     e = why and { why = why } or { src = src }
     cache[itemId] = e
@@ -406,6 +431,7 @@ function Sim:Apply(c)
     end
     table.sort(self.pool)
   end
+  if c.label and c.label:find("^hearth to ") then self.hearthUsed = true end -- one hearth per plan (an hour's cooldown)
   if c.loc and c.loc.map then self.pos = { map = c.loc.map, x = c.loc.x, y = c.loc.y } end
   self:Changed()
 end
@@ -510,6 +536,12 @@ function P.ItemNotes(model, s)
   if #(src.objects or EMPTY) > 0 then
     out[#out + 1] = item .. " is found in " .. P.ShortList(src.objects) .. "; click it to pick the item up"
   end
+  if #(src.vendors or EMPTY) > 0 then
+    out[#out + 1] = item .. " is sold by " .. P.ShortList(src.vendors)
+  end
+  if #(src.containers or EMPTY) > 0 then
+    out[#out + 1] = item .. " comes out of " .. P.ShortList(src.containers) .. "; open or use that from your bags first"
+  end
   local q = model:Quest(s.quests[1])
   out[#out + 1] = "then right-click " .. item .. " in your bags to start " .. (q and q.name or "the quest")
   return out
@@ -529,9 +561,12 @@ function P.StepText(model, s)
     local npcs = {}
     for _, n in ipairs(src.npcs or EMPTY) do npcs[#npcs + 1] = n.name end
     local how = {}
+    if #(src.vendors or EMPTY) > 0 then how[#how + 1] = "buy it from " .. P.ShortList(src.vendors) end
     if #npcs > 0 then how[#how + 1] = "kill " .. P.ShortList(npcs) end
     if #(src.objects or EMPTY) > 0 then how[#how + 1] = (#npcs > 0 and "loot it from " or "pick it up from ") .. P.ShortList(src.objects) end
-    return string.format("Get %s to start %s: %s", item, names(s.quests), #how > 0 and table.concat(how, " or ") or "location in the data")
+    local text = string.format("Get %s to start %s: %s", item, names(s.quests), #how > 0 and table.concat(how, " or ") or "location in the data")
+    if #(src.containers or EMPTY) > 0 then text = text .. " (it comes out of " .. P.ShortList(src.containers) .. ")" end
+    return text
   end
   if s.kind == "pickup" then
     if s.starter then

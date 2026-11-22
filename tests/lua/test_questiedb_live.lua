@@ -103,16 +103,22 @@ T("live: how many item-started quests can be routed", function()
   local set = {}
   for _, id in ipairs(NS.HIDDEN_QUESTS.ids) do set[id] = true end
   local M = BBQ.Model.New(live, {}, { hidden = set })
-  local n, placed = 0, 0
+  local n, placed, drops, vendors, containers, rewards = 0, 0, 0, 0, 0, 0
   for _, id in ipairs(M:QuestIds()) do
     local q = M:Quest(id)
     local item = not M:IsHidden(id) and M:StarterItem(q)
     if item then
       n = n + 1
-      local src = BBQ.Objectives.ItemSource(M, item, q.level)
-      if src.allDroppers <= BBQ.Objectives.WORLD_DROP and #src.points > 0 then placed = placed + 1 end
+      local old = BBQ.Objectives.ItemSource(M, item, q.level)
+      if old.allDroppers <= BBQ.Objectives.WORLD_DROP and #old.points > 0 then drops = drops + 1 end
+      local src = BBQ.Objectives.ItemSource(M, item, q.level, true)
+      if not BBQ.Objectives.RandomDrop(src) and #src.points > 0 then placed = placed + 1 end
+      if #src.vendors > 0 then vendors = vendors + 1 end
+      if #src.containers > 0 then containers = containers + 1 end
+      if #src.points == 0 and #src.rewards > 0 then rewards = rewards + 1 end
     end
   end
-  H.ok(placed > 0, "some are placeable")
-  H.note(string.format("%d quests start from an item; the place to get the item is known for %d", n, placed))
+  H.ok(placed >= drops and placed > 0, "vendors and containers add places, never remove them")
+  H.note(string.format("%d quests start from an item; a place to get it is known for %d (drops and objects alone: %d; "
+    .. "with a vendor: %d; out of another item: %d; only a quest reward, noted: %d)", n, placed, drops, vendors, containers, rewards))
 end)
