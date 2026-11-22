@@ -23,7 +23,8 @@ BBQ.Schema = {
   },
   NPC = { name = 1, minLevel = 2, maxLevel = 3, rank = 4, area = 5, spawns = 6, friendly = 7 }, -- spawns: { [uiMap] = { {x,y} } }
   OBJECT = { name = 1, area = 2, spawns = 3 },
-  ITEM = { name = 1, npcDrops = 2, objectDrops = 3, startQuest = 4 },
+  -- itemDrops: items this one comes out of (containers); questRewards: quests that give it
+  ITEM = { name = 1, npcDrops = 2, objectDrops = 3, startQuest = 4, vendors = 5, questRewards = 6, itemDrops = 7 },
   SPECIAL_FLAG_REPEATABLE = 1,
   QUEST_FLAG_PARTY_ACCEPT = 2, -- escort / scripted event (cmangos questFlags)
   RANK = { [0] = "normal", [1] = "elite", [2] = "rare elite", [3] = "boss", [4] = "rare" },

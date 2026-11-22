@@ -104,9 +104,84 @@ function R.Faction() return UnitFactionGroup and UnitFactionGroup("player") or n
 function R.Travel()
   if not R.travel and R.model then
     local tr = BBQuestQuestData and BBQuestQuestData.travel or EMPTY
-    R.travel = BBQ.Geo.Travel.New(R.model, ns.ZONE_TRANSITIONS, tr.transports, R.Faction())
+    local known = Store.Settings().flights ~= false and Store.char and Store.char.flights or nil
+    R.travel = BBQ.Geo.Travel.New(R.model, ns.ZONE_TRANSITIONS, tr.transports, R.Faction(), tr.flights, known)
   end
   return R.travel
+end
+
+-- Flight points: the game shows which ones this character has discovered only on a flight master's map, so they are
+-- recorded each time that map opens (TAXIMAP_OPENED). Returns how many were new.
+function R.ReadFlights()
+  if not Store.char then return 0 end
+  local known = Store.char.flights
+  local added = 0
+  local function mark(id) if id and not known[id] then known[id] = true; added = added + 1 end end
+  local mapID = GetTaxiMapID and GetTaxiMapID()
+  if C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and mapID then
+    local unreachable = Enum and Enum.FlightPathState and Enum.FlightPathState.Unreachable or 2
+    for _, n in ipairs(C_TaxiMap.GetAllTaxiNodes(mapID) or EMPTY) do
+      if n.nodeID and n.state ~= unreachable then mark(n.nodeID) end
+    end
+  elseif NumTaxiNodes and TaxiNodeName and TaxiNodeGetType then
+    -- older API: by name. The client says "Crossroads, The Barrens"; Data/Travel.lua says "Crossroads".
+    local letter = R.Faction() == "Alliance" and "A" or "H"
+    local nodes = BBQuestQuestData and BBQuestQuestData.travel and BBQuestQuestData.travel.flights or EMPTY
+    for i = 1, NumTaxiNodes() do
+      local kind = TaxiNodeGetType(i)
+      if kind == "CURRENT" or kind == "REACHABLE" then
+        local name = (TaxiNodeName(i) or ""):match("^([^,]+)")
+        for _, f in ipairs(nodes) do
+          if f[2] == name and f[6]:find(letter, 1, true) then mark(f[1]) end
+        end
+      end
+    end
+  end
+  if added > 0 then
+    R.travel = nil
+    R.Schedule(false)
+  end
+  return added
+end
+
+-- Hearthstone: where it takes you and whether it is ready. The inn's position is recorded when you set your home
+-- (CONFIRM_BINDER gives the new place's name while you stand at the innkeeper; it counts once GetBindLocation agrees).
+-- Without a recorded inn, the flight point of the same name stands in (a town's inn is usually near it; approx.).
+R.HEARTHSTONE = 6948
+
+function R.HearthReady()
+  if GetItemCount and GetItemCount(R.HEARTHSTONE) == 0 then return false end
+  local cd = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+  if cd and GetTime then
+    local start, dur = cd(R.HEARTHSTONE)
+    if start and start > 0 and dur and dur > 2 and start + dur > GetTime() then return false end -- on cooldown (not the GCD)
+  end
+  return true
+end
+
+function R.Hearth()
+  if Store.Settings().hearth == false or not Store.char then return nil end
+  local bind = GetBindLocation and GetBindLocation()
+  if not bind or bind == "" then return nil end
+  local c = Store.char
+  if c.pendingInn and c.pendingInn.name == bind then c.inn, c.pendingInn = c.pendingInn, nil end
+  local inn = c.inn
+  local at
+  if inn and inn.name == bind and inn.map then at = { map = inn.map, x = inn.x, y = inn.y, name = bind }
+  else
+    local letter = R.Faction() == "Alliance" and "A" or "H"
+    for _, f in ipairs(BBQuestQuestData and BBQuestQuestData.travel and BBQuestQuestData.travel.flights or EMPTY) do
+      if f[2] == bind and f[6]:find(letter, 1, true) then at = { map = f[3], x = f[4], y = f[5], name = bind, approx = true } break end
+    end
+  end
+  if not at or not R.HearthReady() then return nil, at end
+  return at
+end
+
+function R.FlightCount()
+  local n = 0
+  for _ in pairs(Store.char and Store.char.flights or EMPTY) do n = n + 1 end
+  return n
 end
 
 function R.Position()
@@ -203,6 +278,56 @@ function R.Suggestions()
   return route.suggestions, route.suggestionTotal
 end
 
+-- Quests that open in the next levels (Core/Upcoming.lua), cached with the route.
+function R.Upcoming()
+  local route = R.route
+  if not route or not R.eval or not R.model then return {}, 0 end
+  if not route.upcoming then
+    route.upcoming, route.upcomingTotal = BBQ.Upcoming.List(R.model, R.eval, {
+      level = UnitLevel and UnitLevel("player") or 1, pos = R.pos, travel = R.Travel() })
+  end
+  return route.upcoming, route.upcomingTotal
+end
+
+-- A problem report about one quest (default: the quest of the next step), as plain text for a CurseForge comment.
+-- Names the quest, its state, the route step, your map and position, level, race and class, and the versions; never
+-- your character's name or realm. Returns the text, or nil and why.
+function R.ReportText(id)
+  if not R.model then return nil, L["No quest data loaded."] end
+  local route = R.route
+  if not id and route and route.steps[1] then id = route.steps[1].quests[1] end
+  if not id then return nil, L["No quest to report: pick one in the quest window."] end
+  local q = R.model:Quest(id)
+  local lines = {}
+  local function add(s) lines[#lines + 1] = s end
+  local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local m = R.model:Meta()
+  local build = GetBuildInfo and select(2, GetBuildInfo()) or "?"
+  add(string.format("BB Quest %s problem report (QuestieDB %s, client build %s)", meta and meta("BBQuest", "Version") or "?",
+    tostring(m and m.questiedb and m.questiedb.version or "?"), tostring(build)))
+  add(string.format("Quest: %s (%d)", q and q.name or "not in the data", id))
+  local st = R.eval and R.eval.state[id]
+  if st then add("State: " .. (BBQ.STATE_TEXT[st] or st) .. " - " .. BBQ.Eligibility.Explain(R.model, st, R.eval.info[id])) end
+  for i, s in ipairs(route and route.steps or EMPTY) do
+    local mine = false
+    for _, qid in ipairs(s.quests) do if qid == id then mine = true end end
+    if mine then
+      local where = s.loc and s.loc.map and string.format("%s (%d) %.1f, %.1f", R.model:MapName(s.loc.map), s.loc.map, s.loc.x or 0, s.loc.y or 0) or "?"
+      add(string.format("Route step %d: %s - at %s", i, BBQ.Planner.StepText(R.model, s), where))
+      break
+    end
+  end
+  if route and route.notes and route.notes[id] then add("Route note: " .. route.notes[id]) end
+  local p = R.pos
+  add("You: " .. (p and p.map and string.format("%s (%d)%s", R.model:MapName(p.map), p.map,
+    p.x and string.format(" %.1f, %.1f", p.x, p.y) or "") or "position unknown"))
+  local race = UnitRace and UnitRace("player") or "?"
+  local class = UnitClass and UnitClass("player") or "?"
+  add(string.format("Character: level %d %s %s, %s", UnitLevel and UnitLevel("player") or 0, tostring(race), tostring(class), tostring(R.Faction() or "?")))
+  add("What looks wrong: ")
+  return table.concat(lines, "\n")
+end
+
 -- Head for a zone: the route covers it next to the current scope until you arrive (nil: stop).
 function R.SetTargetZone(map)
   Store.char.targetZone = map
@@ -245,6 +370,7 @@ function R.Replan()
   for k, v in pairs(R.ctx) do ctx[k] = v end
   ctx.pos = pos and pos.x and pos or nil
   ctx.travel = R.Travel()
+  ctx.hearth = R.Hearth()
   ctx.preset = s.preset
   ctx.logMax = R.LogMax()
   ctx.logReserve = s.logReserve
@@ -302,6 +428,12 @@ ev:SetScript("OnEvent", function(_, event, a1)
     if a1 and not turnedInNow[a1] and Store.char then R.Progress():ObserveAbandon(a1, time and time() or true) end
     turnedInNow[a1 or 0] = nil
     R.Schedule(true)
+  elseif event == "CONFIRM_BINDER" then
+    -- you are at an innkeeper, asked to make this your home: remember where (it counts once the game confirms)
+    local p = R.Position()
+    if Store.char and a1 and p and p.x then Store.char.pendingInn = { name = a1, map = p.map, x = p.x, y = p.y } end
+  elseif event == "TAXIMAP_OPENED" then
+    ns.SafeCall("bbq-flights", R.ReadFlights)
   elseif event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" then
     R.Schedule(false)
   else -- QUEST_ACCEPTED, QUEST_LOG_UPDATE, PLAYER_LEVEL_UP, BAG_UPDATE_DELAYED (quest-starting items)
@@ -319,7 +451,7 @@ function R.Login()
     if rep then msg(string.format(L["Imported from Questwarden: %d category settings, %d skipped item pickups."], rep.kinds, rep.items)) end
   end
   for _, e in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP",
-                       "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "BAG_UPDATE_DELAYED" }) do
+                       "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "BAG_UPDATE_DELAYED", "TAXIMAP_OPENED", "CONFIRM_BINDER" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   -- the data is loaded when something needs it: the next-action frame (on by default) or the quest window
@@ -341,7 +473,8 @@ function R.SetManual(id, state) -- "done" | "notdone" | nil
 end
 function R.SetSetting(key, value)
   Store.account.settings[key] = value
-  if key == "preset" or key == "scope" or key == "maxSteps" or key == "logReserve" then R.Schedule(false) else R.Schedule(true) end
+  if key == "flights" then R.travel = nil end
+  if key == "preset" or key == "scope" or key == "maxSteps" or key == "logReserve" or key == "flights" or key == "hearth" then R.Schedule(false) else R.Schedule(true) end
 end
 function R.SetInclude(kind, on)
   Store.SetInclude(kind, on)
@@ -378,6 +511,7 @@ local HELP = {
   "/bbq - open or close the quest window",
   "/bbq next - print the next steps",
   "/bbq why <id> - state of a quest and why",
+  "/bbq report [id] - a text about a quest (default: the next step's) to paste into a CurseForge comment",
   "/bbq preset strict|balanced|travel",
   "/bbq scope zone|continent|all",
   "/bbq include <kind> on|off  (dungeon raid group pvp repeatable seasonal event profession reputation)",
@@ -450,6 +584,9 @@ function BBQ.Command(cmd)
     end
     for i, z in ipairs(list) do msg(string.format("%d. %s", i, BBQ.Suggest.Text(z))) end
     msg(L["/bbq suggest <n> routes there."])
+  elseif sub == "report" then
+    R.Update()
+    ns.UI.ShowReport(id)
   elseif sub == "why" and id then
     R.Update()
     local st = R.eval and R.eval.state[id]

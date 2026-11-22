@@ -35,6 +35,8 @@ Store.DEFAULTS = {
   pinCount = 8,
   nextAction = true,   -- the small "next step" frame
   tomtom = true,       -- also set a TomTom waypoint (the arrow) for the next step, when TomTom is loaded
+  flights = true,      -- count flights between discovered flight points in travel estimates
+  hearth = true,       -- suggest the hearthstone when it is ready and the inn is nearer the next step
   maxSteps = 30,
   logReserve = 1,
 }
@@ -77,6 +79,7 @@ local CHAR_STEPS = {
     c.ignored = c.ignored or {}     -- [id] = true
     c.itemSkipped = c.itemSkipped or {}
     c.route = c.route or {}         -- { keys = {...} } the last route, for stability
+    c.flights = c.flights or {}     -- [flight node id] = true: flight points this character has discovered (seen on a flight map)
   end,
   -- 2: `ignored` was an array of ids in the alpha; it is a set now. An array is converted (and kept under legacy).
   [2] = function(c)

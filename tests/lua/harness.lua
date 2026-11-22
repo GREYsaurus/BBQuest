@@ -99,12 +99,13 @@ function H.Ctx(model, progress, o)
     faction = o.faction or "Horde", include = o.include or {}, ignored = o.ignored or {}, ahead = o.ahead or 3,
   }
   ctx.pos = o.pos
-  ctx.travel = BBQ.Geo.Travel.New(model, o.transitions or {}, o.transports or {}, ctx.faction)
+  ctx.travel = BBQ.Geo.Travel.New(model, o.transitions or {}, o.transports or {}, ctx.faction, o.flights, o.known)
   ctx.preset = o.preset or "balanced"
   ctx.logMax = o.logMax or 20
   ctx.logReserve = o.logReserve or 0
   ctx.scopeMaps = o.scope
   ctx.prev = o.prev
+  ctx.hearth = o.hearth
   ctx.hasItem = o.hasItem
   ctx.maxSteps = o.maxSteps
   return ctx

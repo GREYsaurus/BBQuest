@@ -119,3 +119,53 @@ T("I7 equal costs: a get-item step sorts after pick-ups and before work", functi
   table.sort(l, BBQ.Score.Before)
   H.eq(l[1].kind .. "," .. l[2].kind .. "," .. l[3].kind .. "," .. l[4].kind, "turnin,pickup,getitem,work")
 end)
+
+T("I8 an item sold by a vendor: buy it there", function()
+  local route, m = plan(world(function(d)
+    H.Npc(d, 950, "Trader Vel", { [1] = { { 30, 60 } } })
+    H.Item(d, 500, "Torn Letter", {})
+    d.items[500][5] = { 950 } -- vendors
+  end))
+  local i = H.StepIndex(route, "getitem", 10)
+  H.ok(i, H.Describe(m, route))
+  local s = route.steps[i]
+  H.ok(math.abs(s.loc.x - 30) < 0.01 and math.abs(s.loc.y - 60) < 0.01, "at the vendor")
+  H.eq(BBQ.Planner.StepText(m, s), "Get Torn Letter to start Strange Letter: buy it from Trader Vel")
+  H.ok(table.concat(s.why, " | "):find("Torn Letter is sold by Trader Vel", 1, true), table.concat(s.why, " | "))
+end)
+
+T("I9 an item that comes out of another item: go where that one drops", function()
+  local route, m = plan(world(function(d)
+    H.Npc(d, 900, "Gnoll Scout", { [1] = { { 70, 70 } } })
+    H.Item(d, 501, "Sealed Strongbox", { 900 })
+    H.Item(d, 500, "Torn Letter", {})
+    d.items[500][7] = { 501 } -- itemDrops: comes out of the strongbox
+  end))
+  local s = route.steps[H.StepIndex(route, "getitem", 10)]
+  H.eq(BBQ.Planner.StepText(m, s), "Get Torn Letter to start Strange Letter: kill Gnoll Scout (it comes out of Sealed Strongbox)")
+  H.ok(table.concat(s.why, " | "):find("comes out of Sealed Strongbox; open or use that from your bags first", 1, true))
+end)
+
+T("I10 an item that is a quest reward: a note naming the quest, no step", function()
+  local route, m = plan(world(function(d)
+    H.Quest(d, 20, { name = "The Earlier Errand", level = 5, startNpcs = { 101 }, endNpcs = { 101 } })
+    H.Item(d, 500, "Torn Letter", {})
+    d.items[500][6] = { 20 } -- questRewards
+  end))
+  H.no(H.StepIndex(route, "getitem", 10), "nowhere to go")
+  H.ok((route.notes[10] or ""):find("reward of The Earlier Errand", 1, true), tostring(route.notes[10]))
+end)
+
+T("I11 a container that drops at random gives no place to go", function()
+  local d = world(function(d)
+    local many = {}
+    for i = 1, BBQ.Objectives.WORLD_DROP + 1 do H.Npc(d, 2000 + i, "Mob " .. i, { [1] = { { 40, 40 } } }); many[i] = 2000 + i end
+    H.Item(d, 501, "Common Crate", many)
+    H.Item(d, 500, "Torn Letter", {})
+    d.items[500][7] = { 501 }
+  end)
+  local m = H.Model(d)
+  local src = BBQ.Objectives.ItemSource(m, 500, 5, true)
+  H.eq(#src.points, 0, "no spots from a random-drop container")
+  H.eq(src.containers[1], 501, "the container is still named")
+end)
