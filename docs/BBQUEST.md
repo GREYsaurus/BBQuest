@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **0.4.8, out of beta.** The logic is tested offline. In game
+Status: **0.4.9, out of beta.** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -204,7 +204,10 @@ above level 6 (Balanced). With the scope "everywhere", every open quest counts.
   QuestieDB NPCs with the innkeeper flag (`BBQuest/Data/Inns.lua`, ids only, built by `tools/data/build_inns.py`);
   their names and places are read live from the installed QuestieDB. Skip stores the errand per character. Flight
   errands need the known flight points (switched off with flight paths); home errands need the bind place (switched
-  off with the hearthstone).
+  off with the hearthstone). An errand that becomes step 1 is pinned (`pinnedErrands` per character, Runtime
+  `R.PinErrands`): it stays a candidate without the distance, map and work-around-the-inn limits and goes before every
+  other step, timed quests included, until the planner stops offering it (flight point known, the inn is your home,
+  skipped, or the setting switched off). Pins are left alone while your position is unknown.
 
 Raw map percentages of different maps are never compared. Unknown routes are labelled and ranked last; they are never
 given a distance.

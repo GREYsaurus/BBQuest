@@ -124,6 +124,8 @@ Done so far (2026-11-22):
   counts, the satchel turned in and Returning the Lost Satchel picked up inside, and every done quest with its turn-in NPC.
 * 0.4.8 (2026-11-22): Investigate the Scourge of the Undercity (a Scourge Invasion quest, giver absent) was step 1 in the
   Undercity; after the fix the tester reports it is gone from the route.
+* 0.4.9 (2026-11-22): the tester reports flight point and hearthstone errands stay the next step until done or skipped
+  (check 36).
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -254,5 +256,9 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     Enemies, Searching for the Lost Satchel), go in. The next-step frame reads "In Ragefire Chasm" and lists each quest
     with its objective counts, updating as you kill; done ones in green with where to turn them in. After the satchel,
     Returning the Lost Satchel shows "pick it up in here". Leave: the route is back.
+36. **Errands stay first.** When "Grab the flight point at <place>" or "Set your hearthstone at <innkeeper>" is the next
+    step, walk away from it (or into another zone) and do other quests: it stays the next step, with "stays first
+    until ..." in its notes. Talking to the flight master (or making the inn your home) or Skip removes it, and it
+    stays gone after `/reload`.
 
 Record findings with the client build, and any data errors as overrides with their source.

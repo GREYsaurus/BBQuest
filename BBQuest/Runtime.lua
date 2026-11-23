@@ -227,6 +227,16 @@ function R.DeclineErrand(key)
   R.Schedule(false, "skip")
 end
 
+-- Errands that reached step 1 stay first (Planner: ctx.pinned) until they are done or skipped. A pinned errand the
+-- planner no longer offers is done (flight point known, inn is home), skipped, or switched off in the settings.
+function R.PinErrands(route)
+  local old, pins = Store.char.pinnedErrands or EMPTY, {}
+  for i, st in ipairs(route.steps) do
+    if (st.kind == "flight" or st.kind == "sethearth") and (old[st.key] or (i == 1 and st.now)) then pins[st.key] = true end
+  end
+  Store.char.pinnedErrands = next(pins) and pins or nil
+end
+
 function R.FlightCount()
   local n = 0
   for _ in pairs(Store.char and Store.char.flights or EMPTY) do n = n + 1 end
@@ -794,6 +804,7 @@ function R.Replan(async)
   ctx.bind = hearthAt or bind
   ctx.inns = s.hearth ~= false and R.Inns() or nil
   ctx.declined = Store.char.declined
+  ctx.pinned = Store.char.pinnedErrands
   ctx.preset = s.preset
   ctx.logMax = R.LogMax()
   ctx.logReserve = s.logReserve
@@ -832,6 +843,7 @@ function R.Replan(async)
   R.itemsAsked = asked
   R.planMs, R.planFrames = spent, frames
   Store.char.route = { keys = route.keys }
+  if ctx.pos then R.PinErrands(route) end
   local perf = R.perfNow or perfStart(async and "walking" or "re-plan")
   R.perfNow = nil
   perf.plan, perf.frames = spent, frames

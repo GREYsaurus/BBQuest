@@ -151,3 +151,37 @@ T("errands at the Crossroads: grab its flight point, make its inn your home (hea
   for _, s in ipairs(route.steps) do H.ok(not seen[s.key], "each step once: " .. s.key); seen[s.key] = true end
   H.ok(not find("flight") and not find("sethearth"), "flight points and home unknown: no errands")
 end)
+
+T("pinned errands stay first wherever you are, until done or skipped", function()
+  LoadAddonFile("Data/Inns.lua")
+  local inns = {}
+  for _, id in ipairs(NS.INNKEEPERS) do
+    local n = model:Npc(id)
+    if n and type(n.friendly) == "string" and n.friendly:find("H", 1, true) then
+      for map, pts in pairs(n.spawns or {}) do for _, p in ipairs(pts) do inns[#inns + 1] = { id = id, name = n.name, map = map, x = p[1], y = p[2] } end end
+    end
+  end
+  local p = H.Progress({})
+  p:SetLog({})
+  local razorHill = { map = 1411, x = 51.5, y = 41.6, name = "Razor Hill" }
+  -- far from both (the south of the Barrens), with a timed quest in the log: pinned errands still come first
+  local function run(known, pinned, declined)
+    local ctx = H.Ctx(model, p, { level = 12, raceId = ORC, classId = WARRIOR, faction = "Horde", pos = { map = 1413, x = 45, y = 70 },
+      transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, scope = { [1413] = true }, maxSteps = 6 })
+    ctx.flightNodes, ctx.knownFlights, ctx.inns, ctx.bind, ctx.declined = data.travel.flights, known, inns, razorHill, declined
+    ctx.pinned = pinned
+    return BBQ.Planner.Plan(model, ctx)
+  end
+  local route = run({ [23] = true }, nil)
+  H.ok(route.steps[1] and route.steps[1].kind ~= "flight" and route.steps[1].kind ~= "sethearth", "not pinned, far away: not first")
+  local pins = { ["flight:25"] = true, ["inn:3934"] = true }
+  route = run({ [23] = true }, pins)
+  for i, s in ipairs(route.steps) do H.note(i .. ". " .. BBQ.Planner.StepText(model, s)) end
+  local first, second = route.steps[1], route.steps[2]
+  H.ok(first and second and ((first.key == "flight:25" and second.key == "inn:3934") or (first.key == "inn:3934" and second.key == "flight:25")),
+    "both pinned errands first: " .. tostring(first and first.key) .. ", " .. tostring(second and second.key))
+  H.ok(table.concat(route.steps[1].why, "|"):find("stays first", 1, true), table.concat(route.steps[1].why, "|"))
+  -- done (flight point known) or skipped (the inn): gone
+  route = run({ [23] = true, [25] = true }, pins, { ["inn:3934"] = true })
+  for _, s in ipairs(route.steps) do H.ok(s.key ~= "flight:25" and s.key ~= "inn:3934", "done or skipped: " .. s.key) end
+end)

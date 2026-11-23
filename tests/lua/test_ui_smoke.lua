@@ -241,6 +241,21 @@ T("hidden quests: Questie's live list when Questie is loaded, else the snapshot"
   QuestieLoader = nil
 end)
 
+T("errands pin when they reach step 1 and unpin when the planner stops offering them", function()
+  local c = BBQuestCharDB.completionist
+  local saved = c.pinnedErrands
+  c.pinnedErrands = nil
+  R.PinErrands({ steps = { { kind = "pickup", key = "pickup:1", now = true }, { kind = "flight", key = "flight:25", now = true } } })
+  H.eq(c.pinnedErrands, nil, "an errand at step 2 is not pinned")
+  R.PinErrands({ steps = { { kind = "flight", key = "flight:25", now = true }, { kind = "sethearth", key = "inn:1", now = true } } })
+  H.ok(c.pinnedErrands and c.pinnedErrands["flight:25"] and not c.pinnedErrands["inn:1"], "step 1 errand pinned")
+  R.PinErrands({ steps = { { kind = "pickup", key = "pickup:1", now = true }, { kind = "flight", key = "flight:25", now = true } } })
+  H.ok(c.pinnedErrands["flight:25"], "stays pinned wherever it is")
+  R.PinErrands({ steps = { { kind = "pickup", key = "pickup:1", now = true } } })
+  H.eq(c.pinnedErrands, nil, "no longer offered (done or skipped): unpinned")
+  c.pinnedErrands = saved
+end)
+
 T("show giver on map picks the giver nearest to you, not the first listed", function()
   local pts = { { map = 1455, x = 18.1, y = 51.5, who = "Innkeeper Firebrew" }, { map = 1411, x = 52, y = 41, who = "Near innkeeper" } }
   R.pos = { map = 1411, x = 50, y = 40 }
