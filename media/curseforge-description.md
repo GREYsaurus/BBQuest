@@ -24,7 +24,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **Elite and group warnings.** Quests with elite enemies, or tagged "Group", say to find a group if it is too hard alone, and so does a quest-starting item that only elites drop.
 - **Errands.** A reminder to grab a flight point you walk past, and to make a new inn your home when your hearthstone points far away and there are quests around it.
 - **Coming up.** The Route view lists quests that open in your next two levels nearby.
-- **Dungeons before you outlevel them.** With dungeon quests switched on, BB's Tour Guide suggests a dungeon from 2 levels below the top of its level range, only for your faction. "Route it" follows that dungeon's quests and every quest that leads to them, wherever they are.
+- **Dungeons before you outlevel them.** With dungeon quests switched on, BB's Tour Guide suggests a dungeon from 2 levels below the top of its level range, only for your faction. "Route it" follows that dungeon's quests and every quest that leads to them, wherever they are. Inside, the next-step frame lists the dungeon's quests and objectives from your quest log.
 - **Library books.** The route sends you to pick up the books for the Undercity library when you're near them, at any level, then to bring them to the librarian when you're in Undercity.
 - **Next zone.** When your zone has nothing left, it suggests where to go next.
 - **Quests the game does not offer** are left out (Questie's list when Questie is installed, otherwise a built-in list).

@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **0.4.6, out of beta.** The logic is tested offline. In game
+Status: **0.4.7, out of beta.** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -293,7 +293,11 @@ the librarian offers the quest and takes it at once. The route follows that:
 * **The run ends** when none of its quests is left (turned in, or no longer doable), or with `/bbq dungeon stop`,
   "Stop run" on the next-step frame or a click on the run in the Route view.
 * **Inside the dungeon:** the data has no spawn positions inside instances, so dungeon objectives are not placed.
-  When only those are left, the next-step frame says to run the dungeon; the turn-ins are routed after.
+  When only those are left, the next-step frame says to run the dungeon; the turn-ins are routed after. Once inside
+  (the game's `IsInInstance` / `GetInstanceInfo`, matched to Data/Dungeons.lua by name; run or not), the frame shows
+  "In <dungeon>" with that dungeon's quests from the quest log (`DungeonRun.Inside`, `R.Inside`): the log's objective
+  lines with counts, done quests with their turn-in NPC, quests with no turn-in outside ("turn it in in here"), and
+  open quests with no giver in the data ("pick it up in here", e.g. Returning the Lost Satchel).
 * **Offline result on real data (QuestieDB 1.1.4):** a level-20 orc in Durotar gets Ragefire Chasm (6 quests, level
   15-16, 8 with the quests leading to them). The run's first step is "Searching for the Lost Satchel" in Thunder
   Bluff, which leads to an RFC quest.

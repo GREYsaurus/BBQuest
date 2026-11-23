@@ -489,6 +489,19 @@ function R.RunFocus()
   return e
 end
 
+-- Inside a dungeon with quests to do there: { dungeon = its Data/Dungeons.lua entry, items = DungeonRun.Inside(...) },
+-- else nil. The dungeon is the instance the game says you are in (GetInstanceInfo), matched by name; run or not.
+function R.Inside()
+  if not (IsInInstance and GetInstanceInfo and R.model and R.eval) then return nil end
+  local inside, kind = IsInInstance()
+  if not inside or (kind ~= "party" and kind ~= "raid") then return nil end
+  local d = BBQ.DungeonRun.Find(ns.DUNGEON_QUESTS, (GetInstanceInfo()))
+  if not d then return nil end
+  local items = BBQ.DungeonRun.Inside(R.model, R.eval, R.Progress(), d[4])
+  if #items == 0 then return nil end
+  return { dungeon = d, items = items }
+end
+
 -- Dungeons worth a run before this character outlevels them; only when dungeon quests are switched on and no run is
 -- going. Cached with the evaluation.
 function R.DungeonSuggestions()

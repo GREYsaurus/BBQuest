@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: 0.4.6, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.4.7, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -86,6 +86,8 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   quests and every quest that leads to them, wherever they are, until they're done. "Not now" asks again after your
   next level; "No thanks" stops asking on this character. `/bbq dungeon` lists them; `/bbq dungeon stop` ends a run.
   Objectives inside the dungeon aren't on the map: the route gets the quests into your log and back to turn in.
+  Once you're inside, the next-step frame lists the dungeon's quests from your quest log: each objective with its
+  count, the ones that are done and where to turn them in, and quests you pick up or turn in in there.
 * **Library books.** The books you find in the world for the Undercity library (Owen Thadd, Oran Snakewrithe):
   the route says "Get <book>" when you're at it or it's on your way, at any level. Picking up a book gives you the
   book, not a quest: when you're in Undercity the route says to bring it to the librarian, who gives the quest and
