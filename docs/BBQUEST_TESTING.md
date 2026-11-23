@@ -122,6 +122,8 @@ Done so far (2026-11-22):
 * 0.4.6 (2026-11-22): the tester reports a full quest log sends the route to the area with the most turn-ins (check 34).
 * 0.4.7 (2026-11-22): a Ragefire Chasm run in game (check 35): "In Ragefire Chasm" listed all five quests with their objective
   counts, the satchel turned in and Returning the Lost Satchel picked up inside, and every done quest with its turn-in NPC.
+* 0.4.8 (2026-11-22): Investigate the Scourge of the Undercity (a Scourge Invasion quest, giver absent) was step 1 in the
+  Undercity; after the fix the tester reports it is gone from the route.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
