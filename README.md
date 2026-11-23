@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: 0.5.1, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.5.2, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -83,6 +83,17 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   reminder needs the flight master's map opened once (so the guide knows which points you have); the home reminder
   needs your home known. Once an errand is the next step, it stays the next step, wherever you go, until you have the
   flight point, the inn is your home, or you skip it.
+* **Play together.** In a party or raid, the guide shares your quest log (quest ids only, nothing else) with group
+  members who also run BB's Tour Guide, and puts the quests you both have first, so you do them at the same time. The
+  step says so: "Nivia has Far Wolves too: do it together", and the Route view marks it "(together)". Settings shows
+  who shares with you and can switch it off. Nothing is sent outside a group.
+* **Your progress.** The next-step frame's last line shows how far along your zone is, for example "Durotar: 38 of 52
+  quests done (73%)"; the Zones view has every zone. When a turn-in finishes a zone (nothing left there that you can
+  do), a fanfare plays and a big "Durotar complete!" appears in the middle of the screen.
+* **Sounds and flashes.** A ping and a green flash of the next-step frame when an objective is finished, the
+  quest-complete sound and two flashes when a quest is ready to turn in, and a click and a flash when the route moves
+  on because its first step is done. Both can be switched off in Settings; the sounds follow the game's sound effects
+  volume.
 * **Dungeons before you outlevel them.** With dungeon quests switched on in Settings, BB's Tour Guide suggests a dungeon from
   2 levels below the top of its level range, only for your faction (no Hall of Thanes for the Horde, no Ragefire Chasm
   for the Alliance) and only while you have quests left there. "Route it" makes the route follow that dungeon's

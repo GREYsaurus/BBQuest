@@ -162,6 +162,7 @@ function R.ReadFlights()
   end
   if added > 0 then
     R.travel = nil
+    R.cueStep = true
     R.Schedule(false)
   end
   return added
@@ -731,6 +732,61 @@ function R.Context()
   }
 end
 
+-- Cues and progress ------------------------------------------------------------------------------------------------
+-- A sound and a flash of the next-step frame (UI/Cues.lua) when an objective is finished, a quest is ready to turn
+-- in, the route moves on because its first step is done, or a turn-in finishes the zone. One cue per update: the
+-- biggest news wins.
+
+R.turnedIn = {} -- quests turned in since the last evaluation (QUEST_TURNED_IN)
+local CUE_RANK = { step = 1, objective = 2, ready = 3, zone = 4 }
+
+function R.Cue(kind, info)
+  if not R.cue or CUE_RANK[kind] > CUE_RANK[R.cue.kind] then R.cue = { kind = kind, info = info } end
+end
+
+function R.FlushCue()
+  local c = R.cue
+  R.cue = nil
+  if c and BBQ.UICues then ns.SafeCall("bbq-cue", BBQ.UICues.Play, c.kind, c.info) end
+end
+
+-- The quest log changed: cues for finished objectives and quests now ready, and the log for the group (Group.lua).
+function R.LogCues(log, key)
+  local d = BBQ.Cues.Diff(R.lastLog, log)
+  if #d.ready > 0 then R.Cue("ready", d.ready) elseif d.objectives > 0 then R.Cue("objective", d.objectives) end
+  if R.lastLog then R.cueStep = true end
+  R.lastLog = log
+  if key ~= R.lastLogKey and BBQ.Group then BBQ.Group.LogChanged() end
+end
+
+-- Quests done / countable in a zone (Summary.Count), cached with the evaluation.
+function R.ZoneProgress(map)
+  if not (map and R.model and R.eval) then return nil end
+  R.eval.zoneCounts = R.eval.zoneCounts or {}
+  local t = R.eval.zoneCounts[map]
+  if not t then
+    t = BBQ.Summary.Count(R.model, R.eval, BBQ.Summary.ZoneIds(R.model, map))
+    R.eval.zoneCounts[map] = t
+  end
+  return t
+end
+
+-- After the evaluation: did a turn-in finish its zone?
+function R.ZoneCues()
+  local ids = R.turnedIn
+  R.turnedIn = {}
+  local seen = {}
+  for id in pairs(ids) do
+    local q = R.model:Quest(id)
+    local map = q and R.model:HomeMap(q)
+    if map and not seen[map] then
+      seen[map] = true
+      local t = R.ZoneProgress(map)
+      if BBQ.Cues.ZoneComplete(t) then R.Cue("zone", { map = map, name = R.model:MapName(map), totals = t }) end
+    end
+  end
+end
+
 -- Updates ------------------------------------------------------------------------------------------------------------
 
 -- Timings of recent updates for /bbq perf: { why, read, eval, plan, frames, ui, skipped } in ms, newest last.
@@ -763,6 +819,7 @@ function R.Update(async)
     perf.read = clockMs() - t0
     if R.dirty or key ~= R.lastLogKey or not R.eval then
       progress:SetLog(log)
+      R.LogCues(log, key)
       R.lastLogKey = key
       t0 = clockMs()
       local ctx = R.Context()
@@ -771,6 +828,7 @@ function R.Update(async)
       perf.eval = clockMs() - t0
       R.dirty = false
       evaluated = true
+      R.ZoneCues()
     end
     R.logCheck = false
   end
@@ -814,6 +872,7 @@ function R.Replan(async)
   ctx.actual = R.eval
   ctx.maxSteps = s.maxSteps
   ctx.timers = R.timers
+  ctx.together = BBQ.Group and BBQ.Group.Shared() or nil
   local run = R.RunFocus()
   if run and not next(run.set) then
     msg(string.format(L["Dungeon run done: nothing left to do for %s."], Store.char.dungeonRun))
@@ -844,11 +903,16 @@ function R.Replan(async)
   R.planMs, R.planFrames = spent, frames
   Store.char.route = { keys = route.keys }
   if ctx.pos then R.PinErrands(route) end
+  if R.cueStep then
+    R.cueStep = false
+    if BBQ.Cues.StepDone(ctx.prev and ctx.prev.keys, route) then R.Cue("step") end
+  end
   local perf = R.perfNow or perfStart(async and "walking" or "re-plan")
   R.perfNow = nil
   perf.plan, perf.frames = spent, frames
   local u0 = clockMs()
   notify()
+  R.FlushCue()
   perf.ui = clockMs() - u0
 end
 
@@ -926,6 +990,7 @@ ev:SetScript("OnEvent", function(_, event, a1)
     ns.SafeCall("bbq-login", R.Login)
   elseif event == "QUEST_TURNED_IN" then
     turnedInNow[a1] = true
+    if a1 then R.turnedIn[a1] = true end
     if Store.char and a1 then R.Progress():ObserveTurnIn(a1, time and time() or true) end
     R.Schedule(true, "turn-in")
   elseif event == "QUEST_REMOVED" then
@@ -937,6 +1002,7 @@ ev:SetScript("OnEvent", function(_, event, a1)
     local p = R.Position()
     if Store.char and a1 and p and p.x then Store.char.pendingInn = { name = a1, map = p.map, x = p.x, y = p.y } end
   elseif event == "HEARTHSTONE_BOUND" then
+    R.cueStep = true
     R.Schedule(false, "home")
   elseif event == "TAXIMAP_OPENED" then
     ns.SafeCall("bbq-flights", R.ReadFlights)
@@ -991,10 +1057,14 @@ function R.SetManual(id, state) -- "done" | "notdone" | nil
   Store.char.manual[id] = state
   R.Schedule(true)
 end
+R.DISPLAY_KEYS = { sounds = true, flash = true } -- settings that change no route
 function R.SetSetting(key, value)
   Store.Set(key, value)
   if key == "flights" then R.travel = nil end
-  if key == "preset" or key == "scope" or key == "maxSteps" or key == "logReserve" or key == "flights" or key == "hearth" then R.Schedule(false) else R.Schedule(true) end
+  if key == "together" and BBQ.Group then BBQ.Group.SetOn(value) end
+  if R.DISPLAY_KEYS[key] then notify() return end
+  if key == "preset" or key == "scope" or key == "maxSteps" or key == "logReserve" or key == "flights" or key == "hearth"
+    or key == "together" then R.Schedule(false) else R.Schedule(true) end
 end
 function R.SetInclude(kind, on)
   Store.SetInclude(kind, on)
