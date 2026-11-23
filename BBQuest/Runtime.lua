@@ -54,6 +54,7 @@ function R.HiddenQuests()
     if type(live) == "table" and next(live) then
       local set = {}
       for id, v in pairs(live) do if v == true then set[id] = true end end -- "HIDE_ON_MAP": real quests, kept
+      R.AddInvasionQuests(loader, set)
       return set, "Questie's list"
     end
   end
@@ -61,6 +62,21 @@ function R.HiddenQuests()
   local set = {}
   for _, id in ipairs(snap and snap.ids or EMPTY) do set[id] = true end
   return set, (snap and snap.source) or "Questie's list"
+end
+
+-- The Scourge Invasion quests: Questie keeps them out of its hidden list (QuestieQuestBlacklist.InvasionQuests) and
+-- hides them only while ContentPhases.IsInvasionActive is false for the current expansion (true on Era only for
+-- Season of Discovery). Their givers stand in the capitals only during the invasion.
+function R.AddInvasionQuests(loader, set)
+  local ok, bl = pcall(loader.ImportModule, loader, "QuestieQuestBlacklist")
+  local inv = ok and type(bl) == "table" and bl.InvasionQuests
+  if type(inv) ~= "table" then return end
+  local ok2, cp = pcall(loader.ImportModule, loader, "ContentPhases")
+  local ok3, ex = pcall(loader.ImportModule, loader, "Expansions")
+  local active = ok2 and ok3 and type(cp) == "table" and type(cp.IsInvasionActive) == "table" and type(ex) == "table"
+    and cp.IsInvasionActive[ex.Current]
+  if active then return end
+  for id, v in pairs(inv) do if v == true then set[id] = true end end
 end
 
 -- Reads the installed QuestieDB addon and builds the model. Returns true, or false and why.

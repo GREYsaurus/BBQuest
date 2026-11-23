@@ -220,6 +220,21 @@ T("hidden quests: Questie's live list when Questie is loaded, else the snapshot"
   set, src = R.HiddenQuests()
   H.eq(src, "Questie's list", "live list used")
   H.ok(set[111] and not set[222] and not set[60860], "only `true` entries, from Questie itself")
+  -- Scourge Invasion quests: Questie keeps them apart and hides them while the invasion is not active
+  H.ok(set[9265] == nil, "no invasion list given, nothing added")
+  local invasionOn = false
+  QuestieLoader = { ImportModule = function(_, name)
+    if name == "QuestieCorrections" then return { hiddenQuests = { [111] = true } } end
+    if name == "QuestieQuestBlacklist" then return { InvasionQuests = { [9265] = true } } end
+    if name == "ContentPhases" then return { IsInvasionActive = { [1] = invasionOn } } end
+    if name == "Expansions" then return { Current = 1 } end
+  end }
+  set = R.HiddenQuests()
+  H.ok(set[9265] and set[111], "invasion not active: its quests are hidden")
+  invasionOn = true
+  set = R.HiddenQuests()
+  H.ok(not set[9265] and set[111], "invasion active: its quests are offered")
+  H.ok(("," .. table.concat(NS.HIDDEN_QUESTS.ids, ",") .. ","):find(",9265,", 1, true), "the snapshot hides 9265 too")
   QuestieLoader = { ImportModule = function() error("not initialised") end }
   set, src = R.HiddenQuests()
   H.ok(set[60860], "a failing Questie falls back to the snapshot")
