@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: 0.4.8, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.4.9, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -79,7 +79,8 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   (another zone, or over 1,000 yards away) with at least 3 pick-ups, objectives or turn-ins around it, it adds "Set your
   hearthstone at <innkeeper>". Skip on either step means it is not suggested again on this character. The flight
   reminder needs the flight master's map opened once (so the guide knows which points you have); the home reminder
-  needs your home known.
+  needs your home known. Once an errand is the next step, it stays the next step, wherever you go, until you have the
+  flight point, the inn is your home, or you skip it.
 * **Dungeons before you outlevel them.** With dungeon quests switched on in Settings, BB's Tour Guide suggests a dungeon from
   2 levels below the top of its level range, only for your faction (no Hall of Thanes for the Horde, no Ragefire Chasm
   for the Alliance) and only while you have quests left there. "Route it" makes the route follow that dungeon's

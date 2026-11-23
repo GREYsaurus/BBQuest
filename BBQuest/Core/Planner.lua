@@ -386,24 +386,27 @@ end
 --   ctx.flightNodes: Data/Travel.lua flights { id, name, map, x, y, factions }; ctx.knownFlights: { [id] = true } (nil:
 --   unknown, no flight point errands); ctx.inns: { {id, name, map, x, y} } of your faction; ctx.bind: { map, x, y,
 --   name } where the hearthstone takes you (nil: unknown, no inn errands); ctx.declined: { [key] = true } skipped ones.
+--   ctx.pinned: { [key] = true } errands suggested before: they stay candidates wherever you are (no distance, map
+--   or work-around-the-inn limits) until done or skipped, and P.Plan puts them first (Sim:Pinned).
 function Sim:Errands(cands)
   local ctx, model, pos = self.ctx, self.model, self.pos
   if not (pos and pos.map and pos.x) then return end
   local G = BBQ.Geo
   local declined = ctx.declined or EMPTY
+  local pinned = ctx.pinned or EMPTY
   if ctx.flightNodes and ctx.knownFlights then
     local letter = ctx.faction == "Alliance" and "A" or "H"
     for _, f in ipairs(ctx.flightNodes) do
       local id = f[1]
       local key = "flight:" .. id
-      if f[3] == pos.map and (f[6] or ""):find(letter, 1, true) and not ctx.knownFlights[id] and not self.fpTaken[id]
-        and not declined[key] then
+      if (f[3] == pos.map or pinned[key]) and (f[6] or ""):find(letter, 1, true) and not ctx.knownFlights[id]
+        and not self.fpTaken[id] and not declined[key] then
         local loc = { map = f[3], x = f[4], y = f[5] }
         local d = G.Straight(model, pos, loc)
-        if d and d <= P.FP_NEAR then
+        if (d and d <= P.FP_NEAR) or pinned[key] then
           local y, label = self:Cost(loc)
           cands[#cands + 1] = { kind = "flight", key = key, quests = {}, loc = loc, yards = y or d, label = label,
-                                fp = id, place = f[2] }
+                                fp = id, place = f[2], pinned = pinned[key] }
         end
       end
     end
@@ -412,11 +415,15 @@ function Sim:Errands(cands)
   if ctx.inns and bind and bind.map and not self.innSet then
     for _, inn in ipairs(ctx.inns) do
       local key = "inn:" .. inn.id
-      if inn.map == pos.map and not declined[key] then
+      if (inn.map == pos.map or pinned[key]) and not declined[key] then
         local loc = { map = inn.map, x = inn.x, y = inn.y }
         local d = G.Straight(model, pos, loc)
         local far = bind.map ~= inn.map or (G.Straight(model, bind, loc) or math.huge) > P.HEARTH_MOVE
-        if d and d <= P.INN_NEAR and far then
+        if far and pinned[key] then
+          local y, label = self:Cost(loc)
+          cands[#cands + 1] = { kind = "sethearth", key = key, quests = {}, loc = loc, yards = y or d, label = label,
+                                who = inn.name, inn = inn.id, pinned = true }
+        elseif d and d <= P.INN_NEAR and far then
           -- only where there is work to come back to: pick-ups, objectives or turn-ins around the inn
           local around = 0
           for _, c in ipairs(cands) do
@@ -538,16 +545,23 @@ end
 function Sim:Why(c)
   local model, t, out = self.model, c.terms, {}
   if c.kind == "flight" then
-    out[#out + 1] = "a flight point you have not discovered yet, close by: talk to the flight master once"
+    out[#out + 1] = c.pinned and "a flight point you have not discovered yet: talk to the flight master once"
+      or "a flight point you have not discovered yet, close by: talk to the flight master once"
     out[#out + 1] = "(already have it? open any flight master's map once so the guide knows which you have)"
     if c.yards then out[#out + 1] = string.format("about %d yards, %s", math.floor(c.yards + 0.5), c.label or "approx.") end
+    if c.pinned then out[#out + 1] = "stays first until you have it, or skip it" end
     return out
   elseif c.kind == "sethearth" then
     local b = self.ctx.bind
-    out[#out + 1] = string.format("your hearthstone is set to %s, far from here; %d pick-ups, objectives and turn-ins are around this inn",
-      b and b.name or "another inn", c.around or 0)
+    if c.around then
+      out[#out + 1] = string.format("your hearthstone is set to %s, far from here; %d pick-ups, objectives and turn-ins are around this inn",
+        b and b.name or "another inn", c.around)
+    else
+      out[#out + 1] = string.format("your hearthstone is set to %s, far from this inn", b and b.name or "another inn")
+    end
     out[#out + 1] = "talk to the innkeeper and choose \"Make this inn your home\""
     if c.yards then out[#out + 1] = string.format("about %d yards, %s", math.floor(c.yards + 0.5), c.label or "approx.") end
+    if c.pinned then out[#out + 1] = "stays first until it is your home, or skip it" end
     return out
   end
   if c.forced then out[#out + 1] = c.forced end
@@ -660,6 +674,13 @@ function Sim:PickupFirst(best, cands)
   return pick
 end
 
+-- The first pinned errand (ctx.pinned, see Sim:Errands) among the sorted candidates: it goes before everything else,
+-- timed quests included, until it is done or skipped.
+function Sim:Pinned(cands)
+  for _, c in ipairs(cands) do if c.pinned then return c end end
+  return nil
+end
+
 function Sim:Apply(c)
   local id = c.quests[1]
   if c.kind == "flight" or c.kind == "sethearth" then
@@ -748,12 +769,15 @@ function P.Plan(model, ctx)
     sim:FullLog(cands)
     table.sort(cands, Score.Before)
     local best = cands[1]
-    if stepIndex == 1 and ctx.prev and ctx.prev.keys and ctx.prev.keys[1] and best.key ~= ctx.prev.keys[1] then
+    local pinned = sim:Pinned(cands)
+    if pinned then
+      best = pinned
+    elseif stepIndex == 1 and ctx.prev and ctx.prev.keys and ctx.prev.keys[1] and best.key ~= ctx.prev.keys[1] then
       for _, c in ipairs(cands) do
         if c.key == ctx.prev.keys[1] and c.cost - best.cost <= Score.STABILITY_MARGIN then best = c; best.kept = true break end
       end
     end
-    if best.kind == "work" and best.cluster and not best.timed then -- a timed quest waits for no pick-up
+    if best.kind == "work" and best.cluster and not best.timed and not pinned then -- a timed quest waits for no pick-up
       local first = sim:PickupFirst(best, cands)
       if first then
         local names = {}
