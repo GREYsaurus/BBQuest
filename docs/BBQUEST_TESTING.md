@@ -126,6 +126,8 @@ Done so far (2026-11-22):
   Undercity; after the fix the tester reports it is gone from the route.
 * 0.4.9 (2026-11-22): the tester reports flight point and hearthstone errands stay the next step until done or skipped
   (check 36).
+* 0.5.0 (2026-11-22): no in-game change for this client (it reports a 40-quest log); the fallback when a client reports
+  no size is now 40 instead of 20, covered by test 17c.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -141,7 +143,7 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
 5. **Completion.** Check that `C_QuestLog.IsQuestFlaggedCompleted` works on Forever: `/bbq why <id of a quest you
    did>` should say "server completion flag".
 6. **Log size.** Check `C_QuestLog.GetMaxNumQuestsCanAccept` or `MAX_QUESTLOG_QUESTS`. If neither exists, Settings
-   says 20 was assumed. `/bbq log` prints the functions found, the quests read and the log size (40 on Forever).
+   says 40 was assumed. `/bbq log` prints the functions found, the quests read and the log size (40 on Forever).
 7. **Map.** Open the world map. Numbered markers show on the current zone only, never on other zones, and hovering
    one shows the reason for the step. In the window, "Show giver on map" or right-click on a route step does three
    things:
