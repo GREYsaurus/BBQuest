@@ -73,7 +73,10 @@ function NA.Create()
   f.report = Wg.IconButton(f, Wg.BUG, 14, L["Report a problem with this step"],
     function() ns.UI.ShowReport() end)
   f.report:SetPoint("RIGHT", strip, "RIGHT", -6, 0)
-  f.head:SetPoint("RIGHT", f.report, "LEFT", -6, 0)
+  -- link the step's quest in chat, to ask for help with it
+  f.link = Wg.IconButton(f, NA.LINK_ICON, 16, L["Link this quest in chat"], function() NA.LinkInChat(NA.cur.linkIds) end)
+  f.link:SetPoint("RIGHT", f.report, "LEFT", -6, 0)
+  f.head:SetPoint("RIGHT", f.link, "LEFT", -6, 0)
   f.map = button(f, L["Map"], 64); f.map:SetPoint("BOTTOMLEFT", PAD, PAD)
   f.skip = button(f, L["Ignore"], 64); f.skip:SetPoint("LEFT", f.map, "RIGHT", 4, 0)
   f.open = button(f, L["Settings"], 64); f.open:SetPoint("LEFT", f.skip, "RIGHT", 4, 0)
@@ -381,6 +384,44 @@ function NA.InsideText(items)
   return table.concat(out, "\n")
 end
 
+-- Link in chat ------------------------------------------------------------------------------------------------------
+
+NA.LINK_ICON = "Interface\\AddOns\\BBQuest\\Media\\chat"
+NA.LINK_MAX = 3 -- quest links per message (a chat line holds 255 characters)
+
+-- A quest's chat link: the game's own when the quest is in your log, else built from the data (id, level, name).
+function NA.QuestLink(id)
+  if GetNumQuestLogEntries and GetQuestLogTitle and GetQuestLink then
+    for i = 1, GetNumQuestLogEntries() or 0 do
+      local _, _, _, isHeader, _, _, _, questID = GetQuestLogTitle(i)
+      if not isHeader and questID == id then
+        local ok, link = pcall(GetQuestLink, i)
+        if ok and type(link) == "string" and link ~= "" then return link end
+      end
+    end
+  end
+  local q = R.model and R.model:Quest(id)
+  if not (q and q.name) then return nil end
+  local level = q.level and q.level > 0 and q.level or (q.reqLevel or 0)
+  return string.format("|cffffff00|Hquest:%d:%d|h[%s]|h|r", id, level, q.name)
+end
+
+-- Puts the links of the quests into the chat box (opening it when it is closed), for you to add a question and send.
+-- Nothing is sent by the guide.
+function NA.LinkInChat(ids)
+  local links = {}
+  for _, id in ipairs(ids or {}) do
+    if #links >= NA.LINK_MAX then break end
+    local link = NA.QuestLink(id)
+    if link then links[#links + 1] = link end
+  end
+  if #links == 0 then return false end
+  local text = table.concat(links, " ") .. " "
+  if ChatEdit_InsertLink and ChatEdit_InsertLink(text) then return true end
+  if ChatFrame_OpenChat then ChatFrame_OpenChat(text) return true end
+  return false
+end
+
 function NA.Refresh(route)
   local s = Store.Settings()
   if not s.nextAction or not Store.account then
@@ -409,6 +450,9 @@ function NA.Refresh(route)
     f.head:SetText("BB's Tour Guide  " .. muted .. L["inside the dungeon"] .. "|r")
     f.text:SetText(string.format(L["In %s"], inside.dungeon[1]))
     f.why:SetText(NA.InsideText(inside.items))
+    local ids = {}
+    for _, it in ipairs(inside.items) do ids[#ids + 1] = it.id end
+    NA.cur.linkIds = ids
   elseif not step and R.RunFocus() then
     -- a dungeon run with nothing left outside the dungeon
     local run = R.RunFocus()
@@ -442,8 +486,10 @@ function NA.Refresh(route)
       run and ("  -  " .. run.dungeon[1]) or ""))
     f.text:SetText(NA.StepText(step))
     f.why:SetText(NA.WhyText(step))
+    NA.cur.linkIds = step.quests
   end
   f.icon:SetTexture(icon)
+  f.link:SetShown(NA.cur.linkIds ~= nil and #NA.cur.linkIds > 0)
   NA.SetUseItem(NA.UsableItem(step))
   NA.want = true
   NA.Layout(f)

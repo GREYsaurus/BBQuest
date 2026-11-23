@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: 0.5.0, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.5.1, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -50,7 +50,9 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   * Missing here: open quests in the current zone, with the reason each isn't done.
   * Ignored
   * Settings
-* The next-step frame shows the first step. The note icon in its header opens a problem report. It has three buttons:
+* The next-step frame shows the first step. The note icon in its header opens a problem report. The speech-bubble
+  icon next to it puts a link to the step's quest in the chat box (up to 3 for a step with several quests, or the
+  dungeon's quests when you are inside one), for you to add a question and send. It has three buttons:
   * Map: open the map at the step.
   * Ignore: skip the quest.
   * Settings: open the window on its Settings view.

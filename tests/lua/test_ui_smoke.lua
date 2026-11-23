@@ -567,6 +567,35 @@ T("inside Ragefire Chasm: the next-step frame lists its quests from the log, not
   R.dirty = true; R.Update()
 end)
 
+T("link in chat: the step's quest goes into the chat box, the game's link when it is in the log", function()
+  local NA = BBQ.NextAction
+  local opened
+  local oldOpen, oldInsert, oldLink = ChatFrame_OpenChat, ChatEdit_InsertLink, GetQuestLink
+  ChatFrame_OpenChat = function(text) opened = text end
+  ChatEdit_InsertLink = function() return false end -- no chat box open
+  GetQuestLink = function(i) return "|cffffff00|Hquest:" .. LOG[i].id .. ":1|h[" .. LOG[i].title .. "]|h|r" end
+  R.dirty = true; R.Update()
+  local f = NA.frame
+  local step = R.route.steps[1]
+  H.ok(f.link:IsShown(), "shown with a quest step")
+  f.link._scripts.OnClick(f.link)
+  local q = R.model:Quest(step.quests[1])
+  H.ok(opened and opened:find("|Hquest:" .. step.quests[1] .. ":", 1, true) and opened:find("[" .. q.name .. "]", 1, true),
+    "link of the step's quest: " .. tostring(opened))
+  -- a quest in the log: the game's own link
+  local savedLog = LOG
+  LOG = { { id = 5723, title = "Testing an Enemy's Strength", obj = {} } }
+  H.eq(NA.QuestLink(5723), "|cffffff00|Hquest:5723:1|h[Testing an Enemy's Strength]|h|r", "from GetQuestLink")
+  LOG = savedLog
+  -- an open chat box: inserted there
+  local inserted
+  ChatEdit_InsertLink = function(text) inserted = text; return true end
+  opened = nil
+  H.ok(NA.LinkInChat({ step.quests[1] }) and inserted and not opened, "inserted into the open chat box")
+  H.ok(not NA.LinkInChat({}), "nothing to link")
+  ChatFrame_OpenChat, ChatEdit_InsertLink, GetQuestLink = oldOpen, oldInsert, oldLink
+end)
+
 T("dungeon run: offered only with dungeons on, Route it follows the chain, stop ends it", function()
   local level = UnitLevel
   UnitLevel = function() return 18 end

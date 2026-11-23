@@ -128,6 +128,8 @@ Done so far (2026-11-22):
   (check 36).
 * 0.5.0 (2026-11-22): no in-game change for this client (it reports a 40-quest log); the fallback when a client reports
   no size is now 40 instead of 20, covered by test 17c.
+* 0.5.1 (2026-11-22): the tester reports the speech-bubble icon puts the step's quest link in chat, and the link
+  opens the quest when clicked (check 37).
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -262,5 +264,8 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     step, walk away from it (or into another zone) and do other quests: it stays the next step, with "stays first
     until ..." in its notes. Talking to the flight master (or making the inn your home) or Skip removes it, and it
     stays gone after `/reload`.
+37. **Link in chat.** On a quest step, click the speech bubble in the next-step frame's header: the chat box opens with
+    the quest's link (with the chat box already open, it is added there). Send it in a channel or a whisper: the link
+    shows and opens the quest when clicked. Also try a quest you have not picked up yet, and inside a dungeon.
 
 Record findings with the client build, and any data errors as overrides with their source.
