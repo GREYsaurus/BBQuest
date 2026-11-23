@@ -517,6 +517,26 @@ T("setup wizard: opens once on a new character, choices are this character's, Fi
   R.dirty = true; R.Update()
 end)
 
+T("inside Ragefire Chasm: the next-step frame lists its quests from the log, not 'Run Ragefire Chasm'", function()
+  local savedLog = LOG
+  LOG = { { id = 5723, title = "Testing an Enemy's Strength", obj = { { "Ragefire Trogg slain: 3/8", false }, { "Ragefire Shaman slain: 8/8", true } } },
+          { id = 5728, title = "Hidden Enemies", complete = true, obj = {} } }
+  IsInInstance = function() return true, "party" end
+  GetInstanceInfo = function() return "Ragefire Chasm", "party" end
+  R.dirty = true; R.Update()
+  local f = BBQ.NextAction.frame
+  H.eq(f.text._text, "In Ragefire Chasm", "titled by the dungeon")
+  H.ok(f.head._text:find("inside the dungeon", 1, true), f.head._text)
+  local why = f.why._text
+  H.ok(why:find("Testing an Enemy's Strength", 1, true) and why:find("Ragefire Trogg slain: 3/8", 1, true), "objectives with counts: " .. why)
+  H.ok(why:find("Hidden Enemies", 1, true) and why:find("turn in to Thrall in Orgrimmar", 1, true), "done one: where to turn it in: " .. why)
+  IsInInstance = function() return false end
+  R.dirty = true; R.Update()
+  H.ok(f.text._text ~= "In Ragefire Chasm", "outside again: the route")
+  IsInInstance, GetInstanceInfo, LOG = nil, nil, savedLog
+  R.dirty = true; R.Update()
+end)
+
 T("dungeon run: offered only with dungeons on, Route it follows the chain, stop ends it", function()
   local level = UnitLevel
   UnitLevel = function() return 18 end

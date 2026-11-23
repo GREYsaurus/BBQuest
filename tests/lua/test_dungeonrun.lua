@@ -95,3 +95,29 @@ T("DR4 a run routes the chain on any map and nothing else", function()
   local plain = BBQ.Planner.Plan(m, H.Ctx(m, p, o))
   H.no(H.StepIndex(plain, "pickup", 1), "without a run the other map is out of scope")
 end)
+
+T("DR5 inside the dungeon: the log's objectives, done ones with their turn-in, quests picked up in there", function()
+  local d = world()
+  H.Quest(d, 106, { name = "Lost Satchel", level = 15, reqLevel = 13, startNpcs = { 10 } })     -- turned in inside
+  H.Quest(d, 107, { name = "Return Satchel", level = 15, reqLevel = 13, endNpcs = { 10 }, preAll = { 106 } }) -- picked up inside
+  local dq = { [101] = { name = "Fixture Deeps", min = 13 }, [102] = { name = "Fixture Deeps", min = 13 },
+               [106] = { name = "Fixture Deeps", min = 13 }, [107] = { name = "Fixture Deeps", min = 13 } }
+  local m = H.Model(d, nil, { dungeonQuests = dq })
+  local p = H.Progress({ [1] = true, [2] = true })
+  p:SetLog({ H.Log(102, false, { { text = "Deep Thing slain: 3/8", finished = false }, { text = "Other: 1/1", finished = true } }),
+             H.Log(101, true), H.Log(106, false) })
+  local function eval() return BBQ.Eligibility.New(H.Ctx(m, p, { level = 19, include = { dungeon = true } })):Evaluate() end
+  local ids = { 101, 102, 103, 106, 107 }
+  local items = DR.Inside(m, eval(), p, ids)
+  H.eq(#items, 3, "the three in the log; Deep Alliance and Return Satchel (not yet) left out")
+  H.eq(items[1].id, 101); H.ok(items[1].done and items[1].who == "Vale Elder" and items[1].map == 1, "done: turned in outside")
+  H.eq(items[2].id, 102); H.eq(#items[2].objectives, 2, "objectives from the log")
+  H.eq(items[2].objectives[1].text, "Deep Thing slain: 3/8"); H.ok(items[2].objectives[2].finished, "finished flag kept")
+  H.eq(items[3].id, 106); H.ok(items[3].inside, "no turn-in outside: turned in in here")
+  -- turned in inside: its follow-up is picked up in there
+  p = H.Progress({ [1] = true, [2] = true, [106] = true })
+  p:SetLog({ H.Log(102, false) })
+  items = DR.Inside(m, eval(), p, ids)
+  local last = items[#items]
+  H.ok(last.id == 107 and last.pickup, "Return Satchel: pick it up in here")
+end)

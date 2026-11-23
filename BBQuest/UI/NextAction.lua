@@ -355,6 +355,32 @@ function NA.Fit(f)
   f:SetHeight(math.max(96, math.min(NA.MAX_H, math.ceil(h))))
 end
 
+-- The quests of the dungeon you are in, for the next-step frame: name (quest yellow, done ones green), then the log's
+-- objectives (done ones green) or what to do.
+function NA.InsideText(items)
+  local Wg = ns.UI.W
+  local gold, good, muted = Wg.Hex(Wg.THEME.gold), Wg.Hex(Wg.THEME.good), Wg.Hex(Wg.THEME.muted)
+  local out = {}
+  for _, it in ipairs(items) do
+    if it.done then
+      out[#out + 1] = good .. it.name .. "|r " .. muted .. (it.who
+        and string.format(L["- done: turn in to %s in %s"], it.who, R.model:MapName(it.map) or "?")
+        or L["- done: turn it in here"]) .. "|r"
+    elseif it.pickup then
+      out[#out + 1] = gold .. it.name .. "|r " .. muted .. L["- pick it up in here"] .. "|r"
+    else
+      out[#out + 1] = gold .. it.name .. "|r"
+      for _, o in ipairs(it.objectives) do
+        out[#out + 1] = "   " .. (o.finished and good or "") .. o.text .. (o.finished and "|r" or "")
+      end
+      if #it.objectives == 0 then
+        out[#out + 1] = "   " .. muted .. (it.inside and L["turn it in in here"] or L["see the quest log"]) .. "|r"
+      end
+    end
+  end
+  return table.concat(out, "\n")
+end
+
 function NA.Refresh(route)
   local s = Store.Settings()
   if not s.nextAction or not Store.account then
@@ -373,6 +399,16 @@ function NA.Refresh(route)
   local icon = Wg.STEP_ICON.none
   if not R.model then
     f.head:SetText("BB's Tour Guide"); f.text:SetText(R.dataError or L["Quest data not loaded."]); f.why:SetText("")
+  elseif R.Inside() then
+    -- inside a dungeon: its quests from the log (nothing inside a dungeon has a place in the data)
+    local inside = R.Inside()
+    local run = R.RunFocus()
+    NA.cur.run, NA.cur.step, step = run, nil, nil
+    icon = Wg.STEP_ICON.work
+    if run then f.skip:SetText(L["Stop run"]) end
+    f.head:SetText("BB's Tour Guide  " .. muted .. L["inside the dungeon"] .. "|r")
+    f.text:SetText(string.format(L["In %s"], inside.dungeon[1]))
+    f.why:SetText(NA.InsideText(inside.items))
   elseif not step and R.RunFocus() then
     -- a dungeon run with nothing left outside the dungeon
     local run = R.RunFocus()

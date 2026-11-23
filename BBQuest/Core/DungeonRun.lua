@@ -73,6 +73,40 @@ local function reach(model, eval, id, out, memo, depth)
   return ok
 end
 
+-- Inside the dungeon: what to do there, from the quest log (the data places nothing inside dungeons, and the game gives
+-- no map position there). One entry per quest of the dungeon (`ids`), in order:
+--   in the log, not done: { id, name, objectives = { { text, finished } } } from the log (empty: `inside` says how);
+--   in the log, done: { id, name, done = true, who, map } (the turn-in outside; who = nil: it is turned in inside);
+--   not in the log, open but with no giver in the data (picked up inside, e.g. from what ends an earlier quest):
+--     { id, name, pickup = true }.
+-- Quests picked up outside and not taken are not listed (nothing to do about them in here).
+function DR.Inside(model, eval, progress, ids)
+  local out = {}
+  for _, id in ipairs(ids or EMPTY) do
+    local q = model:Quest(id)
+    local e = progress:Entry(id)
+    if q and e then
+      local it = { id = id, name = q.name or ("quest " .. id) }
+      if e.complete then
+        it.done = true
+        local p = model:EndPoints(q)[1]
+        if p then it.who, it.map = p.who, p.map end
+      else
+        it.objectives = {}
+        for _, o in ipairs(e.objectives or EMPTY) do
+          if o.text and o.text ~= "" then it.objectives[#it.objectives + 1] = { text = o.text, finished = o.finished == true } end
+        end
+        it.inside = #model:EndPoints(q) == 0
+      end
+      out[#out + 1] = it
+    elseif q and eval and eval.state[id] == "missing" and (eval.info[id] or EMPTY).reason == "no known quest giver position" then
+      -- open in every other way, but no giver in the data: given in the dungeon (e.g. by what ends an earlier quest)
+      out[#out + 1] = { id = id, name = q.name or ("quest " .. id), pickup = true }
+    end
+  end
+  return out
+end
+
 -- The quests a run of the dungeon routes: { [id] = true } and the dungeon's own open quest ids (sorted).
 function DR.Chain(model, eval, ids)
   local set, own = {}, {}

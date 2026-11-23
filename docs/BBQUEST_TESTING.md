@@ -120,6 +120,8 @@ Done so far (2026-11-22):
   (check 30); the setup's welcome page and all five steps, with the Travel page's reminder note (check 21).
 * 0.4.5 (2026-11-22): the tester reports the TomTom arrow leads zone by zone in game (check 33).
 * 0.4.6 (2026-11-22): the tester reports a full quest log sends the route to the area with the most turn-ins (check 34).
+* 0.4.7 (2026-11-22): a Ragefire Chasm run in game (check 35): "In Ragefire Chasm" listed all five quests with their objective
+  counts, the satchel turned in and Returning the Lost Satchel picked up inside, and every done quest with its turn-in NPC.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -246,5 +248,9 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     quests done in two places. The next step is a turn-in in the place with more of them, reading "your quest log is
     full: the most quests to turn in are around here (N)", even when a single turn-in is closer; the next ones there
     read "making room in your quest log". With room again, the route goes back to normal.
+35. **Inside a dungeon.** With some of its quests in your log (Ragefire Chasm: Testing an Enemy's Strength, Hidden
+    Enemies, Searching for the Lost Satchel), go in. The next-step frame reads "In Ragefire Chasm" and lists each quest
+    with its objective counts, updating as you kill; done ones in green with where to turn them in. After the satchel,
+    Returning the Lost Satchel shows "pick it up in here". Leave: the route is back.
 
 Record findings with the client build, and any data errors as overrides with their source.
