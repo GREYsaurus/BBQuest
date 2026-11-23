@@ -3,7 +3,7 @@
 ## Notes: Lightweight quest-completionist guide for WoW Forever: every quest your character can still do, routed lower levels first and by shared work, with the reason for each step. Uses the installed QuestieDB addon for quest data.
 ## Author: BB's Tour Guide contributors; completionist logic adapted from Questwarden by GREYsaurus
 ## X-License: GPL-3.0-only
-## Version: 0.5.1
+## Version: 0.5.2
 ## IconTexture: Interface\AddOns\BBQuest\Media\logo
 ## Dependencies: QuestieDB, TomTom
 ## OptionalDeps: Questie, Questwarden
@@ -19,6 +19,8 @@ Core\Progress.lua
 Core\Eligibility.lua
 Core\Objectives.lua
 Core\Cluster.lua
+Core\Together.lua
+Core\Cues.lua
 Core\Score.lua
 Core\Planner.lua
 Core\Summary.lua
@@ -37,9 +39,11 @@ Data\Dungeons.lua
 Data\Hidden.lua
 Data\Inns.lua
 Runtime.lua
+Group.lua
 UI\Widgets.lua
 UI\QuestPanel.lua
 UI\NextAction.lua
+UI\Cues.lua
 UI\Report.lua
 UI\Setup.lua
 UI\DungeonOffer.lua

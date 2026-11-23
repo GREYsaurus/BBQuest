@@ -898,3 +898,87 @@ T("BB's Tour Guide's own pictures: the logo, its round cut and the bug are 32-bi
   local toc = io.open(ROOT .. "/BBQuest/BBQuest.toc", "rb"):read("*a")
   H.ok(toc:find("## IconTexture: Interface\\AddOns\\BBQuest\\Media\\logo", 1, true), "the addon list shows the logo")
 end)
+
+T("cues: a sound and a flash for a finished objective, a quest ready to turn in, a finished zone; the zone's progress shows", function()
+  local played, clock = {}, 0
+  PlaySound = function(id) played[#played + 1] = id end
+  GetTime = function() clock = clock + 5; return clock end
+  local UC, NA = BBQ.UICues, BBQ.NextAction
+  local saved = LOG
+  local function last() return played[#played] end
+  LOG = { { id = 788, title = "Cutting Teeth", complete = false, obj = { { "Mottled Boar slain: 9/10", false }, { "Other: 0/1", false } } } }
+  R.dirty = true; R.Update()
+  local n, flashes = #played, UC.flashed or 0
+  LOG[1].obj[1] = { "Mottled Boar slain: 10/10", true }
+  fire("QUEST_LOG_UPDATE")
+  H.eq(last(), UC.SOUND.objective, "objective finished: a ping"); H.eq(#played, n + 1, "one sound")
+  H.ok((UC.flashed or 0) > flashes, "and a flash")
+  LOG[1].obj[2] = { "Other: 1/1", true }; LOG[1].complete = true
+  fire("QUEST_LOG_UPDATE")
+  H.eq(last(), UC.SOUND.ready, "ready to turn in: the quest-complete sound")
+  -- a turn-in that finishes its zone
+  local zp = R.ZoneProgress
+  R.ZoneProgress = function() return { done = 3, open = 0, unknown = 0, excluded = 1, countable = 4 } end
+  local before = #messages
+  R.turnedIn[788] = true; R.dirty = true; R.Update()
+  H.eq(last(), UC.SOUND.zone, "the fanfare")
+  H.ok(messages[#messages]:find("complete! All 3 quests you can do there are done. (1 switched off or ignored)", 1, true), tostring(messages[#messages]))
+  H.ok(#messages > before, "a line in chat")
+  R.ZoneProgress = zp
+  -- sounds off: the flash only
+  R.SetSetting("sounds", false)
+  n, flashes = #played, UC.flashed
+  LOG[1].complete = false; LOG[1].obj[2] = { "Other: 0/1", false }; R.dirty = true; R.Update()
+  LOG[1].obj[2] = { "Other: 1/1", true }; LOG[1].complete = true
+  fire("QUEST_LOG_UPDATE")
+  H.eq(#played, n, "no sound"); H.ok(UC.flashed > flashes, "still a flash")
+  R.SetSetting("sounds", true)
+  -- the zone's progress is the last line of the next-step frame
+  local why = NA.frame.why._text
+  H.ok(why:find("Durotar: ", 1, true) and why:find("quests done", 1, true), why)
+  LOG = saved; PlaySound, GetTime = nil, nil
+  R.dirty = true; R.Update()
+end)
+
+T("play together: the log goes to the group, a member's log puts shared quests first, leaving forgets it", function()
+  local sent = {}
+  local oldName = UnitName
+  local inGroup = false
+  C_ChatInfo = { SendAddonMessage = function(p, text, ch) sent[#sent + 1] = { p, text, ch } end }
+  IsInGroup = function() return inGroup end
+  IsInRaid = function() return false end
+  UnitName = function(u) if u == "party1" then return inGroup and "Nivia" or nil end return "Tester" end
+  local G, TG = BBQ.Group, BBQ.Together
+  G.SendLog(true)
+  H.eq(#sent, 0, "not in a group: nothing sent")
+  inGroup = true
+  fire("GROUP_ROSTER_UPDATE")
+  H.eq(sent[1] and sent[1][2], "R1", "joining asks the others for their logs"); H.eq(sent[1][3], "PARTY")
+  H.ok(sent[2] and sent[2][2]:find("^L1:%d+:1/1:"), "and sends this log: " .. tostring(sent[2] and sent[2][2]))
+  -- Nivia has a quest of this route that is not first
+  local idx, id
+  for i, s in ipairs(R.route.steps) do if i > 1 and s.kind == "pickup" then idx, id = i, s.quests[1] break end end
+  H.ok(id, "a later pickup in the route")
+  fire("CHAT_MSG_ADDON", "BBQuest", TG.Encode({ { id = id } }, 1)[1], "PARTY", "Nivia-Realm")
+  H.deepEq(G.Partners(), { "Nivia" })
+  local now = H.StepIndex(R.route, "pickup", id)
+  H.ok(now and now < idx, string.format("shared quest moved up: %d -> %s", idx, tostring(now)))
+  H.ok(R.route.steps[now].together and table.concat(R.route.steps[now].why, "|"):find("Nivia has ", 1, true), "the step says so")
+  local count = #sent
+  fire("CHAT_MSG_ADDON", "BBQuest", "R1", "PARTY", "Nivia-Realm")
+  H.ok(#sent > count, "a request is answered with this log")
+  fire("CHAT_MSG_ADDON", "BBQuest", TG.Encode({ { id = 1 } }, 1)[1], "PARTY", "Tester")
+  H.deepEq(G.Partners(), { "Nivia" }, "your own messages are not a partner")
+  NS.UI.Open(); BBQ.QuestPanel.SetView("settings")
+  inGroup = false
+  fire("GROUP_ROSTER_UPDATE")
+  H.deepEq(G.Partners(), {}, "out of the group: forgotten")
+  for _, s in ipairs(R.route.steps) do H.no(s.together, "no shared steps left") end
+  R.SetSetting("together", false)
+  inGroup = true; count = #sent
+  G.LogChanged(); G.SendLog()
+  H.eq(#sent, count, "switched off: nothing sent")
+  R.SetSetting("together", true)
+  inGroup = false
+  C_ChatInfo, IsInGroup, IsInRaid, UnitName = nil, nil, nil, oldName
+end)

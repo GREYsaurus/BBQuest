@@ -40,6 +40,7 @@ P.HEARTH_AREA_MIN = 3 -- ... with at least this many pick-ups, objectives or tur
 P.LOG_FALLBACK = 40   -- assumed log size when the client does not report one: WoW Forever's log holds 40 (shown as an assumption)
 P.FULL_LOG = 8        -- cost bonus for the turn-ins of the area with the most of them while the quest log is full
 P.TURNIN_AREA = 500   -- yards: ready turn-ins this close together are one area
+P.TOGETHER = 0.75     -- cost bonus for a step with a quest a group member has in their log too (ctx.together)
 
 local function questLevel(q) return (q.level and q.level > 0) and q.level or q.reqLevel end
 -- The level the route ranks a quest by. A found quest (a library book) has none: it can be done at any level and is
@@ -539,6 +540,13 @@ function Sim:Score(c, cands, stepIndex)
   end
   -- a book right where you stand is one click: take it now rather than walk away and come back
   if c.found and c.kind == "getitem" and c.yards and c.yards <= P.HUB then c.cost = c.cost - P.FOUND_HERE; c.here = true end
+  -- playing together: a quest a group member has too goes before the rest, so you do it at the same time
+  local tg = ctx.together
+  if tg then
+    for _, id in ipairs(c.quests) do
+      if tg[id] then c.cost = c.cost - P.TOGETHER; c.together = { id = id, names = tg[id] } break end
+    end
+  end
 end
 
 -- Explanation lines for a chosen step.
@@ -565,6 +573,11 @@ function Sim:Why(c)
     return out
   end
   if c.forced then out[#out + 1] = c.forced end
+  if c.together then
+    local q = model:Quest(c.together.id)
+    out[#out + 1] = string.format("%s %s %s too: do it together", BBQ.Together.Names(c.together.names),
+      #c.together.names > 1 and "have" or "has", q and q.name or "this quest")
+  end
   if c.fullLog then
     out[#out + 1] = c.fullLogFull
       and string.format("your quest log is full: the most quests to turn in are around here (%d); each turn-in makes room", c.fullLog)

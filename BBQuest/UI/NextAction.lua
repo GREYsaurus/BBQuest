@@ -150,7 +150,7 @@ function NA.Create()
     if acc < 1 then return end
     acc = 0
     local step = NA.cur and NA.cur.step
-    if NA.ticking and step and f:IsShown() then f.why:SetText(NA.WhyText(step)) end
+    if NA.ticking and step and f:IsShown() then f.why:SetText(NA.WithProgress(NA.WhyText(step))) end
   end)
   f.clock = clock
   f:Hide()
@@ -292,6 +292,25 @@ function NA.WhyText(step)
   if group then parts[#parts + 1] = group end
   for _, w in ipairs(step and step.why or {}) do parts[#parts + 1] = w end
   return table.concat(parts, "\n")
+end
+
+-- How far along your zone is: "Durotar: 38 of 52 quests done (73%)", or nil (zone unknown, nothing to count).
+function NA.ProgressLine()
+  local map = R.pos and R.pos.map
+  local t = map and R.ZoneProgress(map)
+  if not t or t.countable == 0 then return nil end
+  local Wg = ns.UI.W
+  local muted, good = Wg.Hex(Wg.THEME.muted), Wg.Hex(Wg.THEME.good)
+  return muted .. string.format(L["%s: %s%d|r%s of %d quests done (%d%%)"], R.model:MapName(map), good, t.done, muted,
+    t.countable, math.floor(t.done / t.countable * 100)) .. "|r"
+end
+
+-- The notes with the zone's progress as the last line.
+function NA.WithProgress(text)
+  local p = NA.progress
+  if not p then return text end
+  if not text or text == "" then return p end
+  return text .. "\n" .. p
 end
 
 -- A red warning for a step with an escort quest, or nil.
@@ -488,6 +507,8 @@ function NA.Refresh(route)
     f.why:SetText(NA.WhyText(step))
     NA.cur.linkIds = step.quests
   end
+  NA.progress = R.model and NA.ProgressLine() or nil
+  f.why:SetText(NA.WithProgress(f.why:GetText()))
   f.icon:SetTexture(icon)
   f.link:SetShown(NA.cur.linkIds ~= nil and #NA.cur.linkIds > 0)
   NA.SetUseItem(NA.UsableItem(step))

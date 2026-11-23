@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **0.5.1, out of beta.** The logic is tested offline. In game
+Status: **0.5.2, out of beta.** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -48,6 +48,8 @@ BBQuest/
     Eligibility.lua    the ten states and their reasons
     Objectives.lua     objectives as located work; spot choice among many spawns
     Cluster.lua        shared kills / shared mobs / same object / nearby
+    Together.lua       play together: the group's quest-log messages and the quests you share
+    Cues.lua           when to play a sound or flash: objectives finished, quests ready, step done, zone finished
     Score.lua          normalized scoring and presets
     Planner.lua        action-level route simulation
     Summary.lua        zone totals with explicit denominators, missing list, prerequisite chains
@@ -61,9 +63,11 @@ BBQuest/
     ZoneTransitions.lua    zone crossing points (Carbonite)
     Dungeons.lua           dungeon / raid quest lists
   Runtime.lua        client glue: data source choice, events, debounce, position watcher, /bbq commands
+  Group.lua          play together, the client side: addon messages to the group, the roster
   UI/Widgets.lua     the look (Questwarden's flat dark theme, one accent colour) and the widgets built from it
   UI/QuestPanel.lua  the window's content: Route, Zones, Missing here, Ignored, Settings, quest details
   UI/NextAction.lua  the next-step frame
+  UI/Cues.lua        the sounds, the frame's flash, the "zone complete" message
   UI/Report.lua      "report a problem": a copyable text about one quest
   UI/Setup.lua       the setup wizard, once per character
   UI/DungeonOffer.lua  the "dungeon before you outlevel it" popup
@@ -211,6 +215,26 @@ above level 6 (Balanced). With the scope "everywhere", every open quest counts.
 
 Raw map percentages of different maps are never compared. Unknown routes are labelled and ranked last; they are never
 given a distance.
+
+### Play together
+
+In a party or raid, `Group.lua` sends your quest log to the group as addon messages (prefix `BBQuest`): the quest ids
+and which are ready, in parts of at most 240 characters (`Together.Encode`), when quests come, go or become ready,
+and when you join a group (with a request, so the others answer with theirs). Members' logs are kept while they are in
+the group (`Inbox:Keep` on roster changes) and given to the planner as `ctx.together` = { [quest id] = names }. A
+candidate with such a quest costs `P.TOGETHER` (0.75) less and says "<name> has <quest> too: do it together". The
+bonus is about the travel term of 300 yards in the balanced preset: a shared quest nearby goes first, one across the
+zone does not. Nothing is sent outside a group or with the setting off; no position or name is sent.
+
+### Cues
+
+`Cues.Diff` compares two reads of the quest log: objectives finished and quests that became ready (a quest new to the
+log counts for nothing). `Cues.StepDone`: the route's first step is new and the old one is not in the route any more
+(done or gone, not just put later); checked only after the log changed, a flight point was learned or the home was
+set. `Cues.ZoneComplete`: after a turn-in, its zone (home map) has nothing open (`Summary.Count`: done > 0, open 0,
+unknown 0; quests switched off or ignored do not keep it open). One cue per update, the biggest news wins (zone, ready,
+objective, step); `UI/Cues.lua` plays it: a sound (at most one a second, the zone fanfare always) and a flash of the
+next-step frame, each with its own setting.
 
 ### Coming up
 

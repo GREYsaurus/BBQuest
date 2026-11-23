@@ -303,7 +303,8 @@ local function createPanel(frame)
         for _, l in ipairs(timed or EMPTY) do table.insert(tip, 2, l) end
         local group = BBQ.NextAction and BBQ.NextAction.GroupWarning(s)
         if group then table.insert(tip, 2, group) end
-        add(string.format("%d. %s%s%s%s", i, BBQ.Planner.StepText(R.model, s),
+        add(string.format("%d. %s%s%s%s%s", i, BBQ.Planner.StepText(R.model, s),
+            s.together and (" " .. Wg.Hex(TH.good) .. L["(together)"] .. "|r") or "",
             escort and (" " .. Wg.Hex(TH.bad) .. L["(escort)"] .. "|r") or "",
             group and (" " .. Wg.Hex(TH.warn) .. L["(group)"] .. "|r") or "",
             timed and (" " .. Wg.Hex(TH.bad) .. L["(timed)"] .. "|r") or ""), where, color,
@@ -434,6 +435,19 @@ local function createPanel(frame)
     local mm = BBQuestDB.ui.minimap
     add(L["Minimap button"], nil, nil, function() ns.UI.SetMinimapButton(mm and mm.hide or false); panel:Refresh() end, nil,
       { toggle = not (mm and mm.hide) })
+    add(L["Sounds"], nil, nil, function() R.SetSetting("sounds", not s.sounds); panel:Refresh() end,
+      { L["Sounds"], L["A sound when an objective is finished, a quest is ready to turn in, the next step comes up, or you finish a zone."] },
+      { toggle = s.sounds ~= false })
+    add(L["Flash the next-step frame"], nil, nil, function() R.SetSetting("flash", not s.flash); panel:Refresh() end,
+      { L["Flash the next-step frame"], L["The next-step frame lights up for the same moments: green for progress, gold for a finished zone."] },
+      { toggle = s.flash ~= false })
+    local partners = BBQ.Group and BBQ.Group.Partners() or {}
+    add(L["Play together"] .. (#partners > 0 and (": " .. BBQ.Together.Names(partners)) or ""), nil, nil,
+      function() R.SetSetting("together", s.together == false); panel:Refresh() end,
+      { L["Play together"], L["In a group, the guide shares your quest log (quest ids only) with members who also run BB's Tour Guide, and puts the quests you both have first, so you do them together."],
+        #partners > 0 and string.format(L["Sharing with %s now."], BBQ.Together.Names(partners))
+          or L["Nobody in your group shares with you right now (not in a group, or they don't run the guide)."] },
+      { toggle = s.together ~= false })
     add(L["TomTom waypoint for the next step"] .. (TomTom and "" or (" " .. Wg.Hex(TH.muted) .. L["(TomTom not loaded)"] .. "|r")), nil, nil,
       function() R.SetSetting("tomtom", not s.tomtom) end, nil, { toggle = s.tomtom and true or false })
     section(L["Route these kinds (this character; always counted)"])

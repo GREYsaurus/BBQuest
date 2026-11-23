@@ -39,6 +39,9 @@ Store.DEFAULTS = {
   hearth = true,       -- suggest the hearthstone when it is ready and the inn is nearer the next step
   maxSteps = 30,
   logReserve = 1,
+  sounds = true,       -- a sound when an objective is finished, a quest is ready, the next step comes up, a zone is done
+  flash = true,        -- the next-step frame flashes for the same moments
+  together = true,     -- in a group: share your quest log with members running the guide, and do shared quests first
 }
 
 -- Settings each character keeps for itself (the rest are shared by the account). The account keeps the last value
