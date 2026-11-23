@@ -37,7 +37,7 @@ P.INN_NEAR = 250      -- yards: an inn this close may become your home
 P.HEARTH_MOVE = 1000  -- yards between the inn your hearthstone is set to and this one, or another map
 P.HEARTH_AREA = 800   -- yards around the inn ...
 P.HEARTH_AREA_MIN = 3 -- ... with at least this many pick-ups, objectives or turn-ins
-P.LOG_FALLBACK = 20   -- assumed log size when the client does not report one (shown as an assumption)
+P.LOG_FALLBACK = 40   -- assumed log size when the client does not report one: WoW Forever's log holds 40 (shown as an assumption)
 P.FULL_LOG = 8        -- cost bonus for the turn-ins of the area with the most of them while the quest log is full
 P.TURNIN_AREA = 500   -- yards: ready turn-ins this close together are one area
 

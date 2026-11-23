@@ -384,3 +384,20 @@ T("17 pickups respect the quest log size", function()
   local r2 = H.Plan(m, p, { pos = { map = 1, x = 20, y = 20 }, logMax = 3, logReserve = 1, maxSteps = 1 })
   H.ok(r2.waitingForRoom > 0, "quests waiting for room are counted")
 end)
+
+T("17c without a reported log size, 40 is assumed (WoW Forever's quest log)", function()
+  local d = H.Data()
+  H.Npc(d, 10, "Elder", { [1] = { { 20, 20 } } })
+  H.Npc(d, 100, "Boar", { [1] = { { 25, 20 } } })
+  for id = 1, 30 do H.KillQuest(d, id, 10, 100) end
+  local m = H.Model(d)
+  local p = H.Progress({})
+  local log = {}
+  for id = 1, 25 do log[#log + 1] = H.Log(id, false, { { text = "Boar slain: 0/5" } }) end
+  p:SetLog(log)
+  local ctx = H.Ctx(m, p, { pos = { map = 1, x = 20, y = 20 }, logReserve = 1 })
+  ctx.logMax, ctx.maxSteps = nil, 1 -- the client reported no size
+  local r = BBQ.Planner.Plan(m, ctx)
+  H.ok(r.logAssumed, "the size is marked as assumed")
+  H.eq(r.waitingForRoom, 0, "25 quests in the log still leave room")
+end)

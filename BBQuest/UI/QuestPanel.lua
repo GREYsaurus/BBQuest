@@ -322,7 +322,7 @@ local function createPanel(frame)
         add(q and q.name or ("quest " .. id), route.notes[id], TH.text, function() selectQuest(id) end, { q and q.name or ("quest " .. id), route.notes[id] })
       end
     end
-    if route and route.logAssumed then add(L["Quest log size not reported by the client: 20 assumed."], nil, TH.muted) end
+    if route and route.logAssumed then add(L["Quest log size not reported by the client: 40 assumed."], nil, TH.muted) end
     -- other zones worth going to (Core/Suggest.lua); click: route there until you arrive, right-click: map
     local target = Store.char.targetZone
     if target then
