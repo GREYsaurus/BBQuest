@@ -24,6 +24,9 @@ If you like the addon too, please favorite it and leave a comment.
 - **Elite and group warnings.** Quests with elite enemies, or tagged "Group", say to find a group if it is too hard alone, and so does a quest-starting item that only elites drop.
 - **Errands.** A reminder to grab a flight point you walk past, and to make a new inn your home when your hearthstone points far away and there are quests around it. Once a reminder is your next step, it stays first until you do it or skip it.
 - **Coming up.** The Route view lists quests that open in your next two levels nearby.
+- **Play together.** In a party or raid, BB's Tour Guide shares your quest log (quest ids only) with group members who use it, and puts the quests you share first, saying who has them. Nothing is sent outside a group; switch it off in Settings.
+- **Your progress.** The next-step frame shows how many quests in your zone are done, and finishing a zone plays a fanfare with a message in the middle of the screen.
+- **Sounds and flashes.** A soft ping when an objective finishes, the quest-complete sound when a quest is ready to turn in, and a click when the route moves on, with a flash of the next-step frame. Each can be switched off in Settings.
 - **Dungeons before you outlevel them.** With dungeon quests switched on, BB's Tour Guide suggests a dungeon from 2 levels below the top of its level range, only for your faction. "Route it" follows that dungeon's quests and every quest that leads to them, wherever they are. Inside, the next-step frame lists the dungeon's quests and objectives from your quest log.
 - **Library books.** The route sends you to pick up the books for the Undercity library when you're near them, at any level, then to bring them to the librarian when you're in Undercity.
 - **Next zone.** When your zone has nothing left, it suggests where to go next.
