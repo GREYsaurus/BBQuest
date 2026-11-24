@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **0.5.2, out of beta.** The logic is tested offline. In game
+Status: **0.5.3, out of beta.** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -225,6 +225,13 @@ the group (`Inbox:Keep` on roster changes) and given to the planner as `ctx.toge
 candidate with such a quest costs `P.TOGETHER` (0.75) less and says "<name> has <quest> too: do it together". The
 bonus is about the travel term of 300 yards in the balanced preset: a shared quest nearby goes first, one across the
 zone does not. Nothing is sent outside a group or with the setting off; no position or name is sent.
+
+### The next-step frame's notes
+
+Kept short for players new to the game: warnings first (timed, escort, elite or group quests, one short line each),
+then the step's tips (`step.tips`, from `Sim:Tips`: what to do in a few words, such as "Talk to the flight master."),
+then the zone's progress. No distances (TomTom shows them) and no reasons: `step.why` keeps those for the Route view,
+the map pins and `/bbq why`.
 
 ### Cues
 

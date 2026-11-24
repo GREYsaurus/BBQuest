@@ -133,6 +133,8 @@ Done so far (2026-11-22):
   opens the quest when clicked (check 37).
 * 0.5.2 (2026-11-23): play together, zone progress and sounds/flashes added (checks 38-40); covered offline by
   test_together and ui_smoke. Play together needs two players on 0.5.2 to confirm in game.
+* 0.5.3 (2026-11-23): the tester asks for a shorter next-step frame (no distance, no reasons, for a player new to the
+  game); covered offline by test_together and ui_smoke, check 41 not yet done in game.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -280,7 +282,10 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     a fanfare, "<zone> complete!" in the middle of the screen and in chat.
 40. **Play together.** Two characters in a party, both with the guide: each one's Settings shows "Play together: <the
     other>". A quest one of you has that the other can pick up nearby moves up in the other's route with "<name> has
-    <quest> too: do it together" and "(together)" in the Route view. Leave the party: the line goes away. Switch Play
+    this quest too." in the next-step frame and "(together)" in the Route view. Leave the party: the line goes away. Switch Play
     together off on one: it neither sends nor uses the other's log.
+41. **A short next-step frame.** Under the step: no "about N yards" and no level or other reasons, only warnings (one
+    short line each), a short tip where one helps ("Talk to the flight master.") and the zone's "38/52 quests done".
+    The Route view and the map pin tooltips still give the reasons.
 
 Record findings with the client build, and any data errors as overrides with their source.

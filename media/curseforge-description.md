@@ -18,7 +18,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **A route that follows your character.** It reads which quests the game says you've completed, your quest log, level, race, class and position, and re-plans when any of them changes.
 - **Lower levels first, shared work together.** Quests that need the same mobs, drops or area are done in one trip.
 - **Your progress on each step.** Objectives steps list every target on its own line with your count from the quest log, for example "Kill Dark Neophyte 3/8", and the drop chance of items when Questie's drop data knows it, for example "Collect Durotar Tiger Fur (35%) 3/4".
-- **The reason for each step**, so you know why the guide sends you there.
+- **A short next step.** The next-step frame says what to do in a few words; the Route view has the reason for each step.
 - **Quests that start from an item.** The route sends you where the item drops, lies or is sold, and names what to kill, pick up or buy. Once the item is in your bags, a **Use item** button starts the quest with one click.
 - **Flight paths and your hearthstone.** Travel estimates count flights between the flight points you have discovered (open a flight master's map once so BB's Tour Guide learns them), and suggest your hearthstone when it is ready and your inn is closer.
 - **Elite and group warnings.** Quests with elite enemies, or tagged "Group", say to find a group if it is too hard alone, and so does a quest-starting item that only elites drop.

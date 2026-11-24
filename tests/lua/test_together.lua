@@ -61,6 +61,8 @@ T("P4 the route puts a quest a group member has first, and says so", function()
   H.eq(r.steps[1].key, "pickup:2", "together: the quest Nivia has")
   H.ok(table.concat(r.steps[1].why, "|"):find("Nivia has Far Wolves too: do it together", 1, true), table.concat(r.steps[1].why, "|"))
   H.deepEq(r.steps[1].together.names, { "Nivia" })
+  H.deepEq(r.steps[1].tips, { "Nivia has this quest too." }, "the step box gets one short line")
+  H.deepEq(alone.steps[1].tips, {}, "a plain pickup needs no tip (the why lines keep the distance and level)")
 end)
 
 T("C1 cues: finished objectives and quests ready to turn in, not new quests", function()
