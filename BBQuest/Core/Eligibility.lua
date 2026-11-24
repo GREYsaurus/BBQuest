@@ -144,6 +144,9 @@ function E:classify(id)
     return "ineligible", { reason = "above the quest's maximum level" }
   end
   local kind, flags = model:Special(q, ctx.faction)
+  -- a dungeon quest done outside the dungeon (Wailing Caverns' Serpentbloom) is routed like any quest: dungeon quests
+  -- switched off or not, and whatever the dungeon's level
+  if kind == "dungeon" and BBQ.Objectives and BBQ.Objectives.OutsideDungeon(model, q) then flags.outside = true end
   local info = { kind = kind, flags = flags, evidence = evidence }
   -- prerequisites (before exclusions, so an excluded quest still says what it needs)
   local needs, permanent = {}, nil
@@ -174,7 +177,7 @@ function E:classify(id)
     return "unavailable", info
   end
   if self.ignored[id] then info.reason = "ignored by you"; return "excluded", info end
-  if kind and not self.include[kind] then info.reason = "kind"; return "excluded", info end
+  if kind and not self.include[kind] and not flags.outside then info.reason = "kind"; return "excluded", info end
   -- profession quests: only for professions this character has, at the rank the quest asks for
   if kind == "profession" and ctx.skills then
     local sid, need = model:ProfessionSkill(q)
@@ -196,7 +199,7 @@ function E:classify(id)
     info.opensAt = q.level - self.ahead; info.reason = "difficulty"; return "blocked_level", info
   end
   local d = flags.dungeon
-  if d and d.min and d.min > level then info.opensAt = d.min; info.reason = "dungeon level"; return "blocked_level", info end
+  if d and d.min and d.min > level and not flags.outside then info.opensAt = d.min; info.reason = "dungeon level"; return "blocked_level", info end
   if #model:StartPoints(q) == 0 then
     local item = model:StarterItem(q)
     if item then info.starter = item

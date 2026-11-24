@@ -147,6 +147,33 @@ Done so far (2026-11-22):
   them. A quest in the log now sets the lowest level only when what is left of it is in the route's area (test 17d).
   The TomTom arrow now leads to the suggested next zone when the route is empty (ui_smoke). The tester reports both
   work in game.
+* 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
+  Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
+  A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a
+  place in the data, which has no instance interiors; such a quest is routed like any other, with dungeon quests
+  switched off and whatever the dungeon's level. Left out: "explore" objectives (an area trigger is placed at the
+  entrance: The Spider God) and WoW Forever's own quests (ids from 90000; their data puts interiors on the outdoor
+  maps: Othmar's Head shows on Undercity's map). The next-step frame and the quest details say "A Wailing Caverns
+  quest you can do outside the dungeon.", plus an orange line when the creatures out there are all elites. Deviate
+  Hides needed a second fix: its ordinary droppers are inside (no spawns in the data), so only those were kept and
+  the objective had no place; the elite Deviates of the outer cave now count when no ordinary dropper has a place.
+  With real data 36 quests qualify (Uldaman, Gnomeregan, Razorfen Downs, The Deadmines and others), taken from the
+  data and not checked one by one in game. Tests: test_dungeonrun DR7, test_ui_smoke (each failed without the
+  dropper fix). Seen working in game by the tester (2026-11-24): "Pick up Deviate Hides from Nalpak" with both
+  notes (outside the dungeon; elite creatures).
+  Also: Assault on Fenris Isle (level 24, "[24+]" in the log) had no group warning. Its only objective is Thule's
+  Head, which only Thule Ravenclaw drops, an elite; the elite check looked at kill targets only. A quest item that
+  drops only from elites hostile to you (no object or vendor has it) now gives the orange "Elite enemies: you may
+  need a group." on its steps and in the quest details. It is a warning only: the quest does not become a group
+  quest, which would take it and 35 other quests up to level 30 (Hogger, Arachnophobia ...) out of the default
+  route. Test: test_ui_smoke elite and group quests (failed without the fix). Seen working in game by the tester
+  (2026-11-24): Fenris Isle shows the warning.
+  Also: a next-zone loop at level 22. In Tirisfal Glades with nothing left, the frame said "Next zone: Undercity,
+  1 quest to pick up, level 20"; in Undercity, "nothing left here", next zone Mulgore. The quest was Friend of the
+  Library (level 20, Owen Thadd): the route offers it only while you carry a library book, but the next-zone search
+  counted it anyway. The search now skips it too, until a book is in your bags (the bag check counts as an asked
+  item, so picking one up refreshes the frame). Test: test_suggest S7 (failed without the fix). Seen working in game
+  by the tester (2026-11-24): no more loop.
 * 0.5.9 (2026-11-24): code cleanup (unused fields and returns removed, duplicated helpers merged, stale comments
   fixed; no behaviour change, all tests pass). Found in that review: the planner's eligibility for quests a plan
   opens (follow-ups after a turn-in) left out your professions and the running world events, so a profession quest

@@ -29,7 +29,18 @@ Suggest.COUNT_WEIGHT = 0.5
 
 local questLevel = U.QuestLevel
 
--- o = { pos = {map, x, y} | nil, travel = Geo.Travel | nil, preset = name, exclude = { [map] = true }, max = n }
+-- A quest the route would not pick up there: Friend of the Library is offered only while you carry a library book
+-- (Model.NEEDS_A_BOOK), and the route waits for one (Planner Sim:HasBookFor). Counting it sent you to Undercity,
+-- where the route had nothing, and from there to the next zone, and back.
+local function needsABook(model, q, hasItem)
+  local books = model:BooksFor(q)
+  if not books then return false end
+  for item in pairs(books) do if hasItem and hasItem(item) then return false end end
+  return true
+end
+
+-- o = { pos = {map, x, y} | nil, travel = Geo.Travel | nil, preset = name, exclude = { [map] = true }, max = n,
+--       hasItem = function(itemId) -> bool | nil (no book in your bags without it) }
 -- Returns a ranked list of zones:
 --   { map, name, pickups = {ids}, turnins = {ids}, minLevel, maxLevel, point = {map, x, y, who}, yards, how, cost, why }
 -- and the number of candidate zones before the cut to `max`.
@@ -46,7 +57,7 @@ function Suggest.Zones(model, eval, o)
     local st = eval.state[id]
     local q = model:Quest(id)
     -- a library book is picked up where it lies, not at its giver: not a reason to go to the giver's zone
-    if (st == "available" and not model:FoundAt(q)) or st == "ready" then
+    if (st == "available" and not model:FoundAt(q) and not needsABook(model, q, o.hasItem)) or st == "ready" then
       local pts = st == "available" and model:StartPoints(q) or model:EndPoints(q)
       local counted = {}
       for _, p in ipairs(pts) do

@@ -146,3 +146,38 @@ T("DR6 inside the dungeon: quests that start from an item found in there (a head
   items = DR.Inside(m, eval, p, { 108 }, function() return true end)
   H.ok(items[1].objectives and not items[1].starter, "in the log: its objectives")
 end)
+
+T("DR7 a dungeon quest done outside the dungeon is routed with dungeon quests off; the rest stay out", function()
+  local d = world()
+  -- the hide drops from an ordinary creature inside (no spawns in the data) and an elite in front of the entrance
+  H.Npc(d, 30, "Deep Croc", nil)
+  H.Npc(d, 31, "Deep Slayer", { [1] = { { 25, 25 }, { 26, 25 } } }, { rank = 1, min = 15, max = 16, friendly = "" })
+  H.Item(d, 900, "Deep Hide", { 30, 31 })
+  H.Quest(d, 201, { name = "Deep Hides", level = 15, reqLevel = 10, startNpcs = { 10 }, endNpcs = { 10 }, objectives = { i = { 900 } } })
+  H.Quest(d, 202, { name = "Deep Inside", level = 15, reqLevel = 10, startNpcs = { 10 }, endNpcs = { 10 }, objectives = { c = { 20 } } })
+  -- an area trigger placed in front of the entrance is not proof: it may stand for a room inside
+  H.Quest(d, 203, { name = "Deep Name", level = 15, reqLevel = 10, startNpcs = { 10 }, endNpcs = { 10 },
+                    objectives = { t = { "Deep Gate", { [1] = { { 30, 30 } } } } } })
+  local dq = { [201] = { name = "Fixture Deeps", min = 13 }, [202] = { name = "Fixture Deeps", min = 13 },
+               [203] = { name = "Fixture Deeps", min = 13 } }
+  local m = H.Model(d, nil, { dungeonQuests = dq })
+  local O = BBQ.Objectives
+  H.ok(O.OutsideDungeon(m, m:Quest(201)), "Deep Hides: everything outside")
+  H.ok(not O.OutsideDungeon(m, m:Quest(202)), "Deep Inside: its target is inside")
+  H.ok(not O.OutsideDungeon(m, m:Quest(203)), "Deep Name: an explore objective never counts")
+  H.ok(not O.OutsideDungeon(m, m:Quest(5)), "an ordinary quest is not a dungeon quest")
+  H.ok(H.contains(O.Droppers(m, 900, 15), 31), "the placed elite counts as a dropper when the ordinary one has no place")
+  H.ok(O.OutsideElite(m, m:Quest(201), "Horde"), "the creatures out there are elite")
+  -- level 12: under the dungeon's level 13, dungeon quests switched off
+  local p = H.Progress({})
+  local o = { level = 12, include = {}, pos = { map = 1, x = 21, y = 21 }, scope = { [1] = true } }
+  local eval = BBQ.Eligibility.New(H.Ctx(m, p, o)):Evaluate()
+  H.eq(eval.state[201], "available", "Deep Hides offered")
+  H.ok(eval.info[201].flags.outside, "marked as done outside")
+  H.eq(eval.state[202], "excluded", "Deep Inside stays out")
+  H.eq(eval.state[203], "excluded", "Deep Name stays out")
+  local route = H.Plan(m, p, o)
+  H.ok(H.StepIndex(route, "pickup", 201), "Deep Hides picked up")
+  H.ok(H.StepIndex(route, "work", 201), "and its hides collected")
+  H.ok(not H.StepIndex(route, "pickup", 202), "Deep Inside not routed")
+end)

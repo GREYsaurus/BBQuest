@@ -236,6 +236,13 @@ local function createPanel(frame)
       if info.flags.elite then fl[#fl + 1] = L["elite targets"] end
       if #fl > 0 then lines[#lines + 1] = L["Notes: "] .. table.concat(fl, ", ") end
     end
+    if BBQ.Objectives.OutsideDungeon(model, q) then
+      lines[#lines + 1] = Wg.Hex(TH.accent) .. string.format(L["A %s quest you can do outside the dungeon: everything it needs is in front of the entrance or elsewhere outside."],
+        model.dungeonQuests[id].name) .. "|r"
+      if BBQ.Objectives.OutsideElite(model, q, R.Faction()) then
+        lines[#lines + 1] = Wg.Hex(TH.warn) .. L["The creatures there are elite: you may need a group."] .. "|r"
+      end
+    end
     if model:IsEscort(q) then
       lines[#lines + 1] = Wg.Hex(TH.bad) .. L["Escort quest: stay close and keep the NPC alive, or the quest fails. Easier in a group."] .. "|r"
     else

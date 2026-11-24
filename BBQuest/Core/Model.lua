@@ -315,6 +315,23 @@ local function hasHostileElite(self, q, faction)
   return false
 end
 
+-- A quest item that drops only from elites hostile to you (Assault on Fenris Isle: Thule's Head, from Thule
+-- Ravenclaw; no object or vendor has it). Only for the warning: it does not make the quest a group quest, so it stays
+-- in the route.
+local function itemFromElites(self, q, faction)
+  local obj = q.objectives or EMPTY
+  for _, i in ipairs(obj.i or EMPTY) do
+    local it = self:Item(i)
+    local drops = it and it.npcDrops or EMPTY
+    if #drops > 0 and #(it.objectDrops or EMPTY) == 0 and #(it.vendors or EMPTY) == 0 then
+      local all = true
+      for _, n in ipairs(drops) do if not hostileElite(self, n, faction) then all = false break end end
+      if all then return true end
+    end
+  end
+  return false
+end
+
 -- The routing kind of a quest (nil for an ordinary quest) and flags { escort, timed, elite, dungeon = info }.
 -- Adapted from Questwarden's Completionist:Special(); dungeon and raid membership comes from Data/Dungeons.lua
 -- (OneForAll's lists of QuestieDB Forever quest ids), since the trimmed spawn data has no instance interiors.
@@ -343,10 +360,10 @@ end
 function Model:IsHostileElite(npcId, faction) return hostileElite(self, npcId, faction) end
 
 -- A quest that may be too hard alone, outside dungeons and raids (they are group content anyway): its kill targets
--- include an elite hostile to you (rank elite, rare elite or boss in QuestieDB). The game's own "Group" tag is only
+-- include an elite hostile to you, or a quest item drops only from such elites (rank elite, rare elite or boss in QuestieDB). The game's own "Group" tag is only
 -- known for quests in your log (Runtime reads the suggested group size there).
 function Model:IsEliteQuest(q, faction)
-  return q ~= nil and not self.dungeonQuests[q.id] and hasHostileElite(self, q, faction)
+  return q ~= nil and not self.dungeonQuests[q.id] and (hasHostileElite(self, q, faction) or itemFromElites(self, q, faction))
 end
 
 -- Escort quests: the event objective's wording ("Escort Miran to the excavation site", "Protect Kinelory", "Help Volcor
