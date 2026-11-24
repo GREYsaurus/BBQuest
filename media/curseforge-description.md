@@ -29,7 +29,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **Sounds and flashes.** A soft ping when an objective finishes, the quest-complete sound when a quest is ready to turn in, and a click when the route moves on, with a flash of the next-step frame. Each can be switched off in Settings.
 - **Trainer reminder.** At level 4, 8, 12 and so on, a message in the middle of the screen reminds you to visit your class trainer, then fades away on its own. Never in combat.
 - **Dungeons before you outlevel them.** With dungeon quests switched on, BB's Tour Guide suggests a dungeon from 2 levels below the top of its level range, only for your faction. "Route it" follows that dungeon's quests and every quest that leads to them, wherever they are. Inside, the next-step frame lists the dungeon's quests and objectives from your quest log.
-- **Library books.** The route sends you to pick up the books for the Undercity library when you're near them, at any level, then to bring them to the librarian when you're in Undercity.
+- **Library books.** The route sends you to pick up the books for the Undercity library when you're near them, at any level, then to bring them to the librarian when you're in Undercity. Friend of the Library comes up once you carry a book, before you hand it in.
 - **Next zone.** When your zone has nothing left, it suggests where to go next.
 - **Quests the game does not offer** are left out (Questie's list when Questie is installed, otherwise a built-in list).
 - **Map markers** for the next steps, and the **TomTom arrow** pointing to the next step, leading you zone by zone when it is in another zone, and to the next zone when yours has nothing left.
