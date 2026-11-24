@@ -167,6 +167,8 @@ function Sim:StarterSource(itemId, q)
   return e.src, e.why
 end
 
+-- ctx.holdInside = { [questID] = dungeon name }: quests in the log whose work waits for the dungeon (Sim:Tasks).
+-- ctx.runOwn = { [questID] = true }: the run's dungeon's own quests, worked only once the gathering is done (Candidates).
 -- During a dungeon run (ctx.focus = { [questID] = true }, DungeonRun.Chain) only the run's quests count, on any map;
 -- otherwise the route's maps (ctx.scopeMaps; nil = everywhere).
 function Sim:InScope(map, id)
@@ -301,7 +303,14 @@ function Sim:Tasks(notes)
       local q = self.model:Quest(id)
       local any, placed = false, false
       if self.ctx.yield then self.ctx.yield() end
-      for _, o in ipairs(q and self:Objs(id) or EMPTY) do
+      local held = self.ctx.holdInside and self.ctx.holdInside[id]
+      if held then
+        -- a dungeon quest you can also do outside (Deviate Hides), on a run before you have been in there: done
+        -- inside first, so no outside work yet (what is left after the dungeon is routed then)
+        any = true
+        if notes then notes[id] = "done inside " .. held .. " first; what is left after it is routed outside" end
+      end
+      for _, o in ipairs((q and not held) and self:Objs(id) or EMPTY) do
         local from = self:RewardFromLog(o)
         if from and self:ObjectiveOpen(id, o) then
           -- the item is the reward of another quest in the log: that quest's steps get it (no trip for it here)
@@ -446,6 +455,27 @@ function Sim:Candidates(notes)
           cands[#cands + 1] = { kind = "pickup", key = "pickup:" .. e.id, quests = { e.id }, loc = p, who = p.who, yards = y, label = label, starter = starter }
         end
       end
+    end
+  end
+  -- a dungeon run gathers first (ctx.runOwn = { [id] = true }, the dungeon's own quests): their work waits while the
+  -- route still picks up a quest or does a quest of a chain that leads to one (the tester: pick up all of Wailing
+  -- Caverns' quests before working any of them). Their turn-ins and chain work stay.
+  local own = ctx.runOwn
+  if own then
+    local gathering = false
+    for _, c in ipairs(cands) do
+      if c.kind == "pickup" or c.kind == "getitem" then gathering = true break end
+      for _, id in ipairs(c.quests or EMPTY) do if not own[id] then gathering = true end end
+      if gathering then break end
+    end
+    if gathering then
+      local kept = {}
+      for _, c in ipairs(cands) do
+        local ownWork = c.kind == "work"
+        if ownWork then for _, id in ipairs(c.quests) do if not own[id] then ownWork = false end end end
+        if not ownWork then kept[#kept + 1] = c end
+      end
+      cands = kept
     end
   end
   self:Errands(cands)

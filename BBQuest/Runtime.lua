@@ -529,8 +529,12 @@ function R.RunFirst()
   if not (run and route) then return nil end
   local own = {}
   for _, id in ipairs(run.dungeon[4] or EMPTY) do own[id] = true end
-  local step = route.steps[1]
-  if step and (step.kind == "pickup" or step.kind == "getitem") and own[step.quests[1]] then return nil end
+  -- the route still gathers the dungeon's quests (a pick-up anywhere in it, or a quest of a chain that leads to one:
+  -- Leaders of the Fang's chain from The Forgotten Pools, Serpentbloom in Thunder Bluff): follow it first
+  for _, s in ipairs(route.steps) do
+    if s.kind == "pickup" or s.kind == "getitem" then return nil end
+    for _, id in ipairs(s.quests or EMPTY) do if not own[id] then return nil end end
+  end
   local placed = {}
   for _, s in ipairs(route.steps) do
     if s.kind == "work" then for _, id in ipairs(s.quests) do placed[id] = true end end
@@ -541,6 +545,24 @@ function R.RunFirst()
     if e and not e.complete and not placed[id] then out[#out + 1] = id end
   end
   return #out > 0 and out or nil
+end
+
+-- The run's quests you can also do outside the dungeon (Objectives.OutsideDungeon: Deviate Hides, Serpentbloom), done
+-- inside on the run: { [id] = dungeon name } until you have been in the run's dungeon (Store.char.dungeonRunEntered,
+-- set here when the game says you are in it); nil after that, so what is left is routed outside.
+function R.HoldInside(run)
+  local name = run.dungeon[1]
+  if IsInInstance and GetInstanceInfo and IsInInstance() then
+    local d = BBQ.DungeonRun.Find(ns.DUNGEON_QUESTS, (GetInstanceInfo()))
+    if d and d[1] == name then Store.char.dungeonRunEntered = name end
+  end
+  if Store.char.dungeonRunEntered == name then return nil end
+  local out
+  for _, id in ipairs(run.dungeon[4] or EMPTY) do
+    local q = R.model:Quest(id)
+    if q and run.set[id] and BBQ.Objectives.OutsideDungeon(R.model, q) then out = out or {}; out[id] = name end
+  end
+  return out
 end
 
 -- Inside a dungeon with quests to do there: { dungeon = its Data/Dungeons.lua entry, items = DungeonRun.Inside(...) },
@@ -592,6 +614,7 @@ function R.StartRun(name)
     end
   end
   Store.char.dungeonRun = name
+  Store.char.dungeonRunEntered = nil
   Store.char.targetZone = nil
   msg(string.format(L["Dungeon run: %s. The route now follows its quests and the quests that lead to them, wherever they are. Stop: /bbq dungeon stop"], name))
   R.Schedule(false)
@@ -599,7 +622,7 @@ end
 function R.StopRun(quiet)
   if not Store.char.dungeonRun then return end
   if not quiet then msg(string.format(L["Dungeon run stopped: %s."], Store.char.dungeonRun)) end
-  Store.char.dungeonRun = nil
+  Store.char.dungeonRun, Store.char.dungeonRunEntered = nil, nil
   R.Schedule(false)
 end
 function R.DeclineDungeon(name)
@@ -905,9 +928,14 @@ function R.Replan(async)
   local run = R.RunFocus()
   if run and not next(run.set) then
     msg(string.format(L["Dungeon run done: nothing left to do for %s."], Store.char.dungeonRun))
-    Store.char.dungeonRun, run = nil, nil
+    Store.char.dungeonRun, Store.char.dungeonRunEntered, run = nil, nil, nil
   end
   ctx.focus = run and run.set or nil
+  ctx.holdInside = run and R.HoldInside(run) or nil
+  if run then
+    ctx.runOwn = {}
+    for _, id in ipairs(run.own) do ctx.runOwn[id] = true end
+  end
   local clock = debugprofilestop
   local spent, frames = 0, 1
   if async then

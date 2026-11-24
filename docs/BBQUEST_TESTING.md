@@ -147,6 +147,45 @@ Done so far (2026-11-22):
   them. A quest in the log now sets the lowest level only when what is left of it is in the route's area (test 17d).
   The TomTom arrow now leads to the suggested next zone when the route is empty (ui_smoke). The tester reports both
   work in game.
+* 0.6.1 (2026-11-24): the Wailing Caverns run skipped its chains. At level 23, on the run with Deviate Eradication
+  in the log, the frame said "Run Wailing Caverns, Finish these inside first: Deviate Eradication", while the run's
+  route still had Serpentbloom (Thunder Bluff), Trouble at the Docks (Ratchet) and Leaders of the Fang's chain from
+  The Forgotten Pools. R.RunFirst waited only while the route's first step picked up one of the dungeon's own quests.
+  Now it waits while the route still picks up any quest or works on a quest of a chain that leads to the dungeon's
+  quests; "Finish these inside first" comes once only the dungeon's own quests are left outside (their work and
+  turn-ins). The Unending Torment case of 0.5.8 is kept for that state (its test now builds a route of just the
+  turn-in of A Frightened Request); with the Ruins of Lordaeron chain still to do, the route comes first. Tests:
+  test_ui_smoke Wailing Caverns run (real data, failed without the fix) and the rewritten Unending Torment one.
+  Seen working in game by the tester (2026-11-24).
+  On a run, the dungeon's quests you can also do outside (Deviate Hides, Serpentbloom) are done inside first, as
+  the tester asks: picked up as usual, but no outside work until you have been in the run's dungeon
+  (Store.char.dungeonRunEntered, set when the game says you are in it, cleared when a run starts or stops). Until
+  then they are listed with "Finish these inside first", and the Route view notes "done inside Wailing Caverns
+  first; what is left after it is routed outside". Back outside with some still missing, their work is routed in
+  the cave again. Without a run they are routed outside as in 0.6.0. Tests: test_dungeonrun DR8, test_ui_smoke
+  Wailing Caverns run (failed without the hold). Seen working in game by the tester (2026-11-24).
+  Dungeon runs gather first, as the tester asks: the dungeon's own quests get no work step while the route still
+  picks up a quest or does a quest of a chain leading to one (ctx.runOwn, Planner Candidates); their turn-ins stay,
+  and chain quests are worked as needed. Real data, level 23 in the Barrens: every pick-up (Deviate Hides, Leaders
+  of the Fang's chain, Serpentbloom, Trouble at the Docks, Raptor Horns then Smart Drinks, Deviate Eradication) comes
+  before the first work on Wailing Caverns' quests. With the log full the pick-ups wait for room and the work goes
+  on. Test: test_dungeonrun DR9 (also checks the order without the rule). Seen working in game by the tester
+  (2026-11-24).
+  Dungeon quest lists checked against Wowhead's WoW Forever guide "Every Dungeon Quest" (2026-11-24, quest ids per
+  dungeon, from Shadowfang Keep up). Most lists hold every quest it names, some a few more (chain starters and
+  follow-ups). Missing and now added, as their work is inside (no place outside in the data): A Moon-Kissed Blade
+  (Deadmines, the Horde paladin quest), Gnogaine (Gnomeregan; routed outside, its phials fill in Dun Morogh),
+  Rituals of Power (SM Library), The Drowned City / Take Two With Water / Magics of the Drowned City, both Krol'dok
+  Moulding quests and Eye of the Emberseer (UBRS). Not added: Chief Engineer Scooty and Somber News (chain steps the
+  route already handles) and Key Ingredients (crafting materials, outside). Test: test_ui_smoke dungeon lists.
+  Seen working in game by the tester (2026-11-24).
+  Dungeon level ranges now follow Wowhead, as the tester chose: each dungeon's own WoW Forever guide, from its
+  "Hard" level to its "Easy" level (the old table was close to Wowhead's dungeon level table, which runs higher).
+  Level-60 dungeons have no "Easy" level and end at 60; Ragefire Chasm's Easy (19) is from "Every Dungeon Quest";
+  Shaper's Terrace has no guide and keeps 58-60. A dungeon is offered from 2 levels below the top, so earlier than
+  before: Razorfen Kraul at 32 (was 38), Razorfen Downs at 39 (was 48), Uldaman at 45 (was 50), Shadowfang Keep at
+  26 (was 28). The lower `min` also lets dungeon quests show from the "Hard" level. Every dungeon in the quest lists
+  has a range (checked). Seen working in game by the tester (2026-11-24).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a
