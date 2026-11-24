@@ -20,7 +20,12 @@ O.DROPPER_LEVEL_GAP = 3   -- Questwarden: elite/rare droppers or mobs far above 
 O.SPOT_RADIUS = 120       -- yards: spawn points this close to the chosen one form the "spot" (its centre is the target)
 
 -- The NPCs worth hunting for a quest item (Questwarden's rule): ordinary mobs near the quest's level when there are
--- any, else every dropper.
+-- any and the data places at least one of them, else every dropper. (Deviate Hides: the ordinary droppers are inside
+-- Wailing Caverns, where the data has no spawns; the elite Deviates of the cave in front of it are where to go.)
+local function placed(model, id)
+  local n = model:Npc(id)
+  return n ~= nil and n.spawns ~= nil and next(n.spawns) ~= nil
+end
 function O.Droppers(model, itemId, questLevel)
   local it = model:Item(itemId)
   local drops = it and it.npcDrops or EMPTY
@@ -31,7 +36,7 @@ function O.Droppers(model, itemId, questLevel)
       fit[#fit + 1] = id
     end
   end
-  if #fit > 0 then return fit end
+  for _, id in ipairs(fit) do if placed(model, id) then return fit end end
   local all = {}
   for _, id in ipairs(drops) do all[#all + 1] = id end
   return all
@@ -256,6 +261,60 @@ function spotFor(model, travel, o, from)
 end
 
 -- Nearest point of a list to `from` by travel cost: point, yards, label (yards nil when unknown).
+-- Dungeon quests you can do outside the dungeon -------------------------------------------------------------------
+
+local function outsidePoints(model, points)
+  local out = {}
+  for _, p in ipairs(points or EMPTY) do
+    local m = model:Map(p.map)
+    if m and not m.instance then out[#out + 1] = p end
+  end
+  return out
+end
+
+-- A dungeon quest (not a raid's) that is done entirely outside the instance: given and taken outside, and every
+-- objective has a place outside in the data (Wailing Caverns: Serpentbloom and Deviate Hides in the cave in front of
+-- the entrance, which is still called Wailing Caverns). The original game's spawn data has no instance interiors,
+-- so a place in it is outside. Only the original game's quests (ids under O.ORIGINAL_IDS) count: WoW Forever's own
+-- quests and dungeons place their interiors on the outdoor maps (Othmar's Head, inside Ruins of Lordaeron, is on
+-- Undercity's map). An "explore" objective never counts: a dungeon's area trigger is placed at its entrance (The
+-- Spider God's tablet is inside Zul'Farrak). Cached on the model.
+O.ORIGINAL_IDS = 10000
+function O.OutsideDungeon(model, q)
+  local d = q and model.dungeonQuests[q.id]
+  if not d or d.raid or q.id >= O.ORIGINAL_IDS then return false end
+  local cache = model.index.outsideDungeon
+  if not cache then cache = {}; model.index.outsideDungeon = cache end
+  local v = cache[q.id]
+  if v == nil then
+    v = #outsidePoints(model, model:StartPoints(q)) > 0 and #outsidePoints(model, model:EndPoints(q)) > 0
+    local objs = v and O.For(model, q) or EMPTY
+    if #objs == 0 then v = false end
+    for _, o in ipairs(objs) do
+      if o.kind == "explore" or #outsidePoints(model, o.points) == 0 then v = false break end
+    end
+    cache[q.id] = v
+  end
+  return v
+end
+
+-- For such a quest: are the creatures outside you must kill (or loot) all elites hostile to you, for some objective?
+function O.OutsideElite(model, q, faction)
+  for _, o in ipairs(O.For(model, q)) do
+    local npcs, other = {}, false
+    for _, p in ipairs(outsidePoints(model, o.points)) do
+      local id = p.src and tonumber(p.src:match("^npc:(%d+)$"))
+      if id then npcs[id] = true else other = true end
+    end
+    if not other and next(npcs) and (o.kind == "kill" or o.kind == "item") and not o.bought then
+      local all = true
+      for id in pairs(npcs) do if not model:IsHostileElite(id, faction) then all = false break end end
+      if all then return true end
+    end
+  end
+  return false
+end
+
 function O.Nearest(travel, points, from)
   local best, bc, bl
   for _, p in ipairs(points or EMPTY) do

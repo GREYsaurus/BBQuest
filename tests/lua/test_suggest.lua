@@ -142,3 +142,21 @@ T("S6 real data: a level-22 orc who has been playing gets zones near level 22", 
   for i, z in ipairs(list) do lines[#lines + 1] = i .. ". " .. Suggest.Text(z) end
   H.note(string.format("level-22 orc in the Barrens (quests up to 14 done), %d candidate zones:\n         %s", total, table.concat(lines, "\n         ")))
 end)
+
+T("S7 Friend of the Library does not draw you to the librarian's zone without a library book", function()
+  local d = world()
+  -- the librarian on map 2 takes the Old Almanac (a book lying on map 6); Friend of the Library needs one in the bags
+  H.Object(d, 30, "Scrolls", { [6] = { { 40, 40 } } })
+  H.Item(d, 40, "Old Almanac", {}, { 30 })
+  H.Quest(d, 1, { name = "Old Almanac", level = 20, reqLevel = 1, startNpcs = { 101 }, startObjects = { 30 }, endNpcs = { 101 },
+                  objectives = { i = { 40 } } })
+  H.Quest(d, 78150, { name = "Friend of the Library", level = 20, reqLevel = 1, startNpcs = { 101 }, endNpcs = { 101 } })
+  local m = H.Model(d)
+  local ev, ctx = eval(m)
+  H.eq(ev.state[78150], "available")
+  local list = zones(m, ev, ctx)
+  for _, z in ipairs(list) do H.ok(z.map ~= 2, "no book: not a reason to go to " .. z.name) end
+  list = Suggest.Zones(m, ev, { pos = POS, travel = ctx.travel, preset = "balanced", exclude = { [1] = true },
+    hasItem = function(id) return id == 40 end })
+  H.ok(list[1] and list[1].map == 2 and H.contains(list[1].pickups, 78150), "with a book in the bags: go and get it")
+end)

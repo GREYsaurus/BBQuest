@@ -201,6 +201,28 @@ function NA.GroupQuests(step)
   return #out > 0 and out or nil
 end
 
+-- Dungeon quests of a pickup or work step that are done outside the dungeon (Objectives.OutsideDungeon): a line
+-- saying so, and an orange one when the creatures out there are elites. nil when none.
+function NA.OutsideLines(step)
+  if not (step and R.model) or (step.kind ~= "pickup" and step.kind ~= "work") then return nil end
+  local O = BBQ.Objectives
+  local dungeons, seen, elite = {}, {}, false
+  for _, id in ipairs(step.quests or {}) do
+    local q = R.model:Quest(id)
+    if q and O.OutsideDungeon(R.model, q) then
+      local d = R.model.dungeonQuests[id].name
+      if not seen[d] then seen[d] = true; dungeons[#dungeons + 1] = d end
+      if O.OutsideElite(R.model, q, R.Faction()) then elite = true end
+    end
+  end
+  if #dungeons == 0 then return nil end
+  local Wg = ns.UI.W
+  local lines = { Wg.Hex(Wg.THEME.accent) .. string.format(L["A %s quest you can do outside the dungeon."],
+    table.concat(dungeons, ", ")) .. "|r" }
+  if elite then lines[2] = Wg.Hex(Wg.THEME.warn) .. L["The creatures there are elite: you may need a group."] .. "|r" end
+  return lines
+end
+
 -- The elites you must kill for a quest-starting item: the "get the item" step's droppers, when every one of them is
 -- an elite hostile to you (a normal creature that drops it too needs no group). Names, or nil.
 function NA.EliteDroppers(step)
@@ -289,6 +311,7 @@ function NA.WhyText(step)
   if warn then parts[#parts + 1] = warn end
   local group = NA.GroupWarning(step)
   if group then parts[#parts + 1] = group end
+  for _, l in ipairs(NA.OutsideLines(step) or {}) do parts[#parts + 1] = l end
   local Wg = ns.UI.W
   for _, w in ipairs(step and step.travel or {}) do parts[#parts + 1] = Wg.Hex(Wg.THEME.gold) .. w .. "|r" end
   for _, w in ipairs(step and step.tips or {}) do parts[#parts + 1] = w end

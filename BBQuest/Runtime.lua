@@ -490,7 +490,7 @@ function R.Suggestions()
     local exclude = R.scopeMaps or (R.pos and R.pos.map and { [R.pos.map] = true }) or {}
     route.suggestions, route.suggestionTotal = BBQ.Suggest.Zones(R.model, R.eval, {
       pos = R.pos, travel = BBQ.Planner.HearthTravel(R.Travel(), (R.Hearth())), preset = Store.Settings().preset,
-      exclude = exclude })
+      exclude = exclude, hasItem = function(id) local h = hasItem(id); R.itemsAsked[id] = h; return h end })
   end
   return route.suggestions, route.suggestionTotal
 end

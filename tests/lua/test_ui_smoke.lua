@@ -679,6 +679,20 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   R.dirty = true; R.Update()
 end)
 
+T("dungeon quests done outside: Serpentbloom and Deviate Hides in the cave in front of Wailing Caverns, with a note", function()
+  local m, O, NA = R.model, BBQ.Objectives, BBQ.NextAction
+  H.ok(O.OutsideDungeon(m, m:Quest(962)), "Serpentbloom: the flowers are in the outer cave")
+  H.ok(O.OutsideDungeon(m, m:Quest(1486)), "Deviate Hides: the Deviates of the outer cave drop them")
+  H.ok(not O.OutsideDungeon(m, m:Quest(2936)), "The Spider God: an area trigger at the entrance does not count")
+  H.ok(not O.OutsideDungeon(m, m:Quest(6981)), "The Glowing Shard: starts from an item found inside")
+  H.ok(not O.OutsideDungeon(m, m:Quest(97292)), "Unending Torment: WoW Forever's own dungeon, its head is inside")
+  local lines = NA.OutsideLines({ kind = "work", quests = { 1486 } })
+  H.ok(lines and lines[1]:find("Wailing Caverns quest you can do outside the dungeon", 1, true), "the note: " .. tostring(lines and lines[1]))
+  H.ok(lines and lines[2] and lines[2]:find("elite", 1, true), "the Deviates out there are elite")
+  H.ok(NA.WhyText({ kind = "pickup", quests = { 962 } }):find("outside the dungeon", 1, true), "in the frame's notes")
+  H.eq(NA.OutsideLines({ kind = "turnin", quests = { 962 } }), nil, "no note on the turn-in")
+end)
+
 T("a turn-in or removal event with no quest id is ignored, not an error", function()
   local ok, err = pcall(fire, "QUEST_TURNED_IN")
   H.ok(ok, "QUEST_TURNED_IN without an id: " .. tostring(err))
@@ -833,9 +847,17 @@ T("elite and group quests: an orange warning to find a group if it is too hard a
   local elite
   for _, id in ipairs(R.model:QuestIds()) do
     local q = R.model:Quest(id)
-    if R.model:IsEliteQuest(q, "Horde") and not R.model:IsEscort(q) then elite = q break end
+    local killsElite = false
+    for _, n in ipairs((q.objectives or {}).c or {}) do if R.model:IsHostileElite(n, "Horde") then killsElite = true end end
+    if killsElite and R.model:IsEliteQuest(q, "Horde") and not R.model:IsEscort(q) then elite = q break end
   end
   H.ok(elite, "an elite quest exists in the data")
+  -- a quest item only an elite drops: Assault on Fenris Isle, Thule's Head from Thule Ravenclaw
+  H.ok(R.model:IsEliteQuest(R.model:Quest(442), "Horde"), "Assault on Fenris Isle is an elite quest")
+  local fw = NA.GroupWarning({ kind = "work", quests = { 442 } })
+  H.ok(fw and fw:find("Elite enemies: you may need a group.", 1, true), "Fenris Isle warns: " .. tostring(fw))
+  H.ok(not R.model:IsEliteQuest(R.model:Quest(1486), "Horde"), "Deviate Hides: ordinary creatures drop the hides too")
+  H.eq((R.model:Special(R.model:Quest(442), "Horde")), nil, "a warning only: Fenris Isle stays an ordinary quest, routed")
   local w = NA.GroupWarning({ kind = "pickup", quests = { elite.id } })
   H.ok(w and w:find(NS.UI.W.Hex(NS.UI.W.THEME.warn), 1, true) == 1 and w:find("Elite enemies: you may need a group.", 1, true),
     tostring(w))
