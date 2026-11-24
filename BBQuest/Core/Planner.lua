@@ -165,6 +165,27 @@ function Sim:Reachable(id)
   return false
 end
 
+-- Is what is left of a quest in the log in the route's area: its turn-in when it is complete, otherwise an open
+-- objective (or, with no placed objective, its turn-in)? True without a scope.
+function Sim:LogWorkInScope(id)
+  if self.ctx.scopeMaps == nil and not self.ctx.focus then return true end
+  if not self:Complete(id) then
+    local placed = false
+    for _, o in ipairs(self:Objs(id) or EMPTY) do
+      if self:ObjectiveOpen(id, o) then
+        local spot = O.Spot(self.model, self.travel, o, self.pos)
+        if spot then
+          placed = true
+          if self:InScope(spot.map, id) then return true end
+        end
+      end
+    end
+    if placed then return false end
+  end
+  for _, p in ipairs(self:EndPoints(id)) do if self:InScope(p.map, id) then return true end end
+  return false
+end
+
 -- A timed quest in the (simulated) log: its clock runs. Timed per the game's quest timers (ctx.timers) or the data.
 -- The timed quest whose clock this quest in the log runs on: itself, or a timed quest in the log that needs an item
 -- this one rewards (Finding the Antidote gives the Venomtail Antidote that Need for a Cure asks for). nil otherwise.
@@ -316,7 +337,10 @@ function Sim:Candidates(notes)
     end
   end
   for _, id in ipairs(self.logIds) do
-    if self:InLog(id) then
+    -- a quest in the log counts only when what is left of it is in the route's area: a level-10 turn-in in another
+    -- zone would otherwise hide every quest of this zone above 10 + band (and the next-zone suggestion, which has no
+    -- band, would send you back and forth between two zones)
+    if self:InLog(id) and self:LogWorkInScope(id) then
       local q = model:Quest(id)
       local lvl = q and routeLevel(model, q)
       if lvl and (not lowest or lvl < lowest) then lowest = lvl end

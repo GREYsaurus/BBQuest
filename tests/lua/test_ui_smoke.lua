@@ -512,6 +512,16 @@ T("TomTom: the waypoint follows the step when its place moves but its key stays"
   BBQ.MapPins.TomTom()
   H.eq(#added, 3, "a hop: a new point"); H.eq(added[3][1], 1411, "on your map"); H.eq(added[3][2], 0.34, "at the border")
   H.ok(added[3][4]:find("^To ") and added[3][4]:find("then: ", 1, true), "labelled: " .. tostring(added[3][4]))
+  -- nothing left here: the arrow leads to the suggested next zone
+  hopTo = nil
+  R.route = { steps = {}, keys = {}, waitingForRoom = 0,
+              suggestions = { { map = 1420, name = "Tirisfal Glades", point = { map = 1420, x = 61.0, y = 52.0 } } } }
+  BBQ.MapPins.TomTom()
+  H.eq(#added, 4, "a point for the next zone"); H.eq(added[4][1], 1420); H.eq(added[4][2], 0.61)
+  H.eq(added[4][4], "Next zone: Tirisfal Glades")
+  R.route.waitingForRoom = 2
+  BBQ.MapPins.TomTom()
+  H.eq(#added, 4, "the log is just full: no next zone"); H.eq(removed, 4, "the zone's point removed")
   BBQ.MapPins.Hop = realHop
   R.route, R.pos, TomTom = saved, savedPos, nil
   BBQ.MapPins.TomTom()
