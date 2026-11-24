@@ -492,7 +492,10 @@ function NA.Refresh(route)
       f.skip:SetText(L["Go there"])
       f.head:SetText("BB's Tour Guide  " .. muted .. L["nothing left here"] .. "|r")
       f.text:SetText(L["Next zone: "] .. zone.name)
-      f.why:SetText(zone.why[1] or "") -- what is there; no distance
+      -- what is there, then how to get there in yellow (hearthstone, flight, zeppelin or boat); no distance
+      local lines = { zone.why[1] }
+      for _, t in ipairs(BBQ.Planner.TravelTips(zone.how)) do lines[#lines + 1] = Wg.Hex(Wg.THEME.gold) .. t .. "|r" end
+      f.why:SetText(table.concat(lines, "\n"))
     else
       f.head:SetText("BB's Tour Guide  " .. muted .. (BBQ.Score.PRESET_TEXT[s.preset] or s.preset) .. "|r")
       f.text:SetText(L["No route step in the selected zones and level band."])

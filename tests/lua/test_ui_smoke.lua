@@ -519,9 +519,17 @@ T("TomTom: the waypoint follows the step when its place moves but its key stays"
   BBQ.MapPins.TomTom()
   H.eq(#added, 4, "a point for the next zone"); H.eq(added[4][1], 1420); H.eq(added[4][2], 0.61)
   H.eq(added[4][4], "Next zone: Tirisfal Glades")
+  -- a dungeon run with nothing left outside: the frame says "Run <dungeon>", so no next-zone arrow
+  local realRun = R.RunFocus
+  R.RunFocus = function() return { dungeon = { "Ruins of Lordaeron" }, own = { 1 }, set = {} } end
+  BBQ.MapPins.TomTom()
+  H.eq(#added, 4, "dungeon run: no next zone"); H.eq(removed, 4, "the zone's point removed")
+  R.RunFocus = realRun
+  BBQ.MapPins.TomTom()
+  H.eq(#added, 5, "run over: the next zone again")
   R.route.waitingForRoom = 2
   BBQ.MapPins.TomTom()
-  H.eq(#added, 4, "the log is just full: no next zone"); H.eq(removed, 4, "the zone's point removed")
+  H.eq(#added, 5, "the log is just full: no next zone"); H.eq(removed, 5, "the zone's point removed")
   BBQ.MapPins.Hop = realHop
   R.route, R.pos, TomTom = saved, savedPos, nil
   BBQ.MapPins.TomTom()
@@ -996,4 +1004,79 @@ T("play together: the log goes to the group, a member's log puts shared quests f
   R.SetSetting("together", true)
   inGroup = false
   C_ChatInfo, IsInGroup, IsInRaid, UnitName = nil, nil, nil, oldName
+end)
+
+T("next zone: the frame says how to get there, in yellow (hearthstone, zeppelin)", function()
+  local saved = R.route
+  R.route = { steps = {}, keys = {}, waitingForRoom = 0, notes = {},
+              suggestions = { { map = 215, name = "Mulgore", pickups = { 1 }, turnins = {}, point = { map = 215, x = 47, y = 60 },
+                why = { "18 quests to pick up, level 2-10", "about 6130 yd from you" },
+                how = "hearth to Undercity, then by zeppelin near Undercity to near Orgrimmar (transfer counted as a fixed penalty, not a time)" } } }
+  local NA = BBQ.NextAction
+  NA.Refresh(R.route)
+  local gold = NS.UI.W.Hex(NS.UI.W.THEME.gold)
+  H.eq(NA.frame.text._text, "Next zone: Mulgore")
+  local why = NA.frame.why._text
+  H.ok(why:find("18 quests to pick up, level 2-10\n" .. gold .. "Use your hearthstone (Undercity).|r\n" .. gold
+    .. "Take the zeppelin to Orgrimmar.|r", 1, true), why)
+  H.no(why:find("yd", 1, true), "no distance")
+  R.route = saved
+  NA.Refresh(R.route)
+end)
+
+T("TomTom: dead or a ghost, the corpse arrow is left alone; alive again, the arrow points to the step", function()
+  local added, removed = {}, 0
+  TomTom = { AddWaypoint = function(_, map, x, y, o) added[#added + 1] = { map, x, y, o.title }; return #added end,
+             RemoveWaypoint = function() removed = removed + 1 end }
+  local saved, savedPos = R.route, R.pos
+  R.pos = { map = 1420, x = 50, y = 50 }
+  local step = { kind = "work", key = "work:1@1420", quests = { 4641 }, loc = { map = 1420, x = 22.7, y = 44.7 }, why = {} }
+  R.route = { steps = { step }, keys = { step.key } }
+  BBQ.MapPins.uidKey = nil
+  BBQ.MapPins.TomTom()
+  H.eq(#added, 1, "alive: the step's point")
+  local dead = true
+  UnitIsDeadOrGhost = function(u) return u == "player" and dead end
+  step.loc = { map = 1420, x = 30, y = 52 } -- the route moves on while you run back
+  BBQ.MapPins.TomTom()
+  H.eq(#added, 1, "a ghost: nothing added (TomTom's corpse arrow stays)"); H.eq(removed, 0, "nothing removed")
+  dead = false
+  fire("PLAYER_UNGHOST")
+  H.eq(#added, 2, "back in your body: the arrow points to the step again"); H.eq(added[2][2], 0.30, "at its new place")
+  UnitIsDeadOrGhost = nil
+  R.route, R.pos, TomTom = saved, savedPos, nil
+  BBQ.MapPins.TomTom()
+end)
+
+T("trainer reminder: at level 4, 8, 12, ...; fades on its own; never in combat; can be switched off", function()
+  local TR = BBQ.Trainer
+  local f = TR.frame
+  H.ok(f and not f:IsShown(), "hidden at first")
+  H.ok(TR.Due(4) and TR.Due(8) and TR.Due(12) and TR.Due(60), "every 4 levels")
+  H.no(TR.Due(2) or TR.Due(3) or TR.Due(5) or TR.Due(0) or TR.Due(nil), "not between")
+  fire("PLAYER_LEVEL_UP", 5)
+  H.no(f:IsShown(), "level 5: nothing")
+  fire("PLAYER_LEVEL_UP", 8)
+  H.ok(f:IsShown(), "level 8: shown")
+  H.eq(f.title._text, "Level 8!"); H.eq(f.text._text, "Visit your Warrior trainer to learn new spells.")
+  f._scripts.OnUpdate(f, TR.FADE_IN + TR.HOLD + TR.FADE_OUT + 0.1)
+  H.no(f:IsShown(), "gone on its own")
+  -- a level-up in combat: shown once combat ends
+  local combat = true
+  InCombatLockdown = function() return combat end
+  fire("PLAYER_LEVEL_UP", 12)
+  H.no(f:IsShown(), "not in combat")
+  combat = false; fire("PLAYER_REGEN_ENABLED")
+  H.ok(f:IsShown() and f.title._text == "Level 12!", "after combat")
+  -- combat starting while it shows: hidden, back after combat
+  combat = true; fire("PLAYER_REGEN_DISABLED")
+  H.no(f:IsShown(), "hidden when combat starts")
+  combat = false; fire("PLAYER_REGEN_ENABLED")
+  H.ok(f:IsShown(), "back after combat")
+  f:Hide(); InCombatLockdown = nil
+  -- switched off
+  R.SetSetting("trainer", false)
+  fire("PLAYER_LEVEL_UP", 16)
+  H.no(f:IsShown(), "off: nothing")
+  R.SetSetting("trainer", true)
 end)

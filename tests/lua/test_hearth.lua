@@ -42,8 +42,22 @@ T("H1b travel tips read from the travel label", function()
     { "Use your hearthstone (Razor Hill).", "Fly from Crossroads to Orgrimmar." })
   H.deepEq(P.TravelTips("fly Crossroads to Orgrimmar (flight counted as a quarter of walking, approx.)"),
     { "Fly from Crossroads to Orgrimmar." })
+  H.deepEq(P.TravelTips("hearth to Undercity, then by zeppelin near Undercity to near Orgrimmar (transfer counted as a fixed penalty, not a time)"),
+    { "Use your hearthstone (Undercity).", "Take the zeppelin to Orgrimmar." })
   H.deepEq(P.TravelTips("walk, approx."), {}, "a walk: nothing")
   H.deepEq(P.TravelTips(nil), {})
+end)
+
+T("H1c the next-zone suggestion may start with the hearthstone", function()
+  local m = H.Model(world())
+  local tr = BBQ.Geo.Travel.New(m, {}, {}, "Horde")
+  local from, to = { map = 2, x = 95, y = 95 }, { map = 1, x = 22, y = 20 }
+  local y, label = tr:Cost(from, to)
+  local y2, l2 = NS.BBQ.Planner.HearthTravel(tr, INN):Cost(from, to)
+  H.ok(y2 < y and l2:find("^hearth to Fixture Inn, then "), "cheaper from the inn: " .. tostring(l2))
+  local y3, l3 = NS.BBQ.Planner.HearthTravel(tr, INN):Cost({ map = 1, x = 21, y = 20 }, to)
+  H.ok(not l3:find("hearth", 1, true), "next to it: walk: " .. tostring(l3))
+  H.eq(NS.BBQ.Planner.HearthTravel(tr, nil), tr, "no stone ready: the plain travel")
 end)
 
 T("H2 one hearth per plan", function()

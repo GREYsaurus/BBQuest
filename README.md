@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: 0.5.6, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.5.7, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -98,6 +98,9 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   quest-complete sound and two flashes when a quest is ready to turn in, and a click and a flash when the route moves
   on because its first step is done. Both can be switched off in Settings; the sounds follow the game's sound effects
   volume.
+* **Trainer reminder.** At level 4, 8, 12 and so on, a message in the middle of the screen says to visit your
+  class trainer, then fades away on its own. It never shows in combat (a level-up in combat shows it once combat
+  ends). It can be switched off in Settings.
 * **Dungeons before you outlevel them.** With dungeon quests switched on in Settings, BB's Tour Guide suggests a dungeon from
   2 levels below the top of its level range, only for your faction (no Hall of Thanes for the Horde, no Ragefire Chasm
   for the Alliance) and only while you have quests left there. "Route it" makes the route follow that dungeon's
@@ -115,11 +118,13 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 * **Report a problem.** The quest details' "Report a problem" button, the note icon on the next-step frame, or
   `/bbq report [id]` show a short text about the quest, the step, your position, level, race and class (never your
   name or realm). Press Ctrl+C and paste it into a comment on the guide's CurseForge page.
-* The world map shows numbered markers for the next steps. The TomTom arrow points to the next step, labelled briefly ("Objectives: Proof of Demise"). When the step is in another zone, it leads the way: to the border of the zone you are in first ("To The Barrens, then: ..."), then the next zone, and so on (or to the flight master or dock when that is the shorter way). When nothing is left in your zone, it leads to the suggested next zone. Border points come from the zone-transition data and are approximate; on by default, switch it off in Settings.
+* The world map shows numbered markers for the next steps. The TomTom arrow points to the next step, labelled briefly ("Objectives: Proof of Demise"). When the step is in another zone, it leads the way: to the border of the zone you are in first ("To The Barrens, then: ..."), then the next zone, and so on (or to the flight master or dock when that is the shorter way). When nothing is left in your zone, it leads to the suggested next zone (not during a dungeon run or inside a dungeon: the data has no dungeon entrances, so the arrow is cleared then), and the next-step frame says in yellow how to get there (hearthstone, flight, zeppelin or boat). While you are dead or a ghost, it leaves TomTom's corpse arrow alone and points to the next step again once you are alive. Border points come from the zone-transition data and are approximate; on by default, switch it off in Settings.
 * `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `setup`, `dungeon`, `preset`, `scope`, `include`, `ignore`, `done`,
   `source`, `frame`, `minimap` and the rest.
 * **World-event quests** are routed only while their event runs (Questie's event dates when Questie is installed),
   even with the seasonal and event settings on.
+* **Nearly full quest log.** With 5 or fewer free slots (35 of 40), ready turn-ins come before new pick-ups unless a
+  pick-up is much nearer, and the next-step frame says "Your quest log is nearly full: turn-ins first."
 * **Full quest log.** When your quest log is full, the route goes to the area where the most of your quests are ready
   to turn in and turns them all in there first, to make room.
 * **Timed quests.** Before you take one, a red warning says how long you will have. Once it is in your log, its

@@ -448,3 +448,26 @@ T("17d a low quest in the log with its turn-in in another zone does not hide thi
   r = plan({ H.Log(1, false, { { text = "Here Mob slain: 0/8" } }) })
   H.eq(r.steps[1].quests[1], 1, "its objectives are here: the low quest still comes first: " .. H.Describe(m, r))
 end)
+
+T("17e a nearly full quest log (35 of 40) favours turn-ins over new pick-ups", function()
+  local d = H.Data()
+  H.Npc(d, 10, "Near Giver", { [1] = { { 22, 20 } } })   -- a new quest, 20 yards away
+  H.Npc(d, 11, "Turn-in Elder", { [1] = { { 40, 20 } } }) -- a ready turn-in, ~200 yards away
+  H.Npc(d, 100, "Boar", { [1] = { { 90, 90 } } })
+  H.KillQuest(d, 1, 11, 100)
+  H.KillQuest(d, 2, 10, 100)
+  local m = H.Model(d)
+  local function plan(inLog)
+    local p = H.Progress({})
+    local log = { H.Log(1, true) }
+    p:SetLog(log)
+    p.logCount = inLog
+    return H.Plan(m, p, { pos = { map = 1, x = 20, y = 20 }, logMax = 40, logReserve = 1 })
+  end
+  local r = plan(30)
+  H.eq(r.steps[1].key, "pickup:2", "room left: the nearer pick-up first (" .. H.Describe(m, r) .. ")")
+  r = plan(35)
+  H.eq(r.steps[1].key, "turnin:1", "35 of 40: the turn-in first (" .. H.Describe(m, r) .. ")")
+  H.ok(table.concat(r.steps[1].why, "|"):find("nearly full (35 of 40)", 1, true), table.concat(r.steps[1].why, "|"))
+  H.deepEq(r.steps[1].tips, { "Your quest log is nearly full: turn-ins first." })
+end)
