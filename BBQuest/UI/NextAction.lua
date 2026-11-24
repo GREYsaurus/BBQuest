@@ -222,18 +222,17 @@ function NA.GroupWarning(step)
   local drop = NA.EliteDroppers(step)
   if drop then
     local Wg = ns.UI.W
-    local it = R.model:Item(step.starter)
-    return Wg.Hex(Wg.THEME.warn) .. string.format(L["Elite drop: %s comes from %s, elite. If it is too hard alone, find a group."],
-      it and it.name or L["the item"], table.concat(drop, ", ")) .. "|r"
+    return Wg.Hex(Wg.THEME.warn) .. L["Dropped by elites: you may need a group."] .. "|r"
   end
   local qs = NA.GroupQuests(step)
   if not qs then return nil end
-  local names, size = {}, nil
+  local size
   for _, g in ipairs(qs) do
-    names[#names + 1] = g.name
     if type(g.hint) == "number" and (not size or g.hint > size) then size = g.hint end
   end
-  return NA.GroupText(size or "elite", table.concat(names, ", "))
+  local Wg = ns.UI.W
+  return Wg.Hex(Wg.THEME.warn) .. (size and string.format(L["Group quest: best with %d players."], size)
+    or L["Elite enemies: you may need a group."]) .. "|r"
 end
 
 -- The orange "find a group" line for quests (names) with a hint: a suggested group size or "elite". Also used by
@@ -270,17 +269,17 @@ function NA.TimedLines(step)
     if left then
       ticking = true
       lines[#lines + 1] = Wg.Hex(left <= NA.TIME_LOW and Wg.THEME.bad or Wg.THEME.warn)
-        .. string.format(L["Timed quest: %s left for %s"], NA.Clock(left), q and q.name or tostring(id)) .. "|r"
+        .. string.format(L["Timed: %s left"], NA.Clock(left)) .. "|r"
     elseif q and q.timeLimit and (step.kind == "pickup" or step.kind == "getitem") then
-      lines[#lines + 1] = Wg.Hex(Wg.THEME.bad) .. string.format(
-        L["Timed quest: you have %s to finish %s once you take it. Take it when you are ready to do it."],
-        NA.Clock(q.timeLimit), q.name) .. "|r"
+      lines[#lines + 1] = Wg.Hex(Wg.THEME.bad) .. string.format(L["Timed: %s to finish once you take it."],
+        NA.Clock(q.timeLimit)) .. "|r"
     end
   end
   return #lines > 0 and lines or nil, ticking
 end
 
--- The step's notes: warnings first (timed, escort, elite/group), then why.
+-- The step's notes, kept short: warnings first (timed, escort, elite/group), then the step's tips (what to do, in a
+-- few words). No distances (TomTom shows them) and no reasons (the Route view and map pins have those).
 function NA.WhyText(step)
   local parts = {}
   local timed, ticking = NA.TimedLines(step)
@@ -290,19 +289,19 @@ function NA.WhyText(step)
   if warn then parts[#parts + 1] = warn end
   local group = NA.GroupWarning(step)
   if group then parts[#parts + 1] = group end
-  for _, w in ipairs(step and step.why or {}) do parts[#parts + 1] = w end
+  for _, w in ipairs(step and step.tips or {}) do parts[#parts + 1] = w end
   return table.concat(parts, "\n")
 end
 
--- How far along your zone is: "Durotar: 38 of 52 quests done (73%)", or nil (zone unknown, nothing to count).
+-- How far along your zone is: "Durotar: 38/52 quests done", or nil (zone unknown, nothing to count).
 function NA.ProgressLine()
   local map = R.pos and R.pos.map
   local t = map and R.ZoneProgress(map)
   if not t or t.countable == 0 then return nil end
   local Wg = ns.UI.W
   local muted, good = Wg.Hex(Wg.THEME.muted), Wg.Hex(Wg.THEME.good)
-  return muted .. string.format(L["%s: %s%d|r%s of %d quests done (%d%%)"], R.model:MapName(map), good, t.done, muted,
-    t.countable, math.floor(t.done / t.countable * 100)) .. "|r"
+  return muted .. string.format(L["%s: %s%d|r%s/%d quests done"], R.model:MapName(map), good, t.done, muted,
+    t.countable) .. "|r"
 end
 
 -- The notes with the zone's progress as the last line.
@@ -318,8 +317,7 @@ function NA.EscortWarning(step)
   local names = NA.EscortNames(step)
   if not names then return nil end
   local Wg = ns.UI.W
-  return Wg.Hex(Wg.THEME.bad) .. string.format(L["Escort quest: %s. Stay close and keep them alive, or the quest fails. Easier in a group."],
-    table.concat(names, ", ")) .. "|r"
+  return Wg.Hex(Wg.THEME.bad) .. L["Escort: stay close and keep them alive."] .. "|r"
 end
 
 -- Shows "Use item" for an item id, or hides it (nil). Deferred to the end of combat when needed.
@@ -480,7 +478,7 @@ function NA.Refresh(route)
     f.skip:SetText(L["Stop run"])
     f.head:SetText("BB's Tour Guide  " .. muted .. L["dungeon run"] .. "|r")
     f.text:SetText(string.format(L["Run %s"], run.dungeon[1]))
-    f.why:SetText(string.format(L["%d of its quests are in your log or left; their objectives are inside the dungeon."], #run.own))
+    f.why:SetText(string.format(L["%d quests to do inside."], #run.own))
   elseif not step then
     local waiting = route and route.waitingForRoom or 0
     -- nothing left where the route looks: suggest the next zone (not when the log is just full)
@@ -491,12 +489,12 @@ function NA.Refresh(route)
       f.skip:SetText(L["Go there"])
       f.head:SetText("BB's Tour Guide  " .. muted .. L["nothing left here"] .. "|r")
       f.text:SetText(L["Next zone: "] .. zone.name)
-      f.why:SetText(table.concat(zone.why, "\n"))
+      f.why:SetText(zone.why[1] or "") -- what is there; no distance
     else
       f.head:SetText("BB's Tour Guide  " .. muted .. (BBQ.Score.PRESET_TEXT[s.preset] or s.preset) .. "|r")
       f.text:SetText(L["No route step in the selected zones and level band."])
       f.why:SetText(waiting > 0 and string.format(L["%d quests wait for room in your quest log."], waiting)
-        or L["No other zone has quests for you right now (within your level, with a known giver)."])
+        or L["No other zone has quests for you right now."])
     end
   else
     icon = Wg.STEP_ICON[step.kind] or icon

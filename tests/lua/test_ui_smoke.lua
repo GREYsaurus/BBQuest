@@ -784,7 +784,7 @@ T("escort quests: a red warning on their pickup and work steps, none on the turn
   H.ok(R.model:IsEscort(R.model:Quest(4322)), "Jail Break! by id")
   H.ok(not R.model:IsEscort(R.model:Quest(28)), "Trial of the Lake: party-accept flag only, no escort")
   local warn = BBQ.NextAction.EscortWarning({ kind = "pickup", quests = { 99123 } })
-  H.ok(warn and warn:find("Escort quest: Lost in the Shadows", 1, true) and warn:find("^|cff"), tostring(warn))
+  H.ok(warn and warn:find("Escort: stay close and keep them alive.", 1, true) and warn:find("^|cff"), tostring(warn))
   H.eq(BBQ.NextAction.EscortWarning({ kind = "turnin", quests = { 99123 } }), nil, "no warning on the turn-in")
   H.eq(BBQ.NextAction.EscortWarning({ kind = "pickup", quests = { 28 } }), nil, "none for other quests")
 end)
@@ -800,9 +800,9 @@ T("elite and group quests: an orange warning to find a group if it is too hard a
   end
   H.ok(elite, "an elite quest exists in the data")
   local w = NA.GroupWarning({ kind = "pickup", quests = { elite.id } })
-  H.ok(w and w:find(NS.UI.W.Hex(NS.UI.W.THEME.warn), 1, true) == 1 and w:find("Elite quest: " .. elite.name, 1, true)
-    and w:find("find a group", 1, true), tostring(w))
-  H.ok(NA.WhyText({ kind = "work", quests = { elite.id }, why = { "x" } }):find("find a group", 1, true), "in the step's notes")
+  H.ok(w and w:find(NS.UI.W.Hex(NS.UI.W.THEME.warn), 1, true) == 1 and w:find("Elite enemies: you may need a group.", 1, true),
+    tostring(w))
+  H.ok(NA.WhyText({ kind = "work", quests = { elite.id }, why = { "x" } }):find("need a group", 1, true), "in the step's notes")
   H.eq(NA.GroupWarning({ kind = "turnin", quests = { elite.id } }), nil, "none on the turn-in")
   H.eq(NA.GroupWarning({ kind = "pickup", quests = { 99123 } }), nil, "an escort has its own warning")
   H.eq(NA.GroupWarning({ kind = "pickup", quests = { 28 } }), nil, "none for an ordinary quest")
@@ -816,7 +816,7 @@ T("elite and group quests: an orange warning to find a group if it is too hard a
   table.remove(LOG)
   R.ReadLog()
   w = NA.GroupWarning({ kind = "pickup", quests = { 28 } })
-  H.ok(w and w:find("Group quest (suggested group: 3): Trial of the Lake", 1, true), tostring(w))
+  H.ok(w and w:find("Group quest: best with 3 players.", 1, true), tostring(w))
   BBQ.Store.char.groupSize = nil
   -- a quest-starting item that only elites drop
   local eliteNpc, normalNpc
@@ -834,7 +834,7 @@ T("elite and group quests: an orange warning to find a group if it is too hard a
     return { kind = "getitem", quests = { 28 }, starter = 1, source = { npcs = npcs, objects = {} } }
   end
   w = NA.GroupWarning(drop({ eliteNpc }))
-  H.ok(w and w:find("Elite drop:", 1, true) and w:find(R.model:Npc(eliteNpc).name, 1, true) and w:find("find a group", 1, true), tostring(w))
+  H.ok(w and w:find("Dropped by elites: you may need a group.", 1, true), tostring(w))
   H.eq(NA.GroupWarning(drop({ eliteNpc, normalNpc })), nil, "a normal creature drops it too: no warning")
   H.eq(NA.GroupWarning(drop({ normalNpc })), nil, "normal creatures only: no warning")
 end)
@@ -866,7 +866,7 @@ T("timed quests: the game's timer read from the log, a countdown on the step, a 
   H.eq(math.floor(R.TimeLeft(812)), 2339, "it counts down")
   local NA = BBQ.NextAction
   local lines, ticking = NA.TimedLines({ kind = "work", quests = { 812 } })
-  H.ok(ticking and lines[1]:find("Timed quest: 38:59 left for Need for a Cure", 1, true), tostring(lines and lines[1]))
+  H.ok(ticking and lines[1]:find("Timed: 38:59 left", 1, true), tostring(lines and lines[1]))
   now = now + 2100
   lines = NA.TimedLines({ kind = "turnin", quests = { 812 } })
   H.ok(lines[1]:find(NS.UI.W.Hex(NS.UI.W.THEME.bad), 1, true) == 1 and lines[1]:find("3:59 left", 1, true), "red in the last 5 minutes: " .. lines[1])
@@ -875,9 +875,10 @@ T("timed quests: the game's timer read from the log, a countdown on the step, a 
   R.ReadLog()
   H.eq(R.TimeLeft(812), nil, "not in the log: no timer")
   lines, ticking = NA.TimedLines({ kind = "pickup", quests = { 812 } })
-  H.ok(not ticking and lines[1]:find("you have 45:00 to finish Need for a Cure once you take it", 1, true), lines[1])
+  H.ok(not ticking and lines[1]:find("Timed: 45:00 to finish once you take it.", 1, true), lines[1])
   H.eq(NA.TimedLines({ kind = "pickup", quests = { 788 } }), nil, "an untimed quest: nothing")
-  H.ok(NA.WhyText({ kind = "pickup", quests = { 812 }, why = { "level 9" } }):find("\nlevel 9$"), "warning first, then why")
+  local text = NA.WhyText({ kind = "pickup", quests = { 812 }, why = { "level 9" }, tips = { "Go now." } })
+  H.ok(text:find("\nGo now.$") and not text:find("level 9", 1, true), "warning first, then the tips; no reasons: " .. text)
 end)
 
 T("BB's Tour Guide's own pictures: the logo, its round cut and the bug are 32-bit TGAs the game can load", function()
@@ -936,6 +937,7 @@ T("cues: a sound and a flash for a finished objective, a quest ready to turn in,
   -- the zone's progress is the last line of the next-step frame
   local why = NA.frame.why._text
   H.ok(why:find("Durotar: ", 1, true) and why:find("quests done", 1, true), why)
+  H.no(why:find("yards", 1, true) or why:find("level %d"), "no distance or reasons in the step box: " .. why)
   LOG = saved; PlaySound, GetTime = nil, nil
   R.dirty = true; R.Update()
 end)
@@ -964,6 +966,7 @@ T("play together: the log goes to the group, a member's log puts shared quests f
   local now = H.StepIndex(R.route, "pickup", id)
   H.ok(now and now < idx, string.format("shared quest moved up: %d -> %s", idx, tostring(now)))
   H.ok(R.route.steps[now].together and table.concat(R.route.steps[now].why, "|"):find("Nivia has ", 1, true), "the step says so")
+  H.ok(table.concat(R.route.steps[now].tips, "|"):find("Nivia has this quest too.", 1, true), "and the step box, briefly")
   local count = #sent
   fire("CHAT_MSG_ADDON", "BBQuest", "R1", "PARTY", "Nivia-Realm")
   H.ok(#sent > count, "a request is answered with this log")
