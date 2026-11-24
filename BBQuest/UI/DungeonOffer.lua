@@ -41,15 +41,17 @@ function Offer.Create()
   f.go = UI.makeButton(f, L["Route it"], 84, 20); f.go:SetPoint("BOTTOMLEFT", PAD, PAD)
   f.later = UI.makeButton(f, L["Not now"], 84, 20); f.later:SetPoint("LEFT", f.go, "RIGHT", 4, 0)
   f.no = UI.makeButton(f, L["No thanks"], 84, 20); f.no:SetPoint("LEFT", f.later, "RIGHT", 4, 0)
+  f.go.restBorder = TH.accent -- kept after the mouse passes over it
   if f.go.SetBackdropBorderColor then f.go:SetBackdropBorderColor(TH.accent[1], TH.accent[2], TH.accent[3], 1) end
   f.go:SetScript("OnClick", function() f:Hide(); if f.entry then R.StartRun(f.entry.name) end end)
   f.later:SetScript("OnClick", function() f:Hide(); if f.entry then R.SnoozeDungeon(f.entry.name) end end)
   f.no:SetScript("OnClick", function() f:Hide(); if f.entry then R.DeclineDungeon(f.entry.name) end end)
+  -- hooked, not set: SetScript would drop the button's own hover border
   local function tip(b, text)
-    b:SetScript("OnEnter", function(self)
+    b:HookScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(text, 1, 1, 1, true); GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
   end
   tip(f.go, L["The route follows this dungeon's quests and the quests that lead to them, wherever they are, until they are done. Stop: /bbq dungeon stop"])
   tip(f.later, L["Ask again after your next level-up."])

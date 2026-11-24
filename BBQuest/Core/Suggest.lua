@@ -27,10 +27,7 @@ Suggest.MAX = 3
 Suggest.TRAVEL_HALF = 2000
 Suggest.COUNT_WEIGHT = 0.5
 
-local function questLevel(q)
-  if q.level and q.level > 0 then return q.level end
-  return q.reqLevel
-end
+local questLevel = U.QuestLevel
 
 -- o = { pos = {map, x, y} | nil, travel = Geo.Travel | nil, preset = name, exclude = { [map] = true }, max = n }
 -- Returns a ranked list of zones:

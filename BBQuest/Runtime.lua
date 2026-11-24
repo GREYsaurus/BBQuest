@@ -9,7 +9,7 @@
 --   * is event driven: quest events mark the evaluation dirty; position changes only re-plan; both are debounced and
 --     coalesced (one evaluation per burst of QUEST_LOG_UPDATE); nothing polls the quest database on a timer;
 --   * keeps navigation advisory: it shows where to go; it never moves, targets or fights for the player.
-local ADDON, ns = ...
+local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
 local U, Store = BBQ.Util, BBQ.Store
@@ -113,6 +113,8 @@ end
 -- Context ------------------------------------------------------------------------------------------------------------
 
 function R.Faction() return UnitFactionGroup and UnitFactionGroup("player") or nil end
+-- "A" or "H", the letter the flight and inn data use (Horde when the faction is not known yet)
+local function factionLetter(f) return (f or R.Faction()) == "Alliance" and "A" or "H" end
 
 -- A quest that may be too hard alone: the game's suggested group size (2 or more) when the log has shown it, else
 -- "elite" when its targets include an elite hostile to you. nil for an ordinary quest.
@@ -148,7 +150,7 @@ function R.ReadFlights()
     end
   elseif NumTaxiNodes and TaxiNodeName and TaxiNodeGetType then
     -- older API: by name. The client says "Crossroads, The Barrens"; Data/Travel.lua says "Crossroads".
-    local letter = R.Faction() == "Alliance" and "A" or "H"
+    local letter = factionLetter()
     local nodes = BBQuestQuestData and BBQuestQuestData.travel and BBQuestQuestData.travel.flights or EMPTY
     for i = 1, NumTaxiNodes() do
       local kind = TaxiNodeGetType(i)
@@ -193,7 +195,7 @@ function R.Hearth()
   local at
   if inn and inn.name == bind and inn.map then at = { map = inn.map, x = inn.x, y = inn.y, name = bind }
   else
-    local letter = R.Faction() == "Alliance" and "A" or "H"
+    local letter = factionLetter()
     for _, f in ipairs(BBQuestQuestData and BBQuestQuestData.travel and BBQuestQuestData.travel.flights or EMPTY) do
       if f[2] == bind and f[6]:find(letter, 1, true) then at = { map = f[3], x = f[4], y = f[5], name = bind, approx = true } break end
     end
@@ -206,7 +208,7 @@ end
 function R.Inns()
   local faction = R.Faction()
   if R.innsCache and R.innsCache.faction == faction then return R.innsCache.list end
-  local letter = faction == "Alliance" and "A" or "H"
+  local letter = factionLetter(faction)
   local list = {}
   for _, id in ipairs(ns.INNKEEPERS or EMPTY) do
     local n = R.model and R.model:Npc(id)
@@ -432,8 +434,7 @@ end
 R.itemsAsked = {}
 local function itemsChanged()
   for id, had in pairs(R.itemsAsked) do
-    local n = R.ItemCount(id)
-    if (n ~= nil and n > 0) ~= had then return true end
+    if hasItem(id) ~= had then return true end
   end
   return false
 end
@@ -1017,9 +1018,11 @@ ev:SetScript("OnEvent", function(_, event, a1)
   if event == "PLAYER_LOGIN" then
     ns.SafeCall("bbq-login", R.Login)
   elseif event == "QUEST_TURNED_IN" then
-    turnedInNow[a1] = true
-    if a1 then R.turnedIn[a1] = true end
-    if Store.char and a1 then R.Progress():ObserveTurnIn(a1, time and time() or true) end
+    if a1 then
+      turnedInNow[a1] = true
+      R.turnedIn[a1] = true
+      if Store.char then R.Progress():ObserveTurnIn(a1, time and time() or true) end
+    end
     R.Schedule(true, "turn-in")
   elseif event == "QUEST_REMOVED" then
     if a1 and not turnedInNow[a1] and Store.char then R.Progress():ObserveAbandon(a1, time and time() or true) end

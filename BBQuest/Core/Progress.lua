@@ -83,11 +83,8 @@ function Progress:ObjectiveFinished(id, name)
   local e = self.log[id]
   if not e then return nil end
   if e.complete then return true end
-  if type(name) ~= "string" or name == "" then return nil end
-  local lname = name:lower()
-  for _, o in ipairs(e.objectives or EMPTY) do
-    if type(o.text) == "string" and o.text:lower():find(lname, 1, true) then return o.finished == true end
-  end
+  local o = line(e, name)
+  if o then return o.finished == true end
   return nil
 end
 

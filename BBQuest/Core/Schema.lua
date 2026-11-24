@@ -42,11 +42,11 @@ BBQ.Schema = {
   NONE = "__bbq_none__", -- override value meaning "this field is empty" (never written by the converter)
 }
 
--- The quest states (Core/Eligibility.lua). Order matters only for display.
-BBQ.STATES = {
-  "ready", "inprogress", "available", "blocked_prereq", "blocked_level", "completed", "excluded",
-  "unavailable", "ineligible", "unknown", "missing",
-}
+-- Route step kinds as shown (the next-step frame's header, the Route view's tooltips).
+BBQ.STEP_KIND_TEXT = { pickup = "Pick up", getitem = "Get item", work = "Objectives", turnin = "Turn in",
+                       flight = "Flight point", sethearth = "Hearthstone" }
+
+-- The quest states (Core/Eligibility.lua) as shown.
 BBQ.STATE_TEXT = {
   completed = "Completed", inprogress = "In your quest log", ready = "Ready to turn in", available = "Available",
   blocked_prereq = "Needs a prerequisite", blocked_level = "Later (level)", ineligible = "Not for this character",

@@ -43,7 +43,7 @@ function UC.Flash(kind)
   if not g then
     local t = f:CreateTexture(nil, "OVERLAY")
     t:SetPoint("TOPLEFT", 1, -1); t:SetPoint("BOTTOMRIGHT", -1, 1)
-    t:SetTexture("Interface\\Buttons\\WHITE8X8")
+    t:SetTexture(ns.UI.W.FLAT)
     if t.SetBlendMode then t:SetBlendMode("ADD") end
     t:SetAlpha(0)
     local anim = CreateFrame("Frame", nil, f)

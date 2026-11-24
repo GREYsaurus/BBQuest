@@ -1,8 +1,9 @@
 -- BB Quest: the "next step" frame
 -- SPDX-License-Identifier: GPL-3.0-only
 --
--- A small movable frame with the first route step, why it was chosen, and buttons: show on map, skip (ignore the
--- quest), open the quest window. Hidden in combat-free states only by the setting; it never acts on its own.
+-- A small movable frame with the first route step and short notes, and buttons: Map, Ignore (or Go there / Stop run),
+-- Settings, plus link in chat, report a problem and Use item. Shown or hidden by the setting; in combat, showing,
+-- hiding and resizing wait until combat ends. It never acts on its own.
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -12,8 +13,7 @@ local NA = { cur = {} } -- cur: what the frame shows: { step } or { zone } (a su
 BBQ.NextAction = NA
 
 local L = ns.L
-local KIND = { pickup = "Pick up", getitem = "Get item", work = "Objectives", turnin = "Turn in", flight = "Flight point",
-               sethearth = "Hearthstone" }
+local KIND = BBQ.STEP_KIND_TEXT
 
 local function button(parent, text, w)
   return ns.UI.makeButton(parent, text, w, 20)
@@ -152,7 +152,6 @@ function NA.Create()
     local step = NA.cur and NA.cur.step
     if NA.ticking and step and f:IsShown() then f.why:SetText(NA.WithProgress(NA.WhyText(step))) end
   end)
-  f.clock = clock
   f:Hide()
   NA.frame = f
   return f
@@ -365,7 +364,7 @@ end
 -- wrapped height is known when measured (anchors alone may not be resolved yet).
 -- The frame holds the secure Use item button, so in combat the game blocks sizing, showing and hiding it (a re-plan
 -- during a fight did that: ADDON_ACTION_BLOCKED). Those wait for the end of combat; the text still updates.
-local function Wg_Locked(f) return ns.UI.W.Locked(f) end
+local Wg_Locked = ns.UI.W.Locked
 function NA.Defer(f)
   NA.pendingLayout = true
   f.useWait:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -504,12 +503,13 @@ function NA.Refresh(route)
   NA.ticking = false
   f.skip:SetText(L["Ignore"])
   local icon = Wg.STEP_ICON.none
+  local inside = R.model and R.Inside()
+  local run = R.model and R.RunFocus()
+  local first = run and R.RunFirst()
   if not R.model then
     f.head:SetText("BB's Tour Guide"); f.text:SetText(R.dataError or L["Quest data not loaded."]); f.why:SetText("")
-  elseif R.Inside() then
+  elseif inside then
     -- inside a dungeon: its quests from the log (nothing inside a dungeon has a place in the data)
-    local inside = R.Inside()
-    local run = R.RunFocus()
     NA.cur.run, NA.cur.step, step = run, nil, nil
     icon = Wg.STEP_ICON.work
     if run then f.skip:SetText(L["Stop run"]) end
@@ -523,10 +523,8 @@ function NA.Refresh(route)
       if it.starter and it.starter.have and not NA.cur.insideUse then NA.cur.insideUse = it.starter.id end
     end
     NA.cur.linkIds = ids
-  elseif R.RunFocus() and (not step or R.RunFirst()) then
+  elseif run and (not step or first) then
     -- a dungeon run with nothing left outside the dungeon, or quests in the log to finish in there first
-    local run = R.RunFocus()
-    local first = R.RunFirst()
     NA.cur.run, NA.cur.step, step = run, nil, nil
     icon = Wg.STEP_ICON.zone
     f.skip:SetText(L["Stop run"])

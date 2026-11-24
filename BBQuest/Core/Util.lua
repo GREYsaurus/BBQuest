@@ -13,6 +13,9 @@ function U.HasBit(mask, n)
   return math.floor(mask / 2 ^ (n - 1)) % 2 == 1
 end
 
+-- A quest's level: its own level, else its required level (nil when neither is known).
+function U.QuestLevel(q) return (q.level and q.level > 0) and q.level or q.reqLevel end
+
 function U.Clamp(v, lo, hi) if v < lo then return lo elseif v > hi then return hi end return v end
 
 -- Rounded to `places` decimals: deterministic comparisons of scores (no float noise in tie-breaks).

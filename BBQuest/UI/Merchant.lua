@@ -84,7 +84,6 @@ function M.Show()
     local w = id and M.wanted[id]
     if w and not seen[id] then seen[id] = true; here[#here + 1] = string.format("%s (%s)", w.name, w.quest) end
   end
-  M.here = here
   if #here > 0 and ns.Msg then ns.Msg(L["Buy here: "] .. table.concat(here, ", ")) end
   M.Update()
 end

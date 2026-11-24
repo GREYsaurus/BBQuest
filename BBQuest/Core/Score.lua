@@ -65,7 +65,8 @@ function Score.Combine(terms, w)
   return U.Round(cost, 6)
 end
 
--- Deterministic order of two scored candidates: cost, then kind (turn-in, pick-up, work), then key.
+-- Deterministic order of two scored candidates: cost, then kind (turn-in, pick-up, get item, work, flight point,
+-- hearthstone), then key.
 local KIND_ORDER = { turnin = 1, pickup = 2, getitem = 3, work = 4, flight = 5, sethearth = 6 }
 function Score.Before(a, b)
   if a.cost ~= b.cost then return a.cost < b.cost end

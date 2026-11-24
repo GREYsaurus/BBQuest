@@ -1,13 +1,15 @@
 -- BB Quest: dungeon runs - "you will soon outlevel this dungeon"
 -- SPDX-License-Identifier: GPL-3.0-only
 --
--- Two pure functions (no WoW API):
+-- Pure functions (no WoW API):
 --   * DungeonRun.Suggestions: dungeons (not raids) near the top of their level range (Data/Dungeons.lua
 --     DUNGEON_LEVELS): from WINDOW levels below the top level on, while this character still has quests there, the
 --     dungeon is for its faction (or both), and it was not declined. Past the top level a dungeon is still listed
 --     (marked as outleveled) but not offered in the popup.
 --   * DungeonRun.Chain: the quests a run routes: the dungeon's open quests and every prerequisite still to do, on any
 --     map (a run ignores the route's area and level band).
+--   * DungeonRun.Inside: what to do inside the dungeon, from the quest log;
+--   * DungeonRun.Find: a dungeon's entry by name.
 -- "Open" means this character can still do it: available, in the log, ready to turn in, or waiting for a prerequisite
 -- that is itself doable now. Quests above your level, for another faction, race or class, closed or not offered in
 -- this game are not open.
@@ -24,7 +26,7 @@ DR.WINDOW = 2 -- suggest a dungeon from this many levels below the top of its ra
 
 local DOING = { available = true, inprogress = true, ready = true }
 
-local function questLevel(q) return (q.level and q.level > 0) and q.level or q.reqLevel end
+local questLevel = U.QuestLevel
 
 -- Can this quest be done from where the character stands (itself, or after prerequisites that can)? Adds each such
 -- quest that is not completed to `out`. memo: [id] = true/false.

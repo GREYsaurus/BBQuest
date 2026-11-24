@@ -62,9 +62,8 @@ end
 
 -- Totals for a list of quest ids.
 function Summary.Count(model, eval, ids)
-  local t = { countable = 0, done = 0, excluded = 0, unknown = 0, open = 0, notCounted = 0, states = {}, quests = #ids }
+  local t = { countable = 0, done = 0, excluded = 0, unknown = 0, open = 0, notCounted = 0, quests = #ids }
   for _, u in ipairs(Summary.Units(model, eval, ids)) do
-    t.states[u.state] = (t.states[u.state] or 0) + 1
     if NOT_COUNTED[u.state] then t.notCounted = t.notCounted + 1
     else
       t.countable = t.countable + 1
@@ -78,9 +77,9 @@ function Summary.Count(model, eval, ids)
   return t
 end
 
--- One row per map with quests: { map, name, totals } sorted by name, and the quests without a known home map.
+-- One row per map with quests: { map, name, totals } sorted by name.
 function Summary.Zones(model, eval)
-  local rows, homeless = {}, {}
+  local rows = {}
   local byMap = {}
   for _, id in ipairs(model:QuestIds()) do
     local q = model:Quest(id)
@@ -88,16 +87,14 @@ function Summary.Zones(model, eval)
     if m then
       byMap[m] = byMap[m] or {}
       table.insert(byMap[m], id)
-    else
-      homeless[#homeless + 1] = id
     end
   end
   for map, ids in pairs(byMap) do
     local t = Summary.Count(model, eval, ids)
-    if t.countable > 0 then rows[#rows + 1] = { map = map, name = model:MapName(map), totals = t, ids = ids } end
+    if t.countable > 0 then rows[#rows + 1] = { map = map, name = model:MapName(map), totals = t } end
   end
   table.sort(rows, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.map < b.map end)
-  return rows, homeless
+  return rows
 end
 
 function Summary.ZoneIds(model, map)

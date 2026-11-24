@@ -141,7 +141,7 @@ function E:classify(id)
     return "unavailable", { reason = "breadcrumb", other = q.breadcrumbFor }
   end
   if q.maxLevel and q.maxLevel > 0 and ctx.level and ctx.level > q.maxLevel then
-    return "ineligible", { reason = "above the quest's maximum level", opensAt = nil }
+    return "ineligible", { reason = "above the quest's maximum level" }
   end
   local kind, flags = model:Special(q, ctx.faction)
   local info = { kind = kind, flags = flags, evidence = evidence }

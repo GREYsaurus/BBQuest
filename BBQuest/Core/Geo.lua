@@ -165,14 +165,10 @@ function Travel:FromPin(src)
   return d
 end
 
--- Walking cost between two points on one continent: yards, label. Uses zone crossings when the maps differ.
-function Travel:Walk(a, b)
-  if a.map == b.map then
-    local y, q = Geo.Straight(self.model, a, b)
-    if y then return y, "straight line on this map (approx.)" end
-    return nil, q == "map-unscaled" and "map size unknown" or "unknown"
-  end
-  local best
+-- The shortest walk from a to b through the zone-border pins (different maps of one continent): its length in yards and
+-- the pin on a's map it starts at; nil without border data.
+local function bestCrossing(self, a, b)
+  local best, bp
   for _, pa in ipairs(self.byMap[a.map] or EMPTY) do
     local d1 = Geo.Straight(self.model, a, pa)
     if d1 then
@@ -180,10 +176,21 @@ function Travel:Walk(a, b)
       for _, pb in ipairs(self.byMap[b.map] or EMPTY) do
         local mid = dist[pb.i]
         local d2 = mid and Geo.Straight(self.model, pb, b)
-        if d2 and (not best or d1 + mid + d2 < best) then best = d1 + mid + d2 end
+        if d2 and (not best or d1 + mid + d2 < best) then best, bp = d1 + mid + d2, pa end
       end
     end
   end
+  return best, bp
+end
+
+-- Walking cost between two points on one continent: yards, label. Uses zone crossings when the maps differ.
+function Travel:Walk(a, b)
+  if a.map == b.map then
+    local y, q = Geo.Straight(self.model, a, b)
+    if y then return y, "straight line on this map (approx.)" end
+    return nil, q == "map-unscaled" and "map size unknown" or "unknown"
+  end
+  local best = bestCrossing(self, a, b)
   if best then return best, "via zone borders, straight lines inside zones (approx.)" end
   local y = Geo.Straight(self.model, a, b)
   if y then return y, "straight line across zones, no border data (approx.)" end
@@ -289,19 +296,8 @@ end
 -- The border crossing to walk to first on the way from a to b (both on one continent, different maps): the pin on
 -- a's map that starts the shortest walk, or nil without border data.
 function Travel:ExitPin(a, b)
-  local best, bp
-  for _, pa in ipairs(self.byMap[a.map] or EMPTY) do
-    local d1 = Geo.Straight(self.model, a, pa)
-    if d1 then
-      local dist = self:FromPin(pa)
-      for _, pb in ipairs(self.byMap[b.map] or EMPTY) do
-        local mid = dist[pb.i]
-        local d2 = mid and Geo.Straight(self.model, pb, b)
-        if d2 and (not best or d1 + mid + d2 < best) then best, bp = d1 + mid + d2, pa end
-      end
-    end
-  end
-  return bp
+  local _, pa = bestCrossing(self, a, b)
+  return pa
 end
 
 -- Where to head first from a to reach b, on a's own map, for an arrow that leads the way instead of pointing across
@@ -362,9 +358,7 @@ function Travel:Cost(a, b)
   if c then return c[1], c[2] end
   local ca, cb = Geo.World(self.model, a.map, a.x, a.y), Geo.World(self.model, b.map, b.x, b.y)
   local y, label
-  if a.map == b.map then
-    y, label = self:Continental(a, b)
-  elseif ca and cb and ca == cb then
+  if a.map == b.map or (ca and ca == cb) then
     y, label = self:Continental(a, b)
   elseif ca and cb then
     for _, tr in ipairs(self.transports) do

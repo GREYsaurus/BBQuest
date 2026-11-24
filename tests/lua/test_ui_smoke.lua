@@ -13,7 +13,11 @@ local function mock(kind)
   local obj = { _kind = kind, _scripts = {}, _shown = true, _events = {} }
   return setmetatable(obj, { __index = function(t, k)
     if k == "SetScript" then return function(self, ev, fn) self._scripts[ev] = fn end end
-    if k == "HookScript" then return function(self, ev, fn) self._scripts[ev] = fn end end
+    if k == "HookScript" then return function(self, ev, fn)
+      local old = self._scripts[ev]
+      self._scripts[ev] = old and function(...) old(...); fn(...) end or fn
+    end end
+    if k == "SetBackdropBorderColor" then return function(self, r, g, b) rawset(self, "_border", { r, g, b }) end end
     if k == "GetScript" then return function(self, ev) return self._scripts[ev] end end
     if k == "RegisterEvent" then return function(self, ev) self._events[ev] = true end end
     if k == "UnregisterEvent" then return function(self, ev) self._events[ev] = nil end end
@@ -636,6 +640,14 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   local f = _G.BBQuestDungeonOffer
   H.ok(f and f:IsShown() and f.entry, "popup shown")
   local name = f.entry.name
+  -- the mouse passes over "Route it": its tooltip shows, and its accent border stays afterwards
+  local accent, tipShown = NS.UI.W.THEME.accent, false
+  local oldShow = GameTooltip.Show
+  GameTooltip.Show = function() tipShown = true end
+  f.go._scripts.OnEnter(f.go); f.go._scripts.OnLeave(f.go)
+  GameTooltip.Show = oldShow
+  H.ok(tipShown, "Route it shows its tooltip")
+  H.ok(f.go._border and f.go._border[1] == accent[1] and f.go._border[3] == accent[3], "Route it keeps its accent border after the mouse leaves")
   f.later._scripts.OnClick()
   H.ok(not f:IsShown(), "Not now hides it"); H.ok(R.DungeonOffer() == nil or R.DungeonOffer().name ~= name, "not offered again at this level")
   R.snoozed = {}
@@ -665,6 +677,13 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   R.SetInclude("dungeon", wasOn)
   UnitLevel = level
   R.dirty = true; R.Update()
+end)
+
+T("a turn-in or removal event with no quest id is ignored, not an error", function()
+  local ok, err = pcall(fire, "QUEST_TURNED_IN")
+  H.ok(ok, "QUEST_TURNED_IN without an id: " .. tostring(err))
+  ok, err = pcall(fire, "QUEST_REMOVED")
+  H.ok(ok, "QUEST_REMOVED without an id: " .. tostring(err))
 end)
 
 T("next-step frame: the Settings button opens the window on Settings", function()

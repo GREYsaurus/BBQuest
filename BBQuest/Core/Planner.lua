@@ -6,9 +6,11 @@
 --
 -- A greedy simulation, deterministic and cheap enough for the game (no global optimisation):
 --   repeat up to maxSteps times:
---     1. candidates: pick up (available quests within the level band, if the log has room), work (clusters of
---        open objectives of quests in the - simulated - log), turn in (quests whose objectives are done);
---     2. score each (Score.lua) from the simulated position; take the cheapest (deterministic tie-break);
+--     1. candidates: pick up (available quests within the level band, if the log has room), get item (a library
+--        book, or the item that starts a quest), work (clusters of open objectives of quests in the - simulated -
+--        log), turn in (quests whose objectives are done), errands (a flight point, an inn);
+--     2. score each (Score.lua) from the simulated position; take the cheapest (deterministic tie-break); a full or
+--        nearly full log favours turn-ins, and an errand suggested before goes first;
 --     3. pickup-before-travel: if the choice is a work area and an available quest shares that work (same
 --        targets or the same area) with a small detour, pick that quest up first;
 --     4. apply it to the simulation: the log, objectives, turn-ins and newly unlocked follow-ups change.
@@ -44,7 +46,7 @@ P.NEARLY_FULL_FREE = 5 -- free quest log slots (of the game's limit) at or below
 P.NEARLY_FULL = 1.0   -- cost bonus for every ready turn-in then: it wins over a new pick-up unless that is much nearer
 P.TOGETHER = 0.75     -- cost bonus for a step with a quest a group member has in their log too (ctx.together)
 
-local function questLevel(q) return (q.level and q.level > 0) and q.level or q.reqLevel end
+local questLevel = U.QuestLevel
 -- The level the route ranks a quest by. A found quest (a library book) has none: it can be done at any level and is
 -- no fight, so it neither leads the route nor waits for a level: distance decides when it is picked up.
 local function routeLevel(model, q)
@@ -59,14 +61,27 @@ Sim.__index = Sim
 
 P.HEARTH_OVERHEAD = 300 -- yards-equivalent for using the hearthstone: the cast and the loading screen (ranking only)
 
--- Travel with the hearthstone: while the plan has not used it, any trip may start at the inn instead (ctx.hearth =
--- { map, x, y, name } when the stone is ready). Wraps the travel graph; everything else is read through.
-local function withHearth(sim, travel)
-  local proxy = setmetatable({}, { __index = travel })
+-- Travel with the hearthstone: a trip may start at the inn instead, when innOf() gives one ({ map, x, y, name }).
+-- Wraps the travel graph; everything else is read through.
+local function hearthProxy(travel, innOf)
+  -- Objectives.Spot caches the chosen spot on the travel graph (spotCache). Through the stone the costs differ, so
+  -- each inn gets its own cache; with no stone (used up in the plan, or none) the costs are the graph's own, and so
+  -- is the cache.
+  local caches = {}
+  local proxy = setmetatable({}, { __index = function(_, k)
+    if k ~= "spotCache" then return travel[k] end
+    local h = innOf()
+    if not h then
+      if not travel.spotCache then travel.spotCache = setmetatable({}, { __mode = "k" }) end
+      return travel.spotCache
+    end
+    if not caches[h] then caches[h] = setmetatable({}, { __mode = "k" }) end
+    return caches[h]
+  end })
   function proxy.Cost(_, a, b)
     local y, label = travel:Cost(a, b)
-    local h = sim.ctx.hearth
-    if h and not sim.hearthUsed then
+    local h = innOf()
+    if h then
       local y2, l2 = travel:Cost(h, b)
       if y2 then
         y2 = y2 + P.HEARTH_OVERHEAD
@@ -76,6 +91,10 @@ local function withHearth(sim, travel)
     return y, label
   end
   return proxy
+end
+-- In a plan: while the plan has not used the stone (ctx.hearth when the stone is ready).
+local function withHearth(sim, travel)
+  return hearthProxy(travel, function() return not sim.hearthUsed and sim.ctx.hearth or nil end)
 end
 
 local function newSim(model, ctx)
@@ -97,13 +116,17 @@ local function newSim(model, ctx)
   return s
 end
 
+-- Eligibility over the simulated state (the plan's pick-ups, turn-ins and finished objectives), with the same filters
+-- as the route's own evaluation: your professions (skills) and the world events running (eventState).
+local function simElig(self)
+  local c = self.ctx
+  return E.New({ model = self.model, progress = c.progress, level = c.level, raceId = c.raceId,
+    classId = c.classId, faction = c.faction, include = c.include, ignored = c.ignored, ahead = c.ahead,
+    skills = c.skills, eventState = c.eventState,
+    projected = self.projected, projectedLog = self.projectedLog, projectedComplete = self.projectedComplete })
+end
 function Sim:Elig()
-  if not self.elig then
-    local c = self.ctx
-    self.elig = E.New({ model = self.model, progress = c.progress, level = c.level, raceId = c.raceId,
-      classId = c.classId, faction = c.faction, include = c.include, ignored = c.ignored, ahead = c.ahead,
-      projected = self.projected, projectedLog = self.projectedLog, projectedComplete = self.projectedComplete })
-  end
+  if not self.elig then self.elig = simElig(self) end
   return self.elig
 end
 function Sim:Changed() self.elig = nil end
@@ -189,7 +212,6 @@ function Sim:LogWorkInScope(id)
   return false
 end
 
--- A timed quest in the (simulated) log: its clock runs. Timed per the game's quest timers (ctx.timers) or the data.
 -- The timed quest whose clock this quest in the log runs on: itself, or a timed quest in the log that needs an item
 -- this one rewards (Finding the Antidote gives the Venomtail Antidote that Need for a Cure asks for). nil otherwise.
 function Sim:TimedFor(id)
@@ -208,6 +230,7 @@ function Sim:TimedFor(id)
   end
   return nil
 end
+-- A timed quest in the (simulated) log: its clock runs. Timed per the game's quest timers (ctx.timers) or the data.
 function Sim:Timed(id) return self:TimedFor(id) ~= nil end
 
 -- An item objective whose item is the reward of another quest still in the (simulated) log: that quest, else nil.
@@ -231,10 +254,15 @@ function Sim:Complete(id)
   return self.ctx.progress:IsComplete(id)
 end
 
+-- An item in your bags, or collected earlier in the plan.
+function Sim:HasItem(item)
+  return self.haveItem[item] or (self.ctx.hasItem and self.ctx.hasItem(item)) or false
+end
+
 function Sim:ObjectiveOpen(id, o)
   if self.objDone[id] and self.objDone[id][o.idx] then return false end
   -- a found quest's item already in your bags (or collected earlier in the plan): nothing left to do but hand it in
-  if o.kind == "item" and (self.haveItem[o.id] or (self.ctx.hasItem and self.ctx.hasItem(o.id))) then
+  if o.kind == "item" and self:HasItem(o.id) then
     local _, fi = self.model:FoundAt(self.model:Quest(id))
     if fi == o.id then return false end
   end
@@ -252,7 +280,7 @@ function Sim:HasBookFor(q)
   local books = self.model:BooksFor(q)
   if not books then return true end
   for item in pairs(books) do
-    if self.haveItem[item] or (self.ctx.hasItem and self.ctx.hasItem(item)) then return true end
+    if self:HasItem(item) then return true end
   end
   return false
 end
@@ -373,7 +401,7 @@ function Sim:Candidates(notes)
       if found then
         -- a library book: first get it where it lies (no quest yet, no log slot), then bring it to the giver, who
         -- gives the quest and takes it at once
-        if not ((ctx.hasItem and ctx.hasItem(fitem)) or self.haveItem[fitem]) then
+        if not self:HasItem(fitem) then
           local p, y, label = O.Nearest(self.travel, model:FoundPoints(e.q), self.pos)
           if p and self:InScope(p.map, e.id) then
             cands[#cands + 1] = { kind = "getitem", key = "getitem:" .. e.id, quests = { e.id }, item = fitem, found = true,
@@ -392,7 +420,7 @@ function Sim:Candidates(notes)
               p.who or "?", model:MapName(p.map)) or "where to bring it is not in the data"
           end
         end
-      elseif starter and not (ctx.hasItem and ctx.hasItem(starter)) and not self.haveItem[starter] then
+      elseif starter and not self:HasItem(starter) then
         -- go where the item drops or lies; the step ends with the quest started from the item
         local src, why = self:StarterSource(starter, e.q)
         local spot = src and O.Spot(model, self.travel, src, self.pos)
@@ -512,9 +540,7 @@ function Sim:FollowUps(id)
   local wasProjected, wasLog = self.projected[id], self.projectedLog[id]
   self.projected[id] = true
   self.projectedLog[id] = false
-  local probe = E.New({ model = self.model, progress = self.ctx.progress, level = self.ctx.level, raceId = self.ctx.raceId,
-    classId = self.ctx.classId, faction = self.ctx.faction, include = self.ctx.include, ignored = self.ctx.ignored,
-    ahead = self.ctx.ahead, projected = self.projected, projectedLog = self.projectedLog, projectedComplete = self.projectedComplete })
+  local probe = simElig(self)
   for _, f in ipairs(self.model:RequiredBy(id)) do
     local st = probe:Classify(f)
     if st == "available" or st == "blocked_level" then out[#out + 1] = f end
@@ -691,17 +717,7 @@ end
 -- For the next-zone suggestion; the route itself uses one hearth per plan (withHearth).
 function P.HearthTravel(travel, h)
   if not (travel and h) then return travel end
-  local proxy = setmetatable({}, { __index = travel })
-  function proxy.Cost(_, a, b)
-    local y, label = travel:Cost(a, b)
-    local y2, l2 = travel:Cost(h, b)
-    if y2 then
-      y2 = y2 + P.HEARTH_OVERHEAD
-      if not y or y2 < y then return y2, "hearth to " .. (h.name or "your inn") .. ", then " .. (l2 or "approx.") end
-    end
-    return y, label
-  end
-  return proxy
+  return hearthProxy(travel, function() return h end)
 end
 
 -- The step's tips for the next-step frame: only what to do, in a few words (no distances, no reasons; the reasons
@@ -813,6 +829,12 @@ function Sim:Pinned(cands)
   return nil
 end
 
+-- Is any objective of the quest still open in the simulation?
+function Sim:AnyOpen(id)
+  for _, o in ipairs(self:Objs(id)) do if self:ObjectiveOpen(id, o) then return true end end
+  return false
+end
+
 function Sim:Apply(c)
   local id = c.quests[1]
   if c.kind == "flight" or c.kind == "sethearth" then
@@ -822,16 +844,12 @@ function Sim:Apply(c)
     return
   end
   if c.kind == "getitem" and c.found then
-    self.haveItem[c.item] = true
-  elseif c.kind == "getitem" then self.haveItem[c.starter] = true end
-  if c.kind == "getitem" and c.found then
-    -- the item only: the quest comes from its giver
+    self.haveItem[c.item] = true -- the item only: the quest comes from its giver
   elseif c.kind == "pickup" or c.kind == "getitem" then
+    if c.kind == "getitem" then self.haveItem[c.starter] = true end
     self.projectedLog[id] = true
     self.logCount = self.logCount + 1
-    local hasOpen = false
-    for _, o in ipairs(self:Objs(id)) do if self:ObjectiveOpen(id, o) then hasOpen = true end end
-    if not hasOpen then self.projectedComplete[id] = true end
+    if not self:AnyOpen(id) then self.projectedComplete[id] = true end
     self.logIds[#self.logIds + 1] = id
     table.sort(self.logIds)
   elseif c.kind == "work" then
@@ -840,9 +858,7 @@ function Sim:Apply(c)
       self.objDone[t.quest][t.obj.idx] = true
     end
     for _, q in ipairs(c.quests) do
-      local open = false
-      for _, o in ipairs(self:Objs(q)) do if self:ObjectiveOpen(q, o) then open = true end end
-      if not open then self.projectedComplete[q] = true end
+      if not self:AnyOpen(q) then self.projectedComplete[q] = true end
     end
   else
     self.projected[id] = true
