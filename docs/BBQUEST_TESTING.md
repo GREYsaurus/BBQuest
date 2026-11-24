@@ -147,6 +147,30 @@ Done so far (2026-11-22):
   them. A quest in the log now sets the lowest level only when what is left of it is in the route's area (test 17d).
   The TomTom arrow now leads to the suggested next zone when the route is empty (ui_smoke). The tester reports both
   work in game.
+* 0.5.7 (2026-11-24): Friend of the Library (78150) was step 1 at level 19, but Owen Thadd did not offer it; a
+  required level of 20 (tried first) did not help: not offered at level 20 either. OneForAll's map pins had learned
+  from an earlier report that the librarians offer book quests only while you carry a book. Friend of the Library and
+  Greater Friend of the Library (78150, 79536, 82208: Model.NEEDS_A_BOOK) are now routed only while a library book
+  he takes is in your bags (or picked up earlier in the plan), and taken before the book is handed in; without one,
+  the note says "offered only while you carry a library book" (test_books B-friend). Real data: Owen Thadd takes 31
+  books. The level-20 override is removed. To confirm in game: offered with a book in the bags.
+  Dungeon-run arrow: in Undercity during a Ruins of Lordaeron run with nothing left outside, the frame said "Run Ruins
+  of Lordaeron" but the TomTom arrow said "Fly from Undercity to The Sepulcher, then: Next zone: Silverpine Forest".
+  Pins.NextZone now returns nothing during a run or inside a dungeon, so the arrow is cleared (no entrance data to
+  point at); ui_smoke. Not yet seen in game.
+  Next zone: the tester asks for the hearthstone on "Next zone: Mulgore" from Tirisfal Glades. The suggestion now
+  measures the trip from your inn too when the stone is ready (Planner.HearthTravel), and the frame shows the travel
+  in yellow ("Use your hearthstone (Undercity).", "Take the zeppelin to Orgrimmar."); test_hearth H1b/H1c, ui_smoke.
+  Real data: from western or eastern Tirisfal it hearths, from Brill it walks to the zeppelin. Not yet seen in game.
+  Nearly full log: the tester asks for turn-ins to be favoured from 35 of 40. With P.NEARLY_FULL_FREE (5) or fewer
+  free slots every ready turn-in gets a P.NEARLY_FULL bonus, with a short note on the step (test 17e). Not yet seen
+  in game.
+  Corpse arrow: the tester asks the guide not to take over TomTom's corpse arrow after dying. While
+  UnitIsDeadOrGhost("player"), no waypoint is set; PLAYER_ALIVE / PLAYER_UNGHOST point the arrow at the step again
+  (ui_smoke). Not yet seen in game.
+  Trainer reminder: the tester asks for a reminder to visit the class trainer every 4 levels from level 4. UI/Trainer.lua
+  shows a click-through message in the middle of the screen on PLAYER_LEVEL_UP at levels 4, 8, 12, ..., fading out
+  after about 8 seconds; in combat it waits for PLAYER_REGEN_ENABLED; setting "trainer" (ui_smoke). Not yet seen in game.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -302,5 +326,8 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     do the flight point and inn errands. A step in another zone without a flight says "Walk to <zone>." (the
     Serpentbloom turn-in from the Barrens: Thunder Bluff).
     The Route view and the map pin tooltips still give the reasons.
+42. **Trainer reminder.** Reach level 4 (or 8, 12, ...) out of combat: "Level N!" and "Visit your <class> trainer to
+    learn new spells." in the middle of the screen, fading away after a few seconds; clicks go through it. Level up in
+    combat: it shows once combat ends. Level 5: nothing. Switch Trainer reminder off in Settings: nothing.
 
 Record findings with the client build, and any data errors as overrides with their source.

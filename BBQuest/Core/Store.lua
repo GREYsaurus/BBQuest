@@ -41,6 +41,7 @@ Store.DEFAULTS = {
   logReserve = 1,
   sounds = true,       -- a sound when an objective is finished, a quest is ready, the next step comes up, a zone is done
   flash = true,        -- the next-step frame flashes for the same moments
+  trainer = true,      -- at level 4, 8, 12, ...: a reminder in the middle of the screen to visit your class trainer
   together = true,     -- in a group: share your quest log with members running the guide, and do shared quests first
 }
 

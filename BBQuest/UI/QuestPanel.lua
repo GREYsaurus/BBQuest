@@ -441,6 +441,9 @@ local function createPanel(frame)
     add(L["Flash the next-step frame"], nil, nil, function() R.SetSetting("flash", not s.flash); panel:Refresh() end,
       { L["Flash the next-step frame"], L["The next-step frame lights up for the same moments: green for progress, gold for a finished zone."] },
       { toggle = s.flash ~= false })
+    add(L["Trainer reminder"], nil, nil, function() R.SetSetting("trainer", s.trainer == false); panel:Refresh() end,
+      { L["Trainer reminder"], L["At level 4, 8, 12 and so on, a message in the middle of the screen reminds you to visit your class trainer. It fades away on its own and never shows in combat."] },
+      { toggle = s.trainer ~= false })
     local partners = BBQ.Group and BBQ.Group.Partners() or {}
     add(L["Play together"] .. (#partners > 0 and (": " .. BBQ.Together.Names(partners)) or ""), nil, nil,
       function() R.SetSetting("together", s.together == false); panel:Refresh() end,

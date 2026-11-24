@@ -87,3 +87,24 @@ T("B5 standing at the book, it comes before nearby quests with bigger bonuses", 
   local route = H.Plan(m, H.Progress({}), { pos = { map = 2, x = 40.5, y = 40.5 }, scope = { [2] = true } })
   H.eq(route.steps[1].kind, "getitem", "the book first (" .. H.Describe(m, route) .. ")")
 end)
+
+T("B-friend Friend of the Library: offered only while you carry a library book, taken before the book is handed in", function()
+  local d = world()
+  H.Quest(d, 78150, { name = "Friend of the Library", level = 5, reqLevel = 1, startNpcs = { 10 }, endNpcs = { 10 } })
+  local m = H.Model(d)
+  H.deepEq(m:BooksFor(m:Quest(78150)), { [40] = true }, "the books the librarian takes")
+  H.eq(m:BooksFor(m:Quest(1)), nil, "other quests: no book needed")
+  local at = { level = 20, pos = { map = 1, x = 50, y = 51 }, scope = { [1] = true } }
+  local route = H.Plan(m, H.Progress({}), at)
+  H.no(H.StepIndex(route, "pickup", 78150), "no book: not offered (" .. H.Describe(m, route) .. ")")
+  H.eq(route.notes[78150], "offered only while you carry a library book; bring one first", "note")
+  at.hasItem = function(id) return id == 40 end
+  route = H.Plan(m, H.Progress({}), at)
+  local f, b = H.StepIndex(route, "pickup", 78150), H.StepIndex(route, "pickup", 1)
+  H.ok(f and b and f < b, "with a book: Friend first, then the book (" .. H.Describe(m, route) .. ")")
+  -- the whole way: get the book, then Friend, then hand the book in
+  route = H.Plan(m, H.Progress({}), { level = 20, pos = { map = 2, x = 41, y = 41 } })
+  local g = H.StepIndex(route, "getitem", 1)
+  f, b = H.StepIndex(route, "pickup", 78150), H.StepIndex(route, "pickup", 1)
+  H.ok(g and f and b and g < f and f < b, "get, Friend, bring (" .. H.Describe(m, route) .. ")")
+end)

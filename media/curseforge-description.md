@@ -27,6 +27,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **Play together.** In a party or raid, BB's Tour Guide shares your quest log (quest ids only) with group members who use it, and puts the quests you share first, saying who has them. Nothing is sent outside a group; switch it off in Settings.
 - **Your progress.** The next-step frame shows how many quests in your zone are done, and finishing a zone plays a fanfare with a message in the middle of the screen.
 - **Sounds and flashes.** A soft ping when an objective finishes, the quest-complete sound when a quest is ready to turn in, and a click when the route moves on, with a flash of the next-step frame. Each can be switched off in Settings.
+- **Trainer reminder.** At level 4, 8, 12 and so on, a message in the middle of the screen reminds you to visit your class trainer, then fades away on its own. Never in combat.
 - **Dungeons before you outlevel them.** With dungeon quests switched on, BB's Tour Guide suggests a dungeon from 2 levels below the top of its level range, only for your faction. "Route it" follows that dungeon's quests and every quest that leads to them, wherever they are. Inside, the next-step frame lists the dungeon's quests and objectives from your quest log.
 - **Library books.** The route sends you to pick up the books for the Undercity library when you're near them, at any level, then to bring them to the librarian when you're in Undercity.
 - **Next zone.** When your zone has nothing left, it suggests where to go next.
@@ -35,7 +36,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **Report a problem.** One click gives you a short text about the quest and step (never your character's name or realm) to paste into a comment here.
 - **Ask for help.** The speech-bubble icon on the next-step frame puts the step's quest link in your chat box, ready for your question.
 - **World-event quests** only while their event runs, even with the seasonal and event settings on.
-- **Full quest log?** The route goes to the area with the most quests ready to turn in, and turns them all in to make room.
+- **Full quest log?** From 35 of 40, turn-ins come before new pick-ups; once it is full, the route goes to the area with the most quests ready to turn in, and turns them all in to make room.
 - **Timed quests** get a warning before you take them, then go first in the route with a countdown on the next step.
 - **Escort quests** get a red warning on their steps: stay close and keep the NPC alive, or the quest fails.
 - **Bigger frames for a TV.** Drag the grip in the bottom-right corner of the next-step frame or the window to make it, text and buttons included, bigger or smaller; right-click the grip for normal size. `/bbq size 1.5` sets both at once.

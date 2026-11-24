@@ -137,6 +137,9 @@ function Pins.TomTom()
     Pins.uid, Pins.uidKey = nil, nil
     return
   end
+  -- dead or a ghost: TomTom's corpse arrow points at your body; leave the arrow alone (our waypoint stays, and is
+  -- pointed at again once you are alive: PLAYER_ALIVE / PLAYER_UNGHOST below)
+  if Pins.Dead() then Pins.uidKey = nil; return end
   local step = R.route and R.route.steps[1]
   local target = step and step.loc and step.loc.x and step.loc
   local stepKey, short = step and step.key, nil
@@ -168,10 +171,18 @@ function Pins.TomTom()
   end
 end
 
+-- Dead or a ghost (released, running back to your body).
+function Pins.Dead()
+  return UnitIsDeadOrGhost ~= nil and UnitIsDeadOrGhost("player") == true
+end
+
 -- The zone the next-step frame suggests when the route has no step (and the log is not just full), or nil.
+-- Not inside a dungeon, and not during a dungeon run: the frame then says what to do there ("Run <dungeon>"), not
+-- "Next zone". The data has no dungeon entrances, so the arrow points nowhere then.
 function Pins.NextZone()
   local route = R.route
   if not route or #route.steps > 0 or (route.waitingForRoom or 0) > 0 or not R.Suggestions then return nil end
+  if (R.Inside and R.Inside()) or (R.RunFocus and R.RunFocus()) then return nil end
   return R.Suggestions()[1]
 end
 
@@ -212,4 +223,10 @@ local function hook()
 end
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
-f:SetScript("OnEvent", function() ns.SafeCall("bbq-pins-hook", hook) end)
+-- alive again (resurrected, at the spirit healer or back in your body): the arrow points to the next step again
+f:RegisterEvent("PLAYER_ALIVE")
+f:RegisterEvent("PLAYER_UNGHOST")
+f:SetScript("OnEvent", function(_, event)
+  if event == "PLAYER_LOGIN" then ns.SafeCall("bbq-pins-hook", hook)
+  else ns.SafeCall("bbq-pins", Pins.TomTom) end
+end)

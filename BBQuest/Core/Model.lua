@@ -182,6 +182,34 @@ function Model:FoundAt(q)
   return out, out and items[1] or nil
 end
 
+-- Quests a librarian offers only while you carry one of the library books he takes (any one): Friend of the Library
+-- and Greater Friend of the Library. Seen in game: Owen Thadd (Undercity) did not offer Friend of the Library at
+-- level 19 or 20 without a book (problem reports, 2026-11-24); OneForAll's map pins learned the same rule from an
+-- earlier report (librarians offer book quests only while you carry a book).
+Model.NEEDS_A_BOOK = { [78150] = true, [79536] = true, [82208] = true }
+
+-- The items of the found quests (library books) the quest's givers take, for a NEEDS_A_BOOK quest; nil for others.
+function Model:BooksFor(q)
+  if not (q and Model.NEEDS_A_BOOK[q.id]) then return nil end
+  local ix = self.index
+  if not ix.booksByGiver then
+    local by = {}
+    for _, id in ipairs(self:QuestIds()) do
+      local fq = self:Quest(id)
+      local found, item = self:FoundAt(fq)
+      if found then
+        for _, n in ipairs(fq.startNpcs or EMPTY) do by[n] = by[n] or {}; by[n][item] = true end
+      end
+    end
+    ix.booksByGiver = by
+  end
+  local out = {}
+  for _, n in ipairs(q.startNpcs or EMPTY) do
+    for item in pairs(ix.booksByGiver[n] or EMPTY) do out[item] = true end
+  end
+  return out
+end
+
 -- Where a found quest's item lies: { map, x, y, who, kind = "object", id }.
 function Model:FoundPoints(q)
   local out = {}

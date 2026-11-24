@@ -40,6 +40,8 @@ P.HEARTH_AREA_MIN = 3 -- ... with at least this many pick-ups, objectives or tur
 P.LOG_FALLBACK = 40   -- assumed log size when the client does not report one: WoW Forever's log holds 40 (shown as an assumption)
 P.FULL_LOG = 8        -- cost bonus for the turn-ins of the area with the most of them while the quest log is full
 P.TURNIN_AREA = 500   -- yards: ready turn-ins this close together are one area
+P.NEARLY_FULL_FREE = 5 -- free quest log slots (of the game's limit) at or below which turn-ins are favoured (35/40)
+P.NEARLY_FULL = 1.0   -- cost bonus for every ready turn-in then: it wins over a new pick-up unless that is much nearer
 P.TOGETHER = 0.75     -- cost bonus for a step with a quest a group member has in their log too (ctx.together)
 
 local function questLevel(q) return (q.level and q.level > 0) and q.level or q.reqLevel end
@@ -85,7 +87,8 @@ local function newSim(model, ctx)
   s.preset = ctx.preset or "balanced"
   local cap = ctx.logMax
   s.logAssumed = cap == nil
-  s.cap = (cap or P.LOG_FALLBACK) - (ctx.logReserve or P.LOG_RESERVE)
+  s.logMax = cap or P.LOG_FALLBACK
+  s.cap = s.logMax - (ctx.logReserve or P.LOG_RESERVE)
   s.logCount = ctx.progress.logCount or 0
   s.objectives = {}
   s.points = { start = {}, ends = {} }
@@ -243,6 +246,17 @@ function Sim:ObjectiveOpen(id, o)
   return O.Done(self.ctx.progress, id, o) ~= true
 end
 
+-- A quest offered only while you carry a library book (Model.NEEDS_A_BOOK): one in your bags, or picked up earlier in
+-- the plan. True for every other quest.
+function Sim:HasBookFor(q)
+  local books = self.model:BooksFor(q)
+  if not books then return true end
+  for item in pairs(books) do
+    if self.haveItem[item] or (self.ctx.hasItem and self.ctx.hasItem(item)) then return true end
+  end
+  return false
+end
+
 function Sim:Cost(loc)
   if not self.pos then return nil, "your position is unknown" end
   return self.travel:Cost(self.pos, loc)
@@ -391,6 +405,9 @@ function Sim:Candidates(notes)
           notes[e.id] = why or (spot and "starts from an item found outside the selected zones")
             or "starts from an item; where it drops is not in the data"
         end
+      elseif not self:HasBookFor(e.q) then
+        -- Friend of the Library: the librarian offers it only while you carry one of his books
+        if notes then notes[e.id] = "offered only while you carry a library book; bring one first" end
       elseif not room then
         self.waitingForRoom = self.waitingForRoom + 1
       else
@@ -564,6 +581,8 @@ function Sim:Score(c, cands, stepIndex)
   end
   -- a book right where you stand is one click: take it now rather than walk away and come back
   if c.found and c.kind == "getitem" and c.yards and c.yards <= P.HUB then c.cost = c.cost - P.FOUND_HERE; c.here = true end
+  -- Friend of the Library before the book it needs is handed in (the librarian takes the book at once)
+  if c.kind == "pickup" and self.model:BooksFor(model:Quest(c.quests[1])) then c.cost = c.cost - P.FOUND_HERE end
   -- playing together: a quest a group member has too goes before the rest, so you do it at the same time
   local tg = ctx.together
   if tg then
@@ -601,6 +620,9 @@ function Sim:Why(c)
     local q = model:Quest(c.together.id)
     out[#out + 1] = string.format("%s %s %s too: do it together", BBQ.Together.Names(c.together.names),
       #c.together.names > 1 and "have" or "has", q and q.name or "this quest")
+  end
+  if c.nearlyFull and not c.fullLog then
+    out[#out + 1] = string.format("your quest log is nearly full (%d of %d): turn-ins first", c.nearlyFull, self.logMax)
   end
   if c.fullLog then
     out[#out + 1] = c.fullLogFull
@@ -658,7 +680,27 @@ function P.TravelTips(label)
   end
   local from, to = label:match("^fly (.-) to (.-) %(flight")
   if from then out[#out + 1] = string.format("Fly from %s to %s.", from, to) end
+  local kind, tfrom, tto = label:match("^by (%a+) (.-) to (.-) %(transfer")
+  if kind then out[#out + 1] = string.format("Take the %s to %s.", kind, (tto:gsub("^near ", ""))) end
   return out
+end
+
+-- Travel that may start with the hearthstone (h = { map, x, y, name } when it is ready): a trip costs the cheaper of
+-- the way from where you are and the way from the inn plus HEARTH_OVERHEAD, labelled "hearth to <inn>, then ...".
+-- For the next-zone suggestion; the route itself uses one hearth per plan (withHearth).
+function P.HearthTravel(travel, h)
+  if not (travel and h) then return travel end
+  local proxy = setmetatable({}, { __index = travel })
+  function proxy.Cost(_, a, b)
+    local y, label = travel:Cost(a, b)
+    local y2, l2 = travel:Cost(h, b)
+    if y2 then
+      y2 = y2 + P.HEARTH_OVERHEAD
+      if not y or y2 < y then return y2, "hearth to " .. (h.name or "your inn") .. ", then " .. (l2 or "approx.") end
+    end
+    return y, label
+  end
+  return proxy
 end
 
 -- The step's tips for the next-step frame: only what to do, in a few words (no distances, no reasons; the reasons
@@ -683,7 +725,8 @@ function Sim:Tips(c)
     out[#out + 1] = string.format("%s %s this quest too.", BBQ.Together.Names(c.together.names),
       #c.together.names > 1 and "have" or "has")
   end
-  if c.fullLog and c.fullLogFull then out[#out + 1] = "Your quest log is full: turn in quests to make room." end
+  if c.fullLog and c.fullLogFull then out[#out + 1] = "Your quest log is full: turn in quests to make room."
+  elseif c.nearlyFull then out[#out + 1] = "Your quest log is nearly full: turn-ins first." end
   if c.kind == "getitem" and c.found then
     local e = model:EndPoints(model:Quest(c.quests[1]))[1]
     out[#out + 1] = "Then bring it to " .. (e and e.who or "the quest giver") .. "."
@@ -711,6 +754,10 @@ function Sim:FullLog(cands)
     if not any then area, self.turninArea = nil, nil end
   end
   local full = self.logCount >= self.cap
+  -- nearly full (35 of 40): every ready turn-in is favoured over new pick-ups, before the log is full
+  if not full and self.logMax - self.logCount <= P.NEARLY_FULL_FREE then
+    for _, c in ipairs(ins) do c.cost = c.cost - P.NEARLY_FULL; c.nearlyFull = self.logCount end
+  end
   if not area and full and #ins > 0 then
     local bestN, bestY
     for _, c in ipairs(ins) do
@@ -813,7 +860,16 @@ end
 -- Is a step doable in the real current state (not only after earlier steps of the plan)?
 function Sim:IsNow(c, actual)
   if c.kind == "flight" or c.kind == "sethearth" then return true end
-  if c.kind == "pickup" or c.kind == "getitem" then return actual.state[c.quests[1]] == "available" end
+  if c.kind == "pickup" or c.kind == "getitem" then
+    if actual.state[c.quests[1]] ~= "available" then return false end
+    -- a quest that needs a library book: only with one in your bags now, not one the plan picks up first
+    local books = c.kind == "pickup" and self.model:BooksFor(self.model:Quest(c.quests[1]))
+    if books then
+      for item in pairs(books) do if self.ctx.hasItem and self.ctx.hasItem(item) then return true end end
+      return false
+    end
+    return true
+  end
   if c.kind == "turnin" then return actual.state[c.quests[1]] == "ready" end
   for _, id in ipairs(c.quests) do if not self.ctx.progress:InLog(id) then return false end end
   return true

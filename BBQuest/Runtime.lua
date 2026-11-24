@@ -488,7 +488,8 @@ function R.Suggestions()
   if not route.suggestions then
     local exclude = R.scopeMaps or (R.pos and R.pos.map and { [R.pos.map] = true }) or {}
     route.suggestions, route.suggestionTotal = BBQ.Suggest.Zones(R.model, R.eval, {
-      pos = R.pos, travel = R.Travel(), preset = Store.Settings().preset, exclude = exclude })
+      pos = R.pos, travel = BBQ.Planner.HearthTravel(R.Travel(), (R.Hearth())), preset = Store.Settings().preset,
+      exclude = exclude })
   end
   return route.suggestions, route.suggestionTotal
 end
@@ -1057,7 +1058,7 @@ function R.SetManual(id, state) -- "done" | "notdone" | nil
   Store.char.manual[id] = state
   R.Schedule(true)
 end
-R.DISPLAY_KEYS = { sounds = true, flash = true } -- settings that change no route
+R.DISPLAY_KEYS = { sounds = true, flash = true, trainer = true } -- settings that change no route
 function R.SetSetting(key, value)
   Store.Set(key, value)
   if key == "flights" then R.travel = nil end
