@@ -279,7 +279,8 @@ function NA.TimedLines(step)
 end
 
 -- The step's notes, kept short: warnings first (timed, escort, elite/group), then the step's tips (what to do, in a
--- few words). No distances (TomTom shows them) and no reasons (the Route view and map pins have those).
+-- few words; flights and the hearthstone first, in yellow). No distances (TomTom shows them) and no reasons (the
+-- Route view and map pins have those).
 function NA.WhyText(step)
   local parts = {}
   local timed, ticking = NA.TimedLines(step)
@@ -289,6 +290,8 @@ function NA.WhyText(step)
   if warn then parts[#parts + 1] = warn end
   local group = NA.GroupWarning(step)
   if group then parts[#parts + 1] = group end
+  local Wg = ns.UI.W
+  for _, w in ipairs(step and step.travel or {}) do parts[#parts + 1] = Wg.Hex(Wg.THEME.gold) .. w .. "|r" end
   for _, w in ipairs(step and step.tips or {}) do parts[#parts + 1] = w end
   return table.concat(parts, "\n")
 end

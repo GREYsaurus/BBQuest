@@ -135,6 +135,9 @@ Done so far (2026-11-22):
   test_together and ui_smoke. Play together needs two players on 0.5.2 to confirm in game.
 * 0.5.3 (2026-11-23): the tester asks for a shorter next-step frame (no distance, no reasons, for a player new to the
   game); covered offline by test_together and ui_smoke, check 41 not yet done in game.
+* 0.5.4 (2026-11-23): the tester asks to keep the flight and hearthstone tips, in yellow, and reports the
+  Serpentbloom turn-in (Apothecary Zamah) did not say to go to Thunder Bluff; now "Walk to <zone>." or the flight.
+  Covered offline by test_hearth and ui_smoke, not yet seen in game.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 
@@ -285,7 +288,10 @@ Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interfa
     this quest too." in the next-step frame and "(together)" in the Route view. Leave the party: the line goes away. Switch Play
     together off on one: it neither sends nor uses the other's log.
 41. **A short next-step frame.** Under the step: no "about N yards" and no level or other reasons, only warnings (one
-    short line each), a short tip where one helps ("Talk to the flight master.") and the zone's "38/52 quests done".
+    short line each), a short tip where one helps and the zone's "38/52 quests done". A step reached by flying or by
+    hearthstone says so in yellow ("Fly from Crossroads to Orgrimmar.", "Use your hearthstone (Razor Hill)."), and so
+    do the flight point and inn errands. A step in another zone without a flight says "Walk to <zone>." (the
+    Serpentbloom turn-in from the Barrens: Thunder Bluff).
     The Route view and the map pin tooltips still give the reasons.
 
 Record findings with the client build, and any data errors as overrides with their source.

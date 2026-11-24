@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: 0.5.3, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.5.4, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -51,7 +51,9 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   * Ignored
   * Settings
 * The next-step frame shows the first step, kept short: what to do, warnings (timed, escort, elite or group quests)
-  and a tip or two, with no distances (TomTom shows them) and no reasons (the Route view and map pins have those).
+  and a tip or two. Flights and the hearthstone come first, in yellow ("Fly from Crossroads to Orgrimmar.",
+  "Use your hearthstone (Razor Hill).", "Talk to the flight master to learn this flight point."), and a step in
+  another zone without a flight says "Walk to Thunder Bluff.". No distances (TomTom shows them) and no reasons (the Route view and map pins have those).
   The note icon in its header opens a problem report. The speech-bubble
   icon next to it puts a link to the step's quest in the chat box (up to 3 for a step with several quests, or the
   dungeon's quests when you are inside one), for you to add a question and send. It has three buttons:
