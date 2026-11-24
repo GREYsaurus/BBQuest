@@ -693,6 +693,18 @@ T("dungeon quests done outside: Serpentbloom and Deviate Hides in the cave in fr
   H.eq(NA.OutsideLines({ kind = "turnin", quests = { 962 } }), nil, "no note on the turn-in")
 end)
 
+T("dungeon lists checked against Wowhead's WoW Forever guide: the quests it added are dungeon quests", function()
+  local dq = R.model.dungeonQuests
+  local want = { [95036] = "The Deadmines", [2926] = "Gnomeregan", [1951] = "Scarlet Monastery: Library",
+    [95775] = "The Drowned City", [95787] = "The Drowned City", [95788] = "The Drowned City",
+    [94973] = "Krol'dok Stronghold", [94980] = "Krol'dok Stronghold", [6821] = "Upper Blackrock Spire" }
+  for id, name in pairs(want) do
+    H.ok(R.model:Quest(id), "in the data: " .. id)
+    H.eq(dq[id] and dq[id].name, name, R.model:Quest(id) and R.model:Quest(id).name or tostring(id))
+  end
+  H.ok(BBQ.Objectives.OutsideDungeon(R.model, R.model:Quest(2926)), "Gnogaine's phials can be filled outside")
+end)
+
 T("a turn-in or removal event with no quest id is ignored, not an error", function()
   local ok, err = pcall(fire, "QUEST_TURNED_IN")
   H.ok(ok, "QUEST_TURNED_IN without an id: " .. tostring(err))
@@ -1143,7 +1155,7 @@ T("inside Ruins of Lordaeron: the quests that start from the Abominable Head and
   R.dirty = true; R.Update()
 end)
 
-T("dungeon run: a quest of the dungeon still to finish inside comes before turn-ins elsewhere (Unending Torment)", function()
+T("dungeon run: a quest of the dungeon still to finish inside comes after the chains, before its own turn-ins elsewhere", function()
   local savedLevel, savedLog = UnitLevel, LOG
   UnitLevel = function() return 22 end
   local include = BBQ.Store.Settings().include.dungeon
@@ -1154,8 +1166,18 @@ T("dungeon run: a quest of the dungeon still to finish inside comes before turn-
   R.StartRun("Ruins of Lordaeron")
   R.dirty = true; R.Update()
   H.ok(R.route.steps[1], "the route itself has an outside step: " .. tostring(R.route.steps[1] and R.route.steps[1].key))
-  H.deepEq(R.RunFirst(), { 97288 }, "Unending Torment is left inside")
+  -- the run still gathers the dungeon's quests (Rear Guard Patrol, A Recipe For Death ... lead to them): the route first
   local f = BBQ.NextAction.frame
+  H.eq(R.RunFirst(), nil, "chain quests left outside: follow the route")
+  H.ok(f.text._text ~= "Run Ruins of Lordaeron", "the route's step: " .. tostring(f.text._text))
+  -- only the dungeon's own quests left outside (the turn-in of A Frightened Request): run the dungeon first
+  local full = R.route
+  local own = {}
+  for _, st in ipairs(full.steps) do if st.kind == "turnin" and st.quests[1] == 92401 then own[1] = st end end
+  H.ok(own[1], "the turn-in of A Frightened Request is in the route")
+  R.route = { steps = own, notes = {} }
+  H.deepEq(R.RunFirst(), { 97288 }, "Unending Torment is left inside")
+  BBQ.NextAction.Refresh(R.route)
   H.eq(f.text._text, "Run Ruins of Lordaeron", "the frame says to run the dungeon")
   local why = f.why._text
   H.ok(why:find("Finish these inside first:", 1, true) and why:find("Unending Torment", 1, true)
@@ -1173,6 +1195,45 @@ T("dungeon run: a quest of the dungeon still to finish inside comes before turn-
   H.ok(f.text._text ~= "Run Ruins of Lordaeron", "the outside steps again: " .. f.text._text)
   TomTom = nil
   R.StopRun(true)
+  R.SetInclude("dungeon", include)
+  UnitLevel, LOG = savedLevel, savedLog
+  R.dirty = true; R.Update()
+end)
+
+T("Wailing Caverns run with Deviate Eradication in the log: the chains and pick-ups outside come first", function()
+  local savedLevel, savedLog = UnitLevel, LOG
+  UnitLevel = function() return 23 end
+  local include = BBQ.Store.Settings().include.dungeon
+  R.SetInclude("dungeon", true)
+  LOG = { { id = 1487, title = "Deviate Eradication", obj = { { "Deviate Ravager slain: 0/7", false },
+            { "Deviate Viper slain: 0/7", false }, { "Deviate Shambler slain: 0/7", false }, { "Deviate Dreadfang slain: 0/7", false } } } }
+  R.StartRun("Wailing Caverns")
+  R.dirty = true; R.Update()
+  for _, id in ipairs({ 962, 959, 914, 870 }) do
+    H.ok(H.StepIndex(R.route, "pickup", id), "the run picks up " .. R.model:Quest(id).name)
+  end
+  H.eq(R.RunFirst(), nil, "quests still to gather: no 'finish these inside first'")
+  H.ok(BBQ.NextAction.frame.text._text ~= "Run Wailing Caverns", "the frame shows the route: " .. tostring(BBQ.NextAction.frame.text._text))
+  -- Deviate Hides in the log: done in the dungeon on the run, not in the cave in front of it
+  LOG[#LOG + 1] = { id = 1486, title = "Deviate Hides", obj = { { "Deviate Hide: 0/20", false } } }
+  R.dirty = true; R.Update()
+  H.no(H.StepIndex(R.route, "work", 1486), "no outside work for the hides before the dungeon")
+  H.ok(R.route.notes[1486] and R.route.notes[1486]:find("done inside Wailing Caverns first", 1, true), tostring(R.route.notes[1486]))
+  -- only the dungeon's own quests left: the hides are listed with what to finish inside
+  local full = R.route
+  R.route = { steps = {}, notes = {} }
+  H.ok(H.contains(R.RunFirst() or {}, 1486), "finish inside: the hides too")
+  R.route = full
+  -- in the dungeon, then out again with hides still missing: now the cave outside
+  IsInInstance = function() return true, "party" end
+  GetInstanceInfo = function() return "Wailing Caverns", "party" end
+  R.dirty = true; R.Update()
+  H.eq(BBQ.Store.char.dungeonRunEntered, "Wailing Caverns", "been inside on this run")
+  IsInInstance, GetInstanceInfo = nil, nil
+  R.dirty = true; R.Update()
+  H.ok(H.StepIndex(R.route, "work", 1486), "after the dungeon: the hides left are routed outside")
+  R.StopRun(true)
+  H.eq(BBQ.Store.char.dungeonRunEntered, nil, "a new run starts outside again")
   R.SetInclude("dungeon", include)
   UnitLevel, LOG = savedLevel, savedLog
   R.dirty = true; R.Update()

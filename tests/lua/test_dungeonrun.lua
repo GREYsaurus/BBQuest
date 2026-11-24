@@ -181,3 +181,58 @@ T("DR7 a dungeon quest done outside the dungeon is routed with dungeon quests of
   H.ok(H.StepIndex(route, "work", 201), "and its hides collected")
   H.ok(not H.StepIndex(route, "pickup", 202), "Deep Inside not routed")
 end)
+
+T("DR8 held for the dungeon: a quest in the log you can also do outside gets no outside work until released", function()
+  local d = world()
+  H.Npc(d, 31, "Deep Slayer", { [1] = { { 25, 25 } } }, { rank = 1, min = 15, max = 16, friendly = "" })
+  H.Item(d, 900, "Deep Hide", { 31 })
+  H.Quest(d, 201, { name = "Deep Hides", level = 15, reqLevel = 10, startNpcs = { 10 }, endNpcs = { 10 }, objectives = { i = { 900 } } })
+  local m = H.Model(d, nil, { dungeonQuests = { [201] = { name = "Fixture Deeps", min = 13 } } })
+  local p = H.Progress({})
+  p:SetLog({ H.Log(201, false, { { "Deep Hide: 0/20", false } }) })
+  local o = { level = 15, include = { dungeon = true }, pos = { map = 1, x = 21, y = 21 } }
+  local ctx = H.Ctx(m, p, o)
+  ctx.focus = { [201] = true }
+  ctx.holdInside = { [201] = "Fixture Deeps" }
+  local route = BBQ.Planner.Plan(m, ctx)
+  H.no(H.StepIndex(route, "work", 201), "held: no outside work (" .. H.Describe(m, route) .. ")")
+  H.eq(route.notes[201], "done inside Fixture Deeps first; what is left after it is routed outside")
+  ctx = H.Ctx(m, p, o)
+  ctx.focus = { [201] = true }
+  route = BBQ.Planner.Plan(m, ctx)
+  H.ok(H.StepIndex(route, "work", 201), "released after the dungeon: the hides outside (" .. H.Describe(m, route) .. ")")
+end)
+
+T("DR9 a run picks up all of the dungeon's quests before working any of them; chain quests are worked as needed", function()
+  local d = world()
+  H.Npc(d, 12, "Far Elder", { [2] = { { 90, 90 } } })
+  H.Npc(d, 22, "Pond Crab", { [1] = { { 23, 23 } } })
+  H.KillQuest(d, 301, 10, 22, { name = "Near Deep Job", level = 15, reqLevel = 10 })  -- giver and work next to you
+  H.KillQuest(d, 302, 12, 21, { name = "Far Deep Job", level = 15, reqLevel = 10 })   -- giver far away
+  local dq = { [301] = { name = "Fixture Deeps", min = 13 }, [302] = { name = "Fixture Deeps", min = 13 } }
+  local m = H.Model(d, nil, { dungeonQuests = dq })
+  local p = H.Progress({})
+  local o = { level = 15, include = { dungeon = true }, pos = { map = 1, x = 21, y = 21 } }
+  local function plan(runOwn)
+    local ctx = H.Ctx(m, p, o)
+    ctx.focus = { [301] = true, [302] = true }
+    ctx.runOwn = runOwn
+    return BBQ.Planner.Plan(m, ctx)
+  end
+  local route = plan(nil)
+  H.ok(H.StepIndex(route, "work", 301) < H.StepIndex(route, "pickup", 302), "without the rule: the near job first (" .. H.Describe(m, route) .. ")")
+  route = plan({ [301] = true, [302] = true })
+  local far, work = H.StepIndex(route, "pickup", 302), H.StepIndex(route, "work", 301)
+  H.ok(far and work and far < work, "both picked up before any work (" .. H.Describe(m, route) .. ")")
+  H.ok(H.StepIndex(route, "work", 302), "then the work")
+  -- a chain quest that leads to one of the dungeon's quests is worked as needed (DR4's chain: P1, P2, then D1)
+  local m2, p2 = setup(16)
+  local ctx = H.Ctx(m2, p2, { level = 16, include = { dungeon = true }, pos = { map = 1, x = 21, y = 21 } })
+  local ev = BBQ.Eligibility.New(ctx):Evaluate()
+  local set, own = DR.Chain(m2, ev, { 101, 102, 103 })
+  ctx.focus = set; ctx.runOwn = {}
+  for _, id in ipairs(own) do ctx.runOwn[id] = true end
+  route = BBQ.Planner.Plan(m2, ctx)
+  local w1, pick = H.StepIndex(route, "work", 1), H.StepIndex(route, "pickup", 101)
+  H.ok(w1 and pick and w1 < pick, "the chain's work comes before the dungeon quest it unlocks (" .. H.Describe(m2, route) .. ")")
+end)
