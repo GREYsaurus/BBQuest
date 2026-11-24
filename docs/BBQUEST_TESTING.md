@@ -156,7 +156,7 @@ Done so far (2026-11-22):
   way round); each inn now keeps its own spot cache (test_hearth H4). The dungeon offer's buttons set their tooltips
   over the hover-border script, so they lost the hover highlight; the tooltips are hooked now, and "Route it" keeps
   its accent border after the mouse leaves (test_ui_smoke dungeon run). A quest turn-in event without a quest id no
-  longer errors (test_ui_smoke). Each of these tests failed with the old code. Not yet seen in game.
+  longer errors (test_ui_smoke). Each of these tests failed with the old code. Seen working in game by the tester (2026-11-24).
 * 0.5.8 (2026-11-24): inside Ruins of Lordaeron the frame listed only the quests in the log; the tester asks for the
   quests that start from an item found inside. DungeonRun.Inside now also lists the dungeon's open quests that start
   from an item, with what drops it or the object it lies on; with the item in the bags, "Use <item> to start it." and
