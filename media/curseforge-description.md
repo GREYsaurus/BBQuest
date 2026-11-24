@@ -31,7 +31,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **Library books.** The route sends you to pick up the books for the Undercity library when you're near them, at any level, then to bring them to the librarian when you're in Undercity.
 - **Next zone.** When your zone has nothing left, it suggests where to go next.
 - **Quests the game does not offer** are left out (Questie's list when Questie is installed, otherwise a built-in list).
-- **Map markers** for the next steps, and the **TomTom arrow** pointing to the next step, leading you zone by zone when it is in another zone.
+- **Map markers** for the next steps, and the **TomTom arrow** pointing to the next step, leading you zone by zone when it is in another zone, and to the next zone when yours has nothing left.
 - **Report a problem.** One click gives you a short text about the quest and step (never your character's name or realm) to paste into a comment here.
 - **Ask for help.** The speech-bubble icon on the next-step frame puts the step's quest link in your chat box, ready for your question.
 - **World-event quests** only while their event runs, even with the seasonal and event settings on.

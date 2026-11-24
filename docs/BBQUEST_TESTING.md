@@ -141,6 +141,12 @@ Done so far (2026-11-22):
 * 0.5.5 (2026-11-23): zone totals counted quests this character can never do: quests only the other faction's
   NPCs give (no race mask in the data) and class quests marked only by their class QuestSort. Both are now "Not for
   this character" and left out of the totals. Covered offline by test_scenarios (07b), not yet seen in game.
+* 0.5.6 (2026-11-24): the tester reports the next zone going back and forth between Undercity and Tirisfal Glades.
+  Return to Podrig (10) and Sample for Helbrim (15), ready in the log with turn-ins in other zones, set the lowest
+  level, so the zone route hid every quest above 10 + band while the next-zone suggestion (no band) still counted
+  them. A quest in the log now sets the lowest level only when what is left of it is in the route's area (test 17d).
+  The TomTom arrow now leads to the suggested next zone when the route is empty (ui_smoke). The tester reports both
+  work in game.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 

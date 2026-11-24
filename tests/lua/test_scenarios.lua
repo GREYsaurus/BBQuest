@@ -428,3 +428,23 @@ T("17c without a reported log size, 40 is assumed (WoW Forever's quest log)", fu
   H.ok(r.logAssumed, "the size is marked as assumed")
   H.eq(r.waitingForRoom, 0, "25 quests in the log still leave room")
 end)
+
+T("17d a low quest in the log with its turn-in in another zone does not hide this zone's quests", function()
+  -- reported: level 20 in Undercity with Return to Podrig (10) ready in the log, its turn-in in Silverpine. The
+  -- route found nothing (20-22 is above 10 + band) and the next zone went back and forth between Undercity and Tirisfal.
+  local d = H.Data()
+  H.Npc(d, 10, "Here Giver", { [1] = { { 50, 50 } } })
+  H.Npc(d, 11, "Far Taker", { [2] = { { 50, 50 } } })
+  H.Npc(d, 100, "Here Mob", { [1] = { { 52, 52 } } })
+  H.KillQuest(d, 1, 11, 100, { name = "Old Errand", level = 10 })
+  H.KillQuest(d, 2, 10, 100, { name = "Here Work", level = 20 })
+  local m = H.Model(d)
+  local function plan(log)
+    local p = H.Progress({}); p:SetLog(log)
+    return H.Plan(m, p, { level = 20, preset = "travel", pos = { map = 1, x = 50, y = 50 }, scope = { [1] = true } })
+  end
+  local r = plan({ H.Log(1, true) })
+  H.ok(H.StepIndex(r, "pickup", 2), "ready elsewhere: this zone's level-20 quest is routed: " .. H.Describe(m, r))
+  r = plan({ H.Log(1, false, { { text = "Here Mob slain: 0/8" } }) })
+  H.eq(r.steps[1].quests[1], 1, "its objectives are here: the low quest still comes first: " .. H.Describe(m, r))
+end)

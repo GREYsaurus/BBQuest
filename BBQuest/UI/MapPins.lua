@@ -139,23 +139,40 @@ function Pins.TomTom()
   end
   local step = R.route and R.route.steps[1]
   local target = step and step.loc and step.loc.x and step.loc
+  local stepKey, short = step and step.key, nil
+  if not step then
+    -- nothing left here: lead to the suggested next zone (its nearest quest giver), as the next-step frame says
+    local zone = Pins.NextZone()
+    local p = zone and zone.point
+    if p and p.map and p.x then
+      target, stepKey = p, "zone:" .. zone.map
+      short = string.format(L["Next zone: %s"], zone.name or "?")
+    end
+  end
   -- on another map, the arrow leads the way: the next zone border (or flight master, or dock) on this map first,
   -- then the next one after each zone change (the route re-plans then), instead of pointing across the continent
   local hop = target and Pins.Hop(target)
   local at = hop or target
   -- the step's key and place: a step can keep its key while its place moves (the next target of the same quest)
-  local key = at and string.format("%s@%d:%.1f,%.1f", step.key, at.map, at.x, at.y)
+  local key = at and string.format("%s@%d:%.1f,%.1f", stepKey, at.map, at.x, at.y)
   if key == Pins.uidKey then return end
   if Pins.uid and tt.RemoveWaypoint then pcall(tt.RemoveWaypoint, tt, Pins.uid) end
   Pins.uid, Pins.uidKey = nil, key
   if key then
-    local short = BBQ.Planner.ShortText(R.model, step)
+    short = short or BBQ.Planner.ShortText(R.model, step)
     -- a hop stays until the zone changes (TomTom would clear it on arrival, a few steps before the border)
     local ok, uid = pcall(tt.AddWaypoint, tt, at.map, at.x / 100, at.y / 100,
       { title = hop and Pins.HopText(hop, short) or short, persistent = false, minimap = true, world = true, crazy = true,
         cleardistance = hop and 0 or nil })
     if ok then Pins.uid = uid end
   end
+end
+
+-- The zone the next-step frame suggests when the route has no step (and the log is not just full), or nil.
+function Pins.NextZone()
+  local route = R.route
+  if not route or #route.steps > 0 or (route.waitingForRoom or 0) > 0 or not R.Suggestions then return nil end
+  return R.Suggestions()[1]
 end
 
 -- The first stop on the way to `target` when it is on another map than you (Travel:NextHop), or nil.
