@@ -287,6 +287,7 @@ function Sim:Tasks(notes)
           local spot = O.Spot(self.model, self.travel, o, self.pos)
           if spot and self:InScope(spot.map, id) then
             local have, need = self.ctx.progress:ObjectiveCount(id, o.name)
+            if not have and o.useName then have, need = self.ctx.progress:ObjectiveCount(id, o.useName) end
             tasks[#tasks + 1] = { quest = id, obj = o, spot = spot, have = have, need = need }
             placed = true
           elseif notes then
@@ -1007,8 +1008,13 @@ function P.WorkTargets(s, model)
   local order, byLabel = {}, {}
   for _, t in ipairs(s.cluster and s.cluster.tasks or EMPTY) do
     local label = (t.obj.verb == "talk" and "talk to " or t.obj.kind == "kill" and "kill " or t.obj.kind == "object" and "use "
-      or t.obj.kind == "item" and "collect " or "explore ")
-      .. (t.obj.name or "?")
+      or t.obj.bought and "buy " or t.obj.kind == "item" and "collect " or "explore ")
+      .. (t.obj.useName and (t.obj.useName .. " at ") or "") .. (t.obj.name or "?")
+    -- a bought item: from whom (the vendor near the step's spot)
+    if t.obj.bought and model then
+      local v = O.SourceNames(model, t.obj, t.spot).vendors[1]
+      if v then label = label .. " from " .. v end
+    end
     local e = byLabel[label]
     if not e then
       e = { label = label, counts = {} }; byLabel[label] = e; order[#order + 1] = e

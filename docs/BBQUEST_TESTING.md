@@ -147,6 +147,38 @@ Done so far (2026-11-22):
   them. A quest in the log now sets the lowest level only when what is left of it is in the route's area (test 17d).
   The TomTom arrow now leads to the suggested next zone when the route is empty (ui_smoke). The tester reports both
   work in game.
+* 0.5.8 (2026-11-24): inside Ruins of Lordaeron the frame listed only the quests in the log; the tester asks for the
+  quests that start from an item found inside. DungeonRun.Inside now also lists the dungeon's open quests that start
+  from an item, with what drops it or the object it lies on; with the item in the bags, "Use <item> to start it." and
+  the Use item button (the items count as asked, so looting one refreshes the frame). Real data (Horde): Unending
+  Torment from the Abominable Head (dropped by The Baron), Crest of Lordaeron from the Crest of Lordaeron object.
+  test_dungeonrun DR6, ui_smoke. Seen working in game by the tester (2026-11-24).
+  Finish inside first: during the Ruins of Lordaeron run, with Unending Torment unfinished (Toxic Skullcap 0/1,
+  Essence of Agony 0/1; the data has no objectives for it) the frame said "Turn in A Frightened Request" and "Fly
+  from Undercity to The Sepulcher". R.RunFirst: the dungeon's own quests in the log, not done, with no work step in
+  the route; while there are any (and the next step is not a pick-up of another of its quests) the frame shows "Run
+  <dungeon>" with "Finish these inside first:" and their objectives, and the arrow leaves the outside step (ui_smoke,
+  real data). Seen working in game by the tester (2026-11-24).
+  Bought quest items: the tester asks for the vendors of Unending Torment's last two items. The quest in the log is
+  97291, whose data does list them (Toxic Skullcap 281246, Blisterweed 281300, Essence of Agony 8923); the Skullcap
+  and the Essence are only sold, and objectives counted drops and objects, not vendors. Objectives.ItemSource now
+  uses the vendors of an item that nothing drops and no object gives (bought = true); the step says "Buy <item> from
+  <vendor near the spot>". Real data, in Undercity: "Buy Toxic Skullcap from Tawny Grisette", "Buy Essence of Agony
+  from Ezekiel Graves" (test_itemstart I-buy, ui_smoke). So "Finish these inside first" was wrong for this quest: its
+  items are in Undercity; with them placed, R.RunFirst no longer lists it. Seen working in game by the tester.
+  Frame width: "Buy Essence of Agony from Ezekiel Graves 0/1" wrapped its count onto a second line, at any size (the
+  size grip scales the frame, so the text wraps at the same place). NA.Fit now measures each line unwrapped and sets
+  the width from 320 up to 520 (NA.MIN_W, NA.MAX_W); longer lines still wrap (ui_smoke). Seen working in game by the tester.
+  Vendor window: the tester asks to highlight the item to buy. UI/Merchant.lua: on MERCHANT_SHOW, the item
+  objectives of log quests not finished (by the log line) that this vendor sells get a gold glow on their button
+  (MerchantItemNItemButton, every page through the MerchantFrame_Update hooks; none on the buyback tab), and one chat
+  line "Buy here: <item> (<quest>), ..." (ui_smoke, real data for Unending Torment). Seen working in game by the tester.
+  Item used at an object: Unending Torment (97292) said "Use Othmar's Head"; the log says "Hissing Serum
+  administered". The data's objective is the object Othmar's Head and the quest's source item is the Hissing Serum.
+  An object objective of a quest with a source item now reads "Use <item> at <object>", its log line is matched by
+  the item's name too (done, count, left-out check), and the Use item button offers the item on the work step
+  (ui_smoke, real data). 20 quests in the data have this shape; all read sensibly ("Use Rod of Helcular at Flame
+  of Azel", "Use Purified Moonwell Water at Brazier of Pain"). Seen working in game by the tester.
 * 0.5.7 (2026-11-24): Friend of the Library (78150) was step 1 at level 19, but Owen Thadd did not offer it; a
   required level of 20 (tried first) did not help: not offered at level 20 either. OneForAll's map pins had learned
   from an earlier report that the librarians offer book quests only while you carry a book. Friend of the Library and

@@ -121,3 +121,28 @@ T("DR5 inside the dungeon: the log's objectives, done ones with their turn-in, q
   local last = items[#items]
   H.ok(last.id == 107 and last.pickup, "Return Satchel: pick it up in here")
 end)
+
+T("DR6 inside the dungeon: quests that start from an item found in there (a head, a crest), and with it in the bags", function()
+  local d = world()
+  H.Item(d, 50, "Deep Head", { 20 })
+  H.Object(d, 60, "Old Banner", { [4] = { { 40, 40 } } })
+  H.Item(d, 51, "Deep Crest", {}, { 60 })
+  H.Quest(d, 108, { name = "Head Hunt", level = 15, reqLevel = 13, startItems = { 50 }, endNpcs = { 10 } })
+  H.Quest(d, 109, { name = "Crest Quest", level = 15, reqLevel = 13, startItems = { 51 }, endNpcs = { 10 } })
+  local dq = { [108] = { name = "Fixture Deeps", min = 13 }, [109] = { name = "Fixture Deeps", min = 13 } }
+  local m = H.Model(d, nil, { dungeonQuests = dq })
+  local p = H.Progress({})
+  p:SetLog({})
+  local eval = BBQ.Eligibility.New(H.Ctx(m, p, { level = 19, include = { dungeon = true } })):Evaluate()
+  local items = DR.Inside(m, eval, p, { 108, 109 }, function() return false end)
+  H.eq(#items, 2, "both listed")
+  H.eq(items[1].starter.name, "Deep Head"); H.deepEq(items[1].starter.from, { "Deep Thing" }); H.eq(items[1].starter.kind, "npc")
+  H.eq(items[2].starter.name, "Deep Crest"); H.deepEq(items[2].starter.from, { "Old Banner" }); H.eq(items[2].starter.kind, "object")
+  H.no(items[1].starter.have, "not in the bags")
+  items = DR.Inside(m, eval, p, { 108, 109 }, function(id) return id == 50 end)
+  H.ok(items[1].starter.have and not items[2].starter.have, "the head in the bags")
+  -- taken: the log entry instead
+  p:SetLog({ H.Log(108, false, { { text = "Something: 0/1", finished = false } }) })
+  items = DR.Inside(m, eval, p, { 108 }, function() return true end)
+  H.ok(items[1].objectives and not items[1].starter, "in the log: its objectives")
+end)

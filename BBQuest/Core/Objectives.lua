@@ -43,6 +43,8 @@ end
 -- more = true (items that start a quest) also counts vendors (vendors = {npc ids}, their spots join `points`), items
 -- it comes out of (containers = {item ids}; where those drop or lie joins droppers / objects / points, unless the
 -- container is itself a random drop) and quests that give it (rewards = {quest ids}; no place to send you).
+-- A quest item that nothing drops and no object gives is bought: its vendors are its places then (bought = true;
+-- Unending Torment's Toxic Skullcap from Tawny Grisette and Essence of Agony from a poison vendor).
 function O.ItemSource(model, itemId, questLevel, more)
   local it = model:Item(itemId)
   local e = { kind = "item", id = itemId, name = it and it.name, targets = {}, points = {},
@@ -53,6 +55,12 @@ function O.ItemSource(model, itemId, questLevel, more)
     e.objects[#e.objects + 1] = o
     e.targets["object:" .. o] = true
     model:ObjectPoints(o, e.points)
+  end
+  if not more and it and #e.droppers == 0 and #e.objects == 0 then
+    for _, v in ipairs(it.vendors or EMPTY) do
+      if model:Npc(v) then e.vendors[#e.vendors + 1] = v; e.targets["npc:" .. v] = true; model:NpcPoints(v, e.points) end
+    end
+    if #e.vendors > 0 then e.bought = true end
   end
   if more and it then
     for _, v in ipairs(it.vendors or EMPTY) do
@@ -160,9 +168,13 @@ function O.For(model, q)
     local n = model:Npc(id)
     add({ kind = "kill", id = id, credit = true, name = n and n.name, targets = { ["npc:" .. id] = true }, points = model:NpcPoints(id) })
   end
+  -- an object objective of a quest that gives you an item: the item is used at the object (useItem, useName; Unending
+  -- Torment: "Hissing Serum administered" at Othmar's Head). The log line names the item, so it is matched too.
+  local src = q.sourceItem and model:Item(q.sourceItem)
   for _, id in ipairs(obj.o or EMPTY) do
     local o = model:Object(id)
-    add({ kind = "object", id = id, name = o and o.name, targets = { ["object:" .. id] = true }, points = model:ObjectPoints(id) })
+    add({ kind = "object", id = id, name = o and o.name, targets = { ["object:" .. id] = true }, points = model:ObjectPoints(id),
+          useItem = src and q.sourceItem or nil, useName = src and src.name or nil })
   end
   for _, id in ipairs(obj.i or EMPTY) do add(O.ItemSource(model, id, q.level)) end
   if obj.t then
@@ -187,13 +199,13 @@ function O.Unlisted(progress, questId, objs)
     and text:lower():find(name:lower(), 1, true) ~= nil end
   for _, l in ipairs(lines) do
     local matched = false
-    for _, o in ipairs(objs) do if has(l.text, o.name) then matched = true break end end
+    for _, o in ipairs(objs) do if has(l.text, o.name) or has(l.text, o.useName) then matched = true break end end
     if not matched then return nil end
   end
   local out, any = {}, false
   for _, o in ipairs(objs) do
     local found = false
-    for _, l in ipairs(lines) do if has(l.text, o.name) then found = true break end end
+    for _, l in ipairs(lines) do if has(l.text, o.name) or has(l.text, o.useName) then found = true break end end
     if not found and o.name then out[o.idx] = true; any = true end
   end
   return any and out or nil
@@ -201,7 +213,9 @@ end
 
 -- Is this objective done according to the quest log? true / false / nil (unknown: no matching log line).
 function O.Done(progress, questId, o)
-  return progress:ObjectiveFinished(questId, o.name)
+  local done = progress:ObjectiveFinished(questId, o.name)
+  if done == nil and o.useName then done = progress:ObjectiveFinished(questId, o.useName) end
+  return done
 end
 
 -- The place to do an objective, given where the route is (`from` = {map,x,y}) and a travel graph: the reachable

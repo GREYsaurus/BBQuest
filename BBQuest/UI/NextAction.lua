@@ -348,6 +348,13 @@ end
 
 -- The item to offer under "Use item": the step's quest-starting item, when it is in your bags.
 function NA.UsableItem(step)
+  -- a work step at an object where the quest's own item is used (the Hissing Serum at Othmar's Head)
+  if step and step.kind == "work" and step.cluster then
+    for _, t in ipairs(step.cluster.tasks or {}) do
+      local u = t.obj and t.obj.useItem
+      if u then local n = R.ItemCount(u); if n and n > 0 then return u end end
+    end
+  end
   local id = step and step.starter
   if not id or (step.kind ~= "pickup" and step.kind ~= "getitem") then return nil end
   local n = R.ItemCount(id)
@@ -370,9 +377,32 @@ function NA.Layout(f)
 end
 
 NA.MAX_H = 480
+-- Width: wide enough for the longest line (a target with its count: "Buy Essence of Agony from Ezekiel Graves 0/1"),
+-- from MIN_W up to MAX_W; longer lines wrap. The size grip scales the frame, so this is measured unscaled.
+NA.MIN_W, NA.MAX_W = 320, 520
+local INNER = PAD + 2 + 16 + 6 + PAD
+function NA.WantWidth(f)
+  local m = NA.measure
+  if not m then
+    m = f:CreateFontString(nil, "OVERLAY"); m:Hide(); m:SetWordWrap(false); NA.measure = m
+  end
+  local want = NA.MIN_W
+  for _, fs in ipairs({ f.text, f.why }) do
+    local fo = fs.GetFontObject and fs:GetFontObject()
+    fo = fo or rawget(_G, "GameFontHighlight") -- a font string measures only with a font set
+    if fo then m:SetFontObject(fo) end
+    for line in tostring(fs:GetText() or ""):gmatch("[^\n]+") do
+      m:SetText(line)
+      local lw = (m.GetUnboundedStringWidth and m:GetUnboundedStringWidth()) or m:GetStringWidth() or 0
+      if lw + INNER + 4 > want then want = lw + INNER + 4 end
+    end
+  end
+  return math.min(NA.MAX_W, math.ceil(want))
+end
 function NA.Fit(f)
   if Wg_Locked(f) then NA.Defer(f) return end
-  local w = (f:GetWidth() or 320) - (PAD + 2 + 16 + 6) - PAD
+  f:SetWidth(NA.WantWidth(f))
+  local w = (f:GetWidth() or 320) - INNER
   f.text:SetWidth(w); f.why:SetWidth(w)
   local h = HEAD_H + PAD + f.text:GetStringHeight() + 4 + f.why:GetStringHeight() + PAD + 34
   f:SetHeight(math.max(96, math.min(NA.MAX_H, math.ceil(h))))
@@ -391,6 +421,22 @@ function NA.InsideText(items)
         or L["- done: turn it in here"]) .. "|r"
     elseif it.pickup then
       out[#out + 1] = gold .. it.name .. "|r " .. muted .. L["- pick it up in here"] .. "|r"
+    elseif it.starter then
+      -- a quest that starts from an item found in here: where it is, then use it
+      local st = it.starter
+      out[#out + 1] = gold .. it.name .. "|r"
+      if st.have then
+        out[#out + 1] = "   " .. good .. string.format(L["Use %s to start it."], st.name) .. "|r"
+      elseif st.kind == "object" and st.from[1] == st.name then
+        -- the item lies in the world under its own name (the Crest of Lordaeron)
+        out[#out + 1] = "   " .. string.format(L["Starts from %s: find it in here and click it."], st.name)
+      elseif #st.from > 0 then
+        local from = table.concat(st.from, ", ", 1, math.min(#st.from, 2)) .. (#st.from > 2 and ", ..." or "")
+        out[#out + 1] = "   " .. string.format(st.kind == "object" and L["Starts from %s: loot it from %s."]
+          or L["Starts from %s: dropped by %s."], st.name, from)
+      else
+        out[#out + 1] = "   " .. string.format(L["Starts from %s, found in here."], st.name)
+      end
     else
       out[#out + 1] = gold .. it.name .. "|r"
       for _, o in ipairs(it.objectives) do
@@ -471,17 +517,28 @@ function NA.Refresh(route)
     f.text:SetText(string.format(L["In %s"], inside.dungeon[1]))
     f.why:SetText(NA.InsideText(inside.items))
     local ids = {}
-    for _, it in ipairs(inside.items) do ids[#ids + 1] = it.id end
+    for _, it in ipairs(inside.items) do
+      ids[#ids + 1] = it.id
+      -- a quest-starting item from in here in your bags: the Use item button starts the quest
+      if it.starter and it.starter.have and not NA.cur.insideUse then NA.cur.insideUse = it.starter.id end
+    end
     NA.cur.linkIds = ids
-  elseif not step and R.RunFocus() then
-    -- a dungeon run with nothing left outside the dungeon
+  elseif R.RunFocus() and (not step or R.RunFirst()) then
+    -- a dungeon run with nothing left outside the dungeon, or quests in the log to finish in there first
     local run = R.RunFocus()
-    NA.cur.run = run
+    local first = R.RunFirst()
+    NA.cur.run, NA.cur.step, step = run, nil, nil
     icon = Wg.STEP_ICON.zone
     f.skip:SetText(L["Stop run"])
     f.head:SetText("BB's Tour Guide  " .. muted .. L["dungeon run"] .. "|r")
     f.text:SetText(string.format(L["Run %s"], run.dungeon[1]))
-    f.why:SetText(string.format(L["%d quests to do inside."], #run.own))
+    if first then
+      local items = BBQ.DungeonRun.Inside(R.model, R.eval, R.Progress(), first)
+      f.why:SetText(L["Finish these inside first:"] .. "\n" .. NA.InsideText(items))
+      NA.cur.linkIds = first
+    else
+      f.why:SetText(string.format(L["%d quests to do inside."], #run.own))
+    end
   elseif not step then
     local waiting = route and route.waitingForRoom or 0
     -- nothing left where the route looks: suggest the next zone (not when the log is just full)
@@ -515,7 +572,7 @@ function NA.Refresh(route)
   f.why:SetText(NA.WithProgress(f.why:GetText()))
   f.icon:SetTexture(icon)
   f.link:SetShown(NA.cur.linkIds ~= nil and #NA.cur.linkIds > 0)
-  NA.SetUseItem(NA.UsableItem(step))
+  NA.SetUseItem(NA.UsableItem(step) or NA.cur.insideUse)
   NA.want = true
   NA.Layout(f)
   -- the game can settle text wrapping a frame later; measure again then

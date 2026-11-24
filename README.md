@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: 0.5.7, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.5.8, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -107,8 +107,16 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   quests and every quest that leads to them, wherever they are, until they're done. "Not now" asks again after your
   next level; "No thanks" stops asking on this character. `/bbq dungeon` lists them; `/bbq dungeon stop` ends a run.
   Objectives inside the dungeon aren't on the map: the route gets the quests into your log and back to turn in.
+  While one of the dungeon's quests in your log is not done and no step outside works on it, the next-step frame says
+  "Run <dungeon>" and lists what is left of it ("Finish these inside first:") before turn-ins and travel elsewhere;
+  picking up another of the dungeon's quests still comes first.
   Once you're inside, the next-step frame lists the dungeon's quests from your quest log: each objective with its
-  count, the ones that are done and where to turn them in, and quests you pick up or turn in in there.
+  count, the ones that are done and where to turn them in, and quests you pick up or turn in in there. Quests that
+  start from an item found in there are listed too, with what drops it ("Starts from Abominable Head: dropped by The
+  Baron."); once it is in your bags, "Use <item> to start it." and the Use item button starts it.
+* **Quest items you buy.** A quest item that nothing drops and no object gives, but a vendor sells, is routed to
+  the nearest vendor: "Buy Toxic Skullcap from Tawny Grisette 0/1". In the vendor window, the items a quest in your
+  log still needs glow gold (on every page), and a chat line says what to buy here and for which quest.
 * **Library books.** The books you find in the world for the Undercity library (Owen Thadd, Oran Snakewrithe):
   the route says "Get <book>" when you're at it or it's on your way, at any level. Picking up a book gives you the
   book, not a quest: when you're in Undercity the route says to bring it to the librarian, who gives the quest and
@@ -135,6 +143,8 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 * **Bigger frames for a TV.** Drag the grip in the bottom-right corner of the next-step frame or the main window to
   make it (text and buttons included) bigger or smaller; right-click the grip for normal size. `/bbq size 1.5` sets
   both at once, `/bbq size reset` puts them back. The sizes are remembered.
+  The next-step frame also gets wider on its own (up to about half again) when a line would not fit, so a target
+  and its count stay on one line.
 * **Smooth play.** Route updates are spread over several frames, and quest-log or bag events that change nothing are
   skipped. If the game still stutters, `/bbq perf` lists how long recent updates took; paste it in a report.
 
