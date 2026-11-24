@@ -303,7 +303,7 @@ function Model:Special(q, faction)
   elseif S.SORT_SEASONAL[sort] then kind = "seasonal"
   elseif q.reqSkill or S.SORT_PROFESSION[sort] then kind = "profession"
   elseif U.HasBit(q.specialFlags or 0, S.SPECIAL_FLAG_REPEATABLE) then kind = "repeatable"
-  elseif sort < 0 and (q.classes or 0) == 0 then kind = "event"
+  elseif sort < 0 and (q.classes or 0) == 0 and not S.SORT_CLASS[sort] then kind = "event"
   elseif q.level and q.level < 0 then kind = "event"
   elseif q.reqRep then kind = "reputation"
   elseif d then kind = d.raid and "raid" or "dungeon"
