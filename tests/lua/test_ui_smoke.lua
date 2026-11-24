@@ -879,6 +879,8 @@ T("timed quests: the game's timer read from the log, a countdown on the step, a 
   H.eq(NA.TimedLines({ kind = "pickup", quests = { 788 } }), nil, "an untimed quest: nothing")
   local text = NA.WhyText({ kind = "pickup", quests = { 812 }, why = { "level 9" }, tips = { "Go now." } })
   H.ok(text:find("\nGo now.$") and not text:find("level 9", 1, true), "warning first, then the tips; no reasons: " .. text)
+  text = NA.WhyText({ kind = "turnin", quests = { 788 }, travel = { "Fly from Crossroads to Orgrimmar." }, tips = { "Go now." } })
+  H.eq(text, NS.UI.W.Hex(NS.UI.W.THEME.gold) .. "Fly from Crossroads to Orgrimmar.|r\nGo now.", "travel first, in yellow")
 end)
 
 T("BB's Tour Guide's own pictures: the logo, its round cut and the bug are 32-bit TGAs the game can load", function()

@@ -622,12 +622,39 @@ function Sim:Why(c)
   return out
 end
 
+-- How to travel to a step, from its travel label, in a few words: { "Use your hearthstone (Razor Hill).",
+-- "Fly from Crossroads to Orgrimmar." }, empty when the way is a walk.
+function P.TravelTips(label)
+  local out = {}
+  if not label then return out end
+  local inn, rest = label:match("^hearth to (.-), then (.*)$")
+  if inn then
+    out[#out + 1] = string.format("Use your hearthstone (%s).", inn)
+    label = rest
+  end
+  local from, to = label:match("^fly (.-) to (.-) %(flight")
+  if from then out[#out + 1] = string.format("Fly from %s to %s.", from, to) end
+  return out
+end
+
 -- The step's tips for the next-step frame: only what to do, in a few words (no distances, no reasons; the reasons
--- stay in step.why for the Route view and map pins).
+-- stay in step.why for the Route view and map pins). Travel tips (flights, the hearthstone) go in their own list so
+-- the frame can colour them: returns tips, travel.
 function Sim:Tips(c)
   local model, out = self.model, {}
-  if c.kind == "flight" then return { "Talk to the flight master." } end
-  if c.kind == "sethearth" then return { "Talk to the innkeeper: \"Make this inn your home\"." } end
+  local travel = P.TravelTips(c.label)
+  -- in another zone and no flight there: name the zone ("Walk to Thunder Bluff."), from the inn after a hearth
+  local hearthed = c.label and c.label:find("^hearth to ")
+  local from = hearthed and self.ctx.hearth or self.pos
+  local flies = c.label and c.label:find("fly ", 1, true)
+  if not flies and c.loc and c.loc.map and from and from.map and c.loc.map ~= from.map then
+    travel[#travel + 1] = string.format(hearthed and "Then walk to %s." or "Walk to %s.", model:MapName(c.loc.map) or "the next zone")
+  end
+  if c.kind == "flight" then table.insert(travel, 1, "Talk to the flight master to learn this flight point."); return out, travel end
+  if c.kind == "sethearth" then
+    table.insert(travel, 1, "Talk to the innkeeper: \"Make this inn your home\".")
+    return out, travel
+  end
   if c.together then
     out[#out + 1] = string.format("%s %s this quest too.", BBQ.Together.Names(c.together.names),
       #c.together.names > 1 and "have" or "has")
@@ -639,7 +666,7 @@ function Sim:Tips(c)
   elseif c.kind == "getitem" then
     out[#out + 1] = "Then right-click it in your bags."
   end
-  return out
+  return out, travel
 end
 
 -- Quest log full: head for the area where the most quests in the log are ready to turn in, and turn them all in there
@@ -820,7 +847,7 @@ function P.Plan(model, ctx)
       end
     end
     best.why = sim:Why(best)
-    best.tips = sim:Tips(best)
+    best.tips, best.travel = sim:Tips(best)
     best.now = sim:IsNow(best, actual)
     best.index = stepIndex
     route.steps[#route.steps + 1] = best
