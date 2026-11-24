@@ -1080,3 +1080,167 @@ T("trainer reminder: at level 4, 8, 12, ...; fades on its own; never in combat; 
   H.no(f:IsShown(), "off: nothing")
   R.SetSetting("trainer", true)
 end)
+
+T("inside Ruins of Lordaeron: the quests that start from the Abominable Head and the Crest are listed, Use item once looted", function()
+  local savedLevel, bags = UnitLevel, {}
+  UnitLevel = function() return 22 end
+  local savedCount = GetItemCount
+  GetItemCount = function(id) return bags[id] or 0 end
+  IsInInstance = function() return true, "party" end
+  GetInstanceInfo = function() return "Ruins of Lordaeron", "party" end
+  R.dirty = true; R.Update()
+  local NA = BBQ.NextAction
+  local why = NA.frame.why._text
+  H.ok(why:find("Unending Torment", 1, true) and why:find("Starts from Abominable Head: dropped by ", 1, true), "the head: " .. why)
+  H.ok(why:find("Crest of Lordaeron", 1, true) and why:find("Starts from Crest of Lordaeron: find it in here and click it.", 1, true), "the crest: " .. why)
+  bags[280438] = 1 -- the Abominable Head looted: the bag event alone refreshes the frame
+  fire("BAG_UPDATE_DELAYED")
+  why = NA.frame.why._text
+  H.ok(why:find("Use Abominable Head to start it.", 1, true), "looted: use it: " .. why)
+  H.eq(NA.cur.insideUse, 280438, "the Use item button gets the head")
+  IsInInstance, GetInstanceInfo, UnitLevel, GetItemCount = nil, nil, savedLevel, savedCount
+  R.dirty = true; R.Update()
+end)
+
+T("dungeon run: a quest of the dungeon still to finish inside comes before turn-ins elsewhere (Unending Torment)", function()
+  local savedLevel, savedLog = UnitLevel, LOG
+  UnitLevel = function() return 22 end
+  local include = BBQ.Store.Settings().include.dungeon
+  R.SetInclude("dungeon", true)
+  LOG = { { id = 97288, title = "Unending Torment", obj = { { "Toxic Skullcap: 0/1", false }, { "Blisterweed: 1/1", true },
+            { "Essence of Agony: 0/1", false } } },
+          { id = 92401, title = "A Frightened Request", complete = true, obj = {} } }
+  R.StartRun("Ruins of Lordaeron")
+  R.dirty = true; R.Update()
+  H.ok(R.route.steps[1], "the route itself has an outside step: " .. tostring(R.route.steps[1] and R.route.steps[1].key))
+  H.deepEq(R.RunFirst(), { 97288 }, "Unending Torment is left inside")
+  local f = BBQ.NextAction.frame
+  H.eq(f.text._text, "Run Ruins of Lordaeron", "the frame says to run the dungeon")
+  local why = f.why._text
+  H.ok(why:find("Finish these inside first:", 1, true) and why:find("Unending Torment", 1, true)
+    and why:find("Toxic Skullcap: 0/1", 1, true), "what is left: " .. why)
+  H.no(why:find("Frightened", 1, true), "not the turn-in")
+  -- the arrow leaves the turn-in alone too
+  local added = {}
+  TomTom = { AddWaypoint = function(_, m, x, y, o) added[#added + 1] = o.title; return #added end, RemoveWaypoint = function() end }
+  BBQ.MapPins.uidKey = nil; BBQ.MapPins.TomTom()
+  H.eq(#added, 0, "no arrow to the turn-in: " .. tostring(added[1]))
+  -- done inside: the turn-ins again
+  LOG[1].complete = true; for _, o in ipairs(LOG[1].obj) do o[2] = true end
+  R.dirty = true; R.Update()
+  H.eq(R.RunFirst(), nil, "nothing left inside")
+  H.ok(f.text._text ~= "Run Ruins of Lordaeron", "the outside steps again: " .. f.text._text)
+  TomTom = nil
+  R.StopRun(true)
+  R.SetInclude("dungeon", include)
+  UnitLevel, LOG = savedLevel, savedLog
+  R.dirty = true; R.Update()
+end)
+
+T("Unending Torment's items in Undercity: buy the Toxic Skullcap from Tawny Grisette, the Essence of Agony from a vendor", function()
+  local savedLevel, savedLog, savedMap = UnitLevel, LOG, C_Map.GetBestMapForUnit
+  UnitLevel = function() return 22 end
+  C_Map.GetBestMapForUnit = function() return 1458 end
+  LOG = { { id = 97291, title = "Unending Torment", obj = { { "Toxic Skullcap: 0/1", false }, { "Blisterweed: 1/1", true },
+            { "Essence of Agony: 0/1", false } } } }
+  R.dirty = true; R.Update()
+  local text = {}
+  for _, st in ipairs(R.route.steps) do
+    if st.kind == "work" then for _, q in ipairs(st.quests) do if q == 97291 then text[#text + 1] = BBQ.NextAction.StepText(st) end end end
+  end
+  local all = table.concat(text, " / ")
+  H.ok(all:find("Buy Toxic Skullcap from Tawny Grisette", 1, true), "the skullcap: " .. all)
+  H.ok(all:find("Buy Essence of Agony from ", 1, true), "the essence: " .. all)
+  H.no(all:find("Blisterweed", 1, true), "Blisterweed is done: " .. all)
+  H.eq(R.RunFirst(), nil, "nothing left 'inside'")
+  UnitLevel, LOG, C_Map.GetBestMapForUnit = savedLevel, savedLog, savedMap
+  R.dirty = true; R.Update()
+end)
+
+T("next-step frame: wide enough for its longest line (320 to 520), so a target and its count stay on one line", function()
+  local NA = BBQ.NextAction
+  local f = NA.frame
+  NA.WantWidth(f) -- creates the measuring string
+  local m = NA.measure
+  m.GetUnboundedStringWidth = function(self) return #(self._text or "") * 6 end
+  local savedText, savedWhy = f.text._text, f.why._text
+  f.text._text, f.why._text = "Short", "Undercity: 20/126 quests done"
+  H.eq(NA.WantWidth(f), 320, "short text: the normal width")
+  f.text._text = "Objectives for Unending Torment\n  Buy Essence of Agony from Ezekiel Graves   0/1"
+  local w = NA.WantWidth(f)
+  H.ok(w > 320 and w <= 520, "a long line: wider: " .. w)
+  H.eq(w, math.ceil(#"  Buy Essence of Agony from Ezekiel Graves   0/1" * 6 + 8 + 2 + 16 + 6 + 8 + 4), "measured from the longest line")
+  f.text._text = string.rep("x", 200)
+  H.eq(NA.WantWidth(f), 520, "at most 520")
+  local set
+  local realSet = f.SetWidth
+  f.SetWidth = function(_, v) set = v end
+  NA.Fit(f)
+  H.eq(set, 520, "Fit sets it")
+  f.SetWidth, f.text._text, f.why._text = realSet, savedText, savedWhy
+  m.GetUnboundedStringWidth = nil
+end)
+
+T("vendor window: the items a quest in the log still needs glow, a chat line says what to buy (Unending Torment)", function()
+  local savedLog = LOG
+  LOG = { { id = 97291, title = "Unending Torment", obj = { { "Toxic Skullcap: 0/1", false }, { "Blisterweed: 1/1", true },
+            { "Essence of Agony: 0/1", false } } } }
+  R.dirty = true; R.Update()
+  local Mer = BBQ.Merchant
+  local w = Mer.Wanted()
+  H.ok(w[281246] and w[8923], "the skullcap and the essence are wanted")
+  H.no(w[281300], "Blisterweed is done")
+  local stock = { 159, 281246, 2320, 8923 } -- water, Toxic Skullcap, thread, Essence of Agony
+  function GetMerchantNumItems() return #stock end
+  function GetMerchantItemLink(i) return stock[i] and ("|Hitem:" .. stock[i] .. "::::|h[x]|h") end
+  MERCHANT_ITEMS_PER_PAGE = 10
+  MerchantFrame = { page = 1, selectedTab = 1 }
+  for i = 1, 10 do _G["MerchantItem" .. i .. "ItemButton"] = CreateFrame("Button") end
+  local before = #messages
+  fire("MERCHANT_SHOW")
+  H.eq(Mer.shown, 2, "two buttons glow")
+  H.ok(Mer.glows[_G.MerchantItem2ItemButton] and Mer.glows[_G.MerchantItem4ItemButton], "slots 2 and 4")
+  H.no(Mer.glows[_G.MerchantItem1ItemButton], "not the water")
+  H.ok(#messages > before and messages[#messages]:find("Buy here: Toxic Skullcap (Unending Torment), Essence of Agony (Unending Torment)", 1, true),
+    tostring(messages[#messages]))
+  -- bought the skullcap: the log says 1/1, the next update leaves only the essence
+  LOG[1].obj[1] = { "Toxic Skullcap: 1/1", true }
+  R.dirty = true; R.Update()
+  fire("MERCHANT_SHOW")
+  H.eq(Mer.shown, 1, "only the essence now")
+  H.no(Mer.glows[_G.MerchantItem2ItemButton]:IsShown(), "the skullcap's glow is off")
+  -- the buyback tab: nothing glows
+  MerchantFrame.selectedTab = 2
+  fire("MERCHANT_UPDATE")
+  H.eq(Mer.shown, 0, "buyback: no glow")
+  -- a vendor with nothing wanted: no chat line
+  stock = { 159 }; MerchantFrame.selectedTab = 1
+  before = #messages
+  fire("MERCHANT_SHOW")
+  H.eq(#messages, before, "nothing to buy here: no line"); H.eq(Mer.shown, 0)
+  GetMerchantNumItems, GetMerchantItemLink, MerchantFrame = nil, nil, nil
+  for i = 1, 10 do _G["MerchantItem" .. i .. "ItemButton"] = nil end
+  LOG = savedLog
+  R.dirty = true; R.Update()
+end)
+
+T("Unending Torment (97292): use the Hissing Serum at Othmar's Head, with the Use item button", function()
+  local savedLevel, savedLog, savedMap, savedCount = UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount
+  UnitLevel = function() return 21 end
+  C_Map.GetBestMapForUnit = function() return 1458 end
+  GetItemCount = function(id) return id == 281327 and 1 or 0 end
+  LOG = { { id = 97292, title = "Unending Torment", obj = { { "Hissing Serum administered: 0/1", false } } } }
+  R.dirty = true; R.Update()
+  local step
+  for _, s in ipairs(R.route.steps) do if s.kind == "work" and s.quests[1] == 97292 then step = s break end end
+  H.ok(step, "a work step")
+  local text = BBQ.NextAction.StepText(step)
+  H.ok(text:find("Use Hissing Serum at Othmar's Head", 1, true), text)
+  H.ok(text:find("0/1", 1, true), "the count from the log line: " .. text)
+  H.eq(BBQ.NextAction.UsableItem(step), 281327, "the Use item button gets the serum")
+  LOG[1].obj[1] = { "Hissing Serum administered: 1/1", true }
+  R.dirty = true; R.Update()
+  for _, s in ipairs(R.route.steps) do H.no(s.kind == "work" and s.quests[1] == 97292, "done: no more work step") end
+  UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount = savedLevel, savedLog, savedMap, savedCount
+  R.dirty = true; R.Update()
+end)

@@ -517,6 +517,31 @@ function R.RunFocus()
   return e
 end
 
+-- During a dungeon run: the dungeon's own quests in your log, not done, that no step of the route works on (the data
+-- places nothing inside dungeons, so what is left of them is in there). While there
+-- are any, the dungeon comes before turn-ins and work elsewhere: the next-step frame says to run it and the arrow
+-- leaves the outside step. Picking up another of the dungeon's quests still comes first (take it along). Returns the
+-- ids, or nil.
+function R.RunFirst()
+  local run = R.RunFocus()
+  local route = R.route
+  if not (run and route) then return nil end
+  local own = {}
+  for _, id in ipairs(run.dungeon[4] or EMPTY) do own[id] = true end
+  local step = route.steps[1]
+  if step and (step.kind == "pickup" or step.kind == "getitem") and own[step.quests[1]] then return nil end
+  local placed = {}
+  for _, s in ipairs(route.steps) do
+    if s.kind == "work" then for _, id in ipairs(s.quests) do placed[id] = true end end
+  end
+  local progress, out = R.Progress(), {}
+  for _, id in ipairs(run.dungeon[4] or EMPTY) do
+    local e = progress:Entry(id)
+    if e and not e.complete and not placed[id] then out[#out + 1] = id end
+  end
+  return #out > 0 and out or nil
+end
+
 -- Inside a dungeon with quests to do there: { dungeon = its Data/Dungeons.lua entry, items = DungeonRun.Inside(...) },
 -- else nil. The dungeon is the instance the game says you are in (GetInstanceInfo), matched by name; run or not.
 function R.Inside()
@@ -525,7 +550,9 @@ function R.Inside()
   if not inside or (kind ~= "party" and kind ~= "raid") then return nil end
   local d = BBQ.DungeonRun.Find(ns.DUNGEON_QUESTS, (GetInstanceInfo()))
   if not d then return nil end
-  local items = BBQ.DungeonRun.Inside(R.model, R.eval, R.Progress(), d[4])
+  -- the quest-starting items found in here count as asked: looting one refreshes the frame ("Use ...")
+  local items = BBQ.DungeonRun.Inside(R.model, R.eval, R.Progress(), d[4],
+    function(id) local h = hasItem(id); R.itemsAsked[id] = h; return h end)
   if #items == 0 then return nil end
   return { dungeon = d, items = items }
 end

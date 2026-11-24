@@ -78,9 +78,12 @@ end
 --   in the log, not done: { id, name, objectives = { { text, finished } } } from the log (empty: `inside` says how);
 --   in the log, done: { id, name, done = true, who, map } (the turn-in outside; who = nil: it is turned in inside);
 --   not in the log, open but with no giver in the data (picked up inside, e.g. from what ends an earlier quest):
---     { id, name, pickup = true }.
+--     { id, name, pickup = true };
+--   not in the log, open, started from an item (a head, a crest found in the dungeon):
+--     { id, name, starter = { id, name, from = { names of what drops it or where it lies }, kind = "npc"|"object",
+--       have = true when it is in your bags (hasItem) } }.
 -- Quests picked up outside and not taken are not listed (nothing to do about them in here).
-function DR.Inside(model, eval, progress, ids)
+function DR.Inside(model, eval, progress, ids, hasItem)
   local out = {}
   for _, id in ipairs(ids or EMPTY) do
     local q = model:Quest(id)
@@ -102,6 +105,16 @@ function DR.Inside(model, eval, progress, ids)
     elseif q and eval and eval.state[id] == "missing" and (eval.info[id] or EMPTY).reason == "no known quest giver position" then
       -- open in every other way, but no giver in the data: given in the dungeon (e.g. by what ends an earlier quest)
       out[#out + 1] = { id = id, name = q.name or ("quest " .. id), pickup = true }
+    elseif q and eval and eval.state[id] == "available" and model:StarterItem(q) then
+      local sid = model:StarterItem(q)
+      local it = model:Item(sid)
+      local st = { id = sid, name = it and it.name or ("item " .. sid), from = {} }
+      local seen = {}
+      local function add(name) if name and not seen[name] then seen[name] = true; st.from[#st.from + 1] = name end end
+      for _, n in ipairs(it and it.npcDrops or EMPTY) do local r = model:Npc(n); add(r and r.name); st.kind = st.kind or "npc" end
+      for _, o in ipairs(it and it.objectDrops or EMPTY) do local r = model:Object(o); add(r and r.name); st.kind = st.kind or "object" end
+      st.have = hasItem and hasItem(sid) or false
+      out[#out + 1] = { id = id, name = q.name or ("quest " .. id), starter = st }
     end
   end
   return out

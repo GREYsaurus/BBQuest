@@ -141,6 +141,8 @@ function Pins.TomTom()
   -- pointed at again once you are alive: PLAYER_ALIVE / PLAYER_UNGHOST below)
   if Pins.Dead() then Pins.uidKey = nil; return end
   local step = R.route and R.route.steps[1]
+  -- a dungeon run with quests to finish inside first: the frame says "Run <dungeon>", not the outside step
+  if step and R.RunFirst and R.RunFirst() then step = nil end
   local target = step and step.loc and step.loc.x and step.loc
   local stepKey, short = step and step.key, nil
   if not step then
