@@ -50,7 +50,6 @@ end
 local function send(text, channel)
   local fn = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
   if fn then pcall(fn, T.PREFIX, text, channel) end
-  G.sent = (G.sent or 0) + 1
 end
 
 -- Sends your quest log to the group (request: also ask the others for theirs).

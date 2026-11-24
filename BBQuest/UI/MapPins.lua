@@ -53,8 +53,8 @@ function Pins.Hide()
   if Pins.targetPin then Pins.targetPin:Hide() end
 end
 
--- A single place picked from the quest window ("Show giver on map"): a star marker on its map until another place is
--- picked or the marker is clicked.
+-- A single place shown with ns.ShowOnMap (the next-step frame's Map button, right-click in the Route view, "Show giver
+-- on map"): a star marker on its map until another place is picked or the marker is clicked.
 function Pins.SetTarget(t)
   Pins.target = t
   Pins.Refresh()

@@ -22,8 +22,7 @@ local STATE_COLOR = {
   blocked_prereq = { 0.85, 0.55, 0.3 }, blocked_level = { 0.65, 0.65, 0.8 }, excluded = { 0.55, 0.55, 0.55 },
   unavailable = { 0.45, 0.45, 0.45 }, ineligible = { 0.4, 0.4, 0.4 }, unknown = { 0.8, 0.5, 0.8 }, missing = { 0.9, 0.3, 0.3 },
 }
-local KIND_LABEL = { pickup = "Pick up", getitem = "Get item", work = "Objectives", turnin = "Turn in", flight = "Flight point",
-                     sethearth = "Hearthstone" }
+local KIND_LABEL = BBQ.STEP_KIND_TEXT
 local PRESETS = { "strict", "balanced", "travel" }
 local SCOPES = { "zone", "continent", "all" }
 
@@ -227,7 +226,7 @@ local function createPanel(frame)
       lines[#lines + 1] = L["Turn in: "] .. (ep and string.format("%s, %s (%.1f, %.1f)", ep.who or "?", model:MapName(ep.map), ep.x, ep.y) or L["unknown"])
     end
     local c = STATE_COLOR[st] or { 1, 1, 1 }
-    lines[#lines + 1] = string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, BBQ.STATE_TEXT[st] or st)
+    lines[#lines + 1] = Wg.Hex(c) .. (BBQ.STATE_TEXT[st] or st) .. "|r"
     lines[#lines + 1] = BBQ.Eligibility.Explain(model, st, info)
     if info and info.kind then lines[#lines + 1] = L["Kind: "] .. (BBQ.KIND_TEXT[info.kind] or info.kind) end
     if info and info.flags then
@@ -237,10 +236,11 @@ local function createPanel(frame)
       if info.flags.elite then fl[#fl + 1] = L["elite targets"] end
       if #fl > 0 then lines[#lines + 1] = L["Notes: "] .. table.concat(fl, ", ") end
     end
-    if model:IsEscort(model:Quest(id)) then
+    if model:IsEscort(q) then
       lines[#lines + 1] = Wg.Hex(TH.bad) .. L["Escort quest: stay close and keep the NPC alive, or the quest fails. Easier in a group."] .. "|r"
-    elseif R.GroupHint(id) then
-      lines[#lines + 1] = BBQ.NextAction.GroupText(R.GroupHint(id), model:Quest(id).name)
+    else
+      local hint = R.GroupHint(id)
+      if hint then lines[#lines + 1] = BBQ.NextAction.GroupText(hint, q.name) end
     end
     local chain = Summary.Chain(model, eval, id)
     if #chain > 0 then
@@ -472,7 +472,7 @@ local function createPanel(frame)
     add(L["Import settings from Questwarden"], nil, nil, function() BBQ.Command("import questwarden") end)
     add(L["Check the quest data for problems"], nil, nil, function() BBQ.Command("quests validate") end)
     add(L["Reset this character's marks, ignore list and route"], L["undo: /bbq quests undo"], TH.bad, function() R.ResetChar() end)
-    local meta = R.model and R.model:Meta()
+    local meta = qmeta
     if meta then
       section(L["About"])
       add(string.format(L["Data: %d quests, generated %s, schema %d"], meta.counts and meta.counts.quests or 0, tostring(meta.generated), meta.schema or 0), nil, TH.muted)

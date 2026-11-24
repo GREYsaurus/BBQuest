@@ -133,18 +133,20 @@ function W.TitleBar(f, text, iconPath)
   else
     fs:SetPoint("LEFT", bar, "LEFT", 10, 0)
   end
-  f.titleBar, f.titleText = bar, fs
   return fs
 end
 
 -- Hover feedback through HookScript, so callers can still set their own OnEnter tooltips.
+-- The border lights up while the mouse is over it, then goes back to f.restBorder (a colour; the normal border
+-- when unset), so a button drawn with its own border colour keeps it.
 local function hoverBorder(f)
   f:HookScript("OnEnter", function(s)
     if s.IsEnabled and not s:IsEnabled() then return end
     if s.SetBackdropBorderColor then s:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1) end
   end)
   f:HookScript("OnLeave", function(s)
-    if s.SetBackdropBorderColor then s:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1) end
+    local c = s.restBorder or T.border
+    if s.SetBackdropBorderColor then s:SetBackdropBorderColor(c[1], c[2], c[3], 1) end
   end)
 end
 
@@ -375,11 +377,9 @@ end
 
 -- Older helpers, kept for callers -------------------------------------------------------------------------------
 
--- A flat button; `b._label` is its font string.
+-- A flat button.
 function UI.makeButton(parent, text, w, h)
-  local b = W.Button(parent, text, w or 100, h or 22)
-  b._label = b.GetFontString and b:GetFontString() or nil
-  return b
+  return W.Button(parent, text, w or 100, h or 22)
 end
 
 -- Fills the window's content area (below the title bar).

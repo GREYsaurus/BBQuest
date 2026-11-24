@@ -62,9 +62,7 @@ local function spawns(sp, mapOf, stats)
   local out, seen = {}, {}
   for area, pts in pairs(sp) do
     local m = type(area) == "number" and mapOf(area)
-    if not m then
-      stats.unmappedAreas = stats.unmappedAreas + 1
-    elseif type(pts) == "table" then
+    if m and type(pts) == "table" then
       for _, p in ipairs(pts) do
         local x, y = p[1], p[2]
         if type(x) == "number" and type(y) == "number" and x > 0 and x <= 100 and y > 0 and y <= 100 then
@@ -135,7 +133,7 @@ end
 -- lazy), questIds (sorted list) }. `base` is BBQuestQuestData: maps/areas/travel/timers (Data/).
 function QS.Build(lib, base, info)
   base = base or {}
-  local stats = { unmappedAreas = 0, converted = 0 }
+  local stats = { converted = 0 }
   local mapOf = areaResolver(lib, base)
   local Q, N, O, I = lib.Quest, lib.Npc, lib.Object, lib.Item
   local QPOS = BBQ.Schema.QUEST

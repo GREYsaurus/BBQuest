@@ -147,6 +147,16 @@ Done so far (2026-11-22):
   them. A quest in the log now sets the lowest level only when what is left of it is in the route's area (test 17d).
   The TomTom arrow now leads to the suggested next zone when the route is empty (ui_smoke). The tester reports both
   work in game.
+* 0.5.9 (2026-11-24): code cleanup (unused fields and returns removed, duplicated helpers merged, stale comments
+  fixed; no behaviour change, all tests pass). Found in that review: the planner's eligibility for quests a plan
+  opens (follow-ups after a turn-in) left out your professions and the running world events, so a profession quest
+  above your rank or an event quest whose event is not running could appear later in a route. It now gets the same
+  skills and eventState as the route's own evaluation (test_professions PR-follow, which failed before the fix).
+  Also from that review: a spot measured with the hearthstone could be reused by a plan without it (and the other
+  way round); each inn now keeps its own spot cache (test_hearth H4). The dungeon offer's buttons set their tooltips
+  over the hover-border script, so they lost the hover highlight; the tooltips are hooked now, and "Route it" keeps
+  its accent border after the mouse leaves (test_ui_smoke dungeon run). A quest turn-in event without a quest id no
+  longer errors (test_ui_smoke). Each of these tests failed with the old code. Not yet seen in game.
 * 0.5.8 (2026-11-24): inside Ruins of Lordaeron the frame listed only the quests in the log; the tester asks for the
   quests that start from an item found inside. DungeonRun.Inside now also lists the dungeon's open quests that start
   from an item, with what drops it or the object it lies on; with the item in the bags, "Use <item> to start it." and

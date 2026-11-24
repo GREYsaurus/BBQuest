@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 --
 -- Where things live (BBQuest.toc):
---   BBQuestDB.completionist      (account): settings, the user override layer, the migration log;
+--   BBQuestDB.completionist      (account): settings, the migration log;
 --   BBQuestCharDB.completionist  (per character): manual marks, observed turn-ins, ignored quests, last route.
 -- Migrations are numbered steps run in order from the stored schema to Store.SCHEMA. Rules:
 --   * non-destructive: a step adds or converts; it never deletes a key it does not own, and a converted old value is
@@ -121,12 +121,11 @@ local CHAR_STEPS = {
 }
 
 local function migrate(t, steps, other)
-  local ran = {}
   if (tonumber(t.schema) or 0) > Store.SCHEMA then
     -- saved by a newer BB Quest: change nothing at all (a downgrade must not damage it); Store.newer makes the
     -- settings read through defaults for this session
     Store.newer = true
-    return ran
+    return
   end
   t.schema = tonumber(t.schema) or 0
   t.migrations = t.migrations or {}
@@ -135,13 +134,11 @@ local function migrate(t, steps, other)
       steps[v](t, other)
       t.schema = v
       t.migrations[#t.migrations + 1] = { to = v, at = (time and time()) or 0 }
-      ran[#ran + 1] = v
     else
       -- re-running an applied step must be harmless: only the default-filling step is repeated
       if v == 1 then steps[1](t) end
     end
   end
-  return ran
 end
 
 -- account, char: the BBQuestDB / BBQuestCharDB tables (created by Init.lua). Returns the two completionist records.
@@ -149,8 +146,8 @@ function Store.Load(account, char)
   account.completionist = account.completionist or {}
   char.completionist = char.completionist or {}
   local a, c = account.completionist, char.completionist
-  Store.ranAccount = migrate(a, ACCOUNT_STEPS)
-  Store.ranChar = migrate(c, CHAR_STEPS, a)
+  migrate(a, ACCOUNT_STEPS)
+  migrate(c, CHAR_STEPS, a)
   Store.account, Store.char = a, c
   Store.view = nil
   return a, c
@@ -201,7 +198,7 @@ function Store.ResetChar(char)
   local old = char.completionist
   local c = {}
   char.completionist = c
-  Store.ranChar = migrate(c, CHAR_STEPS, Store.account)
+  migrate(c, CHAR_STEPS, Store.account)
   Store.char = c
   return old
 end

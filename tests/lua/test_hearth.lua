@@ -84,3 +84,17 @@ T("H3b a step in another zone, walked to: the step box names the zone", function
   local same = plan({ pos = { map = 1, x = 15, y = 15 } })
   H.deepEq(same.steps[1].travel, {}, "same zone: nothing")
 end)
+
+T("H4 a spot measured without the stone is not reused with it (and the other way round)", function()
+  local m = H.Model(world())
+  local tr = BBQ.Geo.Travel.New(m, {}, {}, "Horde")
+  local O = BBQ.Objectives
+  local o = { points = { { map = 2, x = 10, y = 10 }, { map = 1, x = 11, y = 11 } } }
+  local from = { map = 2, x = 95, y = 95 }
+  local plain = O.Spot(m, tr, o, from)
+  local stone = O.Spot(m, BBQ.Planner.HearthTravel(tr, INN), o, from)
+  H.ok(plain and not plain.label:find("hearth", 1, true), "without the stone: " .. tostring(plain and plain.label))
+  H.ok(stone and stone.label:find("^hearth to Fixture Inn"), "with the stone: its own answer, not the cached one: " .. tostring(stone and stone.label))
+  H.eq(stone.map, 1, "the spot next to the inn")
+  H.eq(O.Spot(m, tr, o, from), plain, "the plain graph keeps its cached spot")
+end)

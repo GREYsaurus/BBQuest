@@ -81,7 +81,6 @@ function Trainer.Show(level)
   local title, text = Trainer.Text(level)
   f.title:SetText(title); f.text:SetText(text)
   f.t = 0; f:SetAlpha(0); f:Show()
-  Trainer.shown = (Trainer.shown or 0) + 1
 end
 
 Trainer.Create()
