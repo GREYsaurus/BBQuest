@@ -138,6 +138,9 @@ Done so far (2026-11-22):
 * 0.5.4 (2026-11-23): the tester asks to keep the flight and hearthstone tips, in yellow, and reports the
   Serpentbloom turn-in (Apothecary Zamah) did not say to go to Thunder Bluff; now "Walk to <zone>." or the flight.
   Covered offline by test_hearth and ui_smoke, not yet seen in game.
+* 0.5.5 (2026-11-23): zone totals counted quests this character can never do: quests only the other faction's
+  NPCs give (no race mask in the data) and class quests marked only by their class QuestSort. Both are now "Not for
+  this character" and left out of the totals. Covered offline by test_scenarios (07b), not yet seen in game.
 
 Install QuestieDB, then copy `BBQuest` into `World of Warcraft\_forever_\Interface\AddOns`. A fresh character is best.
 

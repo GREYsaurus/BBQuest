@@ -35,6 +35,9 @@ BBQ.Schema = {
                     [-375] = true, [-376] = true, [-1002] = true, [-1003] = true, [-41] = true },
   SORT_PROFESSION = { [-24] = true, [-101] = true, [-121] = true, [-181] = true, [-182] = true, [-201] = true,
                       [-264] = true, [-304] = true, [-324] = true },
+  -- class QuestSort ids -> class id (UnitClass): class quests whose record names no class mask
+  SORT_CLASS = { [-61] = 9, [-81] = 1, [-82] = 7, [-141] = 2, [-161] = 8, [-162] = 4, [-261] = 3, [-262] = 5,
+                 [-263] = 11 },
   PVP_AREAS = { [2597] = true, [3277] = true, [3358] = true }, -- Alterac Valley, Warsong Gulch, Arathi Basin
   NONE = "__bbq_none__", -- override value meaning "this field is empty" (never written by the converter)
 }

@@ -127,6 +127,33 @@ T("06 same coordinates on different maps are not nearby", function()
   end
 end)
 
+-- 7b. Restrictions the masks don't carry: the other faction's quest givers, a class QuestSort with no class mask.
+-- These are not counted in zone totals.
+T("07b other-faction givers and class-sort quests are ineligible and not counted", function()
+  local d = H.Data()
+  H.Npc(d, 10, "Grunt", { [1] = { { 20, 20 } } }, { friendly = "H" })
+  H.Npc(d, 11, "Guard", { [1] = { { 21, 20 } } }, { friendly = "A" })
+  H.Npc(d, 12, "Goblin", { [1] = { { 22, 20 } } }, { friendly = "AH" })
+  H.Npc(d, 100, "Boar", { [1] = { { 22, 21 } } })
+  H.KillQuest(d, 1, 10, 100, { name = "Horde giver" })
+  H.KillQuest(d, 2, 11, 100, { name = "Alliance giver" })
+  H.KillQuest(d, 3, 12, 100, { name = "Neutral giver" })
+  H.KillQuest(d, 4, 12, 100, { name = "Mage quest", sort = -161 })
+  H.KillQuest(d, 5, 12, 100, { name = "Warrior quest", sort = -81 })
+  local m = H.Model(d)
+  local p = H.Progress({})
+  local e = BBQ.Eligibility.New(H.Ctx(m, p, { raceId = 2, classId = 1, faction = "Horde" })):Evaluate()
+  H.eq(e.state[1], "available", "own faction"); H.eq(e.state[2], "ineligible", "other faction")
+  H.eq(e.state[3], "available", "neutral"); H.eq(e.state[4], "ineligible", "other class by sort")
+  H.eq(e.state[5], "available", "own class by sort")
+  H.eq(m:Special(m:Quest(5), "Horde"), nil, "a class quest is not a world event")
+  local t = BBQ.Summary.Count(m, e, { 1, 2, 3, 4, 5 })
+  H.eq(t.countable, 3); H.eq(t.notCounted, 2)
+  local ea = BBQ.Eligibility.New(H.Ctx(m, p, { raceId = 1, classId = 8, faction = "Alliance" })):Evaluate()
+  H.eq(ea.state[1], "ineligible", "Horde giver for Alliance"); H.eq(ea.state[2], "available")
+  H.eq(ea.state[4], "available", "mage"); H.eq(ea.state[5], "ineligible", "warrior quest for a mage")
+end)
+
 -- 7. Character restrictions: other-race and other-class quests never become steps.
 T("07 ineligible quests are never route steps", function()
   local d = H.Data()

@@ -65,6 +65,20 @@ local function sideOf(mask)
   if a and not h then return "Alliance" elseif h and not a then return "Horde" end
 end
 
+-- Whether only NPCs friendly to the other faction start the quest (QuestieDB's friendlyToFaction "A", "H" or "AH").
+-- Not when an object or item can start it, or when any giver's faction is unknown.
+local function otherFactionOnly(model, q, faction)
+  local letter = faction == "Alliance" and "A" or faction == "Horde" and "H" or nil
+  local npcs = q.startNpcs or EMPTY
+  if not letter or #npcs == 0 or #(q.startObjects or EMPTY) > 0 or #(q.startItems or EMPTY) > 0 then return false end
+  for _, id in ipairs(npcs) do
+    local n = model:Npc(id)
+    local f = n and n.friendly
+    if type(f) ~= "string" or f == "" or f:find(letter, 1, true) then return false end
+  end
+  return true
+end
+
 function E:Classify(id)
   local m = self.memo[id]
   if m then return m[1], m[2] end
@@ -92,6 +106,11 @@ function E:classify(id)
   r = restricted(q.classes, ctx.classId)
   if r == nil then return "unknown", { reason = "class restriction, your class is not known" }
   elseif r then return "ineligible", { reason = "class" } end
+  -- a class quest whose record has no class mask: its QuestSort names the class
+  local sortClass = (q.classes or 0) == 0 and BBQ.Schema.SORT_CLASS[q.sort or 0]
+  if sortClass and ctx.classId and sortClass ~= ctx.classId then return "ineligible", { reason = "class" } end
+  -- faction: many records have no race mask, but only the other faction's NPCs give the quest
+  if otherFactionOnly(model, q, ctx.faction) then return "ineligible", { reason = "faction" } end
   -- what the character has done
   local done, evidence = self:Done(id)
   if done == true then return "completed", { evidence = evidence } end
