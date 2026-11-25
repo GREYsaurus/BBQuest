@@ -246,7 +246,13 @@ Done so far (2026-11-22):
   Along the Watchtowers and others. At the tester's request, the Use item button also comes up on a work step for
   the item the quest giver hands you, while it is in your bags and the game says it has a use (GetItemSpell; a
   letter gets none). Tests: ui_smoke "Kyle's Gone Missing! (99411)..." (meat first, then use it on Kyle, the button)
-  and "Lazy Peons (5441) and Hidden Enemies (5727)..." (fail without each change). Released before an in-game check, at the tester's request (they update through CurseForge on another computer); not yet seen in game.
+  and "Lazy Peons (5441) and Hidden Enemies (5727)..." (fail without each change). Released before an in-game check, at the tester's request (they update through CurseForge on another computer). Seen working in game by the tester after the release (2026-11-25).
+* 0.6.8 (2026-11-25): the route's quests in the quest giver window. At the tester's request, when you talk to a
+  quest giver, the quests the route picks up or turns in get a gold highlight on their line, in the gossip window
+  (matched by quest id) and in the older quest greeting window (matched by name). Quests the route leaves out and
+  dialogue options stay plain; it never picks an option. Test: ui_smoke "quest giver window...". Released before an
+  in-game check, at the tester's request (they update through CurseForge on another computer). Not checked in game
+  yet: how the game builds this window's lines on WoW Forever is read from the default UI, not seen.
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a
