@@ -228,6 +228,13 @@ Done so far (2026-11-22):
   other quests (Pamela's Doll's parts, cage keys such as The Rescue's, the Samophlange Manual's pages); not checked
   in game one by one. Tests: itemstart I9 (the buy before a nearer burner; fails without the wait or the bag check),
   realdata "Traditions of the Bluff..." and ui_smoke "Traditions of the Bluff (97485)..." (real data). Seen working in game by the tester (2026-11-24).
+* 0.6.6 (2026-11-24): the vendor window glows the items to get first too. The tester, at Nata Dawnstrider with
+  Traditions of the Bluff, saw the Bundle of Dried Cedar Twigs without a glow: the glow only knew a quest's item
+  objectives. Now an item a quest in the log needs first (0.6.5) glows and is in the "Buy here:" chat line while it is
+  not in your bags, nor what it is made into (Prepared Incense). Bought with the window open, its glow goes off at
+  once (a bag update re-checks; before, only reopening the window did). Test: ui_smoke "Traditions of the Bluff
+  (97485)..." (the twigs glow at a mock Nata, the herbs in the bags are not wanted, the glow goes off after buying;
+  fails without each change). Seen working in game by the tester (2026-11-24).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a
