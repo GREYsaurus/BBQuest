@@ -163,11 +163,41 @@ function O.For(model, q)
   local out = {}
   local obj = q.objectives or EMPTY
   local function add(o) o.idx = #out + 1; o.quest = q.id; out[#out + 1] = o end
+  -- Items the quest needs you to get first that are not objectives (QuestieDB's requiredSourceItems; Traditions of
+  -- the Bluff: four bought in Thunder Bluff and combined into Prepared Incense). Each with a known place is an
+  -- objective of its own (source = true); the log has no line for it. Not one the giver hands you (no place in the
+  -- data), the quest's own item, or an item objective.
+  local own, sources = {}, {}
+  if q.sourceItem then own[q.sourceItem] = true end
+  for _, id in ipairs(obj.i or EMPTY) do own[id] = true end
+  for _, id in ipairs(q.reqSource or EMPTY) do
+    if not own[id] then
+      own[id] = true
+      local e = O.ItemSource(model, id, q.level)
+      if #e.points > 0 then e.source = true; sources[#sources + 1] = e end
+    end
+  end
+  -- The item used on a friendly creature of the quest (Kyle's Gone Missing!: feed Kyle the Tender Strider Meat; the
+  -- paladins' Tome of Divinity: the Symbol of Life on Narm Faulk): the item the giver hands you, else the one item
+  -- to get first. "Friendly" is the data's: not hostile to either faction, so neutral beasts count (Taming the Beast:
+  -- the rod on an Adult Plainstrider). Still killed: a hostile creature (Proving Allegiance: the candle summons
+  -- Lillith Nefara), an elite (Dawn's Gambit: Vectus) and a summoned one (The Binding: the runes summon the
+  -- Voidwalker you then fight).
+  local given = q.sourceItem and model:Item(q.sourceItem)
+  local onId, on = given and q.sourceItem, given
+  if not on and #sources == 1 then onId, on = sources[1].id, model:Item(sources[1].id) end
   for _, id in ipairs(obj.c or EMPTY) do
     local n = model:Npc(id)
-    -- verb: "talk" for creatures the data marks as ones to talk to (the kind stays "kill": same NPC, same place)
-    add({ kind = "kill", verb = (obj.cv or EMPTY)[id], id = id, name = n and n.name, targets = { ["npc:" .. id] = true },
-          points = model:NpcPoints(id) })
+    -- verb: "talk" for creatures the data marks as ones to talk to (the kind stays "kill": same NPC, same place);
+    -- "use" for a friendly creature with an item to use on it (useItem, useName)
+    local verb = (obj.cv or EMPTY)[id]
+    local e = { kind = "kill", verb = verb, id = id, name = n and n.name, targets = { ["npc:" .. id] = true },
+                points = model:NpcPoints(id) }
+    if not verb and on and on.name and n and type(n.friendly) == "string" and n.friendly ~= "" and (n.rank or 0) == 0
+        and not (n.name or ""):find("^Summoned ") then
+      e.verb, e.useItem, e.useName = "use", onId, on.name
+    end
+    add(e)
   end
   for _, id in ipairs(obj.k or EMPTY) do
     local n = model:Npc(id)
@@ -175,21 +205,9 @@ function O.For(model, q)
   end
   -- an object objective of a quest that gives you an item: the item is used at the object (useItem, useName; Unending
   -- Torment: "Hissing Serum administered" at Othmar's Head). The log line names the item, so it is matched too.
-  -- Items the quest needs you to get first that are not objectives (QuestieDB's requiredSourceItems; Traditions of
-  -- the Bluff: four bought in Thunder Bluff and combined into Prepared Incense). Each with a known place is an
-  -- objective of its own (source = true, listed first); the log has no line for it. Not one the giver hands you
-  -- (no place in the data), the quest's own item, or an item objective.
-  local own = {}
-  if q.sourceItem then own[q.sourceItem] = true end
-  for _, id in ipairs(obj.i or EMPTY) do own[id] = true end
-  local made, bought
-  for _, id in ipairs(q.reqSource or EMPTY) do
-    if not own[id] then
-      own[id] = true
-      local e = O.ItemSource(model, id, q.level)
-      if #e.points > 0 then e.source = true; bought = true; add(e) end
-    end
-  end
+  local made
+  local bought = #sources > 0
+  for _, e in ipairs(sources) do add(e) end
   -- An item objective nothing gives (Prepared Incense) of a quest with such items: made from them (made = true; no
   -- place of its own); the objects of the quest are where it is used.
   if bought then

@@ -1077,9 +1077,9 @@ end
 function P.WorkTargets(s, model)
   local order, byLabel = {}, {}
   for _, t in ipairs(s.cluster and s.cluster.tasks or EMPTY) do
-    local label = (t.obj.verb == "talk" and "talk to " or t.obj.kind == "kill" and "kill " or t.obj.kind == "object" and "use "
-      or t.obj.bought and "buy " or t.obj.kind == "item" and "collect " or "explore ")
-      .. (t.obj.useName and (t.obj.useName .. " at ") or "") .. (t.obj.name or "?")
+    local label = (t.obj.verb == "talk" and "talk to " or t.obj.verb == "use" and "use " or t.obj.kind == "kill" and "kill "
+      or t.obj.kind == "object" and "use " or t.obj.bought and "buy " or t.obj.kind == "item" and "collect " or "explore ")
+      .. (t.obj.useName and (t.obj.useName .. (t.obj.kind == "kill" and " on " or " at ")) or "") .. (t.obj.name or "?")
     -- a bought item: from whom (the vendor near the step's spot)
     if t.obj.bought and model then
       local v = O.SourceNames(model, t.obj, t.spot).vendors[1]

@@ -1490,3 +1490,57 @@ T("Traditions of the Bluff (97485): buy the four items, then combine them and us
   UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount = savedLevel, savedLog, savedMap, savedCount
   R.dirty = true; R.Update()
 end)
+
+T("Kyle's Gone Missing! (99411): get the Tender Strider Meat, then use it on Kyle (not kill him), with the Use item button", function()
+  local savedLevel, savedLog, savedMap, savedCount = UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount
+  local bags = {}
+  UnitLevel = function() return 7 end
+  C_Map.GetBestMapForUnit = function() return 1412 end
+  GetItemCount = function(id) return bags[id] or 0 end
+  LOG = { { id = 99411, title = "Kyle's Gone Missing!", obj = { { "Kyle Fed: 0/1", false } } } }
+  local function work()
+    R.dirty = true; R.Update()
+    for _, s in ipairs(R.route.steps) do if s.kind == "work" and H.contains(s.quests, 99411) then return s end end
+  end
+  local text = BBQ.NextAction.StepText(work())
+  H.ok(text:find("Collect Tender Strider Meat", 1, true), "the meat first: " .. text)
+  H.no(text:find("Kyle the Frenzied", 1, true), "Kyle after the meat: " .. text)
+  bags = { [287505] = 1 }
+  local step = work()
+  text = BBQ.NextAction.StepText(step)
+  H.ok(text:find("Use Tender Strider Meat on Kyle the Frenzied", 1, true), text)
+  H.no(text:find("Kill", 1, true), "Kyle is fed, not killed: " .. text)
+  H.eq(BBQ.NextAction.UsableItem(step), 287505, "the Use item button gets the meat")
+  UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount = savedLevel, savedLog, savedMap, savedCount
+  R.dirty = true; R.Update()
+end)
+
+T("Lazy Peons (5441) and Hidden Enemies (5727): items the giver hands you get the Use item button", function()
+  local savedLevel, savedLog, savedMap, savedCount, savedSpell = UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell
+  UnitLevel = function() return 5 end
+  C_Map.GetBestMapForUnit = function() return 1411 end
+  GetItemCount = function(id) return id == 16114 and 1 or 0 end
+  LOG = { { id = 5441, title = "Lazy Peons", obj = { { "Peons Awoken: 0/5", false } } } }
+  R.dirty = true; R.Update()
+  local step
+  for _, s in ipairs(R.route.steps) do if s.kind == "work" and H.contains(s.quests, 5441) then step = s break end end
+  H.ok(step, "a work step")
+  H.ok(BBQ.NextAction.StepText(step):find("Use Foreman's Blackjack on Lazy Peon", 1, true), BBQ.NextAction.StepText(step))
+  H.eq(BBQ.NextAction.UsableItem(step), 16114, "the Foreman's Blackjack, used on a friendly peon")
+  -- Hidden Enemies: the Lieutenant's Insignia the giver hands you is used on no creature of the quest: the button
+  -- comes from the item itself, only when the game says it has a use
+  C_Map.GetBestMapForUnit = function() return 1454 end
+  UnitLevel = function() return 16 end
+  GetItemCount = function(id) return id == 14544 and 1 or 0 end
+  LOG = { { id = 5727, title = "Hidden Enemies", obj = { { "Gossip Thrall: 0/1", false } } } }
+  R.dirty = true; R.Update()
+  step = nil
+  for _, s in ipairs(R.route.steps) do if s.kind == "work" and H.contains(s.quests, 5727) then step = s break end end
+  H.ok(step, "a work step for Hidden Enemies")
+  GetItemSpell = function(id) return id == 14544 and "Use" or nil end
+  H.eq(BBQ.NextAction.UsableItem(step), 14544, "the Lieutenant's Insignia")
+  GetItemSpell = function() return nil end
+  H.eq(BBQ.NextAction.UsableItem(step), nil, "an item with no use: no button")
+  UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell = savedLevel, savedLog, savedMap, savedCount, savedSpell
+  R.dirty = true; R.Update()
+end)
