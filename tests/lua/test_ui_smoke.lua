@@ -1544,3 +1544,39 @@ T("Lazy Peons (5441) and Hidden Enemies (5727): items the giver hands you get th
   UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell = savedLevel, savedLog, savedMap, savedCount, savedSpell
   R.dirty = true; R.Update()
 end)
+
+T("quest giver window: the route's quests get a highlight, others stay plain", function()
+  local QG = BBQ.QuestGiver
+  H.eq(QG.Clean("|cff00ff00[12] Ceasing Operations (Complete)|r"), "Ceasing Operations", "colour, level and suffix stripped")
+  R.dirty = true; R.Update()
+  local step
+  for _, s in ipairs(R.route.steps) do if s.kind == "pickup" or s.kind == "turnin" then step = s; break end end
+  H.ok(step, "the route has a pickup or turn-in")
+  local id = step.quests[1]
+  local name = R.model:Quest(id).name
+  H.ok(QG.Wanted().ids[id], "the step's quest is wanted")
+  -- the modern gossip list: lines carry their quest id
+  local function line(data, text)
+    local b = CreateFrame("Button"); b.GetElementData = function() return data end; b:SetText(text); return b
+  end
+  local lines = { line({ info = { questID = id, title = name } }, name),
+                  line({ info = { questID = 999999, title = "Not On The Route" } }, "Not On The Route"),
+                  line({ info = { name = "Let me browse your goods." } }, "Let me browse your goods.") }
+  GossipFrame = CreateFrame("Frame"); GossipFrame:Show()
+  GossipFrame.GreetingPanel = { ScrollBox = { GetFrames = function() return lines end } }
+  fire("GOSSIP_SHOW")
+  H.eq(QG.shown, 1, "one line highlighted")
+  H.ok(QG.glows[lines[1]] and QG.glows[lines[1]]:IsShown(), "the route's quest")
+  H.no(QG.glows[lines[2]], "a quest the route leaves out"); H.no(QG.glows[lines[3]], "a dialogue option")
+  -- closed: the highlight goes away
+  GossipFrame:Hide(); fire("GOSSIP_CLOSED")
+  H.eq(QG.shown, 0); H.no(QG.glows[lines[1]]:IsShown(), "highlight off")
+  GossipFrame = nil
+  -- the older greeting window: numbered buttons with only their text
+  QuestFrameGreetingPanel = CreateFrame("Frame"); QuestFrameGreetingPanel:Show()
+  QuestTitleButton1 = CreateFrame("Button"); QuestTitleButton1:SetText("Some Other Quest")
+  QuestTitleButton2 = CreateFrame("Button"); QuestTitleButton2:SetText("[5] " .. name)
+  fire("QUEST_GREETING")
+  H.eq(QG.shown, 1, "greeting: one line"); H.ok(QG.glows[QuestTitleButton2]:IsShown(), "matched by name")
+  QuestFrameGreetingPanel, QuestTitleButton1, QuestTitleButton2 = nil, nil, nil
+end)
