@@ -1,9 +1,9 @@
--- BB Quest: the route's quests in the quest giver window
+-- BB Quest: the current step's quest in the quest giver window
 -- SPDX-License-Identifier: GPL-3.0-only
 --
 -- When you talk to a quest giver (the gossip window, or the quest greeting window of an NPC with several quests), the
--- quests the route wants you to pick up or turn in get a gold highlight on their line. Quests the route leaves out
--- (other zones, skipped, ignored) stay plain. Read-only: it never picks an option.
+-- quest of the current step (one to pick up or turn in) gets a gold highlight on its line. Other quests, even ones
+-- later in the route, stay plain. Read-only: it never picks an option.
 local _, ns = ...
 local BBQ = ns.BBQ
 local R = BBQ.Runtime
@@ -19,11 +19,12 @@ function QG.Clean(s)
   return (s:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
--- The quests the route picks up or turns in: { ids = { [id] = true }, names = { [name] = true } }.
+-- The quest of the current step, when it is a pick-up or a turn-in: { ids = { [id] = true }, names = { [name] = true } }.
 function QG.Wanted()
   local ids, names = {}, {}
   local route, model = R.route, R.model
-  for _, s in ipairs(route and route.steps or {}) do
+  local s = route and route.steps and route.steps[1]
+  if s then
     if s.kind == "pickup" or s.kind == "turnin" then
       for _, id in ipairs(s.quests or {}) do
         ids[id] = true
@@ -109,7 +110,7 @@ local function open()
   return (GossipFrame and call(GossipFrame, "IsShown")) or (QuestFrameGreetingPanel and call(QuestFrameGreetingPanel, "IsShown"))
 end
 
--- Highlights the lines of the route's quests and clears the rest. Returns how many are highlighted.
+-- Highlights the current step's quest line and clears the rest. Returns how many are highlighted.
 function QG.Update()
   for _, g in pairs(QG.glows) do g:Hide() end
   local shown = 0
@@ -149,3 +150,5 @@ ev:SetScript("OnEvent", function(_, event)
   if event == "GOSSIP_SHOW" then hookScroll() end
   later()
 end)
+-- the route moved on (a quest taken or turned in with the window still open): the highlight follows the new step
+R.OnUpdate(function() if open() then QG.Update() end end)

@@ -1545,13 +1545,15 @@ T("Lazy Peons (5441) and Hidden Enemies (5727): items the giver hands you get th
   R.dirty = true; R.Update()
 end)
 
-T("quest giver window: the route's quests get a highlight, others stay plain", function()
+T("quest giver window: the current step's quest gets a highlight, a later step's stays plain", function()
   local QG = BBQ.QuestGiver
   H.eq(QG.Clean("|cff00ff00[12] Ceasing Operations (Complete)|r"), "Ceasing Operations", "colour, level and suffix stripped")
-  R.dirty = true; R.Update()
-  local step
-  for _, s in ipairs(R.route.steps) do if s.kind == "pickup" or s.kind == "turnin" then step = s; break end end
-  H.ok(step, "the route has a pickup or turn-in")
+  -- the current step picks up Your Place In The World; a later one turns in Cutting Teeth
+  local savedRoute = R.route
+  R.route = { steps = { { kind = "pickup", key = "pickup:4641", quests = { 4641 } },
+                        { kind = "turnin", key = "turnin:788", quests = { 788 } } } }
+  local step, later = R.route.steps[1], 788
+  H.no(QG.Wanted().ids[later], "a later step's quest is not wanted")
   local id = step.quests[1]
   local name = R.model:Quest(id).name
   H.ok(QG.Wanted().ids[id], "the step's quest is wanted")
@@ -1560,14 +1562,14 @@ T("quest giver window: the route's quests get a highlight, others stay plain", f
     local b = CreateFrame("Button"); b.GetElementData = function() return data end; b:SetText(text); return b
   end
   local lines = { line({ info = { questID = id, title = name } }, name),
-                  line({ info = { questID = 999999, title = "Not On The Route" } }, "Not On The Route"),
+                  line({ info = { questID = later, title = R.model:Quest(later).name } }, R.model:Quest(later).name),
                   line({ info = { name = "Let me browse your goods." } }, "Let me browse your goods.") }
   GossipFrame = CreateFrame("Frame"); GossipFrame:Show()
   GossipFrame.GreetingPanel = { ScrollBox = { GetFrames = function() return lines end } }
   fire("GOSSIP_SHOW")
   H.eq(QG.shown, 1, "one line highlighted")
   H.ok(QG.glows[lines[1]] and QG.glows[lines[1]]:IsShown(), "the route's quest")
-  H.no(QG.glows[lines[2]], "a quest the route leaves out"); H.no(QG.glows[lines[3]], "a dialogue option")
+  H.no(QG.glows[lines[2]], "a quest of a later step"); H.no(QG.glows[lines[3]], "a dialogue option")
   -- closed: the highlight goes away
   GossipFrame:Hide(); fire("GOSSIP_CLOSED")
   H.eq(QG.shown, 0); H.no(QG.glows[lines[1]]:IsShown(), "highlight off")
@@ -1579,4 +1581,5 @@ T("quest giver window: the route's quests get a highlight, others stay plain", f
   fire("QUEST_GREETING")
   H.eq(QG.shown, 1, "greeting: one line"); H.ok(QG.glows[QuestTitleButton2]:IsShown(), "matched by name")
   QuestFrameGreetingPanel, QuestTitleButton1, QuestTitleButton2 = nil, nil, nil
+  R.route = savedRoute
 end)

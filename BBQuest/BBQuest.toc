@@ -3,7 +3,7 @@
 ## Notes: Lightweight quest-completionist guide for WoW Forever: every quest your character can still do, routed lower levels first and by shared work, with a short next step and the reasons in the Route view. Uses the installed QuestieDB addon for quest data.
 ## Author: BB's Tour Guide contributors; completionist logic adapted from Questwarden by GREYsaurus
 ## X-License: GPL-3.0-only
-## Version: 0.6.8
+## Version: 0.6.9
 ## IconTexture: Interface\AddOns\BBQuest\Media\logo
 ## Dependencies: QuestieDB, TomTom
 ## OptionalDeps: Questie, Questwarden

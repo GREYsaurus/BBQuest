@@ -251,8 +251,12 @@ Done so far (2026-11-22):
   quest giver, the quests the route picks up or turns in get a gold highlight on their line, in the gossip window
   (matched by quest id) and in the older quest greeting window (matched by name). Quests the route leaves out and
   dialogue options stay plain; it never picks an option. Test: ui_smoke "quest giver window...". Released before an
-  in-game check, at the tester's request (they update through CurseForge on another computer). Not checked in game
-  yet: how the game builds this window's lines on WoW Forever is read from the default UI, not seen.
+  in-game check, at the tester's request (they update through CurseForge on another computer). Seen working in game
+  by the tester after the release (2026-11-25), who asked that only the current step's quest be highlighted (0.6.9).
+* 0.6.9 (2026-11-25): the quest giver window highlights only the current step's quest (a pick-up or turn-in), not
+  every quest the route has at that giver, as the tester asked. The highlight follows the route when it moves on
+  with the window still open. Test: ui_smoke "quest giver window..." (a later step's quest stays plain). Released
+  before an in-game check, at the tester's request. Not checked in game yet.
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a
