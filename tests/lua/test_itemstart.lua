@@ -198,3 +198,31 @@ T("I-buy a quest item only sold by vendors: the route goes to the nearest vendor
   H.eq(t[1].label, "buy Toxic Cap from Near Herbalist")
   H.deepEq(t[1].counts, { { 0, 1 } })
 end)
+
+T("I9 items a quest needs first (bought): the buy comes before the object they are used at, even when it is nearer", function()
+  local d = H.Data()
+  H.Npc(d, 101, "Turn-in Keeper", { [1] = { { 20, 20 } } })
+  H.Npc(d, 950, "Herb Seller", { [1] = { { 90, 90 } } })
+  H.Object(d, 760, "Incense Burner", { [1] = { { 52, 50 } } })
+  H.Item(d, 510, "Bundle of Herbs"); d.items[510][5] = { 950 }
+  H.Item(d, 511, "Prepared Incense")
+  H.Quest(d, 20, { name = "Traditions", level = 5, startNpcs = { 101 }, endNpcs = { 101 },
+    objectives = { o = { 760 }, i = { 511 } }, reqSource = { 510 } })
+  local function run(bags)
+    local m = H.Model(d)
+    local p = H.Progress({})
+    p:SetLog({ H.Log(20, false, { { text = "Incense Burner used: 0/1", finished = false } }) })
+    local route = H.Plan(m, p, { level = 5, pos = { map = 1, x = 50, y = 50 }, hasItem = function(id) return bags[id] == true end })
+    local work = {}
+    for _, s in ipairs(route.steps) do if s.kind == "work" then work[#work + 1] = BBQ.Planner.StepText(m, s) end end
+    return work, m
+  end
+  local work = run({})
+  H.eq(work[1], "Objectives for Traditions: buy Bundle of Herbs from Herb Seller")
+  H.ok((work[2] or ""):find("use Prepared Incense at Incense Burner", 1, true), tostring(work[2]))
+  work = run({ [510] = true })
+  H.ok((work[1] or ""):find("use Prepared Incense at Incense Burner", 1, true), "bought: straight to the burner: " .. tostring(work[1]))
+  work = run({ [511] = true })
+  H.ok((work[1] or ""):find("use Prepared Incense at Incense Burner", 1, true), "made: straight to the burner: " .. tostring(work[1]))
+  H.eq(#work, 1, "nothing else to do")
+end)

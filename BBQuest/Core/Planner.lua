@@ -263,6 +263,22 @@ end
 
 function Sim:ObjectiveOpen(id, o)
   if self.objDone[id] and self.objDone[id][o.idx] then return false end
+  -- an item made from bought ones: no trip of its own (it is made from them and used at the quest's object)
+  if o.made then return false end
+  -- an item to get first (Objectives.For, source): done once it is in your bags, once what it is made into is, or
+  -- once the quest's other objectives are done
+  if o.source then
+    if self:HasItem(o.id) then return false end
+    local rest, open = false, false
+    for _, x in ipairs(self:Objs(id)) do
+      if x.made and self:HasItem(x.id) then return false end
+      if not x.source and not x.made then
+        rest = true
+        if O.Done(self.ctx.progress, id, x) ~= true then open = true end
+      end
+    end
+    return not rest or open
+  end
   -- a found quest's item already in your bags (or collected earlier in the plan): nothing left to do but hand it in
   if o.kind == "item" and self:HasItem(o.id) then
     local _, fi = self.model:FoundAt(self.model:Quest(id))
@@ -310,9 +326,17 @@ function Sim:Tasks(notes)
         any = true
         if notes then notes[id] = "done inside " .. held .. " first; what is left after it is routed outside" end
       end
+      -- items to get first (Traditions of the Bluff's four): the rest of the quest waits until they are all got
+      local buying = false
+      for _, o in ipairs((q and not held) and self:Objs(id) or EMPTY) do
+        if o.source and self:ObjectiveOpen(id, o) then buying = true break end
+      end
       for _, o in ipairs((q and not held) and self:Objs(id) or EMPTY) do
         local from = self:RewardFromLog(o)
-        if from and self:ObjectiveOpen(id, o) then
+        if buying and not o.source and self:ObjectiveOpen(id, o) then
+          any = true
+          if notes then notes[id] = notes[id] or "get the items it needs first" end
+        elseif from and self:ObjectiveOpen(id, o) then
           -- the item is the reward of another quest in the log: that quest's steps get it (no trip for it here)
           any = true
           if notes then

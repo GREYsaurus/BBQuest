@@ -215,6 +215,19 @@ Done so far (2026-11-22):
   the lists that Wowhead's guide does not name were probed for objectives placed outdoors in the data: none other is
   outdoors only (WoW Forever's own Razorfen Downs and Blackmaw Hold quests put their interiors on outdoor maps; the
   classic ones are drops from many zones or items found outside). Seen working in game by the tester (2026-11-24): the run ended and the route moved on.
+* 0.6.5 (2026-11-24): items a quest needs you to get first. The tester, on Traditions of the Bluff (97485, Thunder
+  Bluff), saw only "Use Incense Burner": nothing said to buy the Bundle of Herbs (Nida Winterhoof), Bundle of Dried
+  Cedar Twigs (Nata Dawnstrider), Sinew Thread (Mahu) and Ceremonial Flint and Tinder (Naal Mistrunner), and combine
+  them into Prepared Incense. QuestieDB lists the four as the quest's required source items, each with its vendor; the
+  guide read that field but never used it. Now each such item with a place in the data is an objective of its own
+  ("buy Bundle of Herbs from Nida Winterhoof"), done once it is in your bags, once what it is made into is (Prepared
+  Incense), or once the quest's other objectives are done. The rest of the quest waits until they are all got. An item
+  objective nothing gives (Prepared Incense) is made from them: the burner step says "use Prepared Incense at
+  Incense Burner", the next-step frame adds "Combine the items you bought into Prepared Incense first (in your
+  bags)." until it is in your bags, and the Use item button then gets it. The same applies to 132 such items in
+  other quests (Pamela's Doll's parts, cage keys such as The Rescue's, the Samophlange Manual's pages); not checked
+  in game one by one. Tests: itemstart I9 (the buy before a nearer burner; fails without the wait or the bag check),
+  realdata "Traditions of the Bluff..." and ui_smoke "Traditions of the Bluff (97485)..." (real data). Seen working in game by the tester (2026-11-24).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a

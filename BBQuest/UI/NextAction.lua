@@ -174,6 +174,23 @@ function NA.StepText(step)
     end
     lines[#lines + 1] = line
   end
+  -- an item made from bought ones (Prepared Incense) to use here, not in your bags yet: say how it is made
+  local said = {}
+  for _, t in ipairs(step.cluster.tasks or {}) do
+    local id = t.obj.useItem
+    if id and not said[id] and not t.obj.source then
+      local madeHere = false
+      for _, x in ipairs(BBQ.Objectives.For(R.model, R.model:Quest(t.quest))) do
+        if x.made and x.id == id then madeHere = true end
+      end
+      local n = R.ItemCount and R.ItemCount(id)
+      if madeHere and not (n and n > 0) then
+        said[id] = true
+        lines[#lines + 1] = Wg.Hex(Wg.THEME.muted) .. string.format(L["Combine the items you bought into %s first (in your bags)."],
+          t.obj.useName or "?") .. "|r"
+      end
+    end
+  end
   return table.concat(lines, "\n")
 end
 

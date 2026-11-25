@@ -185,3 +185,37 @@ T("pinned errands stay first wherever you are, until done or skipped", function(
   route = run({ [23] = true, [25] = true }, pins, { ["inn:3934"] = true })
   for _, s in ipairs(route.steps) do H.ok(s.key ~= "flight:25" and s.key ~= "inn:3934", "done or skipped: " .. s.key) end
 end)
+
+T("Traditions of the Bluff: buy the four items in Thunder Bluff first, then use the incense at the burner", function()
+  local TRAD, HERBS, CEDAR, SINEW, FLINT, INCENSE = 97485, 278079, 278080, 278081, 278083, 278078
+  local function run(bags)
+    local p = H.Progress({})
+    p:SetLog({ H.Log(TRAD, false, { { text = "Incense Burner used: 0/1", finished = false } }) })
+    local ctx = H.Ctx(model, p, { level = 24, raceId = 5, classId = 2, faction = "Horde", pos = { map = 1456, x = 53, y = 86 },
+      transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, scope = { [1456] = true }, maxSteps = 6,
+      hasItem = function(id) return bags[id] == true end })
+    local route = BBQ.Planner.Plan(model, ctx)
+    local texts = {}
+    for _, s in ipairs(route.steps) do
+      if s.kind == "work" and s.quests[1] == TRAD then texts[#texts + 1] = BBQ.Planner.StepText(model, s) end
+    end
+    return table.concat(texts, " || ")
+  end
+  -- nothing bought, standing next to the burner: the four buys, each from its vendor, come before it
+  local t = run({})
+  H.ok(t:find("buy Bundle of Herbs from Nida", 1, true) and t:find("buy Sinew Thread from Mahu", 1, true), t)
+  H.ok(t:find("buy Bundle of Dried Cedar Twigs", 1, true) and t:find("buy Ceremonial Flint and Tinder", 1, true), t)
+  local first = t:match("^(.-) || ") or t
+  H.ok(not first:find("Incense Burner", 1, true) and t:find("use Prepared Incense at Incense Burner", 1, true),
+    "the burner waits until all four are bought: " .. t)
+  -- three bought: only the fourth is left to buy
+  t = run({ [HERBS] = true, [CEDAR] = true, [SINEW] = true })
+  first = t:match("^(.-) || ") or t
+  H.ok(first:find("buy Ceremonial Flint and Tinder", 1, true) and not t:find("Bundle of Herbs", 1, true)
+    and not first:find("Incense Burner", 1, true), t)
+  -- all four bought, or combined into Prepared Incense: to the burner with it
+  for _, bags in ipairs({ { [HERBS] = true, [CEDAR] = true, [SINEW] = true, [FLINT] = true }, { [INCENSE] = true } }) do
+    t = run(bags)
+    H.ok(t:find("use Prepared Incense at Incense Burner", 1, true) and not t:find("buy", 1, true), t)
+  end
+end)
