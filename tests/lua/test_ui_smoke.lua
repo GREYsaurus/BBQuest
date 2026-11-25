@@ -1264,6 +1264,72 @@ T("Wailing Caverns run with Deviate Eradication in the log: the chains and pick-
   R.dirty = true; R.Update()
 end)
 
+T("A Moon-Kissed Blade: each dungeon run lists only its own part (lumber: Deadmines, ingot: Shadowfang Keep, gem: a quest outside)", function()
+  local savedLevel, savedLog, savedRace, savedClass = UnitLevel, LOG, UnitRace, UnitClass
+  UnitLevel = function() return 23 end
+  -- the tester's character: an Undead paladin (the quest is for them only)
+  UnitRace = function() return "Undead", "Scourge", 5 end
+  UnitClass = function() return "Paladin", "PALADIN", 2 end
+  local include = BBQ.Store.Settings().include.dungeon
+  R.SetInclude("dungeon", true)
+  local DR = BBQ.DungeonRun
+  local function blade(lumber)
+    return { id = 95036, title = "A Moon-Kissed Blade", obj = { { "Collect the note from Trevan: 1/1", true },
+      { "Whitestone Oak Lumber: " .. (lumber and "1/1" or "0/1"), lumber }, { "Enchanted Silver Ingot: 0/1", false },
+      { "Purified Kor Gem: 0/1", false } } }
+  end
+  -- the lumber still to get: the Deadmines lists the lumber only, and where the rest is
+  -- the test character (an orc warrior) has nothing there of its own, so an update ends the run: set it after each
+  local function update(log)
+    LOG = log
+    R.dirty = true; R.Update()
+    BBQ.Store.char.dungeonRun = "The Deadmines"
+  end
+  update({ blade(false) })
+  local full = R.route
+  R.route = { steps = {}, notes = {} }
+  H.ok(H.contains(R.RunFirst() or {}, 95036), "lumber to get: finish it inside the Deadmines")
+  H.ok(H.contains(R.RunFocus().own, 95036), "lumber to get: one of the Deadmines run's quests")
+  local text = BBQ.NextAction.InsideText(R.RunFirstItems(R.RunFirst()))
+  H.ok(text:find("Whitestone Oak Lumber", 1, true), text)
+  H.no(text:find("Ingot: 0/1", 1, true) or text:find("Gem: 0/1", 1, true), "no objectives of other places: " .. text)
+  H.ok(text:find("Enchanted Silver Ingot in Shadowfang Keep", 1, true) and text:find("Purified Kor Gem from Seeking the Kor Gem", 1, true),
+    "says where the rest is: " .. text)
+  -- the lumber done (the tester's case): nothing of it left in the Deadmines
+  update({ blade(true) })
+  R.route = { steps = {}, notes = {} }
+  H.no(H.contains(R.RunFirst() or {}, 95036), "lumber done: not 'finish these inside first' in the Deadmines")
+  H.no(H.contains(R.RunFocus().own, 95036), "lumber done: no longer one of the Deadmines run's quests")
+  local list = BBQ.DungeonRun.Suggestions(R.model, R.eval, { level = 23, dungeons = { { "The Deadmines", false, 15, { 95036 } } },
+    levels = NS.DUNGEON_LEVELS, progress = R.Progress() })
+  H.eq(#list, 0, "lumber done: the Deadmines is not offered for it")
+  -- Old Fire-Eye (the end of the chain, outdoors in Silverpine Forest) is no Deadmines quest: with the lumber done,
+  -- the tester's Deadmines run had "1 quests to do inside" and nothing to do; now nothing is left there
+  H.eq(R.model.dungeonQuests[95140], nil, "Old Fire-Eye: not a dungeon quest")
+  for _, d in ipairs(NS.DUNGEON_QUESTS) do
+    if d[1] == "The Deadmines" then
+      local set, own = DR.DropDoneParts(R.model, R.Progress(), d[1], DR.Chain(R.model, R.eval, d[4]))
+      H.eq(#own, 0, "nothing left in the Deadmines for the tester: " .. table.concat(own, ","))
+    end
+  end
+  -- so the run ends by itself on the next update: no need to go back in
+  BBQ.Store.char.dungeonRun = "The Deadmines"
+  R.dirty = true; R.Update()
+  H.eq(BBQ.Store.char.dungeonRun, nil, "the Deadmines run is done")
+  BBQ.Store.char.dungeonRun = "The Deadmines"
+  -- in Shadowfang Keep: the ingot, and the gem from its quest outside
+  local items = DR.Inside(R.model, R.eval, R.Progress(), { 95036 }, nil, "Shadowfang Keep")
+  text = BBQ.NextAction.InsideText(items)
+  H.ok(text:find("Enchanted Silver Ingot: 0/1", 1, true), text)
+  H.no(text:find("Whitestone", 1, true), "not the lumber: " .. text)
+  H.ok(text:find("Purified Kor Gem from Seeking the Kor Gem", 1, true), text)
+  R.route = full
+  BBQ.Store.char.dungeonRun = nil
+  R.SetInclude("dungeon", include)
+  UnitLevel, LOG, UnitRace, UnitClass = savedLevel, savedLog, savedRace, savedClass
+  R.dirty = true; R.Update()
+end)
+
 T("Unending Torment's items in Undercity: buy the Toxic Skullcap from Tawny Grisette, the Essence of Agony from a vendor", function()
   local savedLevel, savedLog, savedMap = UnitLevel, LOG, C_Map.GetBestMapForUnit
   UnitLevel = function() return 22 end
