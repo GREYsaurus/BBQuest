@@ -1462,6 +1462,31 @@ T("Traditions of the Bluff (97485): buy the four items, then combine them and us
   text = BBQ.NextAction.StepText(step)
   H.no(text:find("Combine", 1, true), "made: no combine line: " .. text)
   H.eq(BBQ.NextAction.UsableItem(step), 278078, "the Use item button gets the incense")
+  -- the vendor window: the items still to buy glow, the ones in your bags do not
+  local Mer = BBQ.Merchant
+  bags = { [278079] = 1 }
+  R.dirty = true; R.Update()
+  local w = Mer.Wanted()
+  H.ok(w[278080] and w[278081] and w[278083], "the three not bought are wanted")
+  H.no(w[278079], "the herbs are in the bags")
+  local stock = { 2320, 278080 } -- Coarse Thread, Bundle of Dried Cedar Twigs (Nata Dawnstrider)
+  function GetMerchantNumItems() return #stock end
+  function GetMerchantItemLink(i) return stock[i] and ("|Hitem:" .. stock[i] .. "::::|h[x]|h") end
+  MERCHANT_ITEMS_PER_PAGE = 10
+  MerchantFrame = CreateFrame("Frame"); MerchantFrame.page, MerchantFrame.selectedTab = 1, 1; MerchantFrame:Show()
+  for i = 1, 10 do _G["MerchantItem" .. i .. "ItemButton"] = CreateFrame("Button") end
+  local before = #messages
+  fire("MERCHANT_SHOW")
+  H.eq(Mer.shown, 1, "the twigs glow")
+  H.ok(Mer.glows[_G.MerchantItem2ItemButton] and Mer.glows[_G.MerchantItem2ItemButton]:IsShown(), "slot 2")
+  H.ok(#messages > before and messages[#messages]:find("Buy here: Bundle of Dried Cedar Twigs (Traditions of the Bluff)", 1, true),
+    tostring(messages[#messages]))
+  -- bought with the window open: the glow goes off
+  bags[278080] = 1
+  fire("BAG_UPDATE_DELAYED")
+  H.eq(Mer.shown, 0, "bought: no glow")
+  GetMerchantNumItems, GetMerchantItemLink, MerchantFrame = nil, nil, nil
+  for i = 1, 10 do _G["MerchantItem" .. i .. "ItemButton"] = nil end
   UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount = savedLevel, savedLog, savedMap, savedCount
   R.dirty = true; R.Update()
 end)

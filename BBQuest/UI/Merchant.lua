@@ -25,6 +25,19 @@ function M.Wanted()
         out[item] = { name = it.name, quest = q.name or ("quest " .. id) }
       end
     end
+    -- items to get first (Objectives.For, source: Traditions of the Bluff's four), not in your bags yet, nor what they
+    -- are made into
+    if q then
+      local objs = BBQ.Objectives.For(model, q)
+      local function have(item) local n = R.ItemCount(item); return n ~= nil and n > 0 end
+      local made = false
+      for _, o in ipairs(objs) do if o.made and have(o.id) then made = true end end
+      for _, o in ipairs(objs) do
+        if o.source and not made and o.name and not have(o.id) then
+          out[o.id] = { name = o.name, quest = q.name or ("quest " .. id) }
+        end
+      end
+    end
   end
   return out
 end
@@ -91,8 +104,14 @@ end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("MERCHANT_SHOW")
 ev:RegisterEvent("MERCHANT_UPDATE")
+ev:RegisterEvent("BAG_UPDATE_DELAYED")
 ev:SetScript("OnEvent", function(_, event)
   if event == "MERCHANT_SHOW" then ns.SafeCall("bbq-merchant", M.Show)
+  elseif event == "BAG_UPDATE_DELAYED" then
+    -- bought something with the window open: an item to get first is no longer wanted once it is in your bags
+    if MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown() then
+      ns.SafeCall("bbq-merchant", function() M.wanted = M.Wanted(); M.Update() end)
+    end
   else ns.SafeCall("bbq-merchant", M.Update) end
 end)
 -- page changes and the buyback tab redraw the buttons
