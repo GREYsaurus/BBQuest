@@ -3,16 +3,17 @@
 --
 -- Pure functions (no WoW API):
 --   * DungeonRun.Suggestions: dungeons (not raids) near the top of their level range (Data/Dungeons.lua
---     DUNGEON_LEVELS): from WINDOW levels below the top level on, while this character still has quests there, the
---     dungeon is for its faction (or both), and it was not declined. Past the top level a dungeon is still listed
+--     DUNGEON_LEVELS): from WINDOW levels below the top level on, while this character still has quests there (no
+--     faction rule: a city dungeon of the other faction is offered when it has a quest for you, like An Ancient Grudge
+--     in the Hall of Thanes for the Horde), and it was not declined. Past the top level a dungeon is still listed
 --     (marked as outleveled) but not offered in the popup.
 --   * DungeonRun.Chain: the quests a run routes: the dungeon's open quests and every prerequisite still to do, on any
 --     map (a run ignores the route's area and level band).
 --   * DungeonRun.Inside: what to do inside the dungeon, from the quest log;
 --   * DungeonRun.Find: a dungeon's entry by name.
--- "Open" means this character can still do it: available, in the log, ready to turn in, or waiting for a prerequisite
--- that is itself doable now. Quests above your level, for another faction, race or class, closed or not offered in
--- this game are not open.
+-- "Open" means this character can still do it: available, in the log, ready to turn in, given inside the dungeon (no
+-- giver in the data, but open in every other way), or waiting for a prerequisite that is itself doable now. Quests
+-- above your level, for another faction, race or class, closed or not offered in this game are not open.
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -37,6 +38,8 @@ local function reach(model, eval, id, out, memo, depth)
   local ok = false
   if st == "completed" then ok = true
   elseif DOING[st] then ok = true; out[id] = true
+  elseif st == "missing" and (eval.info[id] or EMPTY).reason == "no known quest giver position" then
+    ok = true; out[id] = true -- given inside the dungeon (An Ancient Grudge, from a Ghostly Attendant)
   elseif st == "blocked_prereq" and depth < 30 then
     local q = model:Quest(id)
     ok = q ~= nil
@@ -136,11 +139,12 @@ function DR.Chain(model, eval, ids)
   return set, own
 end
 
--- o = { level, faction, dungeons = ns.DUNGEON_QUESTS, levels = ns.DUNGEON_LEVELS, declined = { [name] = true },
+-- o = { level, dungeons = ns.DUNGEON_QUESTS, levels = ns.DUNGEON_LEVELS, declined = { [name] = true },
 --       window }
--- levels[name] = { min, max, faction or nil }. A dungeon without a level range is never suggested.
--- Returns a list: dungeons to offer now (top level not passed), lowest top first, then outleveled ones:
---   { name, min, max, faction, quests = {own open ids}, chain = n (quests the run routes), offer = bool, why }
+-- levels[name] = { min, max }. A dungeon without a level range is never suggested.
+-- Returns a list: dungeons to offer now (top level not passed), lowest top first (then the most quests for you), then
+-- outleveled ones:
+--   { name, min, max, quests = {own open ids}, chain = n (quests the run routes), offer = bool, why }
 function DR.Suggestions(model, eval, o)
   local level = o.level or 1
   local window = o.window or DR.WINDOW
@@ -148,15 +152,14 @@ function DR.Suggestions(model, eval, o)
   for _, d in ipairs(o.dungeons or EMPTY) do
     local name, raid, ids = d[1], d[2], d[4]
     local lv = (o.levels or EMPTY)[name]
-    local min, max, faction = lv and lv[1], lv and lv[2], lv and lv[3]
+    local min, max = lv and lv[1], lv and lv[2]
     if not raid and lv and not (o.declined or EMPTY)[name]
-      and (not faction or not o.faction or faction == o.faction)
       and level >= min and level >= max - window then
       local set, own = DR.Chain(model, eval, ids)
       if #own > 0 then
         local n = 0
         for _ in pairs(set) do n = n + 1 end
-        local e = { name = name, min = min, max = max, faction = faction, quests = own, chain = n,
+        local e = { name = name, min = min, max = max, quests = own, chain = n,
                     offer = level <= max }
         local why = {}
         why[#why + 1] = string.format("%d %s left; dungeon level %d-%d", #own, #own == 1 and "quest" or "quests",
@@ -176,6 +179,7 @@ function DR.Suggestions(model, eval, o)
   table.sort(out, function(a, b)
     if a.offer ~= b.offer then return a.offer end
     if a.max ~= b.max then return a.max < b.max end
+    if #a.quests ~= #b.quests then return #a.quests > #b.quests end -- the same top level: more of your quests first
     return a.name < b.name
   end)
   return out

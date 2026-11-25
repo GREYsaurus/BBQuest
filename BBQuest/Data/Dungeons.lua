@@ -52,21 +52,21 @@ ns.DUNGEON_QUESTS = {
   { "Onyxia's Lair", true, 60, { 7490, 7495, 7635 } },
 }
 
--- Level ranges { min, max, faction } for dungeon suggestions (Core/DungeonRun.lua) and for holding dungeon quests back
+-- Level ranges { min, max } for dungeon suggestions (Core/DungeonRun.lua) and for holding dungeon quests back
 -- until `min`. From Wowhead's WoW Forever dungeon guides (2026-11-24, each dungeon's own "...-dungeon-overview-
 -- location-rewards" page): min = its "Hard" level, max = its "Easy" level. The level-60 dungeons give no "Easy" level
 -- and end at 60; Ragefire Chasm's "Easy" (19) is from the guide "Every Dungeon Quest"; Shaper's Terrace has no guide
 -- yet and keeps Wowhead's dungeon level table (58-60). A dungeon is offered from 2 levels below `max` (DR.WINDOW).
--- `faction`: the only faction that runs it (a city dungeon); nil = both. Raids have no entry: never suggested.
+-- No faction here: a dungeon is offered to whoever still has quests in it. Raids have no entry: never suggested.
 ns.DUNGEON_LEVELS = {
-  ["Ragefire Chasm"] = { 9, 19, "Horde" },
-  ["Hall of Thanes"] = { 11, 19, "Alliance" },
+  ["Ragefire Chasm"] = { 9, 19 },
+  ["Hall of Thanes"] = { 11, 19 },
   ["The Deadmines"] = { 14, 24 },
   ["Ruins of Lordaeron"] = { 15, 24 },
   ["Wailing Caverns"] = { 15, 24 },
   ["Shadowfang Keep"] = { 18, 28 },
   ["Blackfathom Deeps"] = { 21, 30 },
-  ["The Stockade"] = { 22, 30, "Alliance" },
+  ["The Stockade"] = { 22, 30 },
   ["Excavation Site: Wetlands"] = { 22, 29 },
   ["Gnomeregan"] = { 25, 38 },
   ["Razorfen Kraul"] = { 25, 34 },

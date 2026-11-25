@@ -59,13 +59,25 @@ T("DR1 suggested from 2 levels below the top of the range, never a raid, not whe
   H.eq(#DR.Suggestions(m, eval, { level = 21, dungeons = DUNGEONS }), 0, "no level range: never suggested")
 end)
 
-T("DR2 a faction dungeon is only suggested to its faction", function()
+T("DR2 offered only with quests for this character, whatever its faction: the other faction's alone is not enough", function()
+  -- Fixture Hall: one quest for the other faction's races (103) and, in the second case, one given inside it (106: its
+  -- giver has no position in the data, like An Ancient Grudge in the Hall of Thanes)
+  local dungeons = { { "Fixture Hall", false, 13, { 103 } } }
+  local levels = { ["Fixture Hall"] = { 13, 20 } }
   local m, _, eval = setup(18)
-  local only = { ["Fixture Deeps"] = { 13, 20, "Alliance" } }
-  H.eq(#suggest(m, eval, 18, { levels = only, faction = "Horde" }), 0, "Horde: not an Alliance dungeon")
-  only = { ["Fixture Deeps"] = { 13, 20, "Horde" } }
-  H.eq(#suggest(m, eval, 18, { levels = only, faction = "Horde" }), 1, "Horde: its own dungeon")
-  H.eq(#suggest(m, eval, 18, { faction = "Alliance" }), 1, "a dungeon for both: any faction")
+  H.eq(#suggest(m, eval, 18, { dungeons = dungeons, levels = levels }), 0, "only the other faction's quest: not offered")
+  local d = world()
+  H.Npc(d, 30, "Ghostly Attendant", {})
+  H.KillQuest(d, 106, 30, 20, { name = "Given Inside", level = 15, reqLevel = 13 })
+  local dq = { [103] = { name = "Fixture Hall", min = 13 }, [106] = { name = "Fixture Hall", min = 13 } }
+  m = H.Model(d, nil, { dungeonQuests = dq })
+  eval = BBQ.Eligibility.New(H.Ctx(m, H.Progress({}), { level = 18, include = { dungeon = true },
+    pos = { map = 1, x = 21, y = 21 }, scope = { [1] = true } })):Evaluate()
+  H.eq(eval.state[106], "missing", "no giver position: " .. tostring(eval.state[106]))
+  dungeons[1][4] = { 103, 106 }
+  local list = suggest(m, eval, 18, { dungeons = dungeons, levels = levels })
+  H.eq(#list, 1, "a quest given inside for you: offered")
+  H.deepEq(list[1] and list[1].quests, { 106 }, "that quest, not the other faction's")
 end)
 
 T("DR3 nothing left: no suggestion; a chain that cannot be done is not counted", function()

@@ -24,7 +24,7 @@ coverage.
 | `test_flights.lua` | Flight paths: a long trip between discovered points is flown; undiscovered points, the other faction and routes through undiscovered points are not used; walking wins when it is shorter |
 | `test_upcoming.lua` | "Coming up": the next two levels, sooner first then nearer; not listed when available now, too far ahead, on another continent or not for this character; the cap keeps the total; no distance without a position |
 | `test_hearth.lua` | Hearthstone: far from home with the stone ready, the route hearths to the inn; only once per plan; near the step or without the stone, it walks |
-| `test_dungeonrun.lua` | Dungeon runs: suggested from 2 levels below the top of the level range, never a raid, not when declined, listed but not popped up once outleveled, never without a level range; a faction dungeon only for its faction; quests for another race or behind a chain that cannot be done are not counted; a run routes the chain on another map and nothing else |
+| `test_dungeonrun.lua` | Dungeon runs: suggested from 2 levels below the top of the level range, never a raid, not when declined, listed but not popped up once outleveled, never without a level range; offered only with quests for this character, whatever its faction (one given inside counts); quests for another race or behind a chain that cannot be done are not counted; a run routes the chain on another map and nothing else |
 | `test_books.lua` | Found quests (library books): the book is collected where it lies without a quest or log slot, the librarian gives the quest; with the book in your bags, bring it when you are at the librarian (accept, then turn in, no work step), else a note; an ordinary object-started quest keeps its NPC giver; any level; a book right where you stand comes first, otherwise nearer work first and a book never leads by level |
 | `test_droprates.lua` | Drop chances from the installed QuestieDB's drop tables (needs it): Questie's order (cMaNGOS before Wowhead, corrections first), only the items asked for are read, the text (35%, 0.5%, 44-63%), and a collect target carries the chance of the creatures near the work area, none without the tables |
 | `test_professions.lua` | A quest in your log is routed (objective and turn-in) with its kind switched off, while other quests of that kind stay off; profession quests only for professions the character has and at their rank (by required skill or by quest category), unfiltered when the professions are not known, none with the kind off |
@@ -191,6 +191,14 @@ Done so far (2026-11-22):
   the dungeon already had it). R.RunFirstItems now adds the dungeon's quests not in the log that you get in there: one
   that starts from an item found inside ("Starts from ...: dropped by ...", Use item once you have it) and one given
   inside (ui_smoke: the Wailing Caverns run; fails without the change). Seen working in game by the tester (2026-11-24).
+* 0.6.3 (2026-11-24): dungeons offered by the quests your character has there, not by faction. The tester asks for
+  the Hall of Thanes back for the Horde. Wowhead's quest pages: An Ancient Grudge is "Side: None", picked up inside
+  from a Ghostly Attendant; Important Heirlooms is "Side: Alliance" (the guide's text says both; the data and the
+  quest page say Alliance, kept). DUNGEON_LEVELS lost its faction tags; DungeonRun counts a quest with no giver in the
+  data but open in every other way (given inside) as the dungeon's. Same top level: more of your quests first, so a
+  level-18 orc gets Ragefire Chasm (6) before the Hall of Thanes (1). A run with nothing in the log and nothing left
+  outside lists what you get inside ("An Ancient Grudge - pick it up in here"). Tests: dungeonrun DR2, ui_smoke (the
+  dungeon run offer; each fails without its change). Seen working in game by the tester (2026-11-24).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a
