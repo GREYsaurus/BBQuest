@@ -633,9 +633,21 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   for _, e in ipairs(list) do names[#names + 1] = e.name .. " (" .. table.concat(e.why, "; ") .. ")" end
   H.note("level 18 orc: " .. table.concat(names, " | "))
   H.ok(#list > 0, "something to offer at level 18")
+  local byName = {}
   for _, e in ipairs(list) do
-    H.ok(e.name ~= "Hall of Thanes" and e.name ~= "The Stockade", "no Alliance dungeon for Horde: " .. e.name)
+    byName[e.name] = e
     H.ok(18 >= e.max - 2, "within 2 levels of the top: " .. e.name)
+  end
+  -- offered by the quests this character has there, not by faction: An Ancient Grudge (given inside, both factions)
+  -- puts the Hall of Thanes on the list for the Horde, its Alliance-only quests do not; Ragefire Chasm (more quests,
+  -- same top level) comes first
+  H.deepEq(byName["Hall of Thanes"] and byName["Hall of Thanes"].quests, { 96395 }, "Hall of Thanes: An Ancient Grudge only")
+  H.eq(list[1].name, "Ragefire Chasm", "the same top level: the dungeon with more of your quests first")
+  for _, d in ipairs(NS.DUNGEON_QUESTS) do
+    if d[1] == "The Stockade" then
+      local _, own = BBQ.DungeonRun.Chain(R.model, R.eval, d[4])
+      H.eq(#own, 0, "The Stockade: no quests for an orc, so never offered")
+    end
   end
   local f = _G.BBQuestDungeonOffer
   H.ok(f and f:IsShown() and f.entry, "popup shown")
@@ -649,7 +661,8 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   H.ok(tipShown, "Route it shows its tooltip")
   H.ok(f.go._border and f.go._border[1] == accent[1] and f.go._border[3] == accent[3], "Route it keeps its accent border after the mouse leaves")
   f.later._scripts.OnClick()
-  H.ok(not f:IsShown(), "Not now hides it"); H.ok(R.DungeonOffer() == nil or R.DungeonOffer().name ~= name, "not offered again at this level")
+  -- Not now: this one goes; the next one waiting (Hall of Thanes) may take its place
+  H.ok(not f:IsShown() or f.entry.name ~= name, "Not now hides it"); H.ok(R.DungeonOffer() == nil or R.DungeonOffer().name ~= name, "not offered again at this level")
   R.snoozed = {}
   R.dirty = true; R.Update()
   H.ok(f:IsShown() and f.entry.name == name, "offered again (next level / login)")
@@ -670,9 +683,18 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   slash("dungeon " .. name:lower())
   H.eq(BBQuestCharDB.completionist.dungeonRun, name, "/bbq dungeon <name> still starts it")
   R.StopRun(true)
-  slash("dungeon hall of thanes")
+  -- a Horde run of the Hall of Thanes, nothing left outside: the frame names An Ancient Grudge, picked up inside
+  R.StartRun("Hall of Thanes")
+  R.dirty = true; R.Update()
+  local full = R.route
+  BBQ.NextAction.Refresh({ steps = {}, notes = {} })
+  local why = tostring(BBQ.NextAction.frame.why._text)
+  H.ok(why:find("An Ancient Grudge", 1, true) and why:find("pick it up in here", 1, true), "Hall of Thanes run: " .. why)
+  R.route = full
+  R.StopRun(true)
+  slash("dungeon the stockade")
   H.eq(BBQuestCharDB.completionist.dungeonRun, nil, "a dungeon with nothing left is done: no run")
-  H.ok(messages[#messages]:find("Hall of Thanes is done", 1, true), messages[#messages])
+  H.ok(messages[#messages]:find("The Stockade is done", 1, true), messages[#messages])
   BBQuestCharDB.completionist.dungeonDeclined = nil
   R.SetInclude("dungeon", wasOn)
   UnitLevel = level

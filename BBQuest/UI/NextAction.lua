@@ -561,7 +561,10 @@ function NA.Refresh(route)
         if it.starter and it.starter.have and not NA.cur.insideUse then NA.cur.insideUse = it.starter.id end
       end
     else
-      f.why:SetText(string.format(L["%d quests to do inside."], #run.own))
+      -- nothing in the log yet: what you get in there (An Ancient Grudge, picked up inside the Hall of Thanes)
+      local items = R.RunFirstItems({})
+      local text = string.format(L["%d quests to do inside."], #run.own)
+      f.why:SetText(#items > 0 and (text .. "\n" .. NA.InsideText(items)) or text)
     end
   elseif not step then
     local waiting = route and route.waitingForRoom or 0

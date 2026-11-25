@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: 0.6.2, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.6.3, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -102,8 +102,8 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   class trainer, then fades away on its own. It never shows in combat (a level-up in combat shows it once combat
   ends). It can be switched off in Settings.
 * **Dungeons before you outlevel them.** With dungeon quests switched on in Settings, BB's Tour Guide suggests a dungeon from
-  2 levels below the top of its level range, only for your faction (no Hall of Thanes for the Horde, no Ragefire Chasm
-  for the Alliance) and only while you have quests left there. "Route it" makes the route follow that dungeon's
+  2 levels below the top of its level range, only while your character has quests left there, whatever the faction
+  (the Horde gets the Hall of Thanes for An Ancient Grudge, picked up inside; never the Stockade, with no Horde quests). "Route it" makes the route follow that dungeon's
   quests and every quest that leads to them, wherever they are, until they're done. "Not now" asks again after your
   next level; "No thanks" stops asking on this character. `/bbq dungeon` lists them; `/bbq dungeon stop` ends a run.
   Objectives inside the dungeon aren't on the map: the route gets the quests into your log and back to turn in.

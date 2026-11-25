@@ -601,7 +601,7 @@ function R.DungeonSuggestions()
   if not R.eval or not R.model or not Store.char or not dungeonsOn() or Store.char.dungeonRun then return {} end
   if not R.eval.dungeonSuggestions then
     R.eval.dungeonSuggestions = BBQ.DungeonRun.Suggestions(R.model, R.eval, {
-      level = UnitLevel and UnitLevel("player") or 1, faction = R.Faction(), dungeons = ns.DUNGEON_QUESTS,
+      level = UnitLevel and UnitLevel("player") or 1, dungeons = ns.DUNGEON_QUESTS,
       levels = ns.DUNGEON_LEVELS,
       declined = Store.char.dungeonDeclined })
   end
