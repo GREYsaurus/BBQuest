@@ -186,6 +186,11 @@ Done so far (2026-11-22):
   before: Razorfen Kraul at 32 (was 38), Razorfen Downs at 39 (was 48), Uldaman at 45 (was 50), Shadowfang Keep at
   26 (was 28). The lower `min` also lets dungeon quests show from the "Hard" level. Every dungeon in the quest lists
   has a range (checked). Seen working in game by the tester (2026-11-24).
+* 0.6.2 (2026-11-24): before entering Wailing Caverns, "Run Wailing Caverns, Finish these inside first" listed only
+  the dungeon's quests in the log, not Glowing Shard, which starts from an item dropped inside (the list shown inside
+  the dungeon already had it). R.RunFirstItems now adds the dungeon's quests not in the log that you get in there: one
+  that starts from an item found inside ("Starts from ...: dropped by ...", Use item once you have it) and one given
+  inside (ui_smoke: the Wailing Caverns run; fails without the change). Seen working in game by the tester (2026-11-24).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a
