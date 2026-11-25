@@ -235,6 +235,18 @@ Done so far (2026-11-22):
   once (a bag update re-checks; before, only reopening the window did). Test: ui_smoke "Traditions of the Bluff
   (97485)..." (the twigs glow at a mock Nata, the herbs in the bags are not wanted, the glow goes off after buying;
   fails without each change). Seen working in game by the tester (2026-11-24).
+* 0.6.7 (2026-11-25): items used on a creature. The tester, on Kyle's Gone Missing! (99411, Mulgore), saw "Kill
+  Kyle the Frenzied" while the quest log says "Kyle Fed": the quest is to feed him Tender Strider Meat (dropped by
+  plainstriders; the data's item to get first, 0.6.5). A creature objective of a quest with an item to use (the one
+  the giver hands you, else the one item to get first) whose creature the data marks not hostile to either faction
+  is now "use <item> on <creature>" ("Use Tender Strider Meat on Kyle the Frenzied"), and the Use item button gets
+  the item while it is in your bags. Elites and summoned creatures stay kills (Dawn's Gambit: Vectus; The Binding:
+  the Voidwalker you summon and fight). This changes 18 quests in the data, listed and read through: Lazy Peons
+  (Foreman's Blackjack on Lazy Peon), Taming the Beast, Curing the Sick, Deeprun Rat Roundup, Empty Stables, All
+  Along the Watchtowers and others. At the tester's request, the Use item button also comes up on a work step for
+  the item the quest giver hands you, while it is in your bags and the game says it has a use (GetItemSpell; a
+  letter gets none). Tests: ui_smoke "Kyle's Gone Missing! (99411)..." (meat first, then use it on Kyle, the button)
+  and "Lazy Peons (5441) and Hidden Enemies (5727)..." (fail without each change). Released before an in-game check, at the tester's request (they update through CurseForge on another computer); not yet seen in game.
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a

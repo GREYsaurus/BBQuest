@@ -393,6 +393,14 @@ function NA.UsableItem(step)
       local u = t.obj and t.obj.useItem
       if u then local n = R.ItemCount(u); if n and n > 0 then return u end end
     end
+    -- an item the quest giver handed you, in your bags, that the game says has a "Use:" effect (an item with no use,
+    -- like a letter, gets no button)
+    local itemSpell = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+    for _, t in ipairs(step.cluster.tasks or {}) do
+      local q = R.model:Quest(t.quest)
+      local u = q and q.sourceItem
+      if u and itemSpell and itemSpell(u) then local n = R.ItemCount(u); if n and n > 0 then return u end end
+    end
   end
   local id = step and step.starter
   if not id or (step.kind ~= "pickup" and step.kind ~= "getitem") then return nil end
