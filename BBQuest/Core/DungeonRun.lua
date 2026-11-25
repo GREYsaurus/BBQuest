@@ -78,9 +78,70 @@ local function reach(model, eval, id, out, memo, depth)
   return ok
 end
 
+-- A quest whose items come from different places (Data/Dungeons.lua DUNGEON_PARTS): is this log objective's text one
+-- done in `dungeon`? true for every objective of other quests (or without a dungeon). Also returns the other parts
+-- (names of where they are done) when asked with `others`.
+function DR.ObjectiveHere(model, id, dungeon, text)
+  local parts = dungeon and (ns.DUNGEON_PARTS or EMPTY)[id]
+  if not parts then return true end
+  for _, p in ipairs(parts) do
+    local it = model:Item(p[1])
+    if it and it.name and text and text:find(it.name, 1, true) then return p[2] == dungeon end
+  end
+  return false
+end
+
+-- The parts of a quest done elsewhere, not finished in the log entry: { "Enchanted Silver Ingot in Shadowfang Keep",
+-- "Purified Kor Gem from Seeking the Kor Gem" }; nil for a quest without parts.
+function DR.PartsElsewhere(model, id, dungeon, entry)
+  local parts = dungeon and (ns.DUNGEON_PARTS or EMPTY)[id]
+  if not parts then return nil end
+  local out = {}
+  for _, p in ipairs(parts) do
+    local it = model:Item(p[1])
+    local name = it and it.name
+    if name and p[2] ~= dungeon then
+      local finished = false
+      for _, o in ipairs(entry and entry.objectives or EMPTY) do
+        if o.text and o.text:find(name, 1, true) and o.finished then finished = true end
+      end
+      if not finished then
+        local q = p[3] and model:Quest(p[3])
+        out[#out + 1] = p[2] and (name .. " in " .. p[2]) or q and (name .. " from " .. (q.name or ("quest " .. p[3])))
+          or name
+      end
+    end
+  end
+  return out
+end
+
+-- Is anything of this log entry left to do in `dungeon`? false when the quest has parts (DUNGEON_PARTS) and every
+-- objective done in there is finished (A Moon-Kissed Blade with its lumber: nothing left in the Deadmines).
+function DR.LeftHere(model, id, dungeon, entry)
+  if not (dungeon and (ns.DUNGEON_PARTS or EMPTY)[id]) then return true end
+  for _, o in ipairs(entry and entry.objectives or EMPTY) do
+    if not o.finished and DR.ObjectiveHere(model, id, dungeon, o.text) then return true end
+  end
+  return false
+end
+
+-- Takes out of a dungeon's quests (DR.Chain's set and own) those of several places whose part in it is done (the log
+-- says so: A Moon-Kissed Blade with its lumber, for the Deadmines). Returns set, own.
+function DR.DropDoneParts(model, progress, dungeon, set, own)
+  if not progress then return set, own end
+  local keep = {}
+  for _, id in ipairs(own) do
+    local e = progress:Entry(id)
+    if e and not e.complete and not DR.LeftHere(model, id, dungeon, e) then set[id] = nil else keep[#keep + 1] = id end
+  end
+  return set, keep
+end
+
 -- Inside the dungeon: what to do there, from the quest log (the data places nothing inside dungeons, and the game gives
 -- no map position there). One entry per quest of the dungeon (`ids`), in order:
 --   in the log, not done: { id, name, objectives = { { text, finished } } } from the log (empty: `inside` says how);
+--     with `dungeon` and a quest of several places (DUNGEON_PARTS): only the objectives done in there, `elsewhere` the
+--     rest still to do (DR.PartsElsewhere), and no entry once its part in there is done;
 --   in the log, done: { id, name, done = true, who, map } (the turn-in outside; who = nil: it is turned in inside);
 --   not in the log, open but with no giver in the data (picked up inside, e.g. from what ends an earlier quest):
 --     { id, name, pickup = true };
@@ -88,12 +149,14 @@ end
 --     { id, name, starter = { id, name, from = { names of what drops it or where it lies }, kind = "npc"|"object",
 --       have = true when it is in your bags (hasItem) } }.
 -- Quests picked up outside and not taken are not listed (nothing to do about them in here).
-function DR.Inside(model, eval, progress, ids, hasItem)
+function DR.Inside(model, eval, progress, ids, hasItem, dungeon)
   local out = {}
   for _, id in ipairs(ids or EMPTY) do
     local q = model:Quest(id)
     local e = progress:Entry(id)
-    if q and e then
+    if q and e and not e.complete and not DR.LeftHere(model, id, dungeon, e) then
+      -- its part in this dungeon is done (the rest is elsewhere): nothing to list here
+    elseif q and e then
       local it = { id = id, name = q.name or ("quest " .. id) }
       if e.complete then
         it.done = true
@@ -102,8 +165,11 @@ function DR.Inside(model, eval, progress, ids, hasItem)
       else
         it.objectives = {}
         for _, o in ipairs(e.objectives or EMPTY) do
-          if o.text and o.text ~= "" then it.objectives[#it.objectives + 1] = { text = o.text, finished = o.finished == true } end
+          if o.text and o.text ~= "" and DR.ObjectiveHere(model, id, dungeon, o.text) then
+            it.objectives[#it.objectives + 1] = { text = o.text, finished = o.finished == true }
+          end
         end
+        it.elsewhere = DR.PartsElsewhere(model, id, dungeon, e)
         it.inside = #model:EndPoints(q) == 0
       end
       out[#out + 1] = it
@@ -140,7 +206,7 @@ function DR.Chain(model, eval, ids)
 end
 
 -- o = { level, dungeons = ns.DUNGEON_QUESTS, levels = ns.DUNGEON_LEVELS, declined = { [name] = true },
---       window }
+--       window, progress (the quest log: a quest whose part in the dungeon is done does not count, DR.DropDoneParts) }
 -- levels[name] = { min, max }. A dungeon without a level range is never suggested.
 -- Returns a list: dungeons to offer now (top level not passed), lowest top first (then the most quests for you), then
 -- outleveled ones:
@@ -155,7 +221,7 @@ function DR.Suggestions(model, eval, o)
     local min, max = lv and lv[1], lv and lv[2]
     if not raid and lv and not (o.declined or EMPTY)[name]
       and level >= min and level >= max - window then
-      local set, own = DR.Chain(model, eval, ids)
+      local set, own = DR.DropDoneParts(model, o.progress, name, DR.Chain(model, eval, ids))
       if #own > 0 then
         local n = 0
         for _ in pairs(set) do n = n + 1 end

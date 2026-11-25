@@ -199,6 +199,22 @@ Done so far (2026-11-22):
   level-18 orc gets Ragefire Chasm (6) before the Hall of Thanes (1). A run with nothing in the log and nothing left
   outside lists what you get inside ("An Ancient Grudge - pick it up in here"). Tests: dungeonrun DR2, ui_smoke (the
   dungeon run offer; each fails without its change). Seen working in game by the tester (2026-11-24).
+* 0.6.4 (2026-11-24): A Moon-Kissed Blade on the Deadmines run. The tester, an Undead paladin with the lumber
+  already looted, saw "Run The Deadmines, Finish these inside first: A Moon-Kissed Blade" with all four objectives,
+  while only the Whitestone Oak Lumber comes from the Deadmines. From the comments on Wowhead's quest page: the
+  Enchanted Silver Ingot lies on the table next to Arugal in Shadowfang Keep; the Purified Kor Gem is the reward of
+  Seeking the Kor Gem (Zoram Strand, Ashenvale). New DUNGEON_PARTS (Data/Dungeons.lua) says which item comes from
+  where; the quest is now also listed in Shadowfang Keep (its home stays the Deadmines: the first listing wins). A run
+  lists only its dungeon's objectives, plus "Elsewhere: Enchanted Silver Ingot in Shadowfang Keep, Purified Kor Gem
+  from Seeking the Kor Gem"; once its part in there is done the quest is no longer the run's (not "finish these
+  inside first", not counted for the offer, and a run with nothing else left ends). Test: ui_smoke "A Moon-Kissed
+  Blade..." (an Undead paladin; fails without each change). Then the run said "1 quests to do inside" with nothing to
+  do: Old Fire-Eye (95140), the end of the blade's chain, was in the Deadmines list (from OneForAll), but it is an
+  elite worgen near the gates of Gilneas in Silverpine Forest (Wowhead's quest page; the guide lists it in no
+  dungeon). Taken out; with the lumber done the Deadmines run now ends by itself (same test). The other quests in
+  the lists that Wowhead's guide does not name were probed for objectives placed outdoors in the data: none other is
+  outdoors only (WoW Forever's own Razorfen Downs and Blackmaw Hold quests put their interiors on outdoor maps; the
+  classic ones are drops from many zones or items found outside). Seen working in game by the tester (2026-11-24): the run ended and the route moved on.
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a

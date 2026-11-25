@@ -467,6 +467,10 @@ function NA.InsideText(items)
       if #it.objectives == 0 then
         out[#out + 1] = "   " .. muted .. (it.inside and L["turn it in in here"] or L["see the quest log"]) .. "|r"
       end
+      -- a quest of several places: the rest is done elsewhere
+      if it.elsewhere and #it.elsewhere > 0 then
+        out[#out + 1] = "   " .. muted .. L["Elsewhere: "] .. table.concat(it.elsewhere, ", ") .. "|r"
+      end
     end
   end
   return table.concat(out, "\n")

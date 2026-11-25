@@ -7,18 +7,20 @@
 -- Used to classify quests as "dungeon" / "raid" (not routed unless switched on) - see Runtime.lua dungeonQuests().
 -- Checked on 2026-11-24 against Wowhead's WoW Forever guide "Every Dungeon Quest" (quest ids per dungeon, read by
 -- hand). Added from it, as their work is inside the dungeon (no place outside in the data): A Moon-Kissed Blade
--- (Deadmines), Gnogaine (Gnomeregan; its phials can be filled outside), Rituals of Power (SM Library), The Drowned
+-- (Deadmines; also Shadowfang Keep for its ingot, see DUNGEON_PARTS below), Gnogaine (Gnomeregan; its phials can be filled outside), Rituals of Power (SM Library), The Drowned
 -- City / Take Two With Water / Magics of the Drowned City, both Krol'dok Moulding quests (started by Tunk's drop) and
 -- Eye of the Emberseer (UBRS). Left as they are: quests the guide lists and these lists do not (chain steps and
--- follow-ups, already routed through the run's chains) and the other way round (chain starters kept here).
+-- follow-ups, already routed through the run's chains) and the other way round (chain starters kept here), except
+-- Old Fire-Eye (95140), taken out of the Deadmines: an elite worgen near the gates of Gilneas in Silverpine Forest
+-- (Wowhead's quest page), the end of A Moon-Kissed Blade's chain, not done in any dungeon.
 local _, ns = ...
 ns.DUNGEON_QUESTS = {
   { "Hall of Thanes", false, 13, { 96393, 96394, 96395, 96403, 98423 } },
   { "Ragefire Chasm", false, 13, { 5722, 5723, 5724, 5725, 5728, 5761 } },
   { "Ruins of Lordaeron", false, 15, { 92401, 92415, 92421, 92422, 95189, 95195, 95204, 95216, 95250, 97288, 97289, 97291, 97292 } },
-  { "The Deadmines", false, 15, { 166, 167, 168, 214, 373, 2040, 92753, 95036, 95140 } },
+  { "The Deadmines", false, 15, { 166, 167, 168, 214, 373, 2040, 92753, 95036 } },
   { "Wailing Caverns", false, 17, { 914, 959, 962, 1486, 1487, 1491, 3369, 3370, 6981 } },
-  { "Shadowfang Keep", false, 20, { 1013, 1014, 1098, 1654, 1740, 78261 } },
+  { "Shadowfang Keep", false, 20, { 1013, 1014, 1098, 1654, 1740, 78261, 95036 } },
   { "Blackfathom Deeps", false, 22, { 971, 1198, 1199, 1200, 1275, 1740, 6561, 6562, 6563, 6564, 6565, 6921, 6922 } },
   { "The Stockade", false, 25, { 377, 378, 386, 387, 388, 391 } },
   { "Excavation Site: Wetlands", false, 26, { 95646, 95647, 95663, 95664, 95682, 95697, 95737, 95772, 95795, 95809, 95810, 98815, 98823, 98824 } },
@@ -93,4 +95,15 @@ ns.DUNGEON_LEVELS = {
   ["Stratholme"] = { 54, 60 },
   ["Blackmaw Hold"] = { 55, 60 },
   ["Shaper's Terrace"] = { 58, 60 },
+}
+
+-- Quests whose items come from different places: which item comes from which dungeon, so a run lists only the
+-- objectives done in its dungeon, and a quest whose part in there is done is not "finish these inside first".
+-- { [quest id] = { { item id, dungeon name or nil, quest id it comes from (outside) or nil } } }. An objective that
+-- names none of these items is done elsewhere. A Moon-Kissed Blade (Undead paladin), from the comments on Wowhead's
+-- quest page (2026-11-24): the lumber from the goblins in the Deadmines, the ingot on the table next to Arugal in
+-- Shadowfang Keep, the gem the reward of Seeking the Kor Gem (Zoram Strand, Ashenvale; the naga outside Blackfathom
+-- Deeps); Trevan's note is given outside.
+ns.DUNGEON_PARTS = {
+  [95036] = { { 6994, "The Deadmines" }, { 267361, "Shadowfang Keep" }, { 272448, nil, 95042 } },
 }

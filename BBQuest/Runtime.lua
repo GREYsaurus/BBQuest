@@ -39,7 +39,10 @@ local function dungeonQuests()
   local out = {}
   for _, d in ipairs(ns.DUNGEON_QUESTS or EMPTY) do
     local lv = (ns.DUNGEON_LEVELS or EMPTY)[d[1]]
-    for _, id in ipairs(d[4] or EMPTY) do out[id] = { name = d[1], raid = d[2] and true or false, min = lv and lv[1] or d[3] } end
+    -- a quest in two dungeons (A Moon-Kissed Blade: Deadmines, Shadowfang Keep) belongs to the first
+    for _, id in ipairs(d[4] or EMPTY) do
+      out[id] = out[id] or { name = d[1], raid = d[2] and true or false, min = lv and lv[1] or d[3] }
+    end
   end
   return out
 end
@@ -511,7 +514,7 @@ function R.RunFocus()
   R.eval.runFocus = R.eval.runFocus or {}
   local e = R.eval.runFocus[name]
   if not e then
-    local set, own = BBQ.DungeonRun.Chain(R.model, R.eval, d[4])
+    local set, own = BBQ.DungeonRun.DropDoneParts(R.model, R.Progress(), d[1], BBQ.DungeonRun.Chain(R.model, R.eval, d[4]))
     e = { set = set, own = own, dungeon = d }
     R.eval.runFocus[name] = e
   end
@@ -542,7 +545,10 @@ function R.RunFirst()
   local progress, out = R.Progress(), {}
   for _, id in ipairs(run.dungeon[4] or EMPTY) do
     local e = progress:Entry(id)
-    if e and not e.complete and not placed[id] then out[#out + 1] = id end
+    -- (a quest of several places whose part in this dungeon is done is not: A Moon-Kissed Blade after the lumber)
+    if e and not e.complete and not placed[id] and BBQ.DungeonRun.LeftHere(R.model, id, run.dungeon[1], e) then
+      out[#out + 1] = id
+    end
   end
   return #out > 0 and out or nil
 end
@@ -553,12 +559,13 @@ end
 function R.RunFirstItems(first)
   local run = R.RunFocus()
   local check = function(id) local h = hasItem(id); R.itemsAsked[id] = h; return h end
-  local items = BBQ.DungeonRun.Inside(R.model, R.eval, R.Progress(), first, check)
+  local name = run and run.dungeon[1]
+  local items = BBQ.DungeonRun.Inside(R.model, R.eval, R.Progress(), first, check, name)
   local progress, extra = R.Progress(), {}
   for _, id in ipairs(run and run.dungeon[4] or EMPTY) do
     if not progress:Entry(id) then extra[#extra + 1] = id end
   end
-  for _, it in ipairs(BBQ.DungeonRun.Inside(R.model, R.eval, progress, extra, check)) do items[#items + 1] = it end
+  for _, it in ipairs(BBQ.DungeonRun.Inside(R.model, R.eval, progress, extra, check, name)) do items[#items + 1] = it end
   return items
 end
 
@@ -590,7 +597,7 @@ function R.Inside()
   if not d then return nil end
   -- the quest-starting items found in here count as asked: looting one refreshes the frame ("Use ...")
   local items = BBQ.DungeonRun.Inside(R.model, R.eval, R.Progress(), d[4],
-    function(id) local h = hasItem(id); R.itemsAsked[id] = h; return h end)
+    function(id) local h = hasItem(id); R.itemsAsked[id] = h; return h end, d[1])
   if #items == 0 then return nil end
   return { dungeon = d, items = items }
 end
@@ -602,7 +609,7 @@ function R.DungeonSuggestions()
   if not R.eval.dungeonSuggestions then
     R.eval.dungeonSuggestions = BBQ.DungeonRun.Suggestions(R.model, R.eval, {
       level = UnitLevel and UnitLevel("player") or 1, dungeons = ns.DUNGEON_QUESTS,
-      levels = ns.DUNGEON_LEVELS,
+      levels = ns.DUNGEON_LEVELS, progress = R.Progress(),
       declined = Store.char.dungeonDeclined })
   end
   return R.eval.dungeonSuggestions
