@@ -175,13 +175,44 @@ function O.For(model, q)
   end
   -- an object objective of a quest that gives you an item: the item is used at the object (useItem, useName; Unending
   -- Torment: "Hissing Serum administered" at Othmar's Head). The log line names the item, so it is matched too.
+  -- Items the quest needs you to get first that are not objectives (QuestieDB's requiredSourceItems; Traditions of
+  -- the Bluff: four bought in Thunder Bluff and combined into Prepared Incense). Each with a known place is an
+  -- objective of its own (source = true, listed first); the log has no line for it. Not one the giver hands you
+  -- (no place in the data), the quest's own item, or an item objective.
+  local own = {}
+  if q.sourceItem then own[q.sourceItem] = true end
+  for _, id in ipairs(obj.i or EMPTY) do own[id] = true end
+  local made, bought
+  for _, id in ipairs(q.reqSource or EMPTY) do
+    if not own[id] then
+      own[id] = true
+      local e = O.ItemSource(model, id, q.level)
+      if #e.points > 0 then e.source = true; bought = true; add(e) end
+    end
+  end
+  -- An item objective nothing gives (Prepared Incense) of a quest with such items: made from them (made = true; no
+  -- place of its own); the objects of the quest are where it is used.
+  if bought then
+    for _, id in ipairs(obj.i or EMPTY) do
+      local it = model:Item(id)
+      if it and #(it.npcDrops or EMPTY) == 0 and #(it.objectDrops or EMPTY) == 0 and #(it.vendors or EMPTY) == 0 then
+        made = made or it
+      end
+    end
+  end
   local src = q.sourceItem and model:Item(q.sourceItem)
+  local useId, use = src and q.sourceItem, src
+  if not use and made then useId, use = made.id, made end
   for _, id in ipairs(obj.o or EMPTY) do
     local o = model:Object(id)
     add({ kind = "object", id = id, name = o and o.name, targets = { ["object:" .. id] = true }, points = model:ObjectPoints(id),
-          useItem = src and q.sourceItem or nil, useName = src and src.name or nil })
+          useItem = use and useId or nil, useName = use and use.name or nil })
   end
-  for _, id in ipairs(obj.i or EMPTY) do add(O.ItemSource(model, id, q.level)) end
+  for _, id in ipairs(obj.i or EMPTY) do
+    local e = O.ItemSource(model, id, q.level)
+    if made and made.id == id then e.made = true end
+    add(e)
+  end
   if obj.t then
     local e = { kind = "explore", name = obj.t[1], targets = {}, points = {} }
     for _, map in ipairs(U.SortedKeys(obj.t[2])) do
@@ -211,7 +242,7 @@ function O.Unlisted(progress, questId, objs)
   for _, o in ipairs(objs) do
     local found = false
     for _, l in ipairs(lines) do if has(l.text, o.name) or has(l.text, o.useName) then found = true break end end
-    if not found and o.name then out[o.idx] = true; any = true end
+    if not found and o.name and not o.source then out[o.idx] = true; any = true end
   end
   return any and out or nil
 end

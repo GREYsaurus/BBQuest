@@ -1437,3 +1437,31 @@ T("Unending Torment (97292): use the Hissing Serum at Othmar's Head, with the Us
   UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount = savedLevel, savedLog, savedMap, savedCount
   R.dirty = true; R.Update()
 end)
+
+T("Traditions of the Bluff (97485): buy the four items, then combine them and use the incense at the burner", function()
+  local savedLevel, savedLog, savedMap, savedCount = UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount
+  local bags = {}
+  UnitLevel = function() return 24 end
+  C_Map.GetBestMapForUnit = function() return 1456 end
+  GetItemCount = function(id) return bags[id] or 0 end
+  LOG = { { id = 97485, title = "Traditions of the Bluff", obj = { { "Incense Burner used: 0/1", false } } } }
+  local function first()
+    R.dirty = true; R.Update()
+    for _, s in ipairs(R.route.steps) do if s.kind == "work" and s.quests[1] == 97485 then return s end end
+  end
+  local text = BBQ.NextAction.StepText(first())
+  H.ok(text:find("Buy Bundle of Herbs from Nida Winterhoof", 1, true) and text:find("Buy Ceremonial Flint and Tinder", 1, true), text)
+  H.no(text:find("Incense Burner", 1, true), "the burner after the buying: " .. text)
+  bags = { [278079] = 1, [278080] = 1, [278081] = 1, [278083] = 1 }
+  local step = first()
+  text = BBQ.NextAction.StepText(step)
+  H.ok(text:find("Use Prepared Incense at Incense Burner", 1, true), text)
+  H.ok(text:find("Combine the items you bought into Prepared Incense first", 1, true), "how it is made: " .. text)
+  bags = { [278078] = 1 }
+  step = first()
+  text = BBQ.NextAction.StepText(step)
+  H.no(text:find("Combine", 1, true), "made: no combine line: " .. text)
+  H.eq(BBQ.NextAction.UsableItem(step), 278078, "the Use item button gets the incense")
+  UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount = savedLevel, savedLog, savedMap, savedCount
+  R.dirty = true; R.Update()
+end)
