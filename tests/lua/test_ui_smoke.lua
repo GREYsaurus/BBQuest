@@ -1223,6 +1223,9 @@ T("Wailing Caverns run with Deviate Eradication in the log: the chains and pick-
   local full = R.route
   R.route = { steps = {}, notes = {} }
   H.ok(H.contains(R.RunFirst() or {}, 1486), "finish inside: the hides too")
+  -- the list also names the quest that starts from an item found inside (Glowing Shard, from Mutanus)
+  local text = BBQ.NextAction.InsideText(R.RunFirstItems(R.RunFirst()))
+  H.ok(text:find("Glowing Shard", 1, true) and text:find("Starts from", 1, true), "the item-started quest: " .. text)
   R.route = full
   -- in the dungeon, then out again with hides still missing: now the cave outside
   IsInInstance = function() return true, "party" end

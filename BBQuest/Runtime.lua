@@ -547,6 +547,21 @@ function R.RunFirst()
   return #out > 0 and out or nil
 end
 
+-- What "Finish these inside first" lists: the R.RunFirst quests, then the dungeon's quests not in your log that you
+-- get in there (one that starts from an item found inside, the Glowing Shard; one given inside), as DungeonRun.Inside
+-- items.
+function R.RunFirstItems(first)
+  local run = R.RunFocus()
+  local check = function(id) local h = hasItem(id); R.itemsAsked[id] = h; return h end
+  local items = BBQ.DungeonRun.Inside(R.model, R.eval, R.Progress(), first, check)
+  local progress, extra = R.Progress(), {}
+  for _, id in ipairs(run and run.dungeon[4] or EMPTY) do
+    if not progress:Entry(id) then extra[#extra + 1] = id end
+  end
+  for _, it in ipairs(BBQ.DungeonRun.Inside(R.model, R.eval, progress, extra, check)) do items[#items + 1] = it end
+  return items
+end
+
 -- The run's quests you can also do outside the dungeon (Objectives.OutsideDungeon: Deviate Hides, Serpentbloom), done
 -- inside on the run: { [id] = dungeon name } until you have been in the run's dungeon (Store.char.dungeonRunEntered,
 -- set here when the game says you are in it); nil after that, so what is left is routed outside.

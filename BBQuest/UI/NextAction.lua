@@ -554,9 +554,12 @@ function NA.Refresh(route)
     f.head:SetText("BB's Tour Guide  " .. muted .. L["dungeon run"] .. "|r")
     f.text:SetText(string.format(L["Run %s"], run.dungeon[1]))
     if first then
-      local items = BBQ.DungeonRun.Inside(R.model, R.eval, R.Progress(), first)
+      local items = R.RunFirstItems(first)
       f.why:SetText(L["Finish these inside first:"] .. "\n" .. NA.InsideText(items))
       NA.cur.linkIds = first
+      for _, it in ipairs(items) do
+        if it.starter and it.starter.have and not NA.cur.insideUse then NA.cur.insideUse = it.starter.id end
+      end
     else
       f.why:SetText(string.format(L["%d quests to do inside."], #run.own))
     end
