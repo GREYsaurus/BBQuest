@@ -1583,3 +1583,102 @@ T("quest giver window: the current step's quest gets a highlight, a later step's
   QuestFrameGreetingPanel, QuestTitleButton1, QuestTitleButton2 = nil, nil, nil
   R.route = savedRoute
 end)
+
+T("auto accept and turn in: off by default; turns in, picks the route's quests, accepts, completes, stops for a reward choice", function()
+  local A = BBQ.AutoQuest
+  local Store = BBQ.Store
+  local calls = {}
+  local function rec(name) return function(...) calls[#calls + 1] = { name, ... } end end
+  local savedRoute, savedShift = R.route, IsShiftKeyDown
+  R.route = { steps = { { kind = "turnin", key = "turnin:788", quests = { 788 } },
+                        { kind = "pickup", key = "pickup:4641", quests = { 4641 } } } }
+  local active, available = {}, {}
+  C_GossipInfo = { GetActiveQuests = function() return active end, GetAvailableQuests = function() return available end,
+                   SelectActiveQuest = rec("SelectActiveQuest"), SelectAvailableQuest = rec("SelectAvailableQuest") }
+  AcceptQuest, CompleteQuest, GetQuestReward = rec("AcceptQuest"), rec("CompleteQuest"), rec("GetQuestReward")
+  local completable, choices, questId = true, 0, 4641
+  function IsQuestCompletable() return completable end
+  function GetNumQuestChoices() return choices end
+  function GetQuestID() return questId end
+  IsShiftKeyDown = function() return false end
+  A.picked = {}
+  -- off by default: nothing happens
+  H.eq(Store.Settings().autoQuest, false, "off by default")
+  active = { { questID = 788, title = "Cutting Teeth", isComplete = true } }
+  fire("GOSSIP_SHOW"); fire("QUEST_DETAIL"); fire("QUEST_PROGRESS"); fire("QUEST_COMPLETE")
+  H.eq(#calls, 0, "setting off: nothing pressed")
+  R.SetSetting("autoQuest", true)
+  -- the gossip window: the ready quest first
+  available = { { questID = 4641, title = "Your Place In The World" }, { questID = 999999, title = "Not Routed" } }
+  fire("GOSSIP_SHOW")
+  H.eq(calls[1][1], "SelectActiveQuest"); H.eq(calls[1][2], 788, "turns in the ready quest")
+  -- turned in: the window shows again with the route's pickup, not the other quest
+  active = { { questID = 1, title = "Not Ready", isComplete = false } }
+  fire("GOSSIP_SHOW")
+  H.eq(calls[2][1], "SelectAvailableQuest"); H.eq(calls[2][2], 4641, "the route's pickup")
+  fire("GOSSIP_SHOW")
+  H.eq(#calls, 2, "not the unrouted quest, not the unfinished one, and not the same pick again at once")
+  -- details: accept; ignored in the guide: left alone
+  fire("QUEST_DETAIL"); H.eq(calls[3][1], "AcceptQuest")
+  Store.char.ignored[4641] = true
+  fire("QUEST_DETAIL"); H.eq(#calls, 3, "an ignored quest is not accepted")
+  Store.char.ignored[4641] = nil
+  -- the turn-in pages: complete, then the one reward
+  fire("QUEST_PROGRESS"); H.eq(calls[4][1], "CompleteQuest")
+  completable = false; fire("QUEST_PROGRESS"); H.eq(#calls, 4, "not completable: waits")
+  choices = 1; fire("QUEST_COMPLETE"); H.eq(calls[5][1], "GetQuestReward"); H.eq(calls[5][2], 1, "the only reward")
+  choices = 0; fire("QUEST_COMPLETE"); H.eq(calls[6][2], 0, "no reward to choose")
+  local before = #messages
+  choices = 3; fire("QUEST_COMPLETE")
+  H.eq(#calls, 6, "a choice of rewards: stops"); H.ok(#messages > before, "says to choose")
+  -- Shift held: all by hand
+  IsShiftKeyDown = function() return true end
+  A.picked = {}
+  active = { { questID = 788, title = "Cutting Teeth", isComplete = true } }
+  fire("GOSSIP_SHOW"); fire("QUEST_DETAIL"); choices = 0; fire("QUEST_COMPLETE")
+  H.eq(#calls, 6, "Shift: nothing pressed")
+  R.SetSetting("autoQuest", false)
+  R.route, IsShiftKeyDown = savedRoute, savedShift
+  C_GossipInfo, AcceptQuest, CompleteQuest, GetQuestReward = nil, nil, nil, nil
+  IsQuestCompletable, GetNumQuestChoices, GetQuestID = nil, nil, nil
+end)
+
+T("The Demon Seed (924): its Flawed Power Stone runs out (Duration: 30 min), so the quest goes first like a timed one", function()
+  H.eq(R.ParseDuration("Duration: 30 min"), 1800, "minutes")
+  H.eq(R.ParseDuration("Duration: 1 hour 5 min"), 3900, "hours and minutes")
+  H.eq(R.ParseDuration("Duration: 45 sec"), 45, "seconds")
+  H.eq(R.ParseDuration("Use: Place upon the Altar of Fire"), nil, "not a duration")
+  local savedLog, savedLevel, savedCount, savedMap = LOG, UnitLevel, GetItemCount, C_Map.GetBestMapForUnit
+  local savedC, savedTip = C_Container, C_TooltipInfo
+  UnitLevel = function() return 18 end
+  LOG = { { id = 924, title = "The Demon Seed", obj = { { "The Altar of Fire: 0/1", false } } } }
+  local bag = {}
+  C_Container = { GetContainerNumSlots = function(b) return b == 0 and 16 or 0 end,
+                  GetContainerItemID = function(b, s) return b == 0 and bag[s] or nil end }
+  C_TooltipInfo = { GetBagItem = function(b, s)
+    return { lines = { { leftText = "Flawed Power Stone" }, { leftText = "Quest Item" }, { leftText = "Unique" },
+                       { leftText = "Use: Place upon the Altar of Fire" }, { leftText = "Duration: 30 min" } } } end }
+  GetItemCount = function(id) for _, v in pairs(bag) do if v == id then return 1 end end return 0 end
+  -- no stone in the bags: an ordinary quest
+  R.dirty = true; R.Update()
+  H.no(R.itemTimers[924], "no stone: not hurried")
+  -- the stone in the bags: the route does it first, the panel shows its clock
+  bag[3] = 4986
+  R.Schedule("items"); R.Update()
+  H.ok(R.itemTimers[924] and R.itemTimers[924].item == 4986, "the stone's quest is hurried")
+  local left = R.ItemTimeLeft(924)
+  H.ok(left and left > 1790 and left <= 1800, "about 30 minutes left: " .. tostring(left))
+  local step = R.route.steps[1]
+  H.ok(step and H.contains(step.quests, 924), "first step is The Demon Seed: " .. tostring(step and step.key))
+  H.eq(step.timed, 924, "as a timed quest")
+  local lines = BBQ.NextAction.TimedLines(step)
+  H.ok(lines and lines[1]:find("Flawed Power Stone runs out: ", 1, true), tostring(lines and lines[1]))
+  H.ok(table.concat(step.why or {}, " | "):find("Flawed Power Stone runs out", 1, true), "the reason says so")
+  -- used up or run out: gone from the bags, an ordinary quest again
+  bag[3] = nil
+  R.Schedule("items"); R.Update()
+  H.no(R.itemTimers[924], "the stone is gone")
+  LOG, UnitLevel, GetItemCount, C_Map.GetBestMapForUnit = savedLog, savedLevel, savedCount, savedMap
+  C_Container, C_TooltipInfo = savedC, savedTip
+  R.dirty = true; R.Update()
+end)

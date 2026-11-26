@@ -369,6 +369,115 @@ function R.TimeLeft(id)
   return math.max(0, d - (GetTime and GetTime() or 0))
 end
 
+-- Items that run out (the tooltip says "Duration: 30 min": The Demon Seed's Flawed Power Stone) make their quest as
+-- urgent as a timed one. R.itemTimers = { [questID] = { item = itemID, deadline = GetTime() seconds } }: the quests
+-- in the log (not complete) whose item to get first, item handed over or item to collect is in your bags with a
+-- duration. Read from the bag item's tooltip; looked at again only after the bags or the log change.
+local UNIT_SECS = { sec = 1, second = 1, seconds = 1, min = 60, mins = 60, minute = 60, minutes = 60,
+                    hr = 3600, hrs = 3600, hour = 3600, hours = 3600, day = 86400, days = 86400 }
+function R.ParseDuration(text)
+  if type(text) ~= "string" then return nil end
+  local prefix = (type(ITEM_DURATION_MIN) == "string" and ITEM_DURATION_MIN:match("^(.-)%%d")) or "Duration: "
+  if prefix == "" or text:sub(1, #prefix) ~= prefix then
+    if text:sub(1, 10) ~= "Duration: " then return nil end
+    prefix = "Duration: "
+  end
+  local secs, any = 0, false
+  for n, unit in text:sub(#prefix + 1):gmatch("(%d+)%s*(%a+)") do
+    local k = UNIT_SECS[unit:lower()]
+    if k then secs = secs + tonumber(n) * k; any = true end
+  end
+  return any and secs or nil
+end
+
+-- The bag slot of an item: bag, slot, or nil.
+function R.BagSlot(id)
+  local C = C_Container or EMPTY
+  local slots = C.GetContainerNumSlots or GetContainerNumSlots
+  local itemId = C.GetContainerItemID or GetContainerItemID
+  if not (slots and itemId) then return nil end
+  for bag = 0, (NUM_BAG_SLOTS or 4) do
+    for slot = 1, slots(bag) or 0 do
+      if itemId(bag, slot) == id then return bag, slot end
+    end
+  end
+  return nil
+end
+
+-- The tooltip lines of a bag slot.
+function R.BagTooltipLines(bag, slot)
+  local out = {}
+  if C_TooltipInfo and C_TooltipInfo.GetBagItem then
+    local data = C_TooltipInfo.GetBagItem(bag, slot)
+    for _, l in ipairs(data and data.lines or EMPTY) do out[#out + 1] = l.leftText end
+    return out
+  end
+  if not CreateFrame then return out end
+  local tip = R.scanTip
+  if not tip then
+    tip = CreateFrame("GameTooltip", "BBQuestScanTooltip", nil, "GameTooltipTemplate")
+    R.scanTip = tip
+  end
+  tip:SetOwner(WorldFrame or UIParent, "ANCHOR_NONE")
+  tip:ClearLines()
+  tip:SetBagItem(bag, slot)
+  for i = 1, (tip.NumLines and tip:NumLines() or 0) do
+    local fs = _G["BBQuestScanTooltipTextLeft" .. i]
+    out[#out + 1] = fs and fs:GetText()
+  end
+  tip:Hide()
+  return out
+end
+
+-- Seconds left on an item in your bags that runs out, or nil.
+function R.ItemDuration(id)
+  local bag, slot = R.BagSlot(id)
+  if not bag then return nil end
+  for _, text in ipairs(R.BagTooltipLines(bag, slot)) do
+    local secs = R.ParseDuration(text)
+    if secs then return secs end
+  end
+  return nil
+end
+
+function R.ReadItemTimers()
+  local model, progress = R.model, R.Progress and R.Progress()
+  local out, old, now = {}, R.itemTimers or {}, GetTime and GetTime() or 0
+  if not (model and progress and progress.log) then R.itemTimers = out; return out end
+  local checked = {}
+  for id, e in pairs(progress.log) do
+    local q = not e.complete and model:Quest(id)
+    if q then
+      local items = {}
+      if q.sourceItem then items[#items + 1] = q.sourceItem end
+      for _, i in ipairs(q.reqSource or EMPTY) do items[#items + 1] = i end
+      for _, i in ipairs(q.objectives and q.objectives.i or EMPTY) do items[#items + 1] = i end
+      for _, item in ipairs(items) do
+        local n = R.ItemCount(item)
+        if n and n > 0 then
+          if checked[item] == nil then checked[item] = R.ItemDuration(item) or false end
+          local secs = checked[item]
+          if secs then
+            -- the tooltip rounds to the minute: keep the deadline already known for the same item
+            local prev = old[id]
+            out[id] = { item = item, deadline = (prev and prev.item == item and prev.deadline) or (now + secs) }
+            break
+          end
+        end
+      end
+    end
+  end
+  R.itemTimers = out
+  return out
+end
+
+-- Seconds left on the item a quest in the log runs on, and that item, or nil.
+function R.ItemTimeLeft(id)
+  local t = R.itemTimers and R.itemTimers[id]
+  if not t then return nil end
+  return math.max(0, t.deadline - (GetTime and GetTime() or 0)), t.item
+end
+
 -- Quests the listing missed, found by quest ID. With a quest count, only while some are missing; without one (no
 -- listing API), every quest in the data is asked, up to the log's capacity.
 function R.ReadHiddenLog(out, numQuests)
@@ -908,6 +1017,14 @@ function R.Update(async)
   end
   local itemCheck = R.itemCheck
   R.itemCheck = false
+  -- an item that runs out came or went (bags), or its quest did (log): re-plan when the quests it hurries changed
+  if itemCheck or evaluated or not R.itemTimers then
+    local before = {}
+    for id in pairs(R.itemTimers or EMPTY) do before[id] = true end
+    ns.SafeCall("bbq-itemtimers", R.ReadItemTimers)
+    for id in pairs(R.itemTimers or EMPTY) do if not before[id] then R.replanNeeded = true end before[id] = nil end
+    if next(before) then R.replanNeeded = true end
+  end
   if async and not evaluated and not R.replanNeeded then
     -- only checks were asked for: re-plan when a quest-starting item came or went, else nothing changed
     if not (itemCheck and itemsChanged()) then perf.skipped = true return end
@@ -945,7 +1062,13 @@ function R.Replan(async)
   ctx.prev = Store.char.route and Store.char.route.keys and { keys = Store.char.route.keys } or nil
   ctx.actual = R.eval
   ctx.maxSteps = s.maxSteps
-  ctx.timers = R.timers
+  -- timed quests, and quests whose item runs out: both are done first
+  if not R.itemTimers then ns.SafeCall("bbq-itemtimers", R.ReadItemTimers) end
+  local timers = {}
+  for id, d in pairs(R.timers or EMPTY) do timers[id] = d end
+  for id, t in pairs(R.itemTimers or EMPTY) do if not timers[id] then timers[id] = t.deadline end end
+  ctx.timers = timers
+  ctx.itemTimers = R.itemTimers
   ctx.together = BBQ.Group and BBQ.Group.Shared() or nil
   local run = R.RunFocus()
   if run and not next(run.set) then
@@ -1138,7 +1261,7 @@ function R.SetManual(id, state) -- "done" | "notdone" | nil
   Store.char.manual[id] = state
   R.Schedule(true)
 end
-R.DISPLAY_KEYS = { sounds = true, flash = true, trainer = true } -- settings that change no route
+R.DISPLAY_KEYS = { sounds = true, flash = true, trainer = true, autoQuest = true } -- settings that change no route
 function R.SetSetting(key, value)
   Store.Set(key, value)
   if key == "flights" then R.travel = nil end

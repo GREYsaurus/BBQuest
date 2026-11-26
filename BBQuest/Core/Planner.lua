@@ -714,6 +714,9 @@ function Sim:Why(c)
     local tq, vq = model:Quest(c.timed), model:Quest(c.timedVia)
     out[#out + 1] = string.format("needed for the timed quest %s: %s gives the item it asks for",
       tq and tq.name or c.timed, vq and vq.name or c.timedVia)
+  elseif c.timed and self.ctx.itemTimers and self.ctx.itemTimers[c.timed] then
+    local it = model:Item(self.ctx.itemTimers[c.timed].item)
+    out[#out + 1] = string.format("%s runs out: finish it before it does", it and it.name or "its item")
   elseif c.timed then out[#out + 1] = "timed quest: finish it before its time runs out" end
   if c.level then
     if self.lowest and c.level <= self.lowest then out[#out + 1] = string.format("lowest open level (%d)", c.level)
@@ -980,7 +983,8 @@ function P.Plan(model, ctx)
     sim:FullLog(cands)
     table.sort(cands, Score.Before)
     local best = cands[1]
-    local pinned = sim:Pinned(cands)
+    -- a pinned errand goes first, but not before a timed quest's work (or one whose item runs out): the clock runs
+    local pinned = not best.timed and sim:Pinned(cands)
     if pinned then
       best = pinned
     elseif stepIndex == 1 and ctx.prev and ctx.prev.keys and ctx.prev.keys[1] and best.key ~= ctx.prev.keys[1] then
