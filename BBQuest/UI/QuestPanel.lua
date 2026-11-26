@@ -453,7 +453,7 @@ local function createPanel(frame)
       { toggle = s.trainer ~= false })
     add(L["Auto accept and turn in"], nil, nil, function() R.SetSetting("autoQuest", s.autoQuest ~= true); panel:Refresh() end,
       { L["Auto accept and turn in"], L["At a quest giver, turns in your quests that are ready there, picks up the quests the route takes there, and accepts and completes them for you."],
-        L["With a choice of rewards it stops and lets you pick. Quests you ignored in the guide are left alone. Hold Shift while talking to the giver to do it by hand."] },
+        L["With a choice of rewards it stops and lets you pick. Escort and timed quests, and quests you ignored in the guide, you accept yourself. Hold Shift while talking to the giver to do it by hand."] },
       { toggle = s.autoQuest == true })
     local partners = BBQ.Group and BBQ.Group.Partners() or {}
     add(L["Play together"] .. (#partners > 0 and (": " .. BBQ.Together.Names(partners)) or ""), nil, nil,

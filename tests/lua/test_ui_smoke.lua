@@ -1584,7 +1584,7 @@ T("quest giver window: the current step's quest gets a highlight, a later step's
   R.route = savedRoute
 end)
 
-T("auto accept and turn in: off by default; turns in, picks the route's quests, accepts, completes, stops for a reward choice", function()
+T("auto accept and turn in: off by default; turns in, picks the route's quests, accepts (not escorts or timed), completes, stops for a reward choice", function()
   local A = BBQ.AutoQuest
   local Store = BBQ.Store
   local calls = {}
@@ -1623,12 +1623,19 @@ T("auto accept and turn in: off by default; turns in, picks the route's quests, 
   Store.char.ignored[4641] = true
   fire("QUEST_DETAIL"); H.eq(#calls, 3, "an ignored quest is not accepted")
   Store.char.ignored[4641] = nil
+  -- an escort (The Defias Brotherhood, 155) and a timed quest (A Meal Served Cold, 212): accepted by hand
+  local before = #messages
+  questId = 155; fire("QUEST_DETAIL"); H.eq(#calls, 3, "an escort quest is not accepted")
+  H.ok(messages[#messages]:find("escort", 1, true), tostring(messages[#messages]))
+  questId = 212; fire("QUEST_DETAIL"); H.eq(#calls, 3, "a timed quest is not accepted")
+  H.ok(messages[#messages]:find("timed", 1, true) and #messages == before + 2, tostring(messages[#messages]))
+  questId = 4641
   -- the turn-in pages: complete, then the one reward
   fire("QUEST_PROGRESS"); H.eq(calls[4][1], "CompleteQuest")
   completable = false; fire("QUEST_PROGRESS"); H.eq(#calls, 4, "not completable: waits")
   choices = 1; fire("QUEST_COMPLETE"); H.eq(calls[5][1], "GetQuestReward"); H.eq(calls[5][2], 1, "the only reward")
   choices = 0; fire("QUEST_COMPLETE"); H.eq(calls[6][2], 0, "no reward to choose")
-  local before = #messages
+  before = #messages
   choices = 3; fire("QUEST_COMPLETE")
   H.eq(#calls, 6, "a choice of rewards: stops"); H.ok(#messages > before, "says to choose")
   -- Shift held: all by hand

@@ -273,6 +273,11 @@ Done so far (2026-11-22):
   pinned errand (a flight point not discovered yet), which used to come first even with a clock running. Test:
   ui_smoke "The Demon Seed (924)..." (fails without either change). Seen working in game by the tester
   (2026-11-25).
+* 0.7.1 (2026-11-26): auto accept leaves escort and timed quests to you, at the tester's request. Their details
+  window stays open and a chat line says to accept it yourself when ready (a timed quest's clock starts then). Escort
+  and timed per the data (the party-accept flag; the guide's quest timers). Test: ui_smoke "auto accept and turn
+  in..." (The Defias Brotherhood, 155; A Meal Served Cold, 212). Seen working in game by the tester
+  (2026-11-26).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a
