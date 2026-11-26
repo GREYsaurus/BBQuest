@@ -4,7 +4,8 @@
 -- With the setting on (off by default), talking to a quest giver:
 --   * turns in the quests in your log that are ready there, and picks the route's quests to pick up there (only quests a
 --     pick-up step of the route has; other quests the giver offers are left for you);
---   * accepts a quest whose details window opens, unless you have ignored it in the guide;
+--   * accepts a quest whose details window opens, unless you have ignored it in the guide, or it is an escort or a
+--     timed quest (those you accept yourself, when you are ready: their window stays open);
 --   * completes a turn-in and takes the reward when there is nothing to choose; with a choice of rewards it stops and
 --     lets you pick.
 -- Hold Shift while talking to the giver to do it all by hand. It only presses the quest window's own buttons, the way you
@@ -98,11 +99,28 @@ function A.Greeting()
   return nil
 end
 
--- A quest's details window: accept it, unless it is ignored in the guide.
+-- An escort or a timed quest (the data's flags): "escort", "timed" or nil.
+function A.Kept(id)
+  local model = R.model
+  local q = id and model and model:Quest(id)
+  if not q then return nil end
+  local _, flags = model:Special(q, R.Faction and R.Faction() or nil)
+  return flags.escort and "escort" or flags.timed and "timed" or nil
+end
+
+-- A quest's details window: accept it, unless it is ignored in the guide, or an escort or a timed quest.
 function A.Detail()
   if not A.On() then return false end
   local id = GetQuestID and GetQuestID()
   if ignored(id) then return false end
+  local kept = A.Kept(id)
+  if kept then
+    if ns.Msg then
+      ns.Msg(kept == "escort" and L["An escort quest: accept it yourself when you are ready."]
+        or L["A timed quest: accept it yourself when you are ready, its clock starts then."])
+    end
+    return false
+  end
   if QuestGetAutoAccept and QuestGetAutoAccept() then
     -- the game already took it: this only closes the window
     if AcknowledgeAutoAcceptQuest then AcknowledgeAutoAcceptQuest() end
