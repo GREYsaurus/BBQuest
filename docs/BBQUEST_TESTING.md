@@ -256,7 +256,23 @@ Done so far (2026-11-22):
 * 0.6.9 (2026-11-25): the quest giver window highlights only the current step's quest (a pick-up or turn-in), not
   every quest the route has at that giver, as the tester asked. The highlight follows the route when it moves on
   with the window still open. Test: ui_smoke "quest giver window..." (a later step's quest stays plain). Released
-  before an in-game check, at the tester's request. Not checked in game yet.
+  before an in-game check, at the tester's request. Seen working in game by the tester after the release (2026-11-25).
+* 0.7.0 (2026-11-26): auto accept and turn in, a setting (Settings view, off by default), at the tester's request.
+  At a quest giver it turns in the quests in your log that are ready there, then picks up the quests a pick-up step
+  of the route has there (other quests the giver offers are left alone), accepts a quest whose details window opens
+  (not one ignored in the guide), completes the turn-in and takes the reward when there is none or one. With a choice
+  of rewards it stops and says to choose. Shift held while talking to the giver: all by hand. Works in the gossip
+  window (by quest id) and the older greeting window (by line). Test: ui_smoke "auto accept and turn in...". Seen
+  working in game by the tester (2026-11-25).
+* 0.7.0 (2026-11-26): items that run out. The tester, on The Demon Seed (924), has the Flawed Power Stone
+  ("Duration: 30 min" in its tooltip) and asks that such quests go first like timed ones. A quest in the log (not
+  complete) whose item to get first, item handed over or item to collect is in your bags with a duration in its
+  tooltip now counts as timed: its work and turn-in come first, wherever they are, the next-step frame shows
+  "Flawed Power Stone runs out: 29:12 left", and the reason says so. The duration is read from the bag item's tooltip
+  (C_TooltipInfo, else a hidden tooltip) after the bags or the log change. Also: a timed quest's work now goes before a
+  pinned errand (a flight point not discovered yet), which used to come first even with a clock running. Test:
+  ui_smoke "The Demon Seed (924)..." (fails without either change). Seen working in game by the tester
+  (2026-11-25).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a

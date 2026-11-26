@@ -304,7 +304,14 @@ function NA.TimedLines(step)
   for _, id in ipairs(ids) do
     local q = R.model:Quest(id)
     local left = R.TimeLeft and R.TimeLeft(id)
-    if left then
+    local itemLeft, item
+    if R.ItemTimeLeft then itemLeft, item = R.ItemTimeLeft(id) end
+    if not left and itemLeft then
+      ticking = true
+      local it = R.model:Item(item)
+      lines[#lines + 1] = Wg.Hex(itemLeft <= NA.TIME_LOW and Wg.THEME.bad or Wg.THEME.warn)
+        .. string.format(L["%s runs out: %s left"], it and it.name or "?", NA.Clock(itemLeft)) .. "|r"
+    elseif left then
       ticking = true
       lines[#lines + 1] = Wg.Hex(left <= NA.TIME_LOW and Wg.THEME.bad or Wg.THEME.warn)
         .. string.format(L["Timed: %s left"], NA.Clock(left)) .. "|r"

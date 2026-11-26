@@ -43,6 +43,7 @@ Store.DEFAULTS = {
   flash = true,        -- the next-step frame flashes for the same moments
   trainer = true,      -- at level 4, 8, 12, ...: a reminder in the middle of the screen to visit your class trainer
   together = true,     -- in a group: share your quest log with members running the guide, and do shared quests first
+  autoQuest = false,   -- at a quest giver: turn in ready quests, pick up the route's, accept and complete (not a reward choice)
 }
 
 -- Settings each character keeps for itself (the rest are shared by the account). The account keeps the last value
