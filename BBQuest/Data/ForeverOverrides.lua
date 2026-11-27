@@ -19,4 +19,11 @@
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 ns.BBQ.FOREVER_OVERRIDES = {
+  -- In Search of Thaelrid: QuestieDB's Forever record has no race mask (0) and its giver, Dawnwatcher Shaedlass in
+  -- Darnassus, is marked friendly to both factions, so a Horde character was sent to Darnassus for it. The rest of
+  -- the chain (Twilight Falls 1199, Blackfathom Villainy 1200) has the Alliance mask; this takes the same one.
+  { kind = "quest", id = 1198, field = "races", value = 4294967373,
+    source = "QuestieDB Forever data: the chain's other quests (1199, 1200) carry this Alliance mask; giver in Darnassus",
+    reason = "race mask missing (0): offered to the Horde",
+    verified = "2026-11-27 tester report, level 29 Undead Paladin (Horde) was routed to Darnassus for it" },
 }

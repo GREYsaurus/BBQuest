@@ -618,6 +618,21 @@ T("link in chat: the step's quest goes into the chat box, the game's link when i
   ChatFrame_OpenChat, ChatEdit_InsertLink, GetQuestLink = oldOpen, oldInsert, oldLink
 end)
 
+T("In Search of Thaelrid (1198) is Alliance only: the Forever correction gives it the chain's race mask", function()
+  local wasOn = BBQ.Store.Settings().include.dungeon
+  R.SetInclude("dungeon", true)
+  R.dirty = true; R.Update()
+  local q = R.model:Quest(1198)
+  H.ok(tostring(q.src.races):find("^forever"), "race mask from the Forever corrections")
+  local st, info = R.eval.state[1198], R.eval.info[1198] or {}
+  H.eq(st, "ineligible", "not for an orc: " .. tostring(info.reason))
+  for _, e in ipairs(R.NextDungeon()) do
+    if e.name == "Blackfathom Deeps" then H.note("Blackfathom Deeps quests for an orc: " .. e.quests) end
+  end
+  R.SetInclude("dungeon", wasOn)
+  R.dirty = true; R.Update()
+end)
+
 T("route view: the dungeon coming up next, after the ones you will soon outlevel", function()
   local level = UnitLevel
   local wasOn = BBQ.Store.Settings().include.dungeon
