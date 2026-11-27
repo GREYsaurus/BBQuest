@@ -618,6 +618,52 @@ T("link in chat: the step's quest goes into the chat box, the game's link when i
   ChatFrame_OpenChat, ChatEdit_InsertLink, GetQuestLink = oldOpen, oldInsert, oldLink
 end)
 
+T("route view: the dungeon coming up next, after the ones you will soon outlevel", function()
+  local level = UnitLevel
+  local wasOn = BBQ.Store.Settings().include.dungeon
+  R.SetInclude("dungeon", true)
+  UnitLevel = function() return 18 end
+  R.dirty = true; R.Update()
+  local nextUp = R.NextDungeon()
+  local names = {}
+  for _, e in ipairs(nextUp) do names[#names + 1] = string.format("%s %d-%d (%d, %d open)", e.name, e.min, e.max, e.quests, e.open) end
+  H.note("level 18 orc, next: " .. table.concat(names, " | "))
+  H.ok(#nextUp > 0, "something comes up next at level 18")
+  local suggested = {}
+  for _, e in ipairs(R.DungeonSuggestions()) do suggested[e.name] = true end
+  local byName = {}
+  for _, e in ipairs(nextUp) do
+    byName[e.name] = e
+    H.no(suggested[e.name], "not also in the soon-outleveled list: " .. e.name)
+    H.ok(18 < e.max - 2, "not in the suggestion window yet: " .. e.name)
+    H.eq(e.min, nextUp[1].min, "the lowest range only: " .. e.name)
+  end
+  H.ok(byName["Wailing Caverns"], "Wailing Caverns comes up next")
+  H.no(byName["The Deadmines"], "The Deadmines: no quests for an orc")
+  -- the route view lists it under its own header
+  NS.UI.Open(); BBQ.QuestPanel.SetView("route")
+  local header, row
+  for _, r in ipairs(BBQ.QuestPanel.Rows()) do
+    local t = r.left._text or ""
+    if t == "Dungeon coming up next" then header = true
+    elseif header and not row and t:find("Wailing Caverns", 1, true) then row = r end
+  end
+  H.ok(header, "section shown"); H.ok(row and row.left._text:find("level 15-24", 1, true), "row names the level range")
+  -- at level 5 it is a dungeon still a few levels away
+  UnitLevel = function() return 5 end
+  R.dirty = true; R.Update()
+  local low = R.NextDungeon()
+  H.ok(low[1] and low[1].opensIn > 0, "level 5: opens in " .. tostring(low[1] and low[1].opensIn) .. " levels (" .. tostring(low[1] and low[1].name) .. ")")
+  -- dungeon quests off: nothing
+  R.SetInclude("dungeon", false)
+  R.dirty = true; R.Update()
+  H.eq(#R.NextDungeon(), 0, "dungeon quests off: nothing")
+  R.SetInclude("dungeon", wasOn)
+  UnitLevel = level
+  R.dirty = true; R.Update()
+  NS.UI.frame:Hide()
+end)
+
 T("dungeon run: offered only with dungeons on, Route it follows the chain, stop ends it", function()
   local level = UnitLevel
   UnitLevel = function() return 18 end
