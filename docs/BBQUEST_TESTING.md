@@ -290,6 +290,12 @@ Done so far (2026-11-22):
   (Data/ForeverOverrides.lua) gives it the chain's mask. A scan of the data found no other quest given only in a
   capital city with no race mask and a giver friendly to both factions. Test: ui_smoke "In Search of Thaelrid
   (1198)..." (fails without the correction). Seen working in game by the tester (2026-11-27).
+* 0.7.4 (2026-11-27): Skyborne characters get their own race's quests. The game reports the Skyborne as race ids 95 (High
+  Order) and 96 (Windshaper), but the race masks use bits 33 and 34 for them (QuestieDB's raceMaskById); the guide
+  read id 95 as bit 95, so every Skyborne-only quest counted as "not for this character". The tester's level 2 High
+  Order Skyborne hunter was offered Reading the Leylines (92597) by Falorne Fallwind, and the guide did not have it.
+  Eligibility.RaceBit maps the ids. Test: ui_smoke "Skyborne: race ids 95/96..." (fails without the mapping). Seen
+  working in game by the tester (2026-11-27).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a
