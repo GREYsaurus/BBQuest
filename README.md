@@ -9,7 +9,7 @@ geographically sensible. Quests that share mobs, drops, objects or a nearby area
 BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
 **QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
 
-**Status: 0.7.2, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.7.3, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.

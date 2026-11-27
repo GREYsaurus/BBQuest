@@ -284,6 +284,12 @@ Done so far (2026-11-22):
   away it is; clicking routes it when some of its quests are open now. Only with dungeon quests on and no run going.
   Test: ui_smoke "route view: the dungeon coming up next..." (level 18 orc: Ruins of Lordaeron and Wailing Caverns,
   not The Deadmines; fails without the section). Seen working in game by the tester (2026-11-27).
+* 0.7.3 (2026-11-27): In Search of Thaelrid (1198) is no longer routed for the Horde. The tester, a level 29 Undead
+  Paladin, was sent to Darnassus for it. QuestieDB's Forever record has no race mask and its giver is marked friendly
+  to both factions; the rest of the chain (1199, 1200) is Alliance only. A Forever correction
+  (Data/ForeverOverrides.lua) gives it the chain's mask. A scan of the data found no other quest given only in a
+  capital city with no race mask and a giver friendly to both factions. Test: ui_smoke "In Search of Thaelrid
+  (1198)..." (fails without the correction). Seen working in game by the tester (2026-11-27).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a
