@@ -10,6 +10,7 @@
 --   * DungeonRun.Chain: the quests a run routes: the dungeon's open quests and every prerequisite still to do, on any
 --     map (a run ignores the route's area and level band).
 --   * DungeonRun.Inside: what to do inside the dungeon, from the quest log;
+--   * DungeonRun.Next: the dungeon coming up next (not suggested yet), for the route view;
 --   * DungeonRun.Find: a dungeon's entry by name.
 -- "Open" means this character can still do it: available, in the log, ready to turn in, given inside the dungeon (no
 -- giver in the data, but open in every other way), or waiting for a prerequisite that is itself doable now. Quests
@@ -248,6 +249,49 @@ function DR.Suggestions(model, eval, o)
     if #a.quests ~= #b.quests then return #a.quests > #b.quests end -- the same top level: more of your quests first
     return a.name < b.name
   end)
+  return out
+end
+
+-- States of a quest this character can do, now or later (a level, a prerequisite still to do).
+local FOR_YOU = { available = true, inprogress = true, ready = true, blocked_level = true, blocked_prereq = true }
+
+-- The dungeon coming up next: of the dungeons (not raids) not suggested yet (more than `window` levels below their top
+-- level), not declined and with quests for this character (now or at a later level), the one with the lowest range;
+-- several when they open at the same level. o = { level, dungeons, levels, declined, window }.
+-- Returns a list: { name, min, max, quests = n (for you), open = n (doable now), opensIn = levels until its range }.
+function DR.Next(model, eval, o)
+  local level = o.level or 1
+  local window = o.window or DR.WINDOW
+  local all = {}
+  for _, d in ipairs(o.dungeons or EMPTY) do
+    local name, raid, ids = d[1], d[2], d[4]
+    local lv = (o.levels or EMPTY)[name]
+    if not raid and lv and not (o.declined or EMPTY)[name] and level < lv[2] - window then
+      local n, open = 0, 0
+      for _, id in ipairs(ids or EMPTY) do
+        local st = eval.state[id]
+        local noGiver = st == "missing" and (eval.info[id] or EMPTY).reason == "no known quest giver position"
+        if model:Quest(id) and (FOR_YOU[st] or noGiver) then
+          n = n + 1
+          if st ~= "blocked_level" then open = open + 1 end
+        end
+      end
+      if n > 0 then
+        all[#all + 1] = { name = name, min = lv[1], max = lv[2], quests = n, open = open,
+                          opensIn = math.max(0, lv[1] - level) }
+      end
+    end
+  end
+  table.sort(all, function(a, b)
+    if a.min ~= b.min then return a.min < b.min end
+    if a.max ~= b.max then return a.max < b.max end
+    return a.name < b.name
+  end)
+  local out = {}
+  for _, e in ipairs(all) do
+    if e.min ~= all[1].min then break end
+    out[#out + 1] = e
+  end
   return out
 end
 

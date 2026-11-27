@@ -281,6 +281,7 @@ local function createPanel(frame)
   BBQ.QuestPanel.detailText = dtext -- for the tests
   BBQ.QuestPanel.SetView = function(v) view = v; panel:Refresh() end -- switch view (next-step frame, tests)
   BBQ.QuestPanel.GetView = function() return view end
+  BBQ.QuestPanel.Rows = function() local out = {} for i = 1, n or 0 do out[i] = rows[i] end return out end -- for the tests
 
   local function fillRoute()
     local route = R.route
@@ -361,6 +362,21 @@ local function createPanel(frame)
         for _, w in ipairs(e.why) do tip[#tip + 1] = w end
         tip[#tip + 1] = L["Click: route its quests and the quests that lead to them, wherever they are."]
         add(e.name .. "  " .. Wg.Hex(TH.muted) .. e.why[1] .. "|r", L["click: route it"], nil, function() R.StartRun(e.name) end, tip,
+          { icon = Wg.STEP_ICON.zone })
+      end
+    end
+    local nextUp = R.NextDungeon()
+    if #nextUp > 0 then
+      section(L["Dungeon coming up next"])
+      for _, e in ipairs(nextUp) do
+        local when = e.opensIn > 0 and string.format(L["in %d levels"], e.opensIn) or L["you can go now"]
+        if e.opensIn == 1 then when = L["in 1 level"] end
+        local tip = { e.name, string.format(L["Dungeon level %d-%d."], e.min, e.max),
+          string.format(L["%d of its quests are for you, %d of them open now."], e.quests, e.open),
+          L["Not in the route yet: it is offered to route a few levels before you outlevel it."] }
+        if e.open > 0 then tip[#tip + 1] = L["Click: route its quests and the quests that lead to them, wherever they are."] end
+        add(e.name .. "  " .. Wg.Hex(TH.muted) .. string.format(L["level %d-%d, %s"], e.min, e.max, when) .. "|r",
+          e.open > 0 and L["click: route it"] or nil, TH.muted, e.open > 0 and function() R.StartRun(e.name) end or nil, tip,
           { icon = Wg.STEP_ICON.zone })
       end
     end

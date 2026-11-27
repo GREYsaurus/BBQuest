@@ -278,6 +278,12 @@ Done so far (2026-11-22):
   and timed per the data (the party-accept flag; the guide's quest timers). Test: ui_smoke "auto accept and turn
   in..." (The Defias Brotherhood, 155; A Meal Served Cold, 212). Seen working in game by the tester
   (2026-11-26).
+* 0.7.2 (2026-11-27): the Route view has a "Dungeon coming up next" section, after "Dungeons you will soon outlevel": the
+  dungeon (or dungeons opening at the same level) with the lowest level range that is not offered yet, has quests
+  for this character (now or at a later level) and was not declined. The row gives the range and how many levels
+  away it is; clicking routes it when some of its quests are open now. Only with dungeon quests on and no run going.
+  Test: ui_smoke "route view: the dungeon coming up next..." (level 18 orc: Ruins of Lordaeron and Wailing Caverns,
+  not The Deadmines; fails without the section). Seen working in game by the tester (2026-11-27).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a

@@ -724,6 +724,18 @@ function R.DungeonSuggestions()
   return R.eval.dungeonSuggestions
 end
 
+-- The dungeon coming up next (DungeonRun.Next), after the ones to run before you outlevel them; only when dungeon
+-- quests are switched on and no run is going. Cached with the evaluation.
+function R.NextDungeon()
+  if not R.eval or not R.model or not Store.char or not dungeonsOn() or Store.char.dungeonRun then return {} end
+  if not R.eval.nextDungeon then
+    R.eval.nextDungeon = BBQ.DungeonRun.Next(R.model, R.eval, {
+      level = UnitLevel and UnitLevel("player") or 1, dungeons = ns.DUNGEON_QUESTS,
+      levels = ns.DUNGEON_LEVELS, declined = Store.char.dungeonDeclined })
+  end
+  return R.eval.nextDungeon
+end
+
 -- The suggestion to show now (not snoozed at this level), or nil.
 function R.DungeonOffer()
   local level = UnitLevel and UnitLevel("player") or 1
@@ -759,7 +771,7 @@ end
 function R.DeclineDungeon(name)
   Store.char.dungeonDeclined = Store.char.dungeonDeclined or {}
   Store.char.dungeonDeclined[name] = true
-  if R.eval then R.eval.dungeonSuggestions = nil end
+  if R.eval then R.eval.dungeonSuggestions, R.eval.nextDungeon = nil, nil end
   R.Schedule(false)
 end
 function R.SnoozeDungeon(name)
