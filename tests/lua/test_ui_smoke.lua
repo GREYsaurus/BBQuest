@@ -1325,6 +1325,26 @@ T("Wailing Caverns run with Deviate Eradication in the log: the chains and pick-
   R.dirty = true; R.Update()
 end)
 
+T("Skyborne: race ids 95/96 are the race masks' bits 33/34, so Reading the Leylines (92597) is for a High Order Skyborne", function()
+  local E = BBQ.Eligibility
+  H.eq(E.RaceBit(95), 33, "High Order"); H.eq(E.RaceBit(96), 34, "Windshaper"); H.eq(E.RaceBit(2), 2, "Orc"); H.eq(E.RaceBit(nil), nil, "unknown")
+  local savedRace, savedFaction, savedFlagged = UnitRace, UnitFactionGroup, flagged[92461]
+  -- the tester's character: a High Order Skyborne (Alliance) who has done Harmony in Balance (92461)
+  UnitRace = function() return "High Order Skyborne", "Skyborne", 95 end
+  UnitFactionGroup = function() return "Alliance" end
+  flagged[92461] = true
+  R.dirty = true; R.Update()
+  local st, info = R.eval.state[92597], R.eval.info[92597] or {}
+  H.ok(st ~= "ineligible" and st ~= "unknown", "High Order: " .. tostring(st) .. " " .. tostring(info.reason))
+  -- a Windshaper Skyborne (Horde) does not get it
+  UnitRace = function() return "Windshaper Skyborne", "Skyborne", 96 end
+  UnitFactionGroup = function() return "Horde" end
+  R.dirty = true; R.Update()
+  H.eq(R.eval.state[92597], "ineligible", "Windshaper: not for them")
+  UnitRace, UnitFactionGroup, flagged[92461] = savedRace, savedFaction, savedFlagged
+  R.dirty = true; R.Update()
+end)
+
 T("A Moon-Kissed Blade: each dungeon run lists only its own part (lumber: Deadmines, ingot: Shadowfang Keep, gem: a quest outside)", function()
   local savedLevel, savedLog, savedRace, savedClass = UnitLevel, LOG, UnitRace, UnitClass
   UnitLevel = function() return 23 end

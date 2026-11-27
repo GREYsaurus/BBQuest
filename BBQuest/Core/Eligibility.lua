@@ -48,6 +48,15 @@ end
 
 local PERMANENT = { ineligible = true, unavailable = true }
 
+-- A race id (UnitRace's third value) as its bit in the data's race masks: race id N is bit N (mask 2^(N-1)), except the
+-- Forever Skyborne, whose ids 95 (High Order) and 96 (Windshaper) have bits 33 and 34 (masks 2^32, 2^33), as in
+-- QuestieDB's raceMaskById.
+local RACE_BIT = { [95] = 33, [96] = 34 }
+function E.RaceBit(raceId)
+  if type(raceId) ~= "number" then return nil end
+  return RACE_BIT[raceId] or raceId
+end
+
 local function restricted(mask, bitIndex)
   if (mask or 0) == 0 then return false end
   if not bitIndex then return nil end -- restricted, and this character's bit is not known: unknown, not eligible
@@ -95,7 +104,7 @@ function E:classify(id)
   local q = model:Quest(id)
   if not q or type(q.name) ~= "string" then return "missing", { reason = "no quest record" } end
   -- character restrictions
-  local r = restricted(q.races, ctx.raceId)
+  local r = restricted(q.races, E.RaceBit(ctx.raceId))
   if r == nil then
     local side = sideOf(q.races)
     if side and ctx.faction and side ~= ctx.faction then return "ineligible", { reason = "faction" } end
