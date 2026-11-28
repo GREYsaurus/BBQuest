@@ -122,7 +122,7 @@ local function simElig(self)
   local c = self.ctx
   return E.New({ model = self.model, progress = c.progress, level = c.level, raceId = c.raceId,
     classId = c.classId, faction = c.faction, include = c.include, ignored = c.ignored, ahead = c.ahead,
-    skills = c.skills, eventState = c.eventState,
+    skills = c.skills, eventState = c.eventState, carried = c.carried,
     projected = self.projected, projectedLog = self.projectedLog, projectedComplete = self.projectedComplete })
 end
 function Sim:Elig()
@@ -234,6 +234,16 @@ function Sim:TimedFor(id)
 end
 -- A timed quest in the (simulated) log: its clock runs. Timed per the game's quest timers (ctx.timers) or the data.
 function Sim:Timed(id) return self:TimedFor(id) ~= nil end
+
+-- An escort quest in the (simulated) log, not done and not failed: taking it starts the escort (Protect Kaya: Kaya
+-- sets off at once), so its work goes first like a timed quest's, or the guide sends you off while they walk alone.
+function Sim:EscortUnderway(id)
+  if not self:InLog(id) or self:Complete(id) then return false end
+  local e = self.ctx.progress:Entry(id)
+  if e and e.failed then return false end
+  local q = self.model:Quest(id)
+  return q ~= nil and self.model:IsEscort(q)
+end
 
 -- An item objective whose item is the reward of another quest still in the (simulated) log: that quest, else nil.
 function Sim:RewardFromLog(o)
@@ -660,6 +670,12 @@ function Sim:Score(c, cands, stepIndex)
       if tid then c.cost = c.cost - P.TIMED_FIRST; c.timed, c.timedVia = tid, id break end
     end
   end
+  -- an escort under way: its objective before anything else (the turn-in can wait; the escort cannot)
+  if c.kind == "work" and not c.timed then
+    for _, id in ipairs(c.quests) do
+      if self:EscortUnderway(id) then c.cost = c.cost - P.TIMED_FIRST; c.escort = id break end
+    end
+  end
   -- a book right where you stand is one click: take it now rather than walk away and come back
   if c.found and c.kind == "getitem" and c.yards and c.yards <= P.HUB then c.cost = c.cost - P.FOUND_HERE; c.here = true end
   -- Friend of the Library before the book it needs is handed in (the librarian takes the book at once)
@@ -718,6 +734,7 @@ function Sim:Why(c)
     local it = model:Item(self.ctx.itemTimers[c.timed].item)
     out[#out + 1] = string.format("%s runs out: finish it before it does", it and it.name or "its item")
   elseif c.timed then out[#out + 1] = "timed quest: finish it before its time runs out" end
+  if c.escort then out[#out + 1] = "escort under way: stay with them until the end, or the quest fails" end
   if c.level then
     if self.lowest and c.level <= self.lowest then out[#out + 1] = string.format("lowest open level (%d)", c.level)
     else out[#out + 1] = string.format("level %d (lowest open: %s)", c.level, tostring(self.lowest or "?")) end
@@ -984,7 +1001,7 @@ function P.Plan(model, ctx)
     table.sort(cands, Score.Before)
     local best = cands[1]
     -- a pinned errand goes first, but not before a timed quest's work (or one whose item runs out): the clock runs
-    local pinned = not best.timed and sim:Pinned(cands)
+    local pinned = not (best.timed or best.escort) and sim:Pinned(cands)
     if pinned then
       best = pinned
     elseif stepIndex == 1 and ctx.prev and ctx.prev.keys and ctx.prev.keys[1] and best.key ~= ctx.prev.keys[1] then
@@ -992,7 +1009,7 @@ function P.Plan(model, ctx)
         if c.key == ctx.prev.keys[1] and c.cost - best.cost <= Score.STABILITY_MARGIN then best = c; best.kept = true break end
       end
     end
-    if best.kind == "work" and best.cluster and not best.timed and not pinned then -- a timed quest waits for no pick-up
+    if best.kind == "work" and best.cluster and not (best.timed or best.escort) and not pinned then -- a timed quest or an escort waits for no pick-up
       local first = sim:PickupFirst(best, cands)
       if first then
         local names = {}
@@ -1082,7 +1099,9 @@ function P.WorkTargets(s, model)
   local order, byLabel = {}, {}
   for _, t in ipairs(s.cluster and s.cluster.tasks or EMPTY) do
     local label = (t.obj.verb == "talk" and "talk to " or t.obj.verb == "use" and "use " or t.obj.kind == "kill" and "kill "
-      or t.obj.kind == "object" and "use " or t.obj.bought and "buy " or t.obj.kind == "item" and "collect " or "explore ")
+      or t.obj.kind == "object" and "use " or t.obj.bought and "buy " or t.obj.kind == "item" and "collect "
+      -- an escort's event reads as the log's own line ("Kaya Escorted to Camp Aparaje"), not "explore ..."
+      or (model and model:IsEscort(model:Quest(t.quest) or EMPTY) and "") or "explore ")
       .. (t.obj.useName and (t.obj.useName .. (t.obj.kind == "kill" and " on " or " at ")) or "") .. (t.obj.name or "?")
     -- a bought item: from whom (the vendor near the step's spot)
     if t.obj.bought and model then

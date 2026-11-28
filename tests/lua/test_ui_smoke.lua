@@ -73,7 +73,7 @@ function debugprofilestop() return os.clock() * 1000 end
 MAX_QUESTLOG_QUESTS = 20
 local LOG = {}
 function GetNumQuestLogEntries() return #LOG end
-function GetQuestLogTitle(i) local e = LOG[i]; return e.title, 1, e.group, false, false, e.complete and 1 or nil, nil, e.id end
+function GetQuestLogTitle(i) local e = LOG[i]; return e.title, 1, e.group, false, false, e.failed and -1 or e.complete and 1 or nil, nil, e.id end
 function GetNumQuestLeaderBoards(i) return #LOG[i].obj end
 function GetQuestLogLeaderBoard(j, i) local o = LOG[i].obj[j]; return o[1], "monster", o[2] end
 local flagged = {}
@@ -1345,6 +1345,33 @@ T("Skyborne: race ids 95/96 are the race masks' bits 33/34, so Reading the Leyli
   R.dirty = true; R.Update()
 end)
 
+T("The Ancient Hilt (93161) only shows with the Night Watchman's Torch: left out of the route until it is in your bags", function()
+  local savedCount, savedC = GetItemCount, C_Item
+  local torch = false
+  GetItemCount = function(id, ...) if id == 280612 then return torch and 1 or 0 end return savedCount and savedCount(id, ...) or 0 end
+  C_Item = nil
+  -- its record counts as an event quest (its QuestSort): on, as for the tester
+  local wasEvent = BBQ.Store.Settings().include.event
+  R.SetInclude("event", true)
+  R.dirty = true; R.Update()
+  H.note("93161 for the orc: " .. tostring(R.eval.state[93161]) .. " " .. tostring(R.eval.info[93161].reason) .. " " .. tostring(R.eval.info[93161].kind))
+  H.eq(R.eval.state[93161], "blocked_prereq", "no torch: waits")
+  H.eq(R.eval.info[93161].item, 280612, "for the torch")
+  local why = BBQ.Eligibility.Explain(R.model, "blocked_prereq", R.eval.info[93161])
+  H.ok(why:find("Night Watchman's Torch", 1, true), why)
+  for _, s in ipairs(R.route.steps) do
+    for _, id in ipairs(s.quests) do H.ok(id ~= 93161 and id ~= 97029, "not routed: " .. BBQ.Planner.StepText(R.model, s)) end
+  end
+  -- the torch comes into the bags: the bag update evaluates again, and the quest opens
+  torch = true
+  fire("BAG_UPDATE_DELAYED"); R.Update()
+  H.ok(R.eval.state[93161] ~= "blocked_prereq", "with the torch: " .. tostring(R.eval.state[93161]))
+  torch = false
+  GetItemCount, C_Item = savedCount, savedC
+  R.SetInclude("event", wasEvent)
+  R.dirty = true; R.Update()
+end)
+
 T("A Moon-Kissed Blade: each dungeon run lists only its own part (lumber: Deadmines, ingot: Shadowfang Keep, gem: a quest outside)", function()
   local savedLevel, savedLog, savedRace, savedClass = UnitLevel, LOG, UnitRace, UnitClass
   UnitLevel = function() return 23 end
@@ -1768,5 +1795,24 @@ T("The Demon Seed (924): its Flawed Power Stone runs out (Duration: 30 min), so 
   H.no(R.itemTimers[924], "the stone is gone")
   LOG, UnitLevel, GetItemCount, C_Map.GetBestMapForUnit = savedLog, savedLevel, savedCount, savedMap
   C_Container, C_TooltipInfo = savedC, savedTip
+  R.dirty = true; R.Update()
+end)
+
+T("an escort you have taken (Protect Kaya, 6523) comes first, until it is done or failed", function()
+  local savedLevel, savedLog, savedMap = UnitLevel, LOG, C_Map.GetBestMapForUnit
+  UnitLevel = function() return 18 end
+  C_Map.GetBestMapForUnit = function() return 1442 end
+  LOG = { { id = 6523, title = "Protect Kaya", obj = { { "Kaya Escorted to Camp Aparaje", false } } } }
+  R.dirty = true; R.Update()
+  local s = R.route.steps[1]
+  H.eq(s.key, "work:6523@1442", "the escort first, not a nearer pick-up: " .. tostring(s.key))
+  H.ok(table.concat(s.why, " ; "):find("escort under way", 1, true), "why: " .. table.concat(s.why, " ; "))
+  local text = BBQ.NextAction.frame.text._text
+  H.ok(text:find("Kaya Escorted to Camp Aparaje", 1, true) and not text:find("Explore", 1, true), "the log's line: " .. text)
+  -- failed (Kaya died): no longer pinned first
+  LOG[1].failed = true
+  R.dirty = true; R.Update()
+  H.ok(R.route.steps[1].key ~= "work:6523@1442", "a failed escort does not lead: " .. tostring(R.route.steps[1].key))
+  UnitLevel, LOG, C_Map.GetBestMapForUnit = savedLevel, savedLog, savedMap
   R.dirty = true; R.Update()
 end)

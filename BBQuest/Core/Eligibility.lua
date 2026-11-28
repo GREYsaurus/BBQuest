@@ -22,6 +22,7 @@ BBQ.Eligibility = E
 E.DEFAULT_AHEAD = 3 -- quests more than this many levels above the character wait (setting "difficulty")
 
 -- ctx: { model, progress, level, raceId, classId, faction, include = {kind = bool}, ignored = {[id] = true},
+--        carried = {[item id] = true} (the NEEDS_CARRIED items in your bags),
 --        ahead = n, projected = {[id] = true} (route simulation: treated as completed),
 --        skills = {[skill line id] = rank} (professions the character has; nil: not known, profession quests are not
 --        filtered) }
@@ -201,6 +202,12 @@ function E:classify(id)
   end
   if done == nil then info.reason = "the client cannot report completion"; return "unknown", info end
   if #needs > 0 then info.reason = "prerequisite"; return "blocked_prereq", info end
+  -- a quest that only shows while you carry an item (Data/ForeverOverrides.lua NEEDS_CARRIED): waits for the item
+  local carried = (BBQ.NEEDS_CARRIED or EMPTY)[id]
+  if carried and not (ctx.carried and ctx.carried[carried.item]) then
+    info.reason, info.item = "needs an item you carry", carried.item
+    return "blocked_prereq", info
+  end
   local level = ctx.level or 1
   if q.reqLevel and q.reqLevel > level then info.opensAt = q.reqLevel; info.reason = "required level"; return "blocked_level", info end
   -- a found quest (a library book) is no fight: only its required level counts, not the difficulty setting
@@ -246,6 +253,10 @@ function E.Explain(model, state, info)
         for _, p in ipairs(n.any) do local q = model:Quest(p); names[#names + 1] = q and q.name or ("quest " .. p) end
         parts[#parts + 1] = "turn in one of: " .. table.concat(names, " / ")
       end
+    end
+    if info.item then
+      local it = model:Item(info.item)
+      parts[#parts + 1] = "carry " .. (it and it.name or ("item " .. info.item)) .. " (it only shows then)"
     end
     return "Needs: " .. table.concat(parts, "; ")
   elseif state == "blocked_level" then
