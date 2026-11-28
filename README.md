@@ -6,8 +6,9 @@ A lightweight quest-completionist guide for **WoW Forever**. It lists every ques
 the reason for each quest it can't do, and plans a route that does lower-level quests first while staying
 geographically sensible. Quests that share mobs, drops, objects or a nearby area are grouped together.
 
-BB's Tour Guide does one thing. It has no gear planner, dungeon browser or quality-of-life extras. It reads quest data from the
-**QuestieDB** addon, which it requires, so the data updates whenever QuestieDB does.
+BB's Tour Guide does one thing: quests. It has no gear planner or dungeon browser, and its few extras (auto accept and
+turn in, the vendor glow) only serve the route. It reads quest data from the **QuestieDB** addon, which it requires,
+so the data updates whenever QuestieDB does.
 
 **Status: 0.7.5, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
@@ -62,7 +63,8 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   * Settings: open the window on its Settings view.
 * **The guide follows your character.** It reads which quests the game says you've completed, your quest log, level,
   race, class and position, and re-plans when any of them changes. A level-1 character in a starting zone and a
-  level-22 character elsewhere each get their own route.
+  level-22 character elsewhere each get their own route. WoW Forever's Skyborne (High Order and Windshaper) get their
+  own race's quests.
 * **Next zone.** When your current zone has nothing left, the next-step frame suggests where to go next, for example
   "Next zone: Ashenvale". "Go there" adds that zone to the route until you arrive. The Route view always lists the
   top three other zones, and `/bbq suggest` prints them.
@@ -71,6 +73,9 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   start the quest. Once the item is in your bags, the next-step frame shows a **Use item** button that starts the
   quest with one click. When the item comes out of another item (a box, a bag), the step says so; when it is an earlier
   quest's reward, the route notes say which quest. The quest's details say where its item comes from.
+* **Quests that only show while you carry something.** A few WoW Forever quests only appear with a certain item in
+  your bags (The Ancient Hilt on Zephras Isle needs the Night Watchman's Torch). Until you carry it, the quest is
+  listed as "Needs: carry <item>" and stays out of the route. These come from a hand-kept list, so it is not complete.
 * **Flight paths.** Travel estimates count flights between the flight points this character has discovered. BB's Tour Guide
   learns them when you open a flight master's map, so talk to one once per character. Settings shows how many it knows.
 * **Hearthstone.** When the stone is in your bags and ready, and your inn is nearer the next step than walking, the
@@ -117,12 +122,25 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 * **Quest items you buy.** A quest item that nothing drops and no object gives, but a vendor sells, is routed to
   the nearest vendor: "Buy Toxic Skullcap from Tawny Grisette 0/1". In the vendor window, the items a quest in your
   log still needs glow gold (on every page), and a chat line says what to buy here and for which quest.
+* **Items to get first.** When a quest needs items before you can do it (Traditions of the Bluff: four bought in
+  Thunder Bluff and combined into Prepared Incense), each one is a step of its own ("buy Bundle of Herbs from Nida
+  Winterhoof"), and the rest of the quest waits until you have them. These glow in the vendor window too.
+* **Items used on a creature.** "Use Tender Strider Meat on Kyle the Frenzied" instead of "kill", with the Use item
+  button while the item is in your bags.
+* **Quest giver window.** When you talk to a quest giver, the quest of the current step (a pick-up or a turn-in) gets
+  a gold highlight. The guide never picks an option for you, unless auto accept is on.
+* **Auto accept and turn in** (Settings, off by default). At a quest giver it turns in what is ready there, picks up
+  the quests the route wants from that giver (and leaves the others alone), and takes the reward when there is none
+  or only one. With a choice of rewards it stops and lets you pick. Escort and timed quests, and quests you ignored,
+  you accept yourself. Hold Shift while talking to the giver to do it all by hand.
 * **Library books.** The books you find in the world for the Undercity library (Owen Thadd, Oran Snakewrithe):
   the route says "Get <book>" when you're at it or it's on your way, at any level. Picking up a book gives you the
   book, not a quest: when you're in Undercity the route says to bring it to the librarian, who gives the quest and
   takes it in one visit.
 * **Coming up.** The Route view lists quests that open in the next two levels near you, with their level and how far
-  away the giver is.
+  away the giver is. With dungeon quests on, it also names the dungeon coming up next: the one with the lowest level
+  range that has quests for this character and is not offered yet, with how many levels away it is ("Wailing Caverns,
+  level 15-24, in 2 levels"). Click it to route it once some of its quests are open.
 * **Report a problem.** The quest details' "Report a problem" button, the note icon on the next-step frame, or
   `/bbq report [id]` show a short text about the quest, the step, your position, level, race and class (never your
   name or realm). Press Ctrl+C and paste it into a comment on the guide's CurseForge page.
@@ -137,9 +155,12 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   to turn in and turns them all in there first, to make room.
 * **Timed quests.** Before you take one, a red warning says how long you will have. Once it is in your log, its
   objectives and turn-in come before anything else, wherever they lead, and the next-step frame counts down the time
-  left (red in the last 5 minutes).
+  left (red in the last 5 minutes). A quest whose item runs out (The Demon Seed's Flawed Power Stone: 30 minutes)
+  counts as timed too: "Flawed Power Stone runs out: 29:12 left".
 * **Escort quests** are marked in red: a warning on their pick-up and objectives steps ("stay close and keep them alive, or
-  the quest fails"), "(escort)" in the Route view and a line in the quest details.
+  the quest fails"), "(escort)" in the Route view and a line in the quest details. Once you have taken one, its
+  objective is the next step until the escort is over ("Kaya Escorted to Camp Aparaje"), so the guide does not send
+  you elsewhere while the NPC walks. A failed escort stops leading.
 * **Bigger frames for a TV.** Drag the grip in the bottom-right corner of the next-step frame or the main window to
   make it (text and buttons included) bigger or smaller; right-click the grip for normal size. `/bbq size 1.5` sets
   both at once, `/bbq size reset` puts them back. The sizes are remembered.
