@@ -296,6 +296,22 @@ Done so far (2026-11-22):
   Order Skyborne hunter was offered Reading the Leylines (92597) by Falorne Fallwind, and the guide did not have it.
   Eligibility.RaceBit maps the ids. Test: ui_smoke "Skyborne: race ids 95/96..." (fails without the mapping). Seen
   working in game by the tester (2026-11-27).
+* 0.7.5 (2026-11-27): The Ancient Hilt (93161, Zephras Isle) waits for the Night Watchman's Torch. It is the first step
+  of a secret chain: the hilt at the Ruins of Ban'aethal only shows with the torch from Duskwood out (Icy Veins,
+  2026-11-11). The data has no field for that, so the quest looked like a level 1 quest and the tester's level 2
+  High Order Skyborne hunter was sent to it first, next to a far stronger guard. New: NEEDS_CARRIED in
+  Data/ForeverOverrides.lua (quest -> item that must be in your bags); until the item is there the quest is "Needs:
+  carry Night Watchman's Torch" and stays out of the route, and a bag update that brings the item evaluates again.
+  Eluvi'ana (97029) follows it as before. Test: ui_smoke "The Ancient Hilt (93161)..." (fails without the entry).
+  Seen working in game by the tester (2026-11-27).
+* 0.7.5 (2026-11-27): an escort you have taken comes first. The tester's level 18 paladin took Protect Kaya (6523,
+  Stonetalon) and the next-step frame moved on to "Pick up Blood Feeders from Xen'Zilla" while Kaya walked: the
+  escort's work step was scored like any other, so a nearer pick-up won. An escort in the log (Model:IsEscort), not
+  complete and not failed, now gets the timed quests' bonus and is not put behind a pinned errand or a pick-up on
+  the way; the step says "escort under way: stay with them until the end, or the quest fails", and the target line
+  is the log's own text ("Kaya Escorted to Camp Aparaje", not "Explore ..."). A failed escort no longer leads. Test:
+  ui_smoke "an escort you have taken (Protect Kaya, 6523)..." (fails without the bonus, and without the failed
+  check). Seen working in game by the tester (2026-11-27).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a

@@ -27,3 +27,12 @@ ns.BBQ.FOREVER_OVERRIDES = {
     reason = "race mask missing (0): offered to the Horde",
     verified = "2026-11-27 tester report, level 29 Undead Paladin (Horde) was routed to Darnassus for it" },
 }
+
+-- Quests that only show while you carry an item (the data has no field for it): the route leaves them out until the
+-- item is in your bags. [quest id] = { item = <item id>, source = "where this was checked" }.
+ns.BBQ.NEEDS_CARRIED = {
+  -- The Ancient Hilt, a secret chain on Zephras Isle (then Eluvi'ana, 97029): the Ancient Hilt at the Ruins of
+  -- Ban'aethal only shows with the Night Watchman's Torch (from Duskwood) out. Without it the quest looked like any
+  -- level 1 quest and was routed first, next to a far stronger guard.
+  [93161] = { item = 280612, source = "Icy Veins, \"A Torch, an Ancient Sword, and a Secret WoW Forever Players Can't Solve\" (2026-11-11); tester report 2026-11-27" },
+}

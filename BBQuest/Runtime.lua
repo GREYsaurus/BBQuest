@@ -541,6 +541,20 @@ local function hasItem(id)
   return n ~= nil and n > 0
 end
 
+-- The items some quests need in your bags to show at all (NEEDS_CARRIED): { [item] = true } and a key that changes
+-- when one comes or goes.
+function R.Carried()
+  local out, key = {}, {}
+  for _, c in pairs(BBQ.NEEDS_CARRIED or EMPTY) do
+    if out[c.item] == nil then
+      out[c.item] = hasItem(c.item)
+      key[#key + 1] = c.item .. (out[c.item] and "+" or "-")
+    end
+  end
+  table.sort(key)
+  return out, table.concat(key, ",")
+end
+
 -- The items the last route asked about (quest-starting and found items) and the answers: a bag update re-plans only
 -- when one of them came or went (most loot touches none of them).
 R.itemsAsked = {}
@@ -918,11 +932,14 @@ function R.Context()
   R.skillsKey = skillsKey(skills)
   local _, _, raceId = UnitRace("player")
   local _, _, classId = UnitClass("player")
+  local carried
+  carried, R.carriedKey = R.Carried()
   R.questieEvent = R.QuestieEvent()
   R.eventsKey = R.EventsKey()
   return {
     model = R.model, progress = R.Progress(), level = UnitLevel("player"), raceId = raceId, classId = classId,
     faction = R.Faction(), include = s.include, ignored = Store.char.ignored, ahead = s.ahead, skills = skills,
+    carried = carried,
     eventState = R.questieEvent and R.EventState or nil,
   }
 end
@@ -1227,7 +1244,8 @@ ev:SetScript("OnEvent", function(_, event, a1)
   elseif event == "QUEST_LOG_UPDATE" then
     R.Schedule("log", "quest log")
   elseif event == "BAG_UPDATE_DELAYED" then
-    R.Schedule("items", "bags")
+    -- an item that makes a quest show came or went: evaluate again
+    if R.eval and select(2, R.Carried()) ~= R.carriedKey then R.Schedule(true, "bags") else R.Schedule("items", "bags") end
   elseif event == "SKILL_LINES_CHANGED" then
     -- also fires on every weapon skill-up: evaluate again only when a profession or its rank changed
     if R.eval and skillsKey(R.ReadSkills()) ~= R.skillsKey then R.Schedule(true, "professions") end
