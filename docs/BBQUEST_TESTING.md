@@ -312,6 +312,28 @@ Done so far (2026-11-22):
   is the log's own text ("Kaya Escorted to Camp Aparaje", not "Explore ..."). A failed escort no longer leads. Test:
   ui_smoke "an escort you have taken (Protect Kaya, 6523)..." (fails without the bonus, and without the failed
   check). Seen working in game by the tester (2026-11-27).
+* 0.8.0 (2026-11-27): the field journal look, at the tester's request ("modern but very unique", direction C of three
+  mock-ups). Widgets.THEME is now ink green pages, cream text, sage notes and terracotta accents (buttons' text, the
+  margin rule, switches); titles and the step in Friz Quadrata, notes in Arial Narrow (W.FONT_HEAD / W.FONT_NOTE, both
+  stock client fonts); dashed rules (W.Dashes) instead of solid lines. The next-step frame has a terracotta margin
+  rule, the step in the heading font, a dashed rule, the notes, and the zone's progress as a tilted passport stamp in
+  its top-right corner ("12/31 / STONETALON", green "DONE" once the zone is done; the tooltip has "Stonetalon
+  Mountains: 12/31 quests done"), which replaces the progress line in the notes. The frame is 360 to 560 wide (was 320
+  to 520) to leave room for the stamp. Finishing a zone presses a big "COMPLETE" stamp with the zone's name in the
+  middle of the screen (pressed in, held 3 s, faded), instead of the raid-warning text. The main window's header,
+  section headings and quest details, the setup pages, the dungeon offer and the trainer reminder use the journal
+  fonts. New texture: Media/stamp.tga, drawn by tools/make_journal_media.py. Tests: ui_smoke "cues..." (the stamp in
+  the corner and the zone stamp) and "next-step frame: wide enough..." (360 to 560). The tester's first look
+  (2026-11-27) found: list rows reused after a section heading kept the heading font (rows now set their own font
+  back), the stamp cut "STONETALON" short (stamp 64 px, smaller name, names up to 10 letters), objectives rows in
+  the old sky blue (now cream), and a dashed rule under an empty note. Fixed. The big zone stamp's text ran past
+  the ring and the zone name was cut ("STONETAL..."): each line now shrinks to fit inside the ring (W.FitText), a
+  long name wraps onto two lines, the quests done and the day sit inside the ring, and a dark disc
+  (Media/stamp_disc.tga) lies under the stamp so it reads over any ground. The trainer reminder was seen working in
+  the new fonts (2026-11-27). Seen working in game by the tester (2026-11-27): the next-step frame, the main
+  window, the trainer reminder and the zone stamp. The corner stamp still cut "STONETALON" short: its zone line may
+  now run to the inner ring and down to 7 px (not seen in game). The gallery shots were taken with a temporary
+  /bbqshots helper (samples of a timed quest, an escort, a dungeon run and the dungeon offer), removed before release.
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a

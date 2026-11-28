@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **0.7.5, out of beta.** The logic is tested offline. In game
+Status: **0.8.0, out of beta.** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -246,7 +246,9 @@ log counts for nothing). `Cues.StepDone`: the route's first step is new and the 
 set. `Cues.ZoneComplete`: after a turn-in, its zone (home map) has nothing open (`Summary.Count`: done > 0, open 0,
 unknown 0; quests switched off or ignored do not keep it open). One cue per update, the biggest news wins (zone, ready,
 objective, step); `UI/Cues.lua` plays it: a sound (at most one a second, the zone fanfare always) and a flash of the
-next-step frame, each with its own setting.
+next-step frame, each with its own setting; a finished zone also presses a big "COMPLETE" passport stamp in the middle
+of the screen (`UICues.ShowStamp`). The zone's progress is the stamp in the next-step frame's corner
+(`NextAction.SetStamp`).
 
 ### Coming up
 

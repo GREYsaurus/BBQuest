@@ -10,7 +10,7 @@ BB's Tour Guide does one thing: quests. It has no gear planner or dungeon browse
 turn in, the vendor glow) only serve the route. It reads quest data from the **QuestieDB** addon, which it requires,
 so the data updates whenever QuestieDB does.
 
-**Status: 0.7.5, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.8.0, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -29,6 +29,12 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
 2. Install **TomTom**. It is required too: it draws the arrow that points you to the next step.
 3. Copy the `BBQuest` folder into `World of Warcraft\_forever_\Interface\AddOns`.
 4. Optional: **Questie** (BB's Tour Guide then uses Questie's current list of quests the game does not offer).
+
+## The look
+
+A travel journal: ink-green pages, cream writing, terracotta stamps and dashed rules, titles in the game's carved
+Friz Quadrata and notes in a narrow hand. Everything is drawn from the game's own fonts and a few pictures of
+BB's Tour Guide's own (the stamp is drawn by `tools/make_journal_media.py`).
 
 ## Use
 
@@ -96,9 +102,10 @@ If you like the addon too, please favorite it on CurseForge and leave a comment.
   members who also run BB's Tour Guide, and puts the quests you both have first, so you do them at the same time. The
   step says so ("Nivia has this quest too." in the next-step frame), and the Route view marks it "(together)". Settings shows
   who shares with you and can switch it off. Nothing is sent outside a group.
-* **Your progress.** The next-step frame's last line shows how far along your zone is, for example "Durotar: 38/52
-  quests done"; the Zones view has every zone. When a turn-in finishes a zone (nothing left there that you can
-  do), a fanfare plays and a big "Durotar complete!" appears in the middle of the screen.
+* **Your progress, as passport stamps.** A stamp in the corner of the next-step frame shows how far along your zone
+  is ("38/52 DUROTAR", green "DONE" when it is finished; its tooltip says "Durotar: 38/52 quests done"); the Zones view
+  has every zone. When a turn-in finishes a zone (nothing left there that you can do), a fanfare plays and a big
+  "COMPLETE" stamp with the zone's name and the day is pressed in the middle of the screen.
 * **Sounds and flashes.** A ping and a green flash of the next-step frame when an objective is finished, the
   quest-complete sound and two flashes when a quest is ready to turn in, and a click and a flash when the route moves
   on because its first step is done. Both can be switched off in Settings; the sounds follow the game's sound effects
