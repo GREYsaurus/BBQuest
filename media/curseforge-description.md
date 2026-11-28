@@ -10,6 +10,8 @@ I made BB's Tour Guide for my wife, first and foremost. She doesn't care about b
 
 If you like the addon too, please favorite it and leave a comment.
 
+**A travel journal look.** Ink-green pages, cream writing, terracotta stamps and dashed rules, made to stand apart from every other guide.
+
 ## What it does
 
 - **Every quest you can still do**, zone by zone, with the reason for each one you can't (level, race, class, a missing earlier quest, already done).
@@ -26,7 +28,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **Errands.** A reminder to grab a flight point you walk past, and to make a new inn your home when your hearthstone points far away and there are quests around it. Once a reminder is your next step, it stays first until you do it or skip it.
 - **Coming up.** The Route view lists quests that open in your next two levels nearby, and with dungeon quests on, the dungeon coming up next and how many levels away it is.
 - **Play together.** In a party or raid, BB's Tour Guide shares your quest log (quest ids only) with group members who use it, and puts the quests you share first, saying who has them. Nothing is sent outside a group; switch it off in Settings.
-- **Your progress.** The next-step frame shows how many quests in your zone are done, and finishing a zone plays a fanfare with a message in the middle of the screen.
+- **Your progress, as passport stamps.** A stamp in the corner of the next-step frame shows how many quests in your zone are done, and finishing a zone plays a fanfare and presses a big "COMPLETE" stamp with the zone's name in the middle of the screen.
 - **Sounds and flashes.** A soft ping when an objective finishes, the quest-complete sound when a quest is ready to turn in, and a click when the route moves on, with a flash of the next-step frame. Each can be switched off in Settings.
 - **Trainer reminder.** At level 4, 8, 12 and so on, a message in the middle of the screen reminds you to visit your class trainer, then fades away on its own. Never in combat.
 - **Dungeons before you outlevel them.** With dungeon quests switched on, BB's Tour Guide suggests a dungeon from 2 levels below the top of its level range (ranges and quest lists checked against Wowhead's WoW Forever guides), while your character still has quests there, whatever the faction (the Horde gets the Hall of Thanes for An Ancient Grudge). "Route it" first picks up all of that dungeon's quests and every quest that leads to them, wherever they are, before working any of them. Inside, the next-step frame lists the dungeon's quests and objectives from your quest log, and the quests that start from an item you find in there (a head, a crest), with a Use item button once you have it. Dungeon quests you can also do outside, like Serpentbloom and Deviate Hides in the cave in front of Wailing Caverns, are done inside on a dungeon run, and what is left afterwards is routed outside. Without a run they are routed like any other quest, even with dungeon quests switched off.

@@ -4,7 +4,8 @@
 --   objective  an objective finished: a soft ping, one green flash
 --   ready      a quest is ready to turn in: the game's quest-complete sound, two green flashes
 --   step       the route moved on because its first step is done: a click, one flash in the accent colour
---   zone       a turn-in finished the zone: a fanfare, three gold flashes, a big message in the middle of the screen
+--   zone       a turn-in finished the zone: a fanfare, three gold flashes, and the zone's passport stamp pressed in the
+--              middle of the screen (UC.ShowStamp)
 -- Settings: "sounds" and "flash" (Settings view). Sounds play on the effects channel, so the game's own sound settings
 -- apply.
 local _, ns = ...
@@ -81,16 +82,54 @@ function UC.ZoneText(info)
   return text
 end
 
+-- The passport stamp of a finished zone, in the middle of the screen: pressed in (big and faint to its size), held,
+-- then faded out. Shown once per finished zone; the chat line says the rest.
+UC.STAMP_SIZE = 200
+UC.STAMP_TIMES = { press = 0.22, hold = 3.2, fade = 1.0 }
+function UC.ShowStamp(info)
+  local Wg = ns.UI.W
+  local f = UC.stamp
+  if not f then
+    f = CreateFrame("Frame", "BBQuestZoneStamp", UIParent)
+    f:SetSize(UC.STAMP_SIZE, UC.STAMP_SIZE)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+    f:SetFrameStrata("HIGH")
+    f.stamp = Wg.Stamp(f, UC.STAMP_SIZE)
+    f.stamp:SetPoint("CENTER")
+    f:SetScript("OnUpdate", function(self, dt)
+      self.t = self.t + (dt or 0)
+      local tm = UC.STAMP_TIMES
+      local t = self.t
+      if t < tm.press then
+        local p = t / tm.press
+        self:SetAlpha(p); self.stamp:SetScale(1.6 - 0.6 * p)
+      elseif t < tm.press + tm.hold then
+        self:SetAlpha(1); self.stamp:SetScale(1)
+      elseif t < tm.press + tm.hold + tm.fade then
+        self:SetAlpha(1 - (t - tm.press - tm.hold) / tm.fade)
+      else
+        self:Hide()
+      end
+    end)
+    UC.stamp = f
+  end
+  -- "COMPLETE", the zone's full name, and the quests done with the day: "31 quests  -  27 Nov 2026"
+  local t = info.totals
+  local day = date and date("%d %b %Y")
+  local third = t and string.format(L["%d quests"], t.done) or ""
+  if day then third = third .. (third ~= "" and "  -  " or "") .. day end
+  f.stamp:Set(L["COMPLETE"], tostring(info.name or "?"):upper(), Wg.THEME.accent, third)
+  f.t = 0
+  f:SetAlpha(0)
+  f:Show()
+end
+
 function UC.Play(kind, info)
   local s = Store.Settings()
   if s.sounds ~= false then UC.Sound(kind) end
   if s.flash ~= false then UC.Flash(kind) end
   if kind == "zone" and info then
-    local text = UC.ZoneText(info)
-    ns.Msg(text)
-    if RaidNotice_AddMessage and RaidWarningFrame then
-      local c = ns.UI.W.THEME.gold
-      pcall(RaidNotice_AddMessage, RaidWarningFrame, text, { r = c[1], g = c[2], b = c[3] })
-    end
+    ns.Msg(UC.ZoneText(info))
+    UC.ShowStamp(info)
   end
 end

@@ -1,10 +1,12 @@
--- BB Quest: the look (flat, dark, one accent colour) and the UI helpers every window is built from
+-- BB Quest: the look (a travel journal: ink-green pages, cream ink, terracotta stamps, dashed rules) and the UI
+-- helpers every window is built from
 -- Copyright (C) 2026 BB Quest contributors. Theme and widgets adapted from Questwarden's UI/Widgets.lua
 -- (C) 2026 GREYsaurus, GPL-3.0-only, so BB Quest looks like Questwarden.
 -- SPDX-License-Identifier: GPL-3.0-only
 --
--- Only stock client textures and fonts are used; nothing proprietary is shipped. The theme below is the one place to
--- change colours.
+-- Stock client fonts and textures, plus BB's Tour Guide's own pictures in BBQuest/Media (the stamp is drawn by
+-- tools/make_journal_media.py); nothing proprietary is shipped. The theme below is the one place to change colours,
+-- W.FONT_* the one place to change fonts.
 local _, ns = ...
 local UI = ns.UI
 
@@ -15,21 +17,32 @@ W.FLAT = "Interface\\Buttons\\WHITE8x8"
 W.BACKDROP_TEMPLATE = BackdropTemplateMixin and "BackdropTemplate" or nil
 
 W.THEME = {
-  bg       = { 0.055, 0.063, 0.078, 0.94 }, -- window background
-  panel    = { 0.090, 0.100, 0.122, 0.96 }, -- inner boxes, title bars
-  raised   = { 0.140, 0.152, 0.180, 1 },    -- buttons, inputs, the selected sidebar entry
-  hover    = { 0.180, 0.196, 0.235, 1 },
-  border   = { 0.200, 0.220, 0.265, 1 },
-  accent   = { 0.300, 0.720, 0.980, 1 },    -- section headers, selected entry, switches
-  text     = { 0.920, 0.930, 0.950, 1 },
-  muted    = { 0.600, 0.630, 0.680, 1 },
-  disabled = { 0.400, 0.420, 0.460, 1 },
+  bg       = { 0.106, 0.157, 0.141, 0.95 }, -- the page: deep ink green
+  panel    = { 0.133, 0.192, 0.173, 0.97 }, -- inner boxes
+  raised   = { 0.161, 0.227, 0.204, 1 },    -- buttons, inputs, the selected sidebar entry
+  hover    = { 0.208, 0.286, 0.259, 1 },
+  border   = { 0.290, 0.373, 0.341, 1 },    -- hairlines and dashed rules
+  accent   = { 0.851, 0.545, 0.373, 1 },    -- terracotta: stamps, the margin rule, buttons' text, switches
+  text     = { 0.914, 0.894, 0.839, 1 },    -- cream ink
+  muted    = { 0.624, 0.702, 0.663, 1 },    -- sage: notes and secondary text
+  disabled = { 0.420, 0.478, 0.455, 1 },
   -- meaning colours: good (done, turn-ins), gold (the game's quest yellow: quest names, pick-ups), warn, bad
-  good     = { 0.350, 1.000, 0.400, 1 },
-  gold     = { 1.000, 0.820, 0.000, 1 },
-  warn     = { 1.000, 0.700, 0.300, 1 },
-  bad      = { 1.000, 0.380, 0.320, 1 },
+  good     = { 0.560, 0.860, 0.520, 1 },
+  gold     = { 1.000, 0.820, 0.300, 1 },
+  warn     = { 0.960, 0.660, 0.330, 1 },
+  bad      = { 0.940, 0.450, 0.380, 1 },
 }
+
+-- Fonts that ship with every client: the carved Friz Quadrata for what a journal writes large (titles, the step), the
+-- narrow Arial for its notes in the margin.
+W.FONT_HEAD = "Fonts\\FRIZQT__.TTF"
+W.FONT_NOTE = "Fonts\\ARIALN.TTF"
+-- Sets a font string to the journal's heading ("head") or note ("note") font; keeps the template's font when the
+-- client refuses it.
+function W.Font(fs, kind, size, flags)
+  if fs and fs.SetFont then fs:SetFont(kind == "note" and W.FONT_NOTE or W.FONT_HEAD, size or 12, flags or "") end
+  return fs
+end
 local T = W.THEME
 
 W.BACKDROP = { bgFile = W.FLAT, edgeFile = W.FLAT, tile = false, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } }
@@ -98,6 +111,98 @@ function W.FadeIn(f, seconds)
   if fades[f] then fades[f]:Stop(); fades[f]:Play() end
 end
 
+-- A dashed rule (a journal's ruled line): short dashes along the frame's width, redrawn when it is resized.
+-- Anchor it like any frame; its height is the dash's thickness. W.Dashes(parent, colour key or colour, alpha)
+W.DASH, W.GAP = 5, 4
+function W.Dashes(parent, c, alpha)
+  local d = CreateFrame("Frame", nil, parent)
+  d:SetHeight(1)
+  d.dashes = {}
+  c = type(c) == "string" and T[c] or c or T.border
+  local function layout(self)
+    local w = self:GetWidth() or 0
+    local n = math.max(0, math.floor((w + W.GAP) / (W.DASH + W.GAP)))
+    for i = 1, math.max(n, #self.dashes) do
+      local t = self.dashes[i]
+      if i <= n then
+        if not t then t = self:CreateTexture(nil, "ARTWORK"); color(t, c, alpha or 1); self.dashes[i] = t end
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", (i - 1) * (W.DASH + W.GAP), 0)
+        t:SetPoint("BOTTOMLEFT", (i - 1) * (W.DASH + W.GAP), 0)
+        t:SetWidth(W.DASH)
+        t:Show()
+      elseif t then t:Hide() end
+    end
+  end
+  d:SetScript("OnSizeChanged", layout)
+  d.Layout = layout
+  return d
+end
+
+-- A passport stamp: a dark disc (Media\stamp_disc, so the text reads over any ground), the ink ring (Media\stamp,
+-- tilted a little), and inside it a big line, a small line and an optional third line, in the accent colour. Each line
+-- is shrunk until it fits inside the ring; a small line still too long at its smallest wraps onto two lines.
+-- st:Set(big, small[, colour[, third]]).
+W.STAMP_TILT = -12
+W.STAMP_INNER = 0.68 -- the widest a line may be, as a share of the stamp (the inner ring is at 0.77)
+
+-- Sets fs to `kind` at `size`, smaller (down to minSize) while it is wider than maxW; then wraps at maxW if allowed.
+function W.FitText(fs, kind, size, maxW, minSize, wrap)
+  fs:SetWidth(0); fs:SetWordWrap(false)
+  local function width()
+    return (fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()) or fs:GetStringWidth() or 0
+  end
+  W.Font(fs, kind, size)
+  while size > minSize and width() > maxW do
+    size = size - 1
+    W.Font(fs, kind, size)
+  end
+  if wrap and width() > maxW then fs:SetWidth(maxW); fs:SetWordWrap(true) end
+  return size
+end
+
+function W.Stamp(parent, size)
+  local st = CreateFrame("Frame", nil, parent)
+  st:SetSize(size, size)
+  st.size = size
+  local disc = st:CreateTexture(nil, "BACKGROUND")
+  disc:SetAllPoints()
+  disc:SetTexture(W.STAMP_DISC)
+  disc:SetVertexColor(T.bg[1] * 0.6, T.bg[2] * 0.6, T.bg[3] * 0.6, 0.72)
+  st.disc = disc
+  local ring = st:CreateTexture(nil, "ARTWORK")
+  ring:SetAllPoints()
+  ring:SetTexture(W.STAMP)
+  if ring.SetRotation then ring:SetRotation(math.rad(W.STAMP_TILT)) end
+  st.ring = ring
+  st.big = st:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  st.small = st:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  st.third = st:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  for _, fs in ipairs({ st.big, st.small, st.third }) do fs:SetJustifyH("CENTER") end
+  function st:Set(big, small, c, third)
+    c = c or T.accent
+    local sz = self.size
+    local maxW = sz * W.STAMP_INNER
+    self.ring:SetVertexColor(c[1], c[2], c[3], 0.95)
+    self.big:SetText(big or ""); self.small:SetText(small or ""); self.third:SetText(third or "")
+    W.FitText(self.big, "head", math.floor(sz * 0.22 + 0.5), maxW, 8)
+    -- the small line may run a little wider (to the inner ring) and smaller: a one-word name cannot wrap
+    W.FitText(self.small, "note", math.max(8, math.floor(sz * 0.13 + 0.5)), sz * 0.75, math.max(7, math.floor(sz * 0.08)), true)
+    W.FitText(self.third, "note", math.max(8, math.floor(sz * 0.08 + 0.5)), maxW, 8)
+    -- the lines as one block, centred in the ring
+    local gap = math.max(1, math.floor(sz * 0.02))
+    local h1, h2 = self.big:GetStringHeight() or 0, (small and small ~= "") and (self.small:GetStringHeight() or 0) or 0
+    local h3 = (third and third ~= "") and (self.third:GetStringHeight() or 0) or 0
+    local total = h1 + (h2 > 0 and gap + h2 or 0) + (h3 > 0 and gap * 2 + h3 or 0)
+    self.big:ClearAllPoints(); self.big:SetPoint("TOP", self, "CENTER", 0, total / 2)
+    self.small:ClearAllPoints(); self.small:SetPoint("TOP", self.big, "BOTTOM", 0, -gap)
+    self.third:ClearAllPoints(); self.third:SetPoint("TOP", self.small, "BOTTOM", 0, -gap * 2)
+    for _, fs in ipairs({ self.big, self.small, self.third }) do fs:SetTextColor(c[1], c[2], c[3]) end
+  end
+  st:Set("", "")
+  return st
+end
+
 function W.Text(parent, template, justify)
   local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
   fs:SetJustifyH(justify or "LEFT")
@@ -105,20 +210,19 @@ function W.Text(parent, template, justify)
   return fs
 end
 
--- Title strip across the top of a window: slightly lighter, accent line underneath, an icon and the title.
+-- Title across the top of a window, on the page itself: an icon, the title in the heading font, and a dashed
+-- terracotta rule underneath.
 W.TITLE_H = 26
 function W.TitleBar(f, text, iconPath)
   local bar = f:CreateTexture(nil, "BORDER")
   bar:SetPoint("TOPLEFT", 1, -1)
   bar:SetPoint("TOPRIGHT", -1, -1)
   bar:SetHeight(W.TITLE_H)
-  color(bar, T.panel)
-  local line = f:CreateTexture(nil, "ARTWORK")
-  line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT")
-  line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT")
-  line:SetHeight(1)
-  color(line, T.accent, 0.8)
-  local fs = W.Text(f, "GameFontNormal")
+  color(bar, T.bg, 0)
+  local line = W.Dashes(f, T.accent, 0.7)
+  line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 8, 0)
+  line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", -8, 0)
+  local fs = W.Font(W.Text(f, "GameFontNormal"), "head", 13)
   fs:SetJustifyV("MIDDLE")
   W.TextColor(fs, T.text)
   fs:SetText(text or "")
@@ -150,13 +254,31 @@ local function hoverBorder(f)
   end)
 end
 
--- Flat button. Same API as a template button (SetText, Enable/Disable, OnClick).
+-- The buttons' fonts: terracotta text, cream under the mouse (made once; the game's own font without CreateFont).
+local buttonFonts
+local function fontObject(name, base, c)
+  if not CreateFont then return base end
+  local fo = _G[name] or CreateFont(name)
+  if fo.SetFontObject and _G[base] then fo:SetFontObject(_G[base]) end
+  if fo.SetTextColor then fo:SetTextColor(c[1], c[2], c[3]) end
+  return name
+end
+function W.ButtonFonts()
+  if not buttonFonts then
+    buttonFonts = { fontObject("BBQuestButtonFont", "GameFontHighlightSmall", T.accent),
+                    fontObject("BBQuestButtonFontHover", "GameFontHighlightSmall", T.text) }
+  end
+  return buttonFonts[1], buttonFonts[2]
+end
+
+-- Flat button: an outlined label on the page. Same API as a template button (SetText, Enable/Disable, OnClick).
 function W.Button(parent, text, w, h, onClick)
   local b = CreateFrame("Button", nil, parent, W.BACKDROP_TEMPLATE)
   b:SetSize(w or 60, h or 20)
   W.Skin(b, "raised")
-  b:SetNormalFontObject("GameFontHighlightSmall")
-  b:SetHighlightFontObject("GameFontHighlightSmall")
+  local normal, hover = W.ButtonFonts()
+  b:SetNormalFontObject(normal)
+  b:SetHighlightFontObject(hover)
   b:SetDisabledFontObject("GameFontDisableSmall")
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetPoint("TOPLEFT", 1, -1)
@@ -287,6 +409,8 @@ W.MEDIA = "Interface\\AddOns\\BBQuest\\Media\\"
 W.ICON = W.MEDIA .. "logo"
 W.ICON_ROUND = W.MEDIA .. "logo_round"
 W.BUG = W.MEDIA .. "bug"
+W.STAMP = W.MEDIA .. "stamp"
+W.STAMP_DISC = W.MEDIA .. "stamp_disc"
 
 -- Size grip ------------------------------------------------------------------------------------------------------
 

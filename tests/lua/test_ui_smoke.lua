@@ -1081,6 +1081,11 @@ T("cues: a sound and a flash for a finished objective, a quest ready to turn in,
   H.eq(last(), UC.SOUND.zone, "the fanfare")
   H.ok(messages[#messages]:find("complete! All 3 quests you can do there are done. (1 switched off or ignored)", 1, true), tostring(messages[#messages]))
   H.ok(#messages > before, "a line in chat")
+  local st = UC.stamp
+  H.ok(st and st._shown and st.stamp.big._text == "COMPLETE" and st.stamp.small._text == "DUROTAR",
+    "the zone's stamp in the middle of the screen: " .. tostring(st and st.stamp.small._text))
+  H.ok(st.stamp.third._text:find("^3 quests"), "the quests done (and the day) inside the ring: " .. tostring(st.stamp.third._text))
+  st._scripts.OnUpdate(st, 10); H.no(st._shown, "gone after a few seconds")
   R.ZoneProgress = zp
   -- sounds off: the flash only
   R.SetSetting("sounds", false)
@@ -1090,9 +1095,13 @@ T("cues: a sound and a flash for a finished objective, a quest ready to turn in,
   fire("QUEST_LOG_UPDATE")
   H.eq(#played, n, "no sound"); H.ok(UC.flashed > flashes, "still a flash")
   R.SetSetting("sounds", true)
-  -- the zone's progress is the last line of the next-step frame
+  -- the zone's progress is the passport stamp in the frame's corner (its tooltip has the full line), not a note
   local why = NA.frame.why._text
-  H.ok(why:find("Durotar: ", 1, true) and why:find("quests done", 1, true), why)
+  H.ok(NA.frame.stamp._shown and NA.frame.stamp.small._text == "DUROTAR", "the stamp: " .. tostring(NA.frame.stamp.small._text))
+  H.ok(NA.frame.stamp.big._text:find("^%d+/%d+$"), "the count: " .. tostring(NA.frame.stamp.big._text))
+  H.ok(NA.progress:find("Durotar: ", 1, true) and NA.progress:find("quests done", 1, true), NA.progress)
+  H.no(why:find("quests done", 1, true), "not in the notes: " .. why)
+  H.eq(NA.StampName("Stonetalon Mountains"), "STONETALON"); H.eq(NA.StampName("Hillsbrad Foothills"), "HILLSBRAD"); H.eq(NA.StampName("Durotar"), "DUROTAR"); H.eq(NA.StampName("The Barrens"), "BARRENS")
   H.no(why:find("yards", 1, true) or why:find("level %d"), "no distance or reasons in the step box: " .. why)
   LOG = saved; PlaySound, GetTime = nil, nil
   R.dirty = true; R.Update()
@@ -1458,7 +1467,7 @@ T("Unending Torment's items in Undercity: buy the Toxic Skullcap from Tawny Gris
   R.dirty = true; R.Update()
 end)
 
-T("next-step frame: wide enough for its longest line (320 to 520), so a target and its count stay on one line", function()
+T("next-step frame: wide enough for its longest line (360 to 560), so a target and its count stay on one line", function()
   local NA = BBQ.NextAction
   local f = NA.frame
   NA.WantWidth(f) -- creates the measuring string
@@ -1466,18 +1475,19 @@ T("next-step frame: wide enough for its longest line (320 to 520), so a target a
   m.GetUnboundedStringWidth = function(self) return #(self._text or "") * 6 end
   local savedText, savedWhy = f.text._text, f.why._text
   f.text._text, f.why._text = "Short", "Undercity: 20/126 quests done"
-  H.eq(NA.WantWidth(f), 320, "short text: the normal width")
+  H.eq(NA.WantWidth(f), 360, "short text: the normal width")
   f.text._text = "Objectives for Unending Torment\n  Buy Essence of Agony from Ezekiel Graves   0/1"
   local w = NA.WantWidth(f)
-  H.ok(w > 320 and w <= 520, "a long line: wider: " .. w)
-  H.eq(w, math.ceil(#"  Buy Essence of Agony from Ezekiel Graves   0/1" * 6 + 8 + 2 + 16 + 6 + 8 + 4), "measured from the longest line")
+  H.ok(w > 360 and w <= 560, "a long line: wider: " .. w)
+  H.eq(w, math.ceil(#"  Buy Essence of Agony from Ezekiel Graves   0/1" * 6 + 8 + 2 + 16 + 6 + 8 + NA.STAMP_ROOM + 4),
+    "measured from the longest line, leaving room for the stamp")
   f.text._text = string.rep("x", 200)
-  H.eq(NA.WantWidth(f), 520, "at most 520")
+  H.eq(NA.WantWidth(f), 560, "at most 560")
   local set
   local realSet = f.SetWidth
   f.SetWidth = function(_, v) set = v end
   NA.Fit(f)
-  H.eq(set, 520, "Fit sets it")
+  H.eq(set, 560, "Fit sets it")
   f.SetWidth, f.text._text, f.why._text = realSet, savedText, savedWhy
   m.GetUnboundedStringWidth = nil
 end)

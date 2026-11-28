@@ -20,6 +20,8 @@ local function button(parent, text, w)
 end
 
 local HEAD_H, PAD = 24, 8
+-- the passport stamp of the zone's progress (top-right) and the room the text leaves for it
+NA.STAMP, NA.STAMP_ROOM = 64, 66
 
 function NA.Create()
   if NA.frame then return NA.frame end
@@ -44,30 +46,44 @@ function NA.Create()
     function(sc) Store.account.settings.nextScale = sc end,
     function(self) savePos(self); if BBQ.DungeonOffer and BBQ.DungeonOffer.Place then BBQ.DungeonOffer.Place() end end)
 
-  -- header strip: "BB Quest - <kind>" on the left, a thin accent line under it
+  -- a journal page: the header is a note at the top ("BB's Tour Guide  pick up"), a dashed rule under it
   local strip = f:CreateTexture(nil, "BORDER")
   strip:SetPoint("TOPLEFT", 1, -1); strip:SetPoint("TOPRIGHT", -1, -1); strip:SetHeight(HEAD_H)
-  Wg.Color(strip, TH.panel)
-  local line = f:CreateTexture(nil, "ARTWORK")
-  line:SetPoint("TOPLEFT", strip, "BOTTOMLEFT"); line:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT"); line:SetHeight(1)
-  Wg.Color(line, TH.accent, 0.8)
+  Wg.Color(strip, TH.bg, 0)
+  local line = Wg.Dashes(f, TH.border)
+  line:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", PAD, 0); line:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT", -PAD, 0)
   local logo = f:CreateTexture(nil, "ARTWORK")
   logo:SetSize(14, 14); logo:SetPoint("LEFT", strip, "LEFT", 6, 0); logo:SetTexture(Wg.ICON)
-  f.head = Wg.Text(f, "GameFontNormalSmall")
+  f.head = Wg.Font(Wg.Text(f, "GameFontNormalSmall"), "note", 12)
   f.head:SetPoint("LEFT", logo, "RIGHT", 6, 0); f.head:SetPoint("RIGHT", strip, "RIGHT", -8, 0); f.head:SetJustifyV("MIDDLE")
   f.head:SetWordWrap(false)
   Wg.TextColor(f.head, TH.text)
 
-  -- the step as a card: icon, text, and the reasons in muted text; an accent bar on the left
+  -- the step: icon and text in the heading font, a dashed rule, then the notes in the note font; a terracotta margin
+  -- rule on the left, and the zone's passport stamp in the top-right corner
   local bar = f:CreateTexture(nil, "BORDER")
-  bar:SetPoint("TOPLEFT", 1, -(HEAD_H + 2)); bar:SetPoint("BOTTOMLEFT", 1, 34); bar:SetWidth(3)
-  Wg.Color(bar, TH.accent)
+  bar:SetPoint("TOPLEFT", 4, -(HEAD_H + 4)); bar:SetPoint("BOTTOMLEFT", 4, 34); bar:SetWidth(1)
+  Wg.Color(bar, TH.accent, 0.8)
+  f.stamp = Wg.Stamp(f, NA.STAMP)
+  f.stamp:SetPoint("TOPRIGHT", -PAD + 2, -(HEAD_H + 3))
+  f.stamp:EnableMouse(true)
+  f.stamp:SetScript("OnEnter", function(self)
+    if not NA.progress then return end
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:AddLine(NA.progress, 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  f.stamp:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  f.stamp:Hide()
   f.icon = f:CreateTexture(nil, "ARTWORK")
   f.icon:SetSize(16, 16); f.icon:SetPoint("TOPLEFT", PAD + 2, -(HEAD_H + PAD))
-  f.text = Wg.Text(f, "GameFontHighlight")
-  f.text:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 6, 0); f.text:SetPoint("RIGHT", -PAD, 0)
-  f.why = Wg.Text(f, "GameFontHighlightSmall")
-  f.why:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -4); f.why:SetPoint("RIGHT", -PAD, 0)
+  f.text = Wg.Font(Wg.Text(f, "GameFontHighlight"), "head", 14)
+  f.text:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 6, 0); f.text:SetPoint("RIGHT", -(PAD + NA.STAMP_ROOM), 0)
+  Wg.TextColor(f.text, TH.text)
+  f.rule = Wg.Dashes(f, TH.border)
+  f.rule:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -6); f.rule:SetPoint("RIGHT", -(PAD + NA.STAMP_ROOM), 0)
+  f.why = Wg.Font(Wg.Text(f, "GameFontHighlightSmall"), "note", 13)
+  f.why:SetPoint("TOPLEFT", f.rule, "BOTTOMLEFT", 0, -6); f.why:SetPoint("RIGHT", -(PAD + NA.STAMP_ROOM), 0)
   Wg.TextColor(f.why, TH.muted)
 
   f.report = Wg.IconButton(f, Wg.BUG, 14, L["Report a problem with this step"],
@@ -129,7 +145,8 @@ function NA.Create()
   use:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     if self.itemId and GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.itemId) end
-    GameTooltip:AddLine(L["Click to use it and start the quest."], 0.3, 0.72, 0.98, true)
+    local a = TH.accent
+    GameTooltip:AddLine(L["Click to use it and start the quest."], a[1], a[2], a[3], true)
     GameTooltip:Show()
   end)
   use:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -342,23 +359,40 @@ function NA.WhyText(step)
   return table.concat(parts, "\n")
 end
 
--- How far along your zone is: "Durotar: 38/52 quests done", or nil (zone unknown, nothing to count).
+-- How far along your zone is: "Durotar: 38/52 quests done" (the stamp's tooltip), or nil (zone unknown, nothing to
+-- count). Also returns the zone's totals and name, for the stamp.
 function NA.ProgressLine()
   local map = R.pos and R.pos.map
   local t = map and R.ZoneProgress(map)
   if not t or t.countable == 0 then return nil end
-  local Wg = ns.UI.W
-  local muted, good = Wg.Hex(Wg.THEME.muted), Wg.Hex(Wg.THEME.good)
-  return muted .. string.format(L["%s: %s%d|r%s/%d quests done"], R.model:MapName(map), good, t.done, muted,
-    t.countable) .. "|r"
+  local name = R.model:MapName(map)
+  return string.format(L["%s: %d/%d quests done"], name, t.done, t.countable), t, name
 end
 
--- The notes with the zone's progress as the last line.
+-- The zone's name as a stamp prints it: capitals, without a leading "The", the first word when it is long
+-- ("Stonetalon Mountains" -> "STONETALON").
+function NA.StampName(name)
+  name = tostring(name or ""):gsub("^The ", "")
+  if #name > 10 then name = name:match("^(%S+)") or name end
+  -- still long ("Stonetalon"): cut it like a stamp's border would, without "..."
+  if #name > 10 then name = name:sub(1, 9) .. "." end
+  return name:upper()
+end
+
+-- The passport stamp: the zone's progress ("38/52", "DUROTAR"), green once every quest there is done; hidden when the
+-- zone has nothing to count.
+function NA.SetStamp(f, t, name)
+  if not f.stamp then return end
+  if not t then f.stamp:Hide() return end
+  local TH = ns.UI.W.THEME
+  local done = t.done >= t.countable
+  f.stamp:Set(done and L["DONE"] or (t.done .. "/" .. t.countable), NA.StampName(name), done and TH.good or TH.accent)
+  f.stamp:Show()
+end
+
+-- The notes as they are shown (the zone's progress moved to the stamp; kept for the countdown's refresh).
 function NA.WithProgress(text)
-  local p = NA.progress
-  if not p then return text end
-  if not text or text == "" then return p end
-  return text .. "\n" .. p
+  return text
 end
 
 -- A red warning for a step with an escort quest, or nil.
@@ -433,8 +467,8 @@ end
 NA.MAX_H = 480
 -- Width: wide enough for the longest line (a target with its count: "Buy Essence of Agony from Ezekiel Graves 0/1"),
 -- from MIN_W up to MAX_W; longer lines wrap. The size grip scales the frame, so this is measured unscaled.
-NA.MIN_W, NA.MAX_W = 320, 520
-local INNER = PAD + 2 + 16 + 6 + PAD
+NA.MIN_W, NA.MAX_W = 360, 560
+local INNER = PAD + 2 + 16 + 6 + PAD + NA.STAMP_ROOM
 function NA.WantWidth(f)
   local m = NA.measure
   if not m then
@@ -445,6 +479,10 @@ function NA.WantWidth(f)
     local fo = fs.GetFontObject and fs:GetFontObject()
     fo = fo or rawget(_G, "GameFontHighlight") -- a font string measures only with a font set
     if fo then m:SetFontObject(fo) end
+    -- the journal fonts are set on the string itself (W.Font): measure with those
+    local path, size, flags
+    if fs.GetFont then path, size, flags = fs:GetFont() end
+    if type(path) == "string" and size and m.SetFont then m:SetFont(path, size, flags or "") end
     for line in tostring(fs:GetText() or ""):gmatch("[^\n]+") do
       m:SetText(line)
       local lw = (m.GetUnboundedStringWidth and m:GetUnboundedStringWidth()) or m:GetStringWidth() or 0
@@ -458,8 +496,8 @@ function NA.Fit(f)
   f:SetWidth(NA.WantWidth(f))
   local w = (f:GetWidth() or 320) - INNER
   f.text:SetWidth(w); f.why:SetWidth(w)
-  local h = HEAD_H + PAD + f.text:GetStringHeight() + 4 + f.why:GetStringHeight() + PAD + 34
-  f:SetHeight(math.max(96, math.min(NA.MAX_H, math.ceil(h))))
+  local h = HEAD_H + PAD + f.text:GetStringHeight() + 13 + f.why:GetStringHeight() + PAD + 34
+  f:SetHeight(math.max(HEAD_H + NA.STAMP + 40, math.min(NA.MAX_H, math.ceil(h))))
 end
 
 -- The quests of the dungeon you are in, for the next-step frame: name (quest yellow, done ones green), then the log's
@@ -631,8 +669,13 @@ function NA.Refresh(route)
     f.why:SetText(NA.WhyText(step))
     NA.cur.linkIds = step.quests
   end
-  NA.progress = R.model and NA.ProgressLine() or nil
-  f.why:SetText(NA.WithProgress(f.why:GetText()))
+  local zt, zname
+  NA.progress, zt, zname = nil, nil, nil
+  if R.model then NA.progress, zt, zname = NA.ProgressLine() end
+  NA.SetStamp(f, zt, zname)
+  -- the dashed rule only when there are notes under it
+  local notes = f.why:GetText()
+  f.rule:SetShown(notes ~= nil and notes ~= "")
   f.icon:SetTexture(icon)
   f.link:SetShown(NA.cur.linkIds ~= nil and #NA.cur.linkIds > 0)
   NA.SetUseItem(NA.UsableItem(step) or NA.cur.insideUse)

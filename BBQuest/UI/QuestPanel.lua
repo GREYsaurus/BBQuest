@@ -62,17 +62,17 @@ local function createPanel(frame)
   UI.PlacePanel(panel, frame)
   local view, zoneMap, selected = "route", nil, nil
 
-  -- header strip: zone totals (always with the denominator explained)
+  -- header: zone totals (always with the denominator explained), written on the page with a terracotta margin rule
   local strip = panel:CreateTexture(nil, "BORDER")
   strip:SetPoint("TOPLEFT", LIST_X - 4, -6); strip:SetPoint("TOPRIGHT", -12, -6); strip:SetHeight(40)
-  Wg.Color(strip, TH.panel)
+  Wg.Color(strip, TH.bg, 0)
   local stripBar = panel:CreateTexture(nil, "ARTWORK")
-  stripBar:SetPoint("TOPLEFT", strip, "TOPLEFT"); stripBar:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT"); stripBar:SetWidth(3)
-  Wg.Color(stripBar, TH.accent)
-  local header = Wg.Text(panel, "GameFontNormal")
-  header:SetPoint("TOPLEFT", strip, "TOPLEFT", 12, -6); header:SetPoint("RIGHT", strip, "RIGHT", -10, 0)
+  stripBar:SetPoint("TOPLEFT", strip, "TOPLEFT"); stripBar:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT"); stripBar:SetWidth(1)
+  Wg.Color(stripBar, TH.accent, 0.8)
+  local header = Wg.Font(Wg.Text(panel, "GameFontNormal"), "head", 15)
+  header:SetPoint("TOPLEFT", strip, "TOPLEFT", 12, -4); header:SetPoint("RIGHT", strip, "RIGHT", -10, 0)
   Wg.TextColor(header, TH.text)
-  local sub = Wg.Text(panel, "GameFontHighlightSmall")
+  local sub = Wg.Font(Wg.Text(panel, "GameFontHighlightSmall"), "note", 13)
   sub:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -3); sub:SetPoint("RIGHT", strip, "RIGHT", -10, 0); sub:SetWordWrap(false)
   Wg.TextColor(sub, TH.muted)
 
@@ -109,9 +109,10 @@ local function createPanel(frame)
     local hi = r:CreateTexture(nil, "HIGHLIGHT"); hi:SetAllPoints(); Wg.Color(hi, TH.hover, 0.6)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(14, 14); r.icon:SetPoint("LEFT", 4, 0)
     r.left = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.left:SetJustifyH("LEFT"); r.left:SetWordWrap(false)
+    if r.left.GetFont then r.baseFont = { r.left:GetFont() } end -- a row used as a heading gets this back
     r.right = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.right:SetPoint("RIGHT", -6, 0); r.right:SetWidth(116); r.right:SetJustifyH("RIGHT"); r.right:SetWordWrap(false)
     Wg.TextColor(r.right, TH.muted)
-    r.line = r:CreateTexture(nil, "ARTWORK"); r.line:SetHeight(1); Wg.Color(r.line, TH.border)
+    r.line = Wg.Dashes(r, TH.border)
     r.pill = Wg.Pill(r); r.pill:SetPoint("RIGHT", -8, 0)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r:SetScript("OnClick", function(self, btn) if self.onClick then self.onClick(btn) end end)
@@ -139,6 +140,9 @@ local function createPanel(frame)
     local c = color or TH.text
     if opts.header then c = TH.accent end
     r.left:SetFontObject(opts.header and "GameFontNormal" or "GameFontHighlightSmall") -- before the colour: it resets it
+    -- a font set on the string (W.Font) outlives SetFontObject: set the row's own font back explicitly
+    if opts.header then Wg.Font(r.left, "head", 13)
+    elseif r.baseFont and r.baseFont[1] and r.left.SetFont then r.left:SetFont(r.baseFont[1], r.baseFont[2], r.baseFont[3] or "") end
     r.left:SetTextColor(c[1], c[2], c[3])
     if opts.header then
       r.line:ClearAllPoints(); r.line:SetPoint("LEFT", r.left, "LEFT", (r.left:GetStringWidth() or 0) + 8, 0); r.line:SetPoint("RIGHT", -6, 0); r.line:Show()
@@ -157,9 +161,9 @@ local function createPanel(frame)
   -- detail pane, in an inset box: quest name on top, then the facts, buttons at the bottom
   local detail = Wg.Box(panel)
   detail:SetPoint("TOPLEFT", DETAIL_X, TOP + 4); detail:SetPoint("BOTTOMLEFT", DETAIL_X, 10); detail:SetWidth(DETAIL_W)
-  local dtitle = Wg.Text(detail, "GameFontNormal")
+  local dtitle = Wg.Font(Wg.Text(detail, "GameFontNormal"), "head", 14)
   dtitle:SetPoint("TOPLEFT", 10, -10); dtitle:SetWidth(DETAIL_W - 20)
-  local dline = detail:CreateTexture(nil, "ARTWORK"); dline:SetHeight(1); Wg.Color(dline, TH.border)
+  local dline = Wg.Dashes(detail, TH.border)
   dline:SetPoint("TOPLEFT", dtitle, "BOTTOMLEFT", 0, -6); dline:SetPoint("RIGHT", detail, "RIGHT", -10, 0)
   local dtext = Wg.Text(detail, "GameFontHighlightSmall")
   dtext:SetPoint("TOPLEFT", dline, "BOTTOMLEFT", 0, -6); dtext:SetWidth(DETAIL_W - 20)
@@ -303,7 +307,7 @@ local function createPanel(frame)
         local tip = { L[KIND_LABEL[s.kind]] .. ": " .. BBQ.Planner.StepText(R.model, s) }
         for _, w in ipairs(s.why or EMPTY) do tip[#tip + 1] = w end
         if not s.now then tip[#tip + 1] = L["After earlier steps of the route"] end
-        local color = s.now and (s.kind == "turnin" and STATE_COLOR.ready or (s.kind == "pickup" or s.kind == "getitem") and STATE_COLOR.available or { 0.55, 0.85, 1 }) or TH.muted
+        local color = s.now and (s.kind == "turnin" and STATE_COLOR.ready or (s.kind == "pickup" or s.kind == "getitem") and STATE_COLOR.available or TH.text) or TH.muted
         local where = s.loc and s.loc.map and R.model:MapName(s.loc.map) or "?"
         local escort = BBQ.NextAction and BBQ.NextAction.EscortNames(s)
         if escort then table.insert(tip, 2, Wg.Hex(TH.bad) .. L["Escort quest: keep the NPC alive, or the quest fails."] .. "|r") end
