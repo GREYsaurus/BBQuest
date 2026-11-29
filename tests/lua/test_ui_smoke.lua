@@ -1754,6 +1754,28 @@ T("The Sacred Flame (1195): the Etched Phial gets the Use item button at the fla
   R.dirty = true; R.Update()
 end)
 
+T("a library book in the bank: not collected again; the step says to take it out of the bank", function()
+  local savedLevel, savedMap, savedPos, savedCount = UnitLevel, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition, GetItemCount
+  UnitLevel = function() return 33 end
+  C_Map.GetBestMapForUnit = function() return 1458 end
+  C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.734, 0.33 end, x = 0.734, y = 0.33 } end
+  local inBank = true
+  GetItemCount = function(id, bank) if id ~= 215824 then return 0 end return (bank or not inBank) and 1 or 0 end
+  R.dirty = true; R.Update()
+  local step
+  for _, s in ipairs(R.route.steps) do
+    H.no(s.kind == "getitem" and s.item == 215824, "not sent to the Swamp of Sorrows for it")
+    if s.kind == "pickup" and s.quests[1] == 79953 then step = step or s end
+  end
+  H.ok(step, "bring it to Owen Thadd")
+  local line = BBQ.NextAction.BankLine(step)
+  H.ok(line and line:find("In your bank: A Luddite's Guide to Caring for Your Demonic Pet. Take it out first.", 1, true), tostring(line))
+  inBank = false
+  H.eq(BBQ.NextAction.BankLine(step), nil, "in your bags: no line")
+  UnitLevel, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition, GetItemCount = savedLevel, savedMap, savedPos, savedCount
+  R.dirty = true; R.Update()
+end)
+
 T("quest giver window: the current step's quest gets a highlight, a later step's stays plain", function()
   local QG = BBQ.QuestGiver
   H.eq(QG.Clean("|cff00ff00[12] Ceasing Operations (Complete)|r"), "Ceasing Operations", "colour, level and suffix stripped")

@@ -538,9 +538,27 @@ function R.ItemCount(id)
   return n
 end
 
-local function hasItem(id)
+-- How many of an item are in your bank (not your bags): the client's count with the bank minus the one without.
+-- 0 or nil when the client cannot tell.
+function R.BankCount(id)
+  local total
+  if C_Item and C_Item.GetItemCount then total = C_Item.GetItemCount(id, true)
+  elseif GetItemCount then total = GetItemCount(id, true) end
+  if not total then return nil end
+  local n = total - (R.ItemCount(id) or 0)
+  return n > 0 and n or 0
+end
+
+local function inBags(id)
   local n = R.ItemCount(id)
   return n ~= nil and n > 0
+end
+-- An item you have, in your bags or in your bank: the route does not send you to get it again (a library book left
+-- in the bank, tester 2026-11-28); the next-step frame says to take it out (NextAction.BankLine).
+local function hasItem(id)
+  if inBags(id) then return true end
+  local b = R.BankCount(id)
+  return b ~= nil and b > 0
 end
 
 -- The items some quests need in your bags to show at all (NEEDS_CARRIED): { [item] = true } and a key that changes
@@ -549,7 +567,7 @@ function R.Carried()
   local out, key = {}, {}
   for _, c in pairs(BBQ.NEEDS_CARRIED or EMPTY) do
     if out[c.item] == nil then
-      out[c.item] = hasItem(c.item)
+      out[c.item] = inBags(c.item)
       key[#key + 1] = c.item .. (out[c.item] and "+" or "-")
     end
   end
@@ -1133,6 +1151,15 @@ function R.Replan(async)
   if async then spent = spent + clock() - R.sliceStart else spent = t0 and (clock() - t0) or nil end
   R.pos, R.scopeMaps, R.route = pos, ctx.scopeMaps, route
   R.itemsAsked = asked
+  -- a rare quest-starting drop (the Pendant of Myzrael) is the last thing here: while another zone has quests, that
+  -- zone is the next step, not the hunt (the route takes the drop only when nothing else is left, so everything
+  -- from it on is the drop and its quest)
+  if route.steps[1] and route.steps[1].rare then
+    local ok, zones = pcall(R.Suggestions)
+    if ok and zones and zones[1] then
+      for i = #route.steps, 1, -1 do route.steps[i] = nil end
+    end
+  end
   R.planMs, R.planFrames = spent, frames
   Store.char.route = { keys = route.keys }
   if ctx.pos then R.PinErrands(route) end

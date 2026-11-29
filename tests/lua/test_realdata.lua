@@ -319,6 +319,10 @@ T("Valuable Vantages (98095): place the Apothecary Vials at the three marked spo
   H.eq(BBQ.Objectives.For(model, model:Quest(92753))[1].verb, "use", "Destruction in Deadmines")
 end)
 
+T("Crystal in the Mountains (635) starts from the Pendant of Myzrael, a rare drop held back", function()
+  H.ok(model:RareStarter(model:StarterItem(model:Quest(635))), "its item is a rare starter")
+end)
+
 T("library books, Alliance route: a human carrying the almanac in Stormwind hands it to Garion Wendell", function()
   model.faction = "Alliance"
   local sw = model:StartPoints(model:Quest(78124))[1].map

@@ -437,6 +437,12 @@ function Model:QuestTip(id) return Model.QUEST_TIPS[id] end
 
 function Model:FlagsPvp(q) return q ~= nil and Model.PVP_FLAG_IDS[q.id] == true end
 
+-- Quest-starting items too rare to hunt for (the tester, 2026-11-29): the Pendant of Myzrael (Crystal in the
+-- Mountains, Arathi Highlands). The route gets one only when nothing else is left (Planner), and no zone is suggested
+-- for it (Suggest); with the item in your bags its quest is started as usual.
+Model.RARE_STARTERS = { [4614] = true }
+function Model:RareStarter(itemId) return itemId ~= nil and Model.RARE_STARTERS[itemId] == true end
+
 function Model:IsEscort(q)
   if q and Model.ESCORT_IDS[q.id] then return true end
   local t = q and q.trigger
