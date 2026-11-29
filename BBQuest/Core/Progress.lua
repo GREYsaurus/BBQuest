@@ -60,7 +60,21 @@ local function line(e, name)
   for _, o in ipairs(e.objectives or EMPTY) do
     if type(o.text) == "string" and o.text:lower():find(lname, 1, true) then return o end
   end
-  return nil
+  -- worded differently in the log (A Last Request: "Bloody Note" is "Collect and read the note", "Raani's Lucky
+  -- Feather" is "Raani's Favorite Feather"; tester, 2026-11-29): the one line sharing the most of its words (4 letters
+  -- or more), when exactly one line shares the most
+  local words = {}
+  for w in lname:gmatch("[%a']+") do if #w >= 4 then words[w] = true end end
+  if not next(words) then return nil end
+  local best, bestN, tie = nil, 0, false
+  for _, o in ipairs(e.objectives or EMPTY) do
+    if type(o.text) == "string" then
+      local n, seen = 0, {}
+      for w in o.text:lower():gmatch("[%a']+") do if words[w] and not seen[w] then seen[w] = true; n = n + 1 end end
+      if n > bestN then best, bestN, tie = o, n, false elseif n > 0 and n == bestN then tie = true end
+    end
+  end
+  return not tie and best or nil
 end
 
 -- A log line's count: have, need (numbers), or nil. From the client's numbers, else from "3/8" in its text.
@@ -129,13 +143,47 @@ function Progress:ObjectiveFinished(id, name)
   return nil
 end
 
+-- The finished state of the one log line that none of `names` (all of a quest's objectives) is about: true / false,
+-- or nil when there is no such single line. Lines are matched as ObjectiveFinished matches them.
+function Progress:UnnamedLine(id, names)
+  local e = self.log[id]
+  if not e then return nil end
+  if e.complete then return true end
+  local claimed = {}
+  for _, n in ipairs(names or EMPTY) do local o = line(e, n); if o then claimed[o] = true end end
+  local left
+  for _, o in ipairs(e.objectives or EMPTY) do
+    if not claimed[o] then
+      if left then return nil end
+      left = o
+    end
+  end
+  if not left then return nil end
+  return left.finished == true
+end
+
+-- NPCs whose dialogue you opened for a quest's "talk to" objective (AutoQuest), per character until the quest
+-- leaves the log: for a log line shared by several NPCs, which of them are behind you.
+function Progress:ObserveTalk(id, npcId)
+  local t = self.store.talked or {}
+  self.store.talked = t
+  t[id] = t[id] or {}
+  t[id][npcId] = true
+end
+function Progress:Talked(id, npcId)
+  local t = self.store.talked
+  return t ~= nil and t[id] ~= nil and t[id][npcId] == true
+end
+
 -- Events: record what this client saw (persisted in the store; never inferred for other characters).
 function Progress:ObserveTurnIn(id, when)
   self.store.observed = self.store.observed or {}
   self.store.observed[id] = when or true
   if self.store.abandoned then self.store.abandoned[id] = nil end
+  if self.store.talked then self.store.talked[id] = nil end
 end
 function Progress:ObserveAbandon(id, when)
   self.store.abandoned = self.store.abandoned or {}
   self.store.abandoned[id] = when or true
+  if self.store.talked then self.store.talked[id] = nil end
 end

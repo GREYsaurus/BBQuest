@@ -10,7 +10,7 @@ BB's Tour Guide does one thing: quests. It has no gear planner or dungeon browse
 turn in, the vendor glow) only serve the route. It reads quest data from the **QuestieDB** addon, which it requires,
 so the data updates whenever QuestieDB does.
 
-**Status: 0.8.2, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.8.3, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -137,8 +137,10 @@ BB's Tour Guide's own (the stamp is drawn by `tools/make_journal_media.py`).
 * **Quest giver window.** When you talk to a quest giver, the quest of the current step (a pick-up or a turn-in) gets
   a gold highlight. The guide never picks an option for you, unless auto accept is on.
 * **Auto accept and turn in** (Settings, off by default). At a quest giver it turns in what is ready there, picks up
-  the quests the route wants from that giver (and leaves the others alone), and takes the reward when there is none
-  or only one. With a choice of rewards it stops and lets you pick. Escort and timed quests, and quests you ignored,
+  the quests the guide would do from that giver (and leaves the others alone), and takes the reward when there is none
+  or only one. When a quest in your log has you talk to that NPC, or get an item from it, it picks the dialogue option the game marks as the
+  quest's, or the only one there is (several and none marked: left to you). With a choice of rewards it stops and
+  lets you pick. Escort and timed quests, and quests you ignored,
   you accept yourself. Hold Shift while talking to the giver to do it all by hand.
 * **Library books.** The books you find in the world for the Undercity library (Owen Thadd, Oran Snakewrithe):
   the route says "Get <book>" when you're at it or it's on your way, at any level. Picking up a book gives you the

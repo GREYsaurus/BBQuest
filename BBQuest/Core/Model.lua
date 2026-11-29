@@ -432,10 +432,38 @@ Model.PVP_FLAG_IDS = {
 -- (746, Mulgore): the Broken Tools are the Prospector's Picks smashed at a forge.
 Model.QUEST_TIPS = {
   [746] = "Use the Prospector's Picks at the forge to smash them into Broken Tools.",
+  -- Strahnbrad Mystery (Alterac Mountains): the tester, 2026-11-29
+  [95534] = "Use dynamite or an AoE fire spell for the Ancient Fire Elemental.",
 }
 function Model:QuestTip(id) return Model.QUEST_TIPS[id] end
 
 function Model:FlagsPvp(q) return q ~= nil and Model.PVP_FLAG_IDS[q.id] == true end
+
+-- Creature objectives that are no fight, by creature id: the words before its name in the step (the tester's notes).
+-- Among the Faithful (92528, Shen'dar Highlands): the Wardrobe is hidden behind, not killed (2026-11-29). The
+-- Western Watch (93926): Peacekeeper Vaaniel is found, talked to or her body inspected (2026-11-29).
+-- Blood Tithe (92679): listen to Alvarion Windfield, find and talk to Aamelia Windfield (2026-11-29).
+-- The Wounds of Betrayal (94489, Nightfang Den): the seven Injured Druids are healed (2026-11-29).
+Model.CREATURE_VERBS = { [254128] = "hide behind", [252155] = "talk to or inspect", [252800] = "talk to",
+  [252448] = "listen to",
+  [258134] = "heal", [258137] = "heal", [258138] = "heal", [258275] = "heal", [258277] = "heal", [258288] = "heal",
+  [258289] = "heal",
+  -- older quests whose credit creature is not a kill: escorts, deliveries, items used on them
+  [6015] = "bring Tooga to", [6626] = "talk to", [6669] = "lead back", [9459] = "show the Molt to",
+  [16254] = "give the Writ to", [4700] = "use the Kombobulator on", [4701] = "use the Kombobulator on",
+  [4702] = "use the Kombobulator on" }
+
+-- The words of the log line an NPC objective goes with, where the line does not name the NPC (Desperate Times: Ayessa
+-- Dawnsinger is "Recruit the Windshapers", Elaadrin Evengale "Recruit the High Order"; tester, 2026-11-29).
+Model.OBJECTIVE_LINES = { [251968] = "Windshapers", [252475] = "High Order" }
+
+-- The words for a place to reach, where neither the data nor the log says what to do there [quest id] = words.
+-- Confront Lorthuna: the marked spot is the portal, the credit comes at the top, joining Elaadrin and Ayessa (tester,
+-- 2026-11-29: took the portal, still 0/1, both waiting further on).
+Model.EXPLORE_WORDS = {
+  [92646] = "take the portal up to the Rohashi Spires, then join Elaadrin and Ayessa",
+  [93835] = "take the portal up to the Rohashi Spires, then join Elaadrin and Ayessa",
+}
 
 -- Quest-starting items too rare to hunt for (the tester, 2026-11-29): the Pendant of Myzrael (Crystal in the
 -- Mountains, Arathi Highlands). The route gets one only when nothing else is left (Planner), and no zone is suggested

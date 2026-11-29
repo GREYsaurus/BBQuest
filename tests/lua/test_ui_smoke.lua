@@ -1776,6 +1776,16 @@ T("a library book in the bank: not collected again; the step says to take it out
   R.dirty = true; R.Update()
 end)
 
+T("a running world event's quests (Darkmoon Faire in Mulgore) join the route's maps wherever you are", function()
+  local savedEval = R.eval
+  R.eval = { state = { [7899] = "available" } } -- Small Furry Paws, Yebb Neblegear at the Faire
+  H.ok(R.EventMaps()[1412], "Mulgore")
+  H.ok(R.ScopeMaps({ map = 1416, x = 50, y = 50 })[1412], "in the route's maps from Alterac")
+  R.eval = { state = { [7899] = "excluded" } }
+  H.no(R.EventMaps()[1412], "events off (excluded): not")
+  R.eval = savedEval
+end)
+
 T("quest giver window: the current step's quest gets a highlight, a later step's stays plain", function()
   local QG = BBQ.QuestGiver
   H.eq(QG.Clean("|cff00ff00[12] Ceasing Operations (Complete)|r"), "Ceasing Operations", "colour, level and suffix stripped")
@@ -1879,6 +1889,130 @@ T("auto accept and turn in: off by default; turns in, picks the route's quests, 
   R.route, IsShiftKeyDown = savedRoute, savedShift
   C_GossipInfo, AcceptQuest, CompleteQuest, GetQuestReward = nil, nil, nil, nil
   IsQuestCompletable, GetNumQuestChoices, GetQuestID = nil, nil, nil
+end)
+
+T("auto accept: a follow-up offered at a turn-in (The Grand Skyseer, 92700) is accepted again if the first press did not take", function()
+  local A = BBQ.AutoQuest
+  local n, onQuest, shown, qid = 0, false, true, 92700
+  local saved = { AcceptQuest, GetQuestID, QuestFrame, C_QuestLog, IsShiftKeyDown }
+  AcceptQuest = function() n = n + 1 end
+  GetQuestID = function() return qid end
+  QuestFrame = { IsShown = function() return shown end }
+  C_QuestLog = setmetatable({ IsOnQuest = function() return onQuest end }, { __index = saved[4] })
+  IsShiftKeyDown = function() return false end
+  R.SetSetting("autoQuest", true)
+  H.ok(A.Retry(92700), "window still open, not in the log: pressed again"); H.eq(n, 1)
+  onQuest = true; H.no(A.Retry(92700), "in the log: not again")
+  onQuest, qid = false, 1; H.no(A.Retry(92700), "another quest's window: not")
+  qid, shown = 92700, false; H.no(A.Retry(92700), "window closed: not")
+  R.SetSetting("autoQuest", false)
+  shown = true; H.no(A.Retry(92700), "setting off: not")
+  AcceptQuest, GetQuestID, QuestFrame, C_QuestLog, IsShiftKeyDown = saved[1], saved[2], saved[3], saved[4], saved[5]
+end)
+
+T("auto accept: picks any quest the guide would do at the giver, not only the route's next steps (Aid For The Refugees)", function()
+  local A = BBQ.AutoQuest
+  local savedEval = R.eval
+  local want = { ids = {}, names = {} }
+  R.eval = { state = { [94896] = "available", [94484] = "available", [94897] = "blocked_level" } }
+  H.ok(A.Wanted(94896, want), "available, not on the route: picked")
+  H.no(A.Wanted(94484, want), "Unnerving Silence closes A Sacrifice in Vain: only when the route has it")
+  want.ids[94484] = true
+  H.ok(A.Wanted(94484, want), "on the route: picked")
+  H.no(A.Wanted(94897, want), "not available to you: left")
+  -- offered as you turn in its prerequisite (The Strange Hermit -> Free the Hollows): the guide's last look still
+  -- waits on it, the giver offering it says it is met
+  local savedLevel = UnitLevel
+  UnitLevel = function() return 12 end
+  R.eval = { state = { [93172] = "blocked_prereq" } }
+  H.ok(A.Wanted(93172, want), "follow-up offered at the turn-in: picked")
+  UnitLevel = function() return 5 end
+  H.no(A.Wanted(93172, want), "but not above the levels you take quests at")
+  UnitLevel = savedLevel
+  R.eval = savedEval
+end)
+
+T("auto accept: the dialogue option for a talk objective in your log (The Strange Hermit, 93159)", function()
+  local A = BBQ.AutoQuest
+  local savedLog, savedGuid, savedLevel = LOG, UnitGUID, UnitLevel
+  UnitLevel = function() return 12 end
+  LOG = { { id = 93159, title = "The Strange Hermit", obj = { { "Strange Hermit: 0/1", false } } } }
+  R.dirty = true; R.Update()
+  UnitGUID = function() return "Creature-0-5250-0-1-251684-0000ABCDEF" end
+  H.eq(A.NpcId(), 251684, "the hermit")
+  H.ok(A.TalkWanted(251684), "an open talk objective for him")
+  local opts = {}
+  local G = { GetOptions = function() return opts end, SelectOption = function() end }
+  opts = { { gossipOptionID = 7, name = "Who are you?" } }
+  H.eq(A.TalkOption(G), 7, "the only option")
+  opts = { { gossipOptionID = 7, name = "Goodbye" }, { gossipOptionID = 8, name = "(Quest) Tell me more.", flags = 1 } }
+  H.eq(A.TalkOption(G), 8, "the quest's option")
+  opts = { { gossipOptionID = 7, name = "Goodbye" }, { gossipOptionID = 9, name = "Train me." } }
+  H.eq(A.TalkOption(G), nil, "several, none marked: left to you")
+  UnitGUID = function() return "Creature-0-5250-0-1-251685-0000ABCDEF" end
+  opts = { { gossipOptionID = 7, name = "Who are you?" } }
+  H.eq(A.TalkOption(G), nil, "another NPC: nothing")
+  -- an item a friendly NPC gives through its dialogue: Resaan's Heirloom (The Fate of a Loved One, 94897)
+  LOG = { { id = 94897, title = "The Fate of a Loved One", obj = { { "Resaan's Heirloom: 0/1", false } } } }
+  R.dirty = true; R.Update()
+  UnitGUID = function() return "Creature-0-5250-0-1-259013-0000ABCDEF" end
+  opts = { { gossipOptionID = 11, name = "Retrieve the heirloom." } }
+  H.eq(A.TalkOption(G), 11, "Retrieve the heirloom.")
+  LOG = { { id = 94897, title = "The Fate of a Loved One", obj = { { "Resaan's Heirloom: 1/1", true } } } }
+  R.dirty = true; R.Update()
+  H.eq(A.TalkOption(G), nil, "got it: nothing")
+  LOG, UnitGUID, UnitLevel = savedLog, savedGuid, savedLevel
+  R.dirty = true; R.Update()
+end)
+
+T("Desperate Times (92640): each Windshaper has a log line that names neither; the dialogue option picked by name", function()
+  local A = BBQ.AutoQuest
+  local savedLog, savedGuid, savedLevel, savedName = LOG, UnitGUID, UnitLevel, UnitName
+  UnitLevel = function() return 35 end
+  if R.progress.store.talked then R.progress.store.talked[92640] = nil end
+  -- the log as the tester saw it (2026-11-29)
+  local function log(w, h)
+    LOG = { { id = 92640, title = "Desperate Times", obj = { { "Speak with Valennia Stormfist: 1/1", true },
+      { "Recruit the Windshapers: " .. (w and 1 or 0) .. "/1", w }, { "Recruit the High Order: " .. (h and 1 or 0) .. "/1", h } } } }
+    R.dirty = true; R.Update()
+  end
+  local function left()
+    local out = {}
+    for _, o in ipairs(BBQ.Objectives.For(R.model, R.model:Quest(92640))) do
+      if BBQ.Objectives.Done(R.progress, 92640, o) ~= true then out[#out + 1] = o.name end
+    end
+    table.sort(out); return table.concat(out, ", ")
+  end
+  log(false, false)
+  H.eq(left(), "Ayessa Dawnsinger, Elaadrin Evengale", "both, whatever your faction")
+  -- the window opened, nothing picked: still to do (Elaadrin, tester 2026-11-29)
+  local savedG, savedOn, picked = C_GossipInfo, A.On, nil
+  A.On = function() return false end
+  UnitGUID = function() return "Creature-0-5250-0-1-999999-0000ABCDEF" end
+  UnitName = function(u) if u == "npc" then return "Elaadrin Evengale" end return savedName and savedName(u) end
+  local opts = { { gossipOptionID = 21, name = "Zephras Isle is in need of the High Order!" } }
+  C_GossipInfo = { GetActiveQuests = function() return {} end, GetAvailableQuests = function() return {} end,
+    GetOptions = function() return opts end, SelectOption = function(o) picked = o end }
+  A.Gossip()
+  H.no(R.progress:Talked(92640, 252475), "auto quest off, window only: not noted")
+  -- auto quest on: his option, known by name (the sanctum's Elaadrin under another creature id than the data's)
+  A.On = function() return true end
+  H.eq(A.Gossip(), "option", "his option"); H.eq(picked, 21)
+  -- his log line says what is done, not the note
+  H.eq(left(), "Ayessa Dawnsinger, Elaadrin Evengale", "his line still 0/1: both left")
+  log(false, true)
+  H.eq(left(), "Ayessa Dawnsinger", "Recruit the High Order 1/1: Ayessa left")
+  UnitGUID = function() return "Creature-0-5250-0-1-251968-0000ABCDEF" end
+  UnitName = function(u) if u == "npc" then return "Ayessa Dawnsinger" end return savedName and savedName(u) end
+  opts = { { gossipOptionID = 22, name = "Zephras Isle is in need of the Windshapers!" } }
+  H.eq(A.Gossip(), "option", "her option"); H.eq(picked, 22)
+  log(true, true)
+  H.eq(left(), "", "both lines finished")
+  C_GossipInfo, A.On, UnitName = savedG, savedOn, savedName
+  R.progress:ObserveAbandon(92640)
+  H.no(R.progress:Talked(92640, 252475), "abandoned: forgotten")
+  LOG, UnitGUID, UnitLevel = savedLog, savedGuid, savedLevel
+  R.dirty = true; R.Update()
 end)
 
 T("The Demon Seed (924): its Flawed Power Stone runs out (Duration: 30 min), so the quest goes first like a timed one", function()

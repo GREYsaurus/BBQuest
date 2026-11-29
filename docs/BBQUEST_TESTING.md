@@ -439,6 +439,122 @@ Done so far (2026-11-22):
   another zone has quests (the next-step frame suggests that zone instead). With the pendant in your bags, the quest
   is started as usual. Tests: itemstart I12, realdata "Crystal in the Mountains (635)...".
   Seen working in game by the tester (2026-11-29).
+* 0.8.3 (2026-11-29): Strahnbrad Mystery (95534) sent a level 35 Undead to 58.1, 67.3 in Alterac Mountains for the Singed
+  Note (problem report, 2026-11-29): QuestieDB lists one Syndicate Wizard there, and the tester saw none. Strahnbrad
+  (about 60-63, 40-46) has some twenty Syndicate Wizards and Argus Shadow Mages. A quest-starting drop is now farmed
+  only where at least 3 of its creatures stand within 120 yards of each other, when there is such a camp; lone
+  spawns are left out. Test: realdata "Strahnbrad Mystery (95534)...".
+  Seen working in game by the tester (2026-11-29).
+* 0.8.3 (2026-11-29): a tip on Strahnbrad Mystery's work step (kill Ancient Fire Elemental), at the tester's request: "Use
+  dynamite or an AoE fire spell for the Ancient Fire Elemental." Test: realdata "Strahnbrad Mystery (95534): its
+  work step says...".
+  Seen working in game by the tester (2026-11-29).
+* 0.8.3 (2026-11-29): the Ignore button did nothing on a quest already in your log (tester, 2026-11-29: Strahnbrad
+  Mystery's work step stayed). Ignoring only took quests off the route before you accepted them. Now an ignored
+  quest in your log is neither worked nor turned in; it still counts toward a full log, and Restore in the quest
+  window's Ignored view brings it back. Test: realdata "Ignore on a quest in your log...".
+  Seen working in game by the tester (2026-11-29).
+* 0.8.3 (2026-11-29): world events first (the tester, 2026-11-29: do them before the event is over, like the Darkmoon
+  Faire). With Seasonal / Events on, a running event's quests you can do come before everything except timed
+  quests and escorts (why: "a world event's quest: done first while the event is up"), and the maps where they are
+  picked up and turned in join the route from anywhere (their objectives stay in your usual area: the Faire's
+  turn-in items drop in many zones). "Able to do" is the usual check: the Faire's quests are level 55-60 in the
+  data, so a level 35 is not sent to them. Tests: hidden H5, ui_smoke "a running world event's quests...".
+* 0.8.3 (2026-11-29): Among the Faithful (92528, Shen'dar Highlands) read "Kill Wardrobe" (tester, 2026-11-29: you hide
+  behind it). Its objective in the data is a level-1 creature friendly to both factions, with no item to use, so
+  nothing in the data says what to do. A hand-kept list of such creatures (Model.CREATURE_VERBS) now gives the
+  words: "hide behind Wardrobe". Test: realdata "Among the Faithful (92528)...".
+  Seen working in game by the tester (2026-11-29).
+  Then The Western Watch (93926): "Kill Peacekeeper Vaaniel" now reads "talk to or inspect Peacekeeper Vaaniel".
+  Then Blood Tithe (92679): "talk to Aamelia Windfield" and "listen to Alvarion Windfield" (the quest text: "Listen
+  to what Alvarion Windfield has to say and find Aamelia Windfield").
+  Blood Tithe seen working in game by the tester (2026-11-29).
+  Then The Wounds of Betrayal (94489): its seven Injured Druids (Naaleos and Telenos Leafwhisper, Nayeela Snarlfang,
+  Neyasteel Mossmender, Bryaes Galechaser, Mithraless Sterngale, Baeo Sharpstrike) read "heal <name>", not "kill".
+  The log counts them together ("Injured Druids healed: 0/7"), so each stays listed until the quest is done.
+* 0.8.3 (2026-11-29): a check of every quest's wording (tester, 2026-11-29: "the guide says kill on this quest"). A
+  creature objective now takes its verb from the quest text when the text says what to do with that creature by
+  name: "Speak with" / "Talk to" / "Report to" read "talk to"; also listen to, inspect, heal, free, rescue,
+  resurrect, find, capture, subdue, comfort, feed, question, and "apply ... to" reads "use it on". The verb must sit
+  within four words of the creature's name, and "find", "help", "meet", "visit", "protect" and "question" only count
+  for friendly creatures. Text that also says kill, slay, destroy (and the like) keeps "kill" unless the creature is
+  friendly to both factions, so "Find Thule and destroy him" still reads kill. About 170 objectives change: the
+  Camping 101 trainers, the mount quests ("inspect Gray Ram", "inspect Stormy Galestrider"), Gol'dir (free), The
+  Binding (subdue), Bark Bite (use it on Fraxinus). A few older quests whose text does not name the creature got
+  hand-kept words: Tooga's Quest "bring Tooga to Torta", Kodo Roundup "use the Kombobulator on", Gyromast's
+  Revenge "lead back", A Taste of Flame "show the Molt to", Writ of Safe Passage "give the Writ to", Get the Scoop
+  "talk to". Test: realdata "quest text wording...".
+  Seen working in game by the tester (2026-11-29).
+* 0.8.3 (2026-11-29): Desperate Times (92640, Zephras): talked to Elaadrin Evengale, the step stayed (problem report
+  2026-11-29). "Recruit the Windshapers" is one log line for two NPCs, Ayessa Dawnsinger and Elaadrin Evengale (both,
+  whatever your faction, as the tester has it), and it names neither, so the guide could not tell either was done.
+  Now an NPC to talk to whose name is on no log line goes with the one line no objective names (finished: all of
+  them done), and opening an NPC's dialogue while such an objective is open notes that NPC as done for the quest
+  (kept per character until the quest is turned in or abandoned), so the step moves on to the other one. Test:
+  ui_smoke "Desperate Times (92640)...". Not seen in game.
+  Then (tester, 2026-11-29): Elaadrin's dialogue ("Zephras Isle is in need of the High Order!") was not picked and
+  the step stayed. The guide knew the NPC only by the data's creature id; the likely cause (a guess, not seen) is a
+  copy of Elaadrin in the sanctum under another id. A talk objective's NPC is now also known by the name the game
+  shows, for picking the dialogue option and for noting the talk.
+  Seen working in game by the tester (2026-11-29).
+  Then (tester, 2026-11-29): Ayessa Dawnsinger's option was not picked. Her talk was noted as the window opened,
+  before the option was looked for, so she already counted as done. The option is picked first now, then the talk
+  noted. Test: ui_smoke "Desperate Times (92640)..." (Ayessa's window).
+  Then (tester, 2026-11-29): her option was picked, "Recruit the Windshapers" went 1/1, and the log showed a third
+  line, "Recruit the High Order: 0/1": each Windshaper has a line of its own, and Elaadrin's had never counted (his
+  window was opened, nothing picked, yet the guide had noted him). Now: a hand-kept list (Model.OBJECTIVE_LINES)
+  gives the words of an NPC's log line when the line does not name it (Ayessa "Windshapers", Elaadrin "High
+  Order"), and a talk is noted only when a dialogue option is picked (by you or by auto quest), not when the window
+  opens. The step should go back to Elaadrin, and his option be picked. Test: ui_smoke "Desperate Times (92640)...".
+  Seen working in game by the tester (2026-11-29).
+* 0.8.3 (2026-11-29): Confront Lorthuna (92646, Zephras) was not auto accepted from the wounded Valennia Stormfist, and the
+  guide said nothing was left on the isle (tester, 2026-11-29). QuestieDB's Forever data gives it the Tauren-only
+  race mask (32), so an Undead was "not for this character". The Grand Skyseer (92700, the one the tester had to
+  take by hand earlier) has the same mask. Both now take the mask of the isle's other Horde quests
+  (ForeverOverrides; the Alliance twin of Confront Lorthuna, 93835, keeps its own). Test: realdata "Confront
+  Lorthuna (92646)...".
+  Seen working in game by the tester (2026-11-29): the guide took the tester to Valennia and the quest was taken.
+  Then its step read "Explore Confront Lorthuna 0/1" (tester, 2026-11-29): the data names its place to reach after
+  the quest. Then "Confront Lorthuna 0/1": the game's log line is named after the quest as well. A place to reach
+  now reads as the log's own line when it says more than the quest's name, else the start of the quest's objective
+  text ("Take the portal to the Rohashi Spires overhead"), else "go to the marked spot". Test: realdata "Confront
+  Lorthuna (92646): its place to reach...".
+  Seen working in game by the tester (2026-11-29).
+  Then (tester, 2026-11-29): after the portal the step stayed at 0/1, and so did the game's log: the credit comes at
+  the top, joining Elaadrin and Ayessa, who were there. Confront Lorthuna (92646 and its Alliance twin 93835) now
+  reads "take the portal up to the Rohashi Spires, then join Elaadrin and Ayessa" (Model.EXPLORE_WORDS).
+  Seen working in game by the tester (2026-11-29).
+* 0.8.3 (2026-11-29): A Last Request (Zephras, level 8): the Bloody Note and Raani's Lucky Feather stayed on the step once
+  done (tester, 2026-11-29). The log words them "Collect and read the note" and "Raani's Favorite Feather", so no
+  line held the name. When no line does, the objective now goes with the one line sharing the most of its words
+  (4 letters or more; a tie matches nothing). Test: realdata "A Last Request: log lines worded differently...".
+  Seen working in game by the tester (2026-11-29).
+* 0.8.3 (2026-11-29): auto accept missed Unnerving Silence and The Grand Skyseer (tester, 2026-11-29). Both are follow-ups
+  the giver offers the moment you turn in the quest before (The Fate of the Den, To Valanaar), and the accept
+  pressed right then did not take. Now it is pressed again 0.3 and 1 second later, while that quest's window is
+  still open and the quest is not in your log. The cause is a guess from the pattern, not seen: check that such a
+  follow-up is taken now. Test: ui_smoke "auto accept: a follow-up offered at a turn-in...".
+  Seen working in game by the tester (2026-11-29).
+* 0.8.3 (2026-11-29): auto accept left Aid For The Refugees and The Fate of a Loved One at Ealaane Nimbuswalker (tester,
+  2026-11-29). It picked only quests in the route's pick-up steps, and the route stops at about 30 steps. It now
+  picks any quest the guide would do (available: your settings, level and prerequisites allow it), and a quest that
+  closes another branch (Unnerving Silence / A Sacrifice in Vain) only when the route has it. Settings text and
+  README say so. Test: ui_smoke "auto accept: picks any quest the guide would do...".
+  Seen working in game by the tester (2026-11-29).
+* 0.8.3 (2026-11-29): the Strange Hermit (Shadowgale Forest): The Forest's Bounty and Free the Hollows were not picked up,
+  and The Strange Hermit's dialogue was left to the tester (2026-11-29).
+  1. The two need The Strange Hermit, and he offers them as you turn it in, before the guide has looked again: they
+     still waited on it. A quest the giver offers that the guide holds back only for a prerequisite is now picked
+     (the giver offering it says it is met), if it is not above the levels you take quests at.
+  2. Auto accept picks a dialogue option when a quest in your log has an open "talk to" objective for that NPC: the
+     option the game marks as the quest's, else the only one. Several options and none marked: left to you.
+     README says so.
+  Tests: ui_smoke "auto accept: picks any quest..." (follow-up part), "auto accept: the dialogue option...".
+  Seen working in game by the tester (2026-11-29).
+  Then The Fate of a Loved One (94897): Resaan's Heirloom comes from Resaan Nimbuswalker's dialogue ("Retrieve the
+  heirloom."), which was left to the tester. The data lists him, a friendly NPC, as dropping it. An open item
+  objective a friendly NPC "drops" now counts like a talk objective for him: his option is picked.
+  Seen working in game by the tester (2026-11-29).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a

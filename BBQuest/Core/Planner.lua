@@ -44,7 +44,8 @@ P.FULL_LOG = 8        -- cost bonus for the turn-ins of the area with the most o
 P.TURNIN_AREA = 500   -- yards: ready turn-ins this close together are one area
 P.NEARLY_FULL_FREE = 5 -- free quest log slots (of the game's limit) at or below which turn-ins are favoured (35/40)
 P.NEARLY_FULL = 1.0   -- cost bonus for every ready turn-in then: it wins over a new pick-up unless that is much nearer
-P.TOGETHER = 0.75     -- cost bonus for a step with a quest a group member has in their log too (ctx.together)
+P.EVENT_FIRST = 5    -- cost bonus for a step of a world event's quest: before the rest, after timed quests and escorts
+P.TOGETHER = 0.75    -- cost bonus for a step with a quest a group member has in their log too (ctx.together)
 
 local questLevel = U.QuestLevel
 -- The level the route ranks a quest by. A found quest (a library book) has none: it can be done at any level and is
@@ -153,6 +154,8 @@ function Sim:StarterSource(itemId, q)
   local e = cache[itemId]
   if e == nil then
     local src = O.ItemSource(self.model, itemId, questLevel(q), true)
+    -- a drop: farmed where its creatures stand together, not at a lone spawn
+    if #src.droppers > 0 and #src.objects == 0 and #src.vendors == 0 then src.points = O.FarmPoints(self.model, src.points) end
     local why
     if O.RandomDrop(src) then why = "starts from an item that drops at random from many creatures"
     elseif #src.points == 0 and #src.rewards > 0 then
@@ -253,6 +256,21 @@ function Sim:RewardFromLog(o)
     if self:InLog(r) then return r end
   end
   return nil
+end
+
+-- A world event's quest (Model:Special "event" or "seasonal"). Only routed while its event runs and the setting for
+-- it is on (Eligibility), so any such step is one you can do now.
+function Sim:IsEvent(id)
+  local cache = self.model.index.eventKind
+  if not cache then cache = {}; self.model.index.eventKind = cache end
+  local v = cache[id]
+  if v == nil then
+    local q = self.model:Quest(id)
+    local kind = q and self.model:Special(q)
+    v = kind == "event" or kind == "seasonal"
+    cache[id] = v
+  end
+  return v
 end
 
 function Sim:InLog(id)
@@ -384,7 +402,7 @@ function Sim:Tasks(notes)
             -- one objective, worded differently in the log ("Gaea seed planted: 4/10"): its only line's count
             if not have and #self:Objs(id) == 1 then have, need = self.ctx.progress:OnlyCount(id) end
             local task = { quest = id, obj = o, spot = spot, have = have, need = need }
-            if o.verb == "giver" then task.logText = self.ctx.progress:LineText(id, o.name) end
+            if o.verb == "giver" or o.kind == "explore" then task.logText = self.ctx.progress:LineText(id, o.name) end
             -- a marker: the log's own words for its line ("Northern vial placed")
             if o.marker then
               local e = self.ctx.progress:Entry(id)
@@ -721,6 +739,13 @@ function Sim:Score(c, cands, stepIndex)
   if c.found and c.kind == "getitem" and c.yards and c.yards <= P.HUB then c.cost = c.cost - P.FOUND_HERE; c.here = true end
   -- Friend of the Library before the book it needs is handed in (the librarian takes the book at once)
   if c.kind == "pickup" and self.model:BooksFor(model:Quest(c.quests[1])) then c.cost = c.cost - P.FOUND_HERE end
+  -- a world event's quest (seasonal or event, routed only while the event runs and its setting is on): before the
+  -- rest, while it is up (the tester, 2026-11-29); timed quests and escorts still come first
+  if c.kind ~= "flight" and c.kind ~= "sethearth" then
+    for _, id in ipairs(c.quests or EMPTY) do
+      if self:IsEvent(id) then c.cost = c.cost - P.EVENT_FIRST; c.event = id break end
+    end
+  end
   -- playing together: a quest a group member has too goes before the rest, so you do it at the same time
   local tg = ctx.together
   if tg then
@@ -776,6 +801,7 @@ function Sim:Why(c)
     out[#out + 1] = string.format("%s runs out: finish it before it does", it and it.name or "its item")
   elseif c.timed then out[#out + 1] = "timed quest: finish it before its time runs out" end
   if c.escort then out[#out + 1] = "escort under way: stay with them until the end, or the quest fails" end
+  if c.event then out[#out + 1] = "a world event's quest: done first while the event is up" end
   if c.level then
     if self.lowest and c.level <= self.lowest then out[#out + 1] = string.format("lowest open level (%d)", c.level)
     else out[#out + 1] = string.format("level %d (lowest open: %s)", c.level, tostring(self.lowest or "?")) end
@@ -1030,7 +1056,12 @@ function P.Plan(model, ctx)
   sim.pool, sim.inPool = {}, {}
   for _, id in ipairs(actual.byState.available or EMPTY) do sim.pool[#sim.pool + 1] = id; sim.inPool[id] = true end
   sim.logIds = {}
-  for id in pairs(ctx.progress.log or EMPTY) do if model:Quest(id) then sim.logIds[#sim.logIds + 1] = id end end
+  -- a quest in your log that you ignored is not worked or turned in (the Ignore button on its step, tester 2026-11-29:
+  -- Strahnbrad Mystery stayed); it still takes its log slot (logCount)
+  local ignored = ctx.ignored or EMPTY
+  for id in pairs(ctx.progress.log or EMPTY) do
+    if model:Quest(id) and not ignored[id] then sim.logIds[#sim.logIds + 1] = id end
+  end
   table.sort(sim.logIds)
   local route = { steps = {}, notes = {}, actual = actual, preset = sim.preset, logAssumed = sim.logAssumed }
   for id in pairs(ctx.progress.log or EMPTY) do
@@ -1141,6 +1172,20 @@ local function questNames(model, ids)
   return U.Join(out)
 end
 
+-- The first thing a quest's objective text says to do: its first sentence, up to " and " or a comma when longer
+-- than about 50 letters ("Take the portal to the Rohashi Spires overhead and join ..." -> "Take the portal to the
+-- Rohashi Spires overhead"). nil without text.
+function P.TextClause(text)
+  if type(text) ~= "string" or text == "" then return nil end
+  local s = text:gsub("%$[Bb]", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
+  s = s:match("^(.-[^%.])%.%s") or s:gsub("%.$", "")
+  if #s > 50 then
+    local cut = s:find(",", 15, true) or s:find(" and ", 15, true)
+    if cut then s = s:sub(1, cut - 1) end
+  end
+  return s ~= "" and s or nil
+end
+
 -- The targets of a work step, one per target: { label = "kill Mottled Boar", counts = { {have, need}, ... } }, with
 -- progress from the quest log (one count per quest when quests share a target; none when the log has no count).
 -- model (optional): adds e.drop, the drop chance of a collect target ("35%"), from QuestieDB's drop tables.
@@ -1150,7 +1195,17 @@ function P.WorkTargets(s, model)
     -- the giver kept safe, waited for or watched: the log's own line ("Keep Piznik safe while he mines the
     -- mysterious ore"), else just the name
     local label = t.obj.verb == "giver" and (t.logText or t.obj.name or "?")
-    label = label or (t.obj.verb == "talk" and "talk to " or t.obj.verb == "use" and "use " or t.obj.kind == "kill" and "kill "
+    -- a place to reach: the log's own line; when the data and the log only name it after the quest (Confront
+    -- Lorthuna read "Explore Confront Lorthuna", then "Confront Lorthuna"; tester, 2026-11-29), the start of the
+    -- quest's objective text ("Take the portal to the Rohashi Spires overhead"), else "go to the marked spot"
+    if not label and t.obj.kind == "explore" and not (model and model:IsEscort(model:Quest(t.quest) or EMPTY)) then
+      local q = model and model:Quest(t.quest)
+      local qname = q and q.name
+      if BBQ.Model.EXPLORE_WORDS[t.quest] then label = BBQ.Model.EXPLORE_WORDS[t.quest]
+      elseif t.logText and t.logText ~= qname then label = t.logText
+      elseif not t.obj.name or t.obj.name == qname then label = P.TextClause(q and q.text) or "go to the marked spot" end
+    end
+    label = label or (t.obj.verbText and (t.obj.verbText .. " ") or t.obj.verb == "talk" and "talk to " or t.obj.verb == "use" and "use " or t.obj.kind == "kill" and "kill "
       or t.obj.kind == "object" and "use " or t.obj.bought and "buy " or t.obj.rewardQuest and "get " or t.obj.kind == "item" and "collect "
       -- an escort's event reads as the log's own line ("Kaya Escorted to Camp Aparaje"), not "explore ..."
       or (model and model:IsEscort(model:Quest(t.quest) or EMPTY) and "") or "explore ")

@@ -335,3 +335,127 @@ T("library books, Alliance route: a human carrying the almanac in Stormwind hand
   H.ok(H.StepIndex(r, "pickup", 78150), "Friend of the Library, while you carry a book")
   model.faction = nil
 end)
+
+T("Strahnbrad Mystery (95534): the Singed Note is farmed in Strahnbrad, not at the lone wizard by Sofera's Naze", function()
+  local r = H.Plan(model, H.Progress({}), { level = 35, pos = { map = 1416, x = 58.4, y = 70.5 }, scope = { [1416] = true },
+    maxSteps = 300 })
+  local i = H.StepIndex(r, "getitem", 95534)
+  H.ok(i, "routed: " .. H.Describe(model, r))
+  local loc = r.steps[i].loc
+  H.eq(loc.map, 1416)
+  H.ok(loc.y > 38 and loc.y < 48 and loc.x > 58 and loc.x < 65, string.format("Strahnbrad: %.1f, %.1f", loc.x, loc.y))
+end)
+
+T("Strahnbrad Mystery (95534): its work step says to use dynamite or an AoE fire spell", function()
+  local p = H.Progress({}); p:SetLog({ H.Log(95534, false) })
+  local r = H.Plan(model, p, { level = 35, pos = { map = 1416, x = 61.0, y = 58.8 }, scope = { [1416] = true }, maxSteps = 300 })
+  local tip
+  for _, s in ipairs(r.steps) do
+    if s.kind == "work" and H.contains(s.quests, 95534) then tip = table.concat(s.tips or {}, " ") break end
+  end
+  H.ok(tip and tip:find("Use dynamite or an AoE fire spell", 1, true), tostring(tip) .. " / " .. H.Describe(model, r))
+end)
+
+T("Ignore on a quest in your log (Strahnbrad Mystery, 95534): no longer worked or turned in", function()
+  local p = H.Progress({}); p:SetLog({ H.Log(95534, false) })
+  local o = { level = 35, pos = { map = 1416, x = 61.0, y = 58.8 }, scope = { [1416] = true }, maxSteps = 300 }
+  local r = H.Plan(model, p, o)
+  H.ok(H.StepIndex(r, "work", 95534), "worked while not ignored")
+  o.ignored = { [95534] = true }
+  r = H.Plan(model, p, o)
+  H.no(H.StepIndex(r, "work", 95534), "ignored: " .. H.Describe(model, r))
+  p:SetLog({ H.Log(95534, true) })
+  H.no(H.StepIndex(H.Plan(model, p, o), "turnin", 95534), "nor turned in once complete")
+end)
+
+T("Among the Faithful (92528): hide behind the Wardrobe, not kill it", function()
+  local o = BBQ.Objectives.For(model, model:Quest(92528))[1]
+  H.eq(o.verbText, "hide behind")
+  local p = H.Progress({}); p:SetLog({ H.Log(92528, false) })
+  local r = H.Plan(model, p, { level = 8, pos = { map = 2521, x = 48, y = 53 }, scope = { [2521] = true }, maxSteps = 300 })
+  local i = H.StepIndex(r, "work", 92528)
+  H.ok(i, "routed: " .. H.Describe(model, r))
+  local said = {}
+  for _, t in ipairs(BBQ.Planner.WorkTargets(r.steps[i], model)) do said[#said + 1] = t.label end
+  H.ok(table.concat(said, "; "):find("hide behind Wardrobe", 1, true), table.concat(said, "; "))
+  H.eq(BBQ.Objectives.For(model, model:Quest(93926))[1].verbText, "talk to or inspect", "The Western Watch: Peacekeeper Vaaniel")
+  local tithe = {}
+  for _, o in ipairs(BBQ.Objectives.For(model, model:Quest(92679))) do tithe[o.name] = o.verbText end
+  H.eq(tithe["Aamelia Windfield"], "talk to", "Blood Tithe"); H.eq(tithe["Alvarion Windfield"], "listen to")
+  local healed, other = 0, {}
+  for _, o in ipairs(BBQ.Objectives.For(model, model:Quest(94489))) do
+    if o.verbText == "heal" then healed = healed + 1 else other[#other + 1] = o.name .. ":" .. tostring(o.verb) end
+  end
+  H.eq(healed, 7, "The Wounds of Betrayal: seven druids to heal")
+  H.eq(table.concat(other, ","), "Jorel Windsinger:talk", "and Jorel to find")
+end)
+
+T("A Last Request: log lines worded differently ('Collect and read the note', 'Raani's Favorite Feather') still count", function()
+  local id
+  for _, qid in ipairs(model:QuestIds()) do if model:Quest(qid).name == "A Last Request" and model:Quest(qid).level == 8 then id = qid end end
+  H.ok(id, "the quest")
+  local p = H.Progress({})
+  p:SetLog({ H.Log(id, false, { { text = "Collect and read the note: 1/1", finished = true },
+    { text = "Skypriest Aanders slain: 0/1", finished = false }, { text = "Raani's Favorite Feather: 1/1", finished = true },
+    { text = "Shadowsong Family Signet: 1/1", finished = true } }) })
+  local left = {}
+  for _, o in ipairs(BBQ.Objectives.For(model, model:Quest(id))) do
+    if BBQ.Objectives.Done(p, id, o) ~= true then left[#left + 1] = o.name end
+  end
+  H.eq(table.concat(left, ", "), "Skypriest Aanders", "only the kill is left")
+end)
+
+T("quest text wording: talk to, inspect, free, use on; kill quests stay kill", function()
+  local function verbs(qid)
+    local out = {}
+    for _, o in ipairs(BBQ.Objectives.For(model, model:Quest(qid))) do out[o.name] = o.verbText or o.verb end
+    return out
+  end
+  H.eq(verbs(93065)["Valennia Stormfist"], "talk to", "Prepare for Battle")
+  H.eq(verbs(97017)["Gray Ram"], "inspect", "Your First Riding Ram: a three-letter name")
+  H.eq(verbs(97045)["Brown Horse"], "inspect", "Your First Horse: 'horses'")
+  H.eq(verbs(96996)["Stormy Galestrider"], "inspect", "'striders' is the end of Galestrider")
+  H.eq(verbs(503)["Gol'dir"], "free", "Gol'dir")
+  H.eq(verbs(91770)["Fraxinus"], "use it on", "Bark Bite: apply the poultice")
+  H.eq(verbs(1560)["Torta"], "bring Tooga to", "Tooga's Quest")
+  H.eq(verbs(5561)["Aged Kodo"], "use the Kombobulator on", "Kodo Roundup")
+  -- a hostile target the text says to find and destroy is still a kill
+  local kills, n = 0, 0
+  for _, qid in ipairs(model:QuestIds()) do
+    for _, o in ipairs(BBQ.Objectives.For(model, model:Quest(qid))) do
+      if o.kind == "kill" then n = n + 1; if not o.verbText then kills = kills + 1 end end
+    end
+  end
+  H.ok(n - kills < 250, "only a few hundred non-kill wordings out of " .. n .. ", got " .. (n - kills))
+end)
+
+T("Confront Lorthuna (92646) and The Grand Skyseer (92700) are for every Horde race, not only Tauren", function()
+  local done = {}
+  for _, id in ipairs({ 92579, 92640, 92699, 92700, 92701, 92860, 92871, 92880, 92881, 93065, 93320 }) do done[id] = true end
+  local eval = BBQ.Eligibility.New(H.Ctx(model, H.Progress(done), { level = 35, raceId = 5, classId = 2, faction = "Horde" })):Evaluate()
+  H.ok(eval.state[92646] ~= "ineligible", "Confront Lorthuna for an Undead: " .. tostring(eval.state[92646]))
+  H.eq(eval.state[93835], "ineligible", "its Alliance twin is not")
+  local fresh = BBQ.Eligibility.New(H.Ctx(model, H.Progress({}), { level = 35, raceId = 5, classId = 2, faction = "Horde" })):Evaluate()
+  H.ok(fresh.state[92700] ~= "ineligible", "The Grand Skyseer for an Undead: " .. tostring(fresh.state[92700]))
+end)
+
+T("Confront Lorthuna (92646): its place to reach says to take the portal and join Elaadrin and Ayessa, not 'explore Confront Lorthuna'", function()
+  local function said(lines)
+    local p = H.Progress({}); p:SetLog({ H.Log(92646, false, lines) })
+    local r = H.Plan(model, p, { level = 35, pos = { map = 2521, x = 65, y = 50 }, scope = { [2521] = true }, maxSteps = 300 })
+    local i = H.StepIndex(r, "work", 92646)
+    H.ok(i, "routed: " .. H.Describe(model, r))
+    local out = {}
+    for _, t in ipairs(BBQ.Planner.WorkTargets(r.steps[i], model)) do out[#out + 1] = t.label end
+    return table.concat(out, "; ")
+  end
+  local words = "take the portal up to the Rohashi Spires, then join Elaadrin and Ayessa"
+  H.eq(said({ { text = "Confront Lorthuna: 0/1", finished = false } }), words, "hand-kept words (Model.EXPLORE_WORDS)")
+  H.eq(said({}), words, "no line read yet")
+  -- without them: the start of the quest's objective text
+  local saved = BBQ.Model.EXPLORE_WORDS[92646]; BBQ.Model.EXPLORE_WORDS[92646] = nil
+  H.eq(said({ { text = "Confront Lorthuna: 0/1", finished = false } }), "Take the portal to the Rohashi Spires overhead",
+    "the log names it after the quest too (in game): the quest's text")
+  H.eq(said({ { text = "Portal taken: 0/1", finished = false } }), "Portal taken", "a log line of its own")
+  BBQ.Model.EXPLORE_WORDS[92646] = saved
+end)
