@@ -208,6 +208,28 @@ function NA.StepText(step)
       end
     end
   end
+  -- an objective of these quests that an NPC trades for an item you do not have (Pixel's Warsong Saw Blades, for a
+  -- Deadly Blunderbuss): no trip for it, so say what is missing
+  local seen = {}
+  for _, t in ipairs(step.cluster.tasks or {}) do
+    if not seen[t.quest] then
+      seen[t.quest] = true
+      local q = R.model:Quest(t.quest)
+      for _, o in ipairs(q and BBQ.Objectives.For(R.model, q) or {}) do
+        local miss
+        for _, item in ipairs(BBQ.Objectives.HandIns(R.model, o)) do
+          local n = R.ItemCount and R.ItemCount(item)
+          if not (n and n > 0) and not BBQ.Objectives.Placeable(R.model, item) then miss = item break end
+        end
+        if miss and R.progress and BBQ.Objectives.Done(R.progress, t.quest, o) ~= true then
+          local giver = R.model:Npc((o.vendors or {})[1] or 0)
+          local it = R.model:Item(miss)
+          lines[#lines + 1] = Wg.Hex(Wg.THEME.muted) .. string.format(L["%s trades %s for a %s, which you do not have."],
+            giver and giver.name or "?", o.name or "?", it and it.name or "?") .. "|r"
+        end
+      end
+    end
+  end
   return table.concat(lines, "\n")
 end
 
@@ -220,6 +242,23 @@ function NA.EscortNames(step)
     if q and R.model:IsEscort(q) then names[#names + 1] = q.name end
   end
   return #names > 0 and names or nil
+end
+
+-- The quests of a pickup or work step that flag you for PvP (names), or nil (Model.PVP_FLAG_IDS).
+function NA.PvpNames(step)
+  if not (step and R.model) or (step.kind ~= "pickup" and step.kind ~= "work") then return nil end
+  local names = {}
+  for _, id in ipairs(step.quests or {}) do
+    local q = R.model:Quest(id)
+    if q and R.model:FlagsPvp(q) then names[#names + 1] = q.name end
+  end
+  return #names > 0 and names or nil
+end
+
+function NA.PvpWarning(step)
+  if not NA.PvpNames(step) then return nil end
+  local Wg = ns.UI.W
+  return Wg.Hex(Wg.THEME.bad) .. L["PvP: this quest flags you for PvP."] .. "|r"
 end
 
 -- The quests of a pickup or work step that may be too hard alone (not escorts, which have their own warning):
@@ -350,6 +389,8 @@ function NA.WhyText(step)
   for _, l in ipairs(timed or {}) do parts[#parts + 1] = l end
   local warn = NA.EscortWarning(step)
   if warn then parts[#parts + 1] = warn end
+  local pvp = NA.PvpWarning(step)
+  if pvp then parts[#parts + 1] = pvp end
   local group = NA.GroupWarning(step)
   if group then parts[#parts + 1] = group end
   for _, l in ipairs(NA.OutsideLines(step) or {}) do parts[#parts + 1] = l end
@@ -435,12 +476,25 @@ function NA.UsableItem(step)
       if u then local n = R.ItemCount(u); if n and n > 0 then return u end end
     end
     -- an item the quest giver handed you, in your bags, that the game says has a "Use:" effect (an item with no use,
-    -- like a letter, gets no button)
+    -- like a letter, gets no button), or that this step's items come out of: open it (the Bundle of Reports of The
+    -- Warsong Reports; gone from your bags once opened, and the button with it)
     local itemSpell = (C_Item and C_Item.GetItemSpell) or GetItemSpell
     for _, t in ipairs(step.cluster.tasks or {}) do
       local q = R.model:Quest(t.quest)
       local u = q and q.sourceItem
-      if u and itemSpell and itemSpell(u) then local n = R.ItemCount(u); if n and n > 0 then return u end end
+      if u and ((itemSpell and itemSpell(u)) or BBQ.Objectives.ComesOutOf(R.model, t.obj, u)) then
+        local n = R.ItemCount(u); if n and n > 0 then return u end
+      end
+    end
+    -- an item the quest has you get first, in your bags, that the game says has a "Use:" effect: used here to make
+    -- what the step collects (The Sacred Flame: the Etched Phial, filled at the flame)
+    for _, t in ipairs(step.cluster.tasks or {}) do
+      local q = R.model:Quest(t.quest)
+      for _, o in ipairs(q and BBQ.Objectives.For(R.model, q) or {}) do
+        if o.source and o.id and itemSpell and itemSpell(o.id) then
+          local n = R.ItemCount(o.id); if n and n > 0 then return o.id end
+        end
+      end
     end
   end
   local id = step and step.starter

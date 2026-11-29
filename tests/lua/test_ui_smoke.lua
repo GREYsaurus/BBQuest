@@ -335,7 +335,10 @@ T("report a problem: a text about the quest, without the character's name", func
   local name = UnitName and UnitName("player")
   if name then H.no(text:find(name, 1, true), "no character name") end
   local t2 = R.ReportText(60860)
-  H.ok(t2:find("(60860)", 1, true) and t2:find("Not offered in this game", 1, true), "any quest, with its state:\n" .. t2)
+  -- hidden by Questie: "Not offered in this game", or, since QuestieDB files it under a world event (2026-11-28),
+  -- "Its world event is not running now"
+  H.ok(t2:find("(60860)", 1, true) and (t2:find("Not offered in this game", 1, true)
+    or t2:find("Its world event is not running now", 1, true)), "any quest, with its state:\n" .. t2)
   BBQ.Command("report")
   H.ok(_G.BBQuestReport and _G.BBQuestReport:IsShown(), "the popup opens")
   BBQ.Command("report 60860")
@@ -1657,6 +1660,94 @@ T("Lazy Peons (5441) and Hidden Enemies (5727): items the giver hands you get th
   H.ok(step, "a work step for Hidden Enemies")
   GetItemSpell = function(id) return id == 14544 and "Use" or nil end
   H.eq(BBQ.NextAction.UsableItem(step), 14544, "the Lieutenant's Insignia")
+  GetItemSpell = function() return nil end
+  H.eq(BBQ.NextAction.UsableItem(step), nil, "an item with no use: no button")
+  UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell = savedLevel, savedLog, savedMap, savedCount, savedSpell
+  R.dirty = true; R.Update()
+end)
+
+T("The Warsong Reports (6543): the Bundle of Reports gets the Use item button until it is opened", function()
+  local savedLevel, savedLog, savedMap, savedCount, savedSpell = UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell
+  UnitLevel = function() return 31 end
+  C_Map.GetBestMapForUnit = function() return 1440 end
+  GetItemSpell = function() return nil end -- a bundle you open has no "Use:" spell
+  GetItemCount = function(id) return id == 16783 and 1 or 0 end
+  LOG = { { id = 6543, title = "The Warsong Reports", obj = { { "Warsong Runner Update: 0/1", false },
+    { "Warsong Scout Update: 0/1", false }, { "Warsong Outrider Update: 0/1", false } } } }
+  R.dirty = true; R.Update()
+  local step
+  for _, s in ipairs(R.route.steps) do if s.kind == "work" and H.contains(s.quests, 6543) then step = s break end end
+  H.ok(step, "a work step")
+  local text = BBQ.NextAction.StepText(step)
+  H.ok(text:find("hand in Warsong Report, from your Bundle of Reports", 1, true) and not text:find("buy", 1, true), text)
+  H.eq(BBQ.NextAction.UsableItem(step), 16783, "the Bundle of Reports, still unopened")
+  GetItemCount = function(id) return id == 16746 and 3 or 0 end
+  H.eq(BBQ.NextAction.UsableItem(step), nil, "opened: no button")
+  UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell = savedLevel, savedLog, savedMap, savedCount, savedSpell
+  R.dirty = true; R.Update()
+end)
+
+T("Warsong Supplies (6571): Pixel's saw blades are a trade for a Deadly Blunderbuss, said in the frame until you carry one", function()
+  local savedLevel, savedLog, savedMap, savedCount, savedSpell = UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell
+  local savedPos = C_Map.GetPlayerMapPosition
+  UnitLevel = function() return 31 end
+  C_Map.GetBestMapForUnit = function() return 1440 end
+  C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.737, 0.614 end } end -- by Pixel
+  GetItemSpell = function() return nil end
+  GetItemCount = function() return 0 end
+  LOG = { { id = 6571, title = "Warsong Supplies", obj = { { "Warsong Saw Blades: 0/1", false }, { "Warsong Axe Shipment: 0/1", false },
+    { "Warsong Oil: 0/1", false }, { "Logging Rope: 0/1", false } } } }
+  local function sawStep()
+    R.dirty = true; R.Update()
+    local any, saw
+    for _, s in ipairs(R.route.steps) do
+      if s.kind == "work" and H.contains(s.quests, 6571) then
+        any = any or s
+        for _, t in ipairs(s.cluster.tasks) do if t.obj.id == 16742 then saw = s end end
+      end
+    end
+    return saw, any
+  end
+  local saw, any = sawStep()
+  H.ok(not saw, "no blunderbuss: no trip to Pixel")
+  H.ok(any, "the quest's other objectives are still routed")
+  local text = BBQ.NextAction.StepText(any)
+  H.ok(text:find("Pixel trades Warsong Saw Blades for a Deadly Blunderbuss, which you do not have.", 1, true), text)
+  GetItemCount = function(id) return id == 4369 and 1 or 0 end
+  sawStep()
+  H.ok(not tostring((R.route.notes or {})[6571]):find("Blunderbuss", 1, true), "with a blunderbuss: no note (the planner test has the trip)")
+  C_Map.GetPlayerMapPosition = savedPos
+  UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell = savedLevel, savedLog, savedMap, savedCount, savedSpell
+  R.dirty = true; R.Update()
+end)
+
+T("Digging for Answers (94727) flags you for PvP: a red note on its pickup and work steps, kept from auto accept", function()
+  local NA = BBQ.NextAction
+  H.ok(tostring(NA.PvpWarning({ kind = "pickup", quests = { 94727 } })):find("flags you for PvP", 1, true), "pickup")
+  H.ok(tostring(NA.PvpWarning({ kind = "work", quests = { 94727 } })):find("flags you for PvP", 1, true), "work")
+  H.eq(NA.PvpWarning({ kind = "turnin", quests = { 94727 } }), nil, "turn-in: no note")
+  H.eq(NA.PvpWarning({ kind = "pickup", quests = { 6571 } }), nil, "another quest: no note")
+  H.ok(NA.WhyText({ kind = "pickup", quests = { 94727 } }):find("flags you for PvP", 1, true), "in the next-step frame")
+  H.eq(BBQ.AutoQuest.Kept(94727), "pvp")
+  H.ok(NA.PvpWarning({ kind = "work", quests = { 7843 } }), "The Final Message to the Wildhammer: into Aerie Peak")
+  -- not battleground quests: the PvP setting (battlegrounds only) does not hide them
+  H.ok(R.model:Special(R.model:Quest(7843), "Horde") ~= "pvp", "keeps its own kind")
+end)
+
+T("The Sacred Flame (1195): the Etched Phial gets the Use item button at the flame", function()
+  local savedLevel, savedLog, savedMap, savedCount, savedSpell = UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell
+  UnitLevel = function() return 31 end
+  C_Map.GetBestMapForUnit = function() return 1440 end
+  GetItemSpell = function(id) return id == 5867 and "Fill Phial" or nil end
+  GetItemCount = function(id) return id == 5867 and 1 or 0 end
+  LOG = { { id = 1195, title = "The Sacred Flame", obj = { { "Filled Etched Phial: 0/1", false } } } }
+  R.dirty = true; R.Update()
+  local step = { kind = "work", quests = { 1195 }, cluster = { tasks = {} } }
+  for _, o in ipairs(BBQ.Objectives.For(R.model, R.model:Quest(1195))) do
+    if o.id == 5868 then step.cluster.tasks[1] = { quest = 1195, obj = o } end
+  end
+  H.ok(step.cluster.tasks[1], "the filled phial objective")
+  H.eq(BBQ.NextAction.UsableItem(step), 5867, "the Etched Phial")
   GetItemSpell = function() return nil end
   H.eq(BBQ.NextAction.UsableItem(step), nil, "an item with no use: no button")
   UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell = savedLevel, savedLog, savedMap, savedCount, savedSpell

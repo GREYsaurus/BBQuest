@@ -106,6 +106,8 @@ function R.EnsureData()
   local hidden, hiddenSource = R.HiddenQuests()
   R.hiddenSource = hiddenSource
   R.model = BBQ.Model.New(data, layers, { dungeonQuests = dungeonQuests(), hidden = hidden, hiddenSource = hiddenSource })
+  -- your faction's quest givers where the data has one per faction (Model.TWIN_NPCS); the planner sets it too
+  R.model.faction = UnitFactionGroup and UnitFactionGroup("player") or nil
   -- drop chances from QuestieDB's drop tables (optional: without them no percentages are shown)
   local okDrops, drops = pcall(BBQ.DropRates.FromSupport, lib.Support)
   R.model.dropRates = okDrops and drops or nil

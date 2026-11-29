@@ -219,3 +219,115 @@ T("Traditions of the Bluff: buy the four items in Thunder Bluff first, then use 
     H.ok(t:find("use Prepared Incense at Incense Burner", 1, true) and not t:find("buy", 1, true), t)
   end
 end)
+
+T("Warsong Supplies (6571): Pixel's saw blades are routed only while you carry a Deadly Blunderbuss to trade", function()
+  local p = H.Progress({}); p:SetLog({ H.Log(6571, false, { { text = "Warsong Saw Blades: 0/1" }, { text = "Warsong Axe Shipment: 0/1" },
+    { text = "Warsong Oil: 0/1" }, { text = "Logging Rope: 0/1" } }) })
+  local function pixel(has)
+    local r = H.Plan(model, p, { pos = { map = 1440, x = 73.7, y = 61.4 }, level = 31, maxSteps = 300, scope = { [1440] = true },
+      hasItem = function(id) return has and id == 4369 end })
+    for _, s in ipairs(r.steps) do
+      if s.kind == "work" then
+        for _, t in ipairs(s.cluster.tasks) do if t.obj.id == 16742 then return BBQ.Planner.StepText(model, s), r end end
+      end
+    end
+    return nil, r
+  end
+  local t, r = pixel(false)
+  H.eq(t, nil, "no blunderbuss: no trip")
+  H.ok(tostring(r.notes[6571]):find("Deadly Blunderbuss", 1, true), tostring(r.notes[6571]))
+  t = pixel(true)
+  H.ok(t and t:find("get Warsong Saw Blades from Pixel (hand in Deadly Blunderbuss)", 1, true), tostring(t))
+end)
+
+T("Dwarven Digging (746): its work step says to smash the picks at the forge", function()
+  local p = H.Progress({}); p:SetLog({ H.Log(746, false, { { text = "Broken Tools: 0/5" } }) })
+  local r = H.Plan(model, p, { pos = { map = 1412, x = 33.5, y = 53.5 }, level = 10, maxSteps = 300, scope = { [1412] = true } })
+  local tip
+  for _, s in ipairs(r.steps) do
+    if s.kind == "work" and H.contains(s.quests, 746) then tip = table.concat(s.tips or {}, " ") break end
+  end
+  H.ok(tip and tip:find("Use the Prospector's Picks at the forge", 1, true), tostring(tip))
+end)
+
+T("library books: the Alliance brings them to Garion Wendell in Stormwind, the Horde to Owen Thadd in Undercity", function()
+  local q = model:Quest(78124) -- Nar'thalas Almanac
+  local function who(faction)
+    model.faction = faction
+    local s, e = model:StartPoints(q)[1], model:EndPoints(q)[1]
+    return s and s.who, e and e.who, s and model:MapName(s.map), #model:StartPoints(q)
+  end
+  local s, e, map, n = who("Alliance")
+  H.eq(s, "Garion Wendell"); H.eq(e, "Garion Wendell"); H.eq(map, "Stormwind City"); H.eq(n, 1, "only the Alliance librarian")
+  s, e, map, n = who("Horde")
+  H.eq(s, "Owen Thadd"); H.eq(e, "Owen Thadd"); H.eq(map, "Undercity"); H.eq(n, 1)
+  -- Friend of the Library too, offered while you carry a book
+  model.faction = "Alliance"
+  H.eq(model:StartPoints(model:Quest(78150))[1].who, "Garion Wendell")
+  H.ok(model:BooksFor(model:Quest(78150))[209843], "the almanac counts for it")
+  model.faction = nil
+end)
+
+T("library book with no listed drop (A Ludite's Guide, 79953): got from the Book in the Swamp of Sorrows first", function()
+  local q = model:Quest(79953)
+  local found, item = model:FoundAt(q)
+  H.ok(found and found[423901], "a found quest at the Book"); H.eq(item, 215824)
+  H.ok(model:BooksFor(model:Quest(79536))[215824], "counts for Greater Friend of the Library")
+  model.faction = "Horde"
+  local uc = model:StartPoints(q)[1].map
+  local r = H.Plan(model, H.Progress({}), { level = 33, pos = { map = uc, x = 77, y = 34.8 }, scope = { [uc] = true }, maxSteps = 300 })
+  H.no(H.StepIndex(r, "pickup", 79953), "not at Owen Thadd without the book: " .. H.Describe(model, r))
+  local fp = model:FoundPoints(q)[1]
+  r = H.Plan(model, H.Progress({}), { level = 33, pos = { map = fp.map, x = fp.x, y = fp.y }, scope = { [fp.map] = true } })
+  H.eq(r.steps[1].kind, "getitem", "at the book: get it (" .. H.Describe(model, r) .. ")")
+  model.faction = nil
+end)
+
+T("Valuable Vantages (98095): place the Apothecary Vials at the three marked spots, not kill Credit", function()
+  local objs = BBQ.Objectives.For(model, model:Quest(98095))
+  H.eq(#objs, 3)
+  for _, o in ipairs(objs) do
+    H.eq(o.verb, "use"); H.ok(o.marker, "a marker"); H.eq(o.useItem, 279395); H.eq(o.useName, "Apothecary Vials")
+  end
+  local p = H.Progress({}); p:SetLog({ H.Log(98095, false) })
+  local r = H.Plan(model, p, { level = 34, pos = { map = 1424, x = 74.1, y = 73.3 }, scope = { [1424] = true }, maxSteps = 300 })
+  local i = H.StepIndex(r, "work", 98095)
+  H.ok(i, "a work step: " .. H.Describe(model, r))
+  local labels = {}
+  for _, t in ipairs(BBQ.Planner.WorkTargets(r.steps[i], model)) do labels[#labels + 1] = t.label end
+  local s = table.concat(labels, "; ")
+  H.ok(s:find("use Apothecary Vials at the marked spot", 1, true) and not s:find("Credit"), s)
+  -- the log names the peaks, not "Credit": each marker is the line at its position (seen in game: Western, Northern,
+  -- Southern; the southern vial placed at 74.3, 72.9)
+  p = H.Progress({})
+  p:SetLog({ H.Log(98095, false, { { text = "Western vial placed: 0/1", finished = false },
+    { text = "Northern vial placed: 0/1", finished = false }, { text = "Southern vial placed: 1/1", finished = true } }) })
+  r = H.Plan(model, p, { level = 34, pos = { map = 1424, x = 74.3, y = 72.9 }, scope = { [1424] = true }, maxSteps = 300 })
+  i = H.StepIndex(r, "work", 98095)
+  H.ok(i, "the northern vial is still routed: " .. H.Describe(model, r))
+  local north = false
+  for _, t in ipairs(r.steps[i].cluster.tasks) do
+    H.no(t.quest == 98095 and t.obj.idx == 3, "the southern one is done")
+    if t.quest == 98095 and t.obj.idx == 2 then north = true; H.eq(t.have, 0); H.eq(t.need, 1) end
+  end
+  H.ok(north, "the northern one, 0/1")
+  local said = {}
+  for _, t in ipairs(BBQ.Planner.WorkTargets(r.steps[i], model)) do said[#said + 1] = t.label end
+  H.ok(table.concat(said, "; "):find("use Apothecary Vials (Northern vial placed)", 1, true), table.concat(said, "; "))
+  -- the others with such markers and an item
+  H.eq(BBQ.Objectives.For(model, model:Quest(98067))[1].useName, model:Item(279378).name, "Eyes of the Sentinels")
+  H.eq(BBQ.Objectives.For(model, model:Quest(92753))[1].verb, "use", "Destruction in Deadmines")
+end)
+
+T("library books, Alliance route: a human carrying the almanac in Stormwind hands it to Garion Wendell", function()
+  model.faction = "Alliance"
+  local sw = model:StartPoints(model:Quest(78124))[1].map
+  local r = H.Plan(model, H.Progress({}), { faction = "Alliance", raceId = 1, level = 20, pos = { map = sw, x = 49, y = 86 },
+    scope = { [sw] = true }, maxSteps = 300, hasItem = function(id) return id == 209843 end })
+  local i = H.StepIndex(r, "pickup", 78124)
+  H.ok(i, "the almanac is accepted: " .. H.Describe(model, r))
+  H.ok(BBQ.Planner.StepText(model, r.steps[i]):find("Garion Wendell", 1, true), BBQ.Planner.StepText(model, r.steps[i]))
+  H.ok(H.StepIndex(r, "turnin", 78124), "and handed in")
+  H.ok(H.StepIndex(r, "pickup", 78150), "Friend of the Library, while you carry a book")
+  model.faction = nil
+end)

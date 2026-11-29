@@ -67,6 +67,22 @@ function O.ItemSource(model, itemId, questLevel, more)
     end
     if #e.vendors > 0 then e.bought = true end
   end
+  -- the reward of a small quest at an NPC the data lists as selling or dropping it (The Warsong Reports: Warsong
+  -- Scout Update is the reward of the scout's own quest, for a Warsong Report; Warsong Supplies: Pixel "drops" the
+  -- Warsong Saw Blades, the reward of her quest for a Deadly Blunderbuss): rewardQuest = that quest's id, the NPC is
+  -- in vendors (named as "from"), and it is neither bought nor a drop
+  if not more and it then
+    local giver
+    for _, rq in ipairs(it.questRewards or EMPTY) do
+      local q = model:Quest(rq)
+      for _, n in ipairs(q and q.endNpcs or EMPTY) do
+        for _, list in ipairs({ e.vendors, e.droppers }) do
+          for _, v in ipairs(list) do if v == n then e.rewardQuest, giver = rq, n end end
+        end
+      end
+    end
+    if e.rewardQuest then e.bought, e.vendors, e.droppers, e.allDroppers = nil, { giver }, {}, 0 end
+  end
   if more and it then
     for _, v in ipairs(it.vendors or EMPTY) do
       if model:Npc(v) then e.vendors[#e.vendors + 1] = v; model:NpcPoints(v, e.points) end
@@ -88,6 +104,35 @@ function O.ItemSource(model, itemId, questLevel, more)
     end
   end
   return e
+end
+
+-- The items the quest that objective `o` is the reward of asks you to hand in (ids), or EMPTY.
+function O.HandIns(model, o)
+  local rq = o and o.rewardQuest and model:Quest(o.rewardQuest)
+  return rq and rq.objectives and rq.objectives.i or EMPTY
+end
+
+-- Can the data send you somewhere for an item? Creatures that drop it (not a random drop), objects, vendors, or an
+-- item it comes out of.
+function O.Placeable(model, itemId)
+  local it = model:Item(itemId)
+  if not it then return false end
+  local n = #(it.npcDrops or EMPTY)
+  return (n > 0 and n <= O.WORLD_DROP) or #(it.objectDrops or EMPTY) > 0 or #(it.vendors or EMPTY) > 0
+    or #(it.itemDrops or EMPTY) > 0
+end
+
+-- Does what objective `o` needs come out of item `bagId` (opened from your bags)? Its own item, or what the quest it
+-- is the reward of asks for (The Warsong Reports: the Warsong Report out of the Bundle of Reports).
+function O.ComesOutOf(model, o, bagId)
+  if not (o and bagId) then return false end
+  local ids = { o.kind == "item" and o.id or nil }
+  local rq = o.rewardQuest and model:Quest(o.rewardQuest)
+  for _, id in ipairs(rq and rq.objectives and rq.objectives.i or EMPTY) do ids[#ids + 1] = id end
+  for _, id in ipairs(ids) do
+    for _, c in ipairs((model:Item(id) or EMPTY).itemDrops or EMPTY) do if c == bagId then return true end end
+  end
+  return false
 end
 
 -- The drop chance of an item objective as text ("35%", "44-63%"), over the creatures that drop it near `spot` (all of
@@ -193,9 +238,18 @@ function O.For(model, q)
     local verb = (obj.cv or EMPTY)[id]
     local e = { kind = "kill", verb = verb, id = id, name = n and n.name, targets = { ["npc:" .. id] = true },
                 points = model:NpcPoints(id) }
-    if not verb and on and on.name and n and type(n.friendly) == "string" and n.friendly ~= "" and (n.rank or 0) == 0
+    -- a hidden kill-credit marker ("Credit", "[DNT] Kill Credit: Place Explosives") where the quest's item is used:
+    -- not a creature to kill (Valuable Vantages: place the Apothecary Vials on three peaks, problem report 2026-11-28)
+    if not verb and given and given.name and n and n.name and (n.name == "Credit" or n.name:find("Kill Credit", 1, true)) then
+      e.verb, e.useItem, e.useName, e.marker = "use", q.sourceItem, given.name, true
+    elseif not verb and on and on.name and n and type(n.friendly) == "string" and n.friendly ~= "" and (n.rank or 0) == 0
         and not (n.name or ""):find("^Summoned ") then
       e.verb, e.useItem, e.useName = "use", onId, on.name
+    end
+    -- the quest's own giver as its creature objective: not killed but kept safe, waited for, duelled or watched
+    -- (Gerenzo's Orders: "Keep Piznik safe while he mines the mysterious ore"); the step reads the log's own line
+    if not e.verb then
+      for _, s in ipairs(q.startNpcs or EMPTY) do if s == id then e.verb = "giver" break end end
     end
     add(e)
   end
@@ -267,6 +321,12 @@ end
 
 -- Is this objective done according to the quest log? true / false / nil (unknown: no matching log line).
 function O.Done(progress, questId, o)
+  -- a kill-credit marker has no name in the log ("Credit"): its line is the one at its position (the log lists a
+  -- quest's objectives in the order the data does; Valuable Vantages, problem report 2026-11-28)
+  if o.marker and progress.LineAt then
+    local done = progress:LineAt(questId, o.idx)
+    if done ~= nil then return done end
+  end
   local done = progress:ObjectiveFinished(questId, o.name)
   if done == nil and o.useName then done = progress:ObjectiveFinished(questId, o.useName) end
   return done
@@ -355,7 +415,7 @@ function O.OutsideElite(model, q, faction)
       local id = p.src and tonumber(p.src:match("^npc:(%d+)$"))
       if id then npcs[id] = true else other = true end
     end
-    if not other and next(npcs) and (o.kind == "kill" or o.kind == "item") and not o.bought then
+    if not other and next(npcs) and (o.kind == "kill" or o.kind == "item") and not o.bought and not o.rewardQuest then
       local all = true
       for id in pairs(npcs) do if not model:IsHostileElite(id, faction) then all = false break end end
       if all then return true end

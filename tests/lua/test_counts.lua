@@ -112,3 +112,55 @@ T("C9 one count per quest, even when two of its objectives match the same log li
   local t = BBQ.Planner.StepText(m, r.steps[1])
   H.ok(t:find("kill Tarnished Drudge 0/8", 1, true) and not t:find("+", 1, true), t)
 end)
+
+T("C10 one objective worded differently in the log: the count of its only line", function()
+  -- "Use Enchanted Gaea Seeds at Gaea Dirt Mound" is "Gaea seed planted: 4/10" in the log
+  local t = workText({ H.Log(4, false, { { text = "Bristles gathered: 2/6" } }) })
+  H.ok(t:find("kill Bristleback 2/6", 1, true), t)
+  -- two lines, neither naming it: no guess
+  t = workText({ H.Log(4, false, { { text = "Bristles gathered: 2/6" }, { text = "Ears taken: 1/3" } }) })
+  H.ok(t:find("kill Bristleback", 1, true) and not t:find("/", 1, true), t)
+end)
+
+T("C11 the quest's own giver as its objective is not killed: the log's own line (Gerenzo's Orders, 1090)", function()
+  local d = H.Data()
+  H.Npc(d, 10, "Piznik", { [1] = { { 60, 60 } } })
+  H.Quest(d, 1, { name = "Orders", level = 5, startNpcs = { 10 }, endNpcs = { 10 }, objectives = { c = { 10 } } })
+  local m = H.Model(d)
+  local function text(log)
+    local p = H.Progress({}); p:SetLog(log)
+    local r = H.Plan(m, p, { pos = { map = 1, x = 60, y = 60 } })
+    for _, s in ipairs(r.steps) do if s.kind == "work" then return BBQ.Planner.StepText(m, s) end end
+    return ""
+  end
+  local t = text({ H.Log(1, false, { { text = "Keep Piznik safe while he mines the mysterious ore", have = 0, need = 1 } }) })
+  H.ok(t:find("Keep Piznik safe while he mines the mysterious ore 0/1", 1, true) and not t:find("kill", 1, true), t)
+  -- the log's count is not repeated in the words
+  t = text({ H.Log(1, false, { { text = "Piznik protected: 0/1" } }) })
+  H.ok(t:find("Piznik protected 0/1", 1, true) and not t:find("0/1 0/1", 1, true), t)
+  -- not in the log: the name alone, still no "kill"
+  t = text({})
+  H.ok(not t:find("kill", 1, true), t)
+end)
+
+T("C12 the reward of an NPC's own quest is not bought: get it from them, for what it asks (The Warsong Reports, 6543)", function()
+  local d = H.Data()
+  H.Npc(d, 10, "Kadrak", { [1] = { { 20, 20 } } })
+  H.Npc(d, 20, "Warsong Scout", { [1] = { { 60, 60 } } })
+  H.Item(d, 600, "Warsong Scout Update", {})
+  H.Item(d, 601, "Warsong Report", {})
+  H.Item(d, 602, "Bundle of Reports", {})
+  d.items[600][5] = { 20 }; d.items[600][6] = { 2 } -- vendors, questRewards
+  d.items[601][7] = { 602 } -- itemDrops: out of the bundle
+  H.Quest(d, 1, { name = "The Warsong Reports", level = 5, startNpcs = { 10 }, endNpcs = { 10 }, sourceItem = 602,
+    objectives = { i = { 600 } } })
+  -- not offered here (as in the game, where the guide showed the objective): the work step is what is tested
+  H.Quest(d, 2, { name = "Warsong Scout Update", level = 60, reqLevel = 60, startNpcs = { 20 }, endNpcs = { 20 }, objectives = { i = { 601 } } })
+  local m = H.Model(d)
+  local p = H.Progress({}); p:SetLog({ H.Log(1, false, { { text = "Warsong Scout Update: 0/1" } }) })
+  local r = H.Plan(m, p, { pos = { map = 1, x = 60, y = 60 } })
+  local t
+  for _, s in ipairs(r.steps) do if s.kind == "work" then t = BBQ.Planner.StepText(m, s) end end
+  H.ok(t and t:find("get Warsong Scout Update from Warsong Scout (hand in Warsong Report, from your Bundle of Reports) 0/1", 1, true)
+    and not t:find("buy", 1, true), tostring(t))
+end)
