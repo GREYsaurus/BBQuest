@@ -425,6 +425,20 @@ Done so far (2026-11-22):
   position (the log lists them in the data's order: seen in game, west, north, south), with its count, and the step
   shows the log's words: "use Apothecary Vials (Northern vial placed)".
   Seen working in game by the tester (2026-11-28).
+* 0.8.2 (2026-11-29): the bank counts. A library book left in the bank sent the tester to collect it again (2026-11-28).
+  The route now counts an item in your bank as one you have (the game's item count with the bank), so it is not
+  collected again. When a step needs an item that is in your bank and not your bags (a book to bring, a
+  quest-starting item, an item to hand in, use or collect), the next-step frame says in orange "In your bank:
+  <item>. Take it out first." The line goes once the item is in your bags. Assumes the client counts the bank away
+  from the bank (not yet seen in game). Items that make a quest show at all (NEEDS_CARRIED) still count your bags
+  only. Test: ui_smoke "a library book in the bank...".
+  Seen working in game by the tester (2026-11-28).
+* 0.8.2 (2026-11-29): the Pendant of Myzrael (4614), which starts Crystal in the Mountains (635, Arathi Highlands), is
+  too rare a drop for a step of its own (the tester, 2026-11-29). A quest-starting item listed as rare
+  (Model.RARE_STARTERS) gets a "get it" step only when the route has nothing else to do, and not even then while
+  another zone has quests (the next-step frame suggests that zone instead). With the pendant in your bags, the quest
+  is started as usual. Tests: itemstart I12, realdata "Crystal in the Mountains (635)...".
+  Seen working in game by the tester (2026-11-29).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a

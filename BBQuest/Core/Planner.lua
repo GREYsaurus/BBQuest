@@ -503,7 +503,7 @@ function Sim:Candidates(notes)
         if spot and self:InScope(spot.map, e.id) and room then
           cands[#cands + 1] = { kind = "getitem", key = "getitem:" .. e.id, quests = { e.id }, starter = starter,
             loc = { map = spot.map, x = spot.x, y = spot.y }, yards = spot.yards, label = spot.label,
-            source = O.SourceNames(model, src, spot) }
+            source = O.SourceNames(model, src, spot), rare = model:RareStarter(starter) or nil }
         elseif spot and self:InScope(spot.map, e.id) then
           self.waitingForRoom = self.waitingForRoom + 1
         elseif notes then
@@ -544,6 +544,14 @@ function Sim:Candidates(notes)
       end
       cands = kept
     end
+  end
+  -- a rare quest-starting drop (Model.RARE_STARTERS): only when there is nothing else to do
+  local other, rare = false, false
+  for _, c in ipairs(cands) do if c.rare then rare = true else other = true end end
+  if rare and other then
+    local kept = {}
+    for _, c in ipairs(cands) do if not c.rare then kept[#kept + 1] = c end end
+    cands = kept
   end
   self:Errands(cands)
   return cands

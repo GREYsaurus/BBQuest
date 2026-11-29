@@ -57,7 +57,10 @@ function Suggest.Zones(model, eval, o)
     local st = eval.state[id]
     local q = model:Quest(id)
     -- a library book is picked up where it lies, not at its giver: not a reason to go to the giver's zone
-    if (st == "available" and not model:FoundAt(q) and not needsABook(model, q, o.hasItem)) or st == "ready" then
+    -- nor is a quest that starts from a rare drop you do not have (the Pendant of Myzrael)
+    local starter = st == "available" and model:StarterItem(q)
+    local rare = starter and model:RareStarter(starter) and not (o.hasItem and o.hasItem(starter))
+    if (st == "available" and not model:FoundAt(q) and not needsABook(model, q, o.hasItem) and not rare) or st == "ready" then
       local pts = st == "available" and model:StartPoints(q) or model:EndPoints(q)
       local counted = {}
       for _, p in ipairs(pts) do

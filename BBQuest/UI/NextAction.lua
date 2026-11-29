@@ -160,6 +160,15 @@ function NA.Create()
     if NA.pendingLayout then NA.pendingLayout = nil; NA.Layout(f) end
   end)
   f.useWait = wait
+  -- an item taken out of the bank changes no route (you had it either way): redraw the step so its bank line goes
+  local bags = CreateFrame("Frame")
+  bags:RegisterEvent("BAG_UPDATE_DELAYED")
+  bags:SetScript("OnEvent", function()
+    local step = NA.cur and NA.cur.step
+    if f:IsShown() and step and (NA.BankItems(step) ~= nil) ~= (NA.bankShown == true) then
+      ns.SafeCall("bbq-bankline", NA.Refresh, R.route)
+    end
+  end)
   -- the countdown of a timed quest: the notes once a second while one shows
   local clock, acc = CreateFrame("Frame", nil, f), 0
   clock:SetScript("OnUpdate", function(_, dt)
@@ -253,6 +262,57 @@ function NA.PvpNames(step)
     if q and R.model:FlagsPvp(q) then names[#names + 1] = q.name end
   end
   return #names > 0 and names or nil
+end
+
+-- The items the step needs that are in your bank and not your bags (names, in order), or nil: a library book to
+-- bring, a quest-starting item, an item to hand in or to use, or one the quest has you collect (tester 2026-11-28:
+-- a book left in the bank).
+function NA.BankItems(step)
+  if not (step and R.model and R.BankCount) then return nil end
+  local ids, seen = {}, {}
+  local function want(id) if id and not seen[id] then seen[id] = true; ids[#ids + 1] = id end end
+  want(step.item); want(step.starter)
+  for _, t in ipairs(step.cluster and step.cluster.tasks or {}) do want(t.obj.useItem); if t.obj.kind == "item" then want(t.obj.id) end end
+  if step.kind == "work" or step.kind == "turnin" then
+    for _, id in ipairs(step.quests or {}) do
+      local q = R.model:Quest(id)
+      want(q and q.sourceItem)
+      if step.kind == "turnin" then for _, i in ipairs(q and q.objectives and q.objectives.i or {}) do want(i) end end
+    end
+  end
+  -- a quest offered while you carry a library book: one of them, when none is in your bags
+  if step.kind == "pickup" then
+    for _, id in ipairs(step.quests or {}) do
+      local books = R.model:BooksFor(R.model:Quest(id))
+      if books then
+        local carried, banked = false, nil
+        for item in pairs(books) do
+          local n = R.ItemCount(item)
+          if n and n > 0 then carried = true end
+          local b = R.BankCount(item)
+          if b and b > 0 and (not banked or item < banked) then banked = item end
+        end
+        if not carried then want(banked) end
+      end
+    end
+  end
+  local names = {}
+  for _, id in ipairs(ids) do
+    local n, b = R.ItemCount(id), R.BankCount(id)
+    if not (n and n > 0) and b and b > 0 then
+      local it = R.model:Item(id)
+      names[#names + 1] = it and it.name or ("item " .. id)
+    end
+  end
+  return #names > 0 and names or nil
+end
+
+function NA.BankLine(step)
+  local names = NA.BankItems(step)
+  NA.bankShown = names ~= nil
+  if not names then return nil end
+  local Wg = ns.UI.W
+  return Wg.Hex(Wg.THEME.warn) .. string.format(L["In your bank: %s. Take it out first."], table.concat(names, ", ")) .. "|r"
 end
 
 function NA.PvpWarning(step)
@@ -391,6 +451,8 @@ function NA.WhyText(step)
   if warn then parts[#parts + 1] = warn end
   local pvp = NA.PvpWarning(step)
   if pvp then parts[#parts + 1] = pvp end
+  local bank = NA.BankLine(step)
+  if bank then parts[#parts + 1] = bank end
   local group = NA.GroupWarning(step)
   if group then parts[#parts + 1] = group end
   for _, l in ipairs(NA.OutsideLines(step) or {}) do parts[#parts + 1] = l end

@@ -226,3 +226,26 @@ T("I9 items a quest needs first (bought): the buy comes before the object they a
   H.ok((work[1] or ""):find("use Prepared Incense at Incense Burner", 1, true), "made: straight to the burner: " .. tostring(work[1]))
   H.eq(#work, 1, "nothing else to do")
 end)
+
+T("I12 a rare quest-starting drop (Model.RARE_STARTERS, the Pendant of Myzrael) only when nothing else is left", function()
+  BBQ.Model.RARE_STARTERS[500] = true
+  local function rareWorld(other)
+    return world(function(d)
+      H.Npc(d, 900, "Gnoll Scout", { [1] = { { 52, 52 } } })
+      H.Item(d, 500, "Rare Pendant", { 900 })
+      if other then
+        H.Npc(d, 102, "Farmer", { [1] = { { 80, 80 } } })
+        H.Npc(d, 902, "Boar", { [1] = { { 85, 85 } } })
+        H.KillQuest(d, 11, 102, 902, { name = "Boars", level = 5, reqLevel = 1 })
+      end
+    end)
+  end
+  local route, m = plan(rareWorld(true))
+  local g, b = H.StepIndex(route, "getitem", 10), H.StepIndex(route, "turnin", 11)
+  H.ok(b and (not g or g > b), "the boars first, though the drop is next to you: " .. H.Describe(m, route))
+  route, m = plan(rareWorld(false))
+  H.eq(H.StepIndex(route, "getitem", 10), 1, "nothing else: the drop (" .. H.Describe(m, route) .. ")")
+  route, m = plan(rareWorld(true), { hasItem = function(id) return id == 500 end })
+  H.ok(H.StepIndex(route, "pickup", 10), "in your bags: started as usual: " .. H.Describe(m, route))
+  BBQ.Model.RARE_STARTERS[500] = nil
+end)
