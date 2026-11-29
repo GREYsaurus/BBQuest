@@ -624,6 +624,38 @@ function R.ScopeMaps(pos)
     end
   end
   if target then out[target] = true end
+  -- a running world event's quests you can do (Seasonal / Events on): their maps join the route wherever they are,
+  -- so you do them before the event ends (the Darkmoon Faire; the tester, 2026-11-29). The planner puts them first.
+  for map in pairs(R.EventMaps()) do out[map] = true end
+  return out
+end
+
+-- The maps of the world-event quests the last evaluation routes (available, in your log or ready): where they are
+-- picked up and turned in. Empty when none (or the seasonal / event settings are off: those quests are then
+-- excluded, not available).
+function R.EventMaps()
+  local out, ev, model = {}, R.eval, R.model
+  if not (ev and model) then return out end
+  local ids = model.index.eventIds
+  if not ids then
+    ids = {}
+    for _, id in ipairs(model:QuestIds()) do
+      local kind = model:Special(model:Quest(id))
+      if kind == "event" or kind == "seasonal" then ids[#ids + 1] = id end
+    end
+    model.index.eventIds = ids
+  end
+  local ignored = Store.char and Store.char.ignored or EMPTY
+  for _, id in ipairs(ids) do
+    local st = ev.state[id]
+    if (st == "available" or st == "inprogress" or st == "ready") and not ignored[id] then
+      local q = model:Quest(id)
+      -- where it is picked up and turned in (the event's own place); not its objectives, which may drop in many
+      -- zones (the Faire's turn-ins): those stay in your usual area
+      if st == "available" then for _, p in ipairs(model:StartPoints(q)) do out[p.map] = true end end
+      for _, p in ipairs(model:EndPoints(q)) do out[p.map] = true end
+    end
+  end
   return out
 end
 

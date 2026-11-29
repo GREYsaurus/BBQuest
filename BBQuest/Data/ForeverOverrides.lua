@@ -26,6 +26,17 @@ ns.BBQ.FOREVER_OVERRIDES = {
     source = "QuestieDB Forever data: the chain's other quests (1199, 1200) carry this Alliance mask; giver in Darnassus",
     reason = "race mask missing (0): offered to the Horde",
     verified = "2026-11-27 tester report, level 29 Undead Paladin (Horde) was routed to Darnassus for it" },
+  -- Zephras Isle's Horde side (the Windshapers): QuestieDB's Forever data gives these two the Tauren-only mask (32),
+  -- so no other Horde race was offered them. Take the mask of the zone's other Horde quests (Horde races plus the
+  -- Windshaper Skyborne's bit). Confront Lorthuna's Alliance twin is 93835 (High Order).
+  { kind = "quest", id = 92646, field = "races", value = 8589934770,
+    source = "Wowhead WoW Forever quest=92646 (Horde), given by the tester; in game at Valennia Stormfist",
+    reason = "race mask Tauren only (32): not offered to other Horde races",
+    verified = "2026-11-29 tester report, level 35 Undead Paladin (Horde) was offered it, the guide moved on" },
+  { kind = "quest", id = 92700, field = "races", value = 8589934770,
+    source = "in game: offered to the tester's Undead at Valennia Stormfist (ends at Ayessa Dawnsinger, Windshapers)",
+    reason = "race mask Tauren only (32): not offered to other Horde races",
+    verified = "2026-11-29 tester report, level 35 Undead Paladin (Horde) took it by hand" },
 }
 
 -- Quests that only show while you carry an item (the data has no field for it): the route leaves them out until the

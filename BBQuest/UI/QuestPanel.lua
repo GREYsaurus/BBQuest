@@ -478,7 +478,7 @@ local function createPanel(frame)
       { L["Trainer reminder"], L["At level 4, 8, 12 and so on, a message in the middle of the screen reminds you to visit your class trainer. It fades away on its own and never shows in combat."] },
       { toggle = s.trainer ~= false })
     add(L["Auto accept and turn in"], nil, nil, function() R.SetSetting("autoQuest", s.autoQuest ~= true); panel:Refresh() end,
-      { L["Auto accept and turn in"], L["At a quest giver, turns in your quests that are ready there, picks up the quests the route takes there, and accepts and completes them for you."],
+      { L["Auto accept and turn in"], L["At a quest giver, turns in your quests that are ready there, picks up the quests the guide would do there, and accepts and completes them for you."],
         L["With a choice of rewards it stops and lets you pick. Escort and timed quests, and quests you ignored in the guide, you accept yourself. Hold Shift while talking to the giver to do it by hand."] },
       { toggle = s.autoQuest == true })
     local partners = BBQ.Group and BBQ.Group.Partners() or {}

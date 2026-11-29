@@ -202,6 +202,86 @@ function O.SourceNames(model, src, spot)
   return { npcs = npcs, objects = plain(objects), vendors = plain(vendors), containers = plain(containers) }
 end
 
+-- The verb the quest's own text uses for a creature objective that is no kill: "Speak with Valennia Stormfist",
+-- "Inspect the riding raptors", "Heal 5 Injured Deathguard", "Free Gol'dir" (the tester asked for a check of every
+-- quest's verbs, 2026-11-29). Only when the text puts one of these verbs right before the creature's name (one of its
+-- words of 4 letters or more, plural or not, within the next few words, before any kill word or the end of the
+-- clause). The words shown, or nil.
+O.TEXT_VERBS = {
+  { "speak with", "talk to" }, { "speak to", "talk to" }, { "talk to", "talk to" }, { "talk with", "talk to" },
+  { "report to", "talk to" }, { "listen to", "listen to" }, { "inspect", "inspect" }, { "heal", "heal" },
+  { "free", "free" }, { "rescue", "rescue" }, { "resurrect", "resurrect" }, { "revive", "revive" },
+  { "find", "find" }, { "locate", "find" }, { "search for", "find" }, { "capture", "capture" }, { "subdue", "subdue" },
+  { "comfort", "comfort" }, { "calm", "calm" }, { "feed", "feed" }, { "bless", "bless" },
+  { "wake", "wake" }, { "awaken", "awaken" }, { "check on", "check on" }, { "visit", "visit" }, { "meet", "meet" },
+  { "help", "help" }, { "protect", "protect" }, { "question", "question" }, { "interrogate", "question" },
+  { "apply", "use it on" },
+}
+local KILL_WORDS = { kill = true, slay = true, destroy = true, defeat = true, slaughter = true, eliminate = true,
+  dispatch = true, execute = true, hunt = true, murder = true, assassinate = true, vanquish = true, cull = true }
+local STOP_WORDS = { ["and"] = true, ["then"] = true, ["or"] = true }
+-- "kill", "killing", "killed", "defeating", "slain" ...
+local function killWord(w)
+  return KILL_WORDS[w] or KILL_WORDS[(w:gsub("ing$", ""))] or KILL_WORDS[(w:gsub("ed$", ""))]
+    or KILL_WORDS[(w:gsub("d$", ""))] or w == "slain"
+end
+-- friendly: the creature's "A", "H" or "AH" (nil: hostile to both). Verbs only for a creature friendly to someone: "find" / "help" before a hostile one is a fight ("Find Lord Incendius
+-- ... and destroy him!")
+local FRIENDLY_ONLY = { find = true, help = true, meet = true, visit = true, protect = true, question = true }
+O.TEXT_VERB_WINDOW = 4 -- words after the verb the name may start in
+-- a word without its plural ending: "rams" "ram", "horses" "horse", "skyhoppers" "skyhopper", "flies" "fly"
+local function stem(w)
+  if w:find("ies$") then return (w:gsub("ies$", "y")) end
+  return (w:gsub("s$", ""))
+end
+local NAME_SKIP = { the = true, ["and"] = true, ["of"] = true, von = true }
+function O.TextVerb(q, name, friendly)
+  local text = type(q.text) == "string" and q.text:lower() or nil
+  if not (text and type(name) == "string") then return nil end
+  -- helper markers are no creatures ("Silithus Dust Turnin Quest Doodad", "PvP Tower Credit Marker")
+  if name:find("Doodad", 1, true) or name:find("Credit", 1, true) or name:find("Trigger", 1, true)
+    or name:find("DNT", 1, true) then return nil end
+  -- a quest that speaks of killing: a fight, whatever else its text says, unless the creature is friendly to both
+  -- factions ("Find the Frostwolf Explosives Expert and kill him" is the other faction's; the Noxxious Scions are
+  -- "defeated")
+  if friendly ~= "AH" then
+    for w in text:gmatch("%a+") do if killWord(w) then return nil end end
+  end
+  local want = {}
+  for w in name:lower():gmatch("[%a']+") do if #w >= 3 and not NAME_SKIP[w] then want[stem(w)] = true end end
+  if not next(want) then return nil end
+  local words = {}
+  for w, sep in text:gmatch("([%a'%-]+)([^%a'%-]*)") do words[#words + 1] = { w = w, stop = sep:find("[%.,;:!?]") ~= nil } end
+  local best, bestAt
+  for _, v in ipairs(O.TEXT_VERBS) do
+    if friendly or not FRIENDLY_ONLY[v[2]] then
+      local vw = {}
+      for w in v[1]:gmatch("%a+") do vw[#vw + 1] = w end
+      for i = 1, #words - #vw do
+        local ok = true
+        for j = 1, #vw do if words[i + j - 1].w ~= vw[j] then ok = false break end end
+        if ok and not words[i + #vw - 1].stop then
+          for k = i + #vw, math.min(#words, i + #vw + O.TEXT_VERB_WINDOW) do
+            local w = words[k].w
+            if killWord(w) then break end
+            -- the word itself, or the end of a longer name word ("striders": Galestrider)
+            local sw, hit = stem(w), false
+            if want[sw] then hit = true elseif #sw >= 5 then
+              for nw in pairs(want) do if #nw > #sw and nw:sub(-#sw) == sw then hit = true break end end
+            end
+            if hit then
+              if not bestAt or i < bestAt then best, bestAt = v[2], i end
+              break
+            end
+            if words[k].stop or (STOP_WORDS[w] and k > i + #vw) then break end
+          end
+        end
+      end
+    end
+  end
+  return best
+end
+
 -- List of objectives: { idx, kind, id, name, targets = { "npc:3098", ... } (set), points = { {map,x,y,src} },
 -- droppers = {npc ids} (item), objects = {object ids} (item from objects) }.
 function O.For(model, q)
@@ -246,16 +326,28 @@ function O.For(model, q)
         and not (n.name or ""):find("^Summoned ") then
       e.verb, e.useItem, e.useName = "use", onId, on.name
     end
+    -- a creature objective that is no fight, worded by hand (Model.CREATURE_VERBS: Among the Faithful's Wardrobe)
+    local word = not e.verb and BBQ.Model.CREATURE_VERBS[id]
+    if word then e.verb, e.verbText = "custom", word end
     -- the quest's own giver as its creature objective: not killed but kept safe, waited for, duelled or watched
     -- (Gerenzo's Orders: "Keep Piznik safe while he mines the mysterious ore"); the step reads the log's own line
     if not e.verb then
       for _, s in ipairs(q.startNpcs or EMPTY) do if s == id then e.verb = "giver" break end end
     end
+    -- what the quest's text says to do with it, when that is no kill (O.TextVerb)
+    if not e.verb then
+      local tv = O.TextVerb(q, e.name, n and n.friendly ~= "" and n.friendly or nil)
+      if tv then e.verb, e.verbText = "custom", tv end
+    end
+    e.lineName = BBQ.Model.OBJECTIVE_LINES[id]
     add(e)
   end
   for _, id in ipairs(obj.k or EMPTY) do
     local n = model:Npc(id)
-    add({ kind = "kill", id = id, credit = true, name = n and n.name, targets = { ["npc:" .. id] = true }, points = model:NpcPoints(id) })
+    local word = BBQ.Model.CREATURE_VERBS[id]
+      or O.TextVerb(q, n and n.name, n and n.friendly ~= "" and n.friendly or nil) -- The Wounds of Betrayal's druids
+    add({ kind = "kill", id = id, credit = true, name = n and n.name, targets = { ["npc:" .. id] = true }, points = model:NpcPoints(id),
+          verb = word and "custom" or nil, verbText = word or nil })
   end
   -- an object objective of a quest that gives you an item: the item is used at the object (useItem, useName; Unending
   -- Torment: "Hissing Serum administered" at Othmar's Head). The log line names the item, so it is matched too.
@@ -292,6 +384,14 @@ function O.For(model, q)
     end
     add(e)
   end
+  -- the names of all the quest's objectives, on each NPC to talk to (O.Done: the log line none of them names)
+  local names, talks = {}, {}
+  for _, o in ipairs(out) do
+    if o.name then names[#names + 1] = o.name end
+    if o.lineName then names[#names + 1] = o.lineName end
+    if o.kind == "kill" and (o.verb == "talk" or (o.verbText and o.verbText:find("talk", 1, true))) then talks[#talks + 1] = o end
+  end
+  for _, o in ipairs(talks) do o.siblings = names end
   return out
 end
 
@@ -329,6 +429,14 @@ function O.Done(progress, questId, o)
   end
   local done = progress:ObjectiveFinished(questId, o.name)
   if done == nil and o.useName then done = progress:ObjectiveFinished(questId, o.useName) end
+  if done == nil and o.lineName then done = progress:ObjectiveFinished(questId, o.lineName) end
+  -- an NPC to talk to whose log line names no one (Desperate Times: "Recruit the Windshapers" is Ayessa Dawnsinger
+  -- and Elaadrin Evengale, both whatever your faction; problem report 2026-11-29): the one log line no objective of
+  -- the quest names, and before it is finished, whether you picked this NPC's dialogue option for the quest
+  if done == nil and o.siblings and progress.UnnamedLine then
+    done = progress:UnnamedLine(questId, o.siblings)
+    if done == false and progress:Talked(questId, o.id) then done = true end
+  end
   return done
 end
 
@@ -367,6 +475,31 @@ function spotFor(model, travel, o, from)
     end
   end
   return { map = best.map, x = sx / n, y = sy / n, n = n, yards = bestCost ~= math.huge and bestCost or nil, label = bestLabel }
+end
+
+-- The spawn points worth farming a drop at: when some point has O.FARM_CAMP or more spawns within SPOT_RADIUS (itself
+-- included), only the points that do; a lone spawn is a poor place to farm and may not be there at all (Strahnbrad
+-- Mystery's Singed Note: one Syndicate Wizard listed near Sofera's Naze, none seen there by the tester, 2026-11-29;
+-- twenty in Strahnbrad). Otherwise the points as they are.
+O.FARM_CAMP = 3
+function O.FarmPoints(model, points)
+  if #points < O.FARM_CAMP or #points > 400 then return points end
+  local counts, most = {}, 0
+  for i, p in ipairs(points) do
+    local n = 0
+    for _, q in ipairs(points) do
+      if q.map == p.map then
+        local d = q == p and 0 or BBQ.Geo.Straight(model, p, q)
+        if d and d <= O.SPOT_RADIUS then n = n + 1 end
+      end
+    end
+    counts[i] = n
+    if n > most then most = n end
+  end
+  if most < O.FARM_CAMP then return points end
+  local out = {}
+  for i, p in ipairs(points) do if counts[i] >= O.FARM_CAMP then out[#out + 1] = p end end
+  return out
 end
 
 -- Nearest point of a list to `from` by travel cost: point, yards, label (yards nil when unknown).

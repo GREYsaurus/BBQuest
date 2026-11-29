@@ -2,8 +2,9 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 --
 -- With the setting on (off by default), talking to a quest giver:
---   * turns in the quests in your log that are ready there, and picks the route's quests to pick up there (only quests a
---     pick-up step of the route has; other quests the giver offers are left for you);
+--   * turns in the quests in your log that are ready there, and picks the quests the guide would do there (the route's,
+--     or any your settings, level and prerequisites allow; a quest that closes another branch only when the route has
+--     it; other quests the giver offers are left for you);
 --   * accepts a quest whose details window opens, unless you have ignored it in the guide, or it is an escort, a
 --     timed quest or one that flags you for PvP (those you accept yourself, when you are ready: their window stays open);
 --   * completes a turn-in and takes the reward when there is nothing to choose; with a choice of rewards it stops and
@@ -53,12 +54,43 @@ function A.RoutePickups()
   return { ids = ids, names = names }
 end
 
+-- A quest to pick at the giver: one the route picks up, or any the guide would do (available in its evaluation: your
+-- settings, level and prerequisites allow it), not only the route's next 30 steps (tester, 2026-11-29: Aid For The
+-- Refugees and The Fate of a Loved One were left). A quest that closes another branch only when the route has it.
+function A.Wanted(id, want)
+  if not id then return false end
+  if want.ids[id] then return true end
+  local ev, model = R.eval, R.model
+  -- waiting on a prerequisite in the guide's last look: the giver offering it says it is met (a follow-up offered as
+  -- you turn in: The Strange Hermit -> The Forest's Bounty, Free the Hollows; tester, 2026-11-29)
+  local st = ev and ev.state[id]
+  if not (model and (st == "available" or st == "blocked_prereq")) then return false end
+  local q = model:Quest(id)
+  -- the level the guide would take it at (the difficulty setting), checked after prerequisites in its own look
+  if st == "blocked_prereq" and q and q.level and q.level > 0 and UnitLevel then
+    local ahead = Store.Settings().ahead or 3
+    if q.level > (UnitLevel("player") or 0) + ahead then return false end
+  end
+  return q ~= nil and #(q.exclusive or {}) == 0
+end
+
 local function ignored(id)
   local c = Store.char
   return id and c and c.ignored and c.ignored[id] and true or false
 end
 
--- The gossip window: a ready quest to turn in first, else a quest the route picks up. Returns what it picked.
+-- A dialogue option picked (by you or by auto quest) with an NPC a quest of yours has you talk to: noted for that
+-- quest (Progress:ObserveTalk), with auto quest on or off. Not on opening the window: that is no talk yet (Elaadrin
+-- Evengale: window opened, nothing picked, the guide moved on; tester, 2026-11-29). Returns the quest ids noted.
+function A.NoteTalk()
+  local _, ids, objIds = A.TalkWanted(A.NpcId(), A.NpcName())
+  for i, id in ipairs(ids or {}) do R.progress:ObserveTalk(id, objIds[i]) end
+  if ids and #ids > 0 then R.dirty = true end
+  return ids
+end
+
+-- The gossip window: a ready quest to turn in first, else a quest the route picks up, else the dialogue option of a
+-- talk objective. Returns what it picked.
 function A.Gossip()
   if not A.On() or not C_GossipInfo then return nil end
   local G = C_GossipInfo
@@ -70,11 +102,75 @@ function A.Gossip()
   local want = A.RoutePickups()
   for _, q in ipairs((G.GetAvailableQuests and G.GetAvailableQuests()) or {}) do
     local id = q.questID
-    if id and want.ids[id] and not ignored(id)
+    if A.Wanted(id, want) and not ignored(id)
       and fresh("available:" .. id) then
       G.SelectAvailableQuest(id); return "pickup", id
     end
   end
+  -- a quest of yours has you talk to this NPC: its dialogue option
+  local opt = A.TalkOption(G)
+  -- noted before the option is picked: picking it may close the window (the talk is noted once, Progress keeps a set)
+  if opt and fresh("option:" .. tostring(opt)) then A.NoteTalk(); G.SelectOption(opt); return "option", opt end
+  return nil
+end
+
+-- The creature id of the NPC you are talking to, or nil.
+function A.NpcId()
+  local guid = UnitGUID and UnitGUID("npc")
+  if type(guid) ~= "string" then return nil end
+  -- "Creature-0-[server]-[instance]-[zone]-[npc id]-[spawn]"
+  local kind, id = guid:match("^(%a+)%-[^-]*%-[^-]*%-[^-]*%-[^-]*%-(%d+)")
+  if kind ~= "Creature" then return nil end
+  return tonumber(id)
+end
+
+-- Is there an open "talk to" objective for this NPC in your log (the data marks it, or the guide words it "talk
+-- to" / "listen to"), or an item it gives through its dialogue? The Strange Hermit (93159): its dialogue was left to the tester (2026-11-29).
+-- npcName: the NPC's name as the game shows it; matches too, for a copy of the NPC under another creature id than the
+-- data's (Desperate Times: Elaadrin Evengale in the sanctum was not known by id; tester, 2026-11-29).
+-- Returns true/false, the quest ids, and for each the objective's NPC id (as the data has it).
+function A.TalkWanted(npcId, npcName)
+  local model, progress = R.model, R.progress
+  if not ((npcId or npcName) and model and progress) then return false end
+  local ids, objIds = {}, {}
+  for id, e in pairs(progress.log or {}) do
+    local q = not e.complete and model:Quest(id)
+    if q and not ignored(id) then
+      for _, o in ipairs(BBQ.Objectives.For(model, q)) do
+        local talk = o.verb == "talk" or (o.verbText and (o.verbText:find("talk", 1, true) or o.verbText:find("listen", 1, true)))
+        local here = talk and (o.id == npcId or (npcName ~= nil and o.name == npcName))
+        -- an item a friendly NPC gives you through its dialogue (the data lists the NPC as dropping it): The Fate of a
+        -- Loved One's Heirloom from Resaan Nimbuswalker ("Retrieve the heirloom."; tester, 2026-11-29)
+        if not here and o.kind == "item" and npcId then
+          local n = model:Npc(npcId)
+          if n and type(n.friendly) == "string" and n.friendly ~= "" then
+            for _, d in ipairs(o.droppers or {}) do if d == npcId then here = true end end
+          end
+        end
+        if here and BBQ.Objectives.Done(progress, id, o) ~= true then ids[#ids + 1] = id; objIds[#ids] = o.id; break end
+      end
+    end
+  end
+  return #ids > 0, ids, objIds
+end
+
+-- The name of the NPC you are talking to, or nil.
+function A.NpcName()
+  local n = UnitName and UnitName("npc")
+  return type(n) == "string" and n ~= "" and n or nil
+end
+
+-- The dialogue option to pick for such an objective: the one the game marks as a quest's ("(Quest)"), else the only
+-- option there is. nil when there is no such objective, or several options and none marked (left to you).
+function A.TalkOption(G)
+  if not (G.GetOptions and G.SelectOption) or not A.TalkWanted(A.NpcId(), A.NpcName()) then return nil end
+  local opts = G.GetOptions() or {}
+  local QUEST_FLAG = 1 -- Enum.GossipOptionRecFlags.QuestLabelPrepend
+  for _, o in ipairs(opts) do
+    local flagged = type(o.flags) == "number" and o.flags % 2 == QUEST_FLAG
+    if flagged or (type(o.name) == "string" and o.name:find("^%(Quest%)")) then return o.gossipOptionID end
+  end
+  if #opts == 1 then return opts[1].gossipOptionID end
   return nil
 end
 
@@ -91,7 +187,7 @@ function A.Greeting()
     local title = GetAvailableTitle and GetAvailableTitle(i)
     local id = GetAvailableQuestInfo and select(5, GetAvailableQuestInfo(i))
     id = tonumber(id)
-    if ((id and want.ids[id]) or (not id and title and want.names[BBQ.QuestGiver and BBQ.QuestGiver.Clean(title) or title]))
+    if ((id and A.Wanted(id, want)) or (not id and title and want.names[BBQ.QuestGiver and BBQ.QuestGiver.Clean(title) or title]))
       and not ignored(id) and fresh("available:" .. tostring(id or title)) then
       SelectAvailableQuest(i); return "pickup", id or title
     end
@@ -129,6 +225,29 @@ function A.Detail()
     return true
   end
   AcceptQuest()
+  -- a follow-up the giver offers the moment you turn in (To Valanaar -> The Grand Skyseer, The Fate of the Den ->
+  -- Unnerving Silence; tester, 2026-11-29): the accept right away did not take. Again shortly after, while the same
+  -- quest's window is still open and the quest is not in your log.
+  if C_Timer and C_Timer.After and id and id > 0 then
+    for _, delay in ipairs(A.RETRY) do
+      C_Timer.After(delay, function() ns.SafeCall("bbq-autoquest", A.Retry, id) end)
+    end
+  end
+  return true
+end
+
+A.RETRY = { 0.3, 1.0 }
+
+-- Accept the quest again if its details window is still open and it is not in your log yet.
+function A.Retry(id)
+  if not A.On() then return false end
+  if not (GetQuestID and GetQuestID() == id) then return false end
+  local shown = QuestFrame and QuestFrame.IsShown and QuestFrame:IsShown()
+  if not shown then return false end
+  local inLog = (C_QuestLog and C_QuestLog.IsOnQuest and C_QuestLog.IsOnQuest(id))
+    or (GetQuestLogIndexByID and (GetQuestLogIndexByID(id) or 0) > 0)
+  if inLog then return false end
+  AcceptQuest()
   return true
 end
 
@@ -149,6 +268,11 @@ function A.Reward()
   end
   GetQuestReward(n)
   return true
+end
+
+-- an option you pick yourself
+if hooksecurefunc and C_GossipInfo and type(C_GossipInfo.SelectOption) == "function" then
+  hooksecurefunc(C_GossipInfo, "SelectOption", function() ns.SafeCall("bbq-talk", A.NoteTalk) end)
 end
 
 local ev = CreateFrame("Frame")
