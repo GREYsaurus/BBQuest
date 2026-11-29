@@ -79,7 +79,7 @@ end
 -- Not when an object or item can start it, or when any giver's faction is unknown.
 local function otherFactionOnly(model, q, faction)
   local letter = faction == "Alliance" and "A" or faction == "Horde" and "H" or nil
-  local npcs = q.startNpcs or EMPTY
+  local npcs = model:StartNpcs(q) -- with the other faction's twin (the librarians)
   if not letter or #npcs == 0 or #(q.startObjects or EMPTY) > 0 or #(q.startItems or EMPTY) > 0 then return false end
   for _, id in ipairs(npcs) do
     local n = model:Npc(id)

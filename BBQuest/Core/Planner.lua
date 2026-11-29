@@ -271,6 +271,16 @@ function Sim:HasItem(item)
   return self.haveItem[item] or (self.ctx.hasItem and self.ctx.hasItem(item)) or false
 end
 
+-- For an objective that is the reward of an NPC's quest: the first item that quest asks for which you do not carry
+-- and the data has no place for (nil when there is none).
+function Sim:MissingHandIn(o)
+  if not o.rewardQuest then return nil end
+  for _, item in ipairs(O.HandIns(self.model, o)) do
+    if not self:HasItem(item) and not O.Placeable(self.model, item) then return item end
+  end
+  return nil
+end
+
 function Sim:ObjectiveOpen(id, o)
   if self.objDone[id] and self.objDone[id][o.idx] then return false end
   -- an item made from bought ones: no trip of its own (it is made from them and used at the quest's object)
@@ -353,13 +363,36 @@ function Sim:Tasks(notes)
             local fq = self.model:Quest(from)
             notes[id] = notes[id] or ("the item comes from turning in " .. (fq and fq.name or from))
           end
+        elseif self:ObjectiveOpen(id, o) and self:MissingHandIn(o) then
+          -- the reward of an NPC's quest for an item you do not carry and the data cannot place (Pixel's Warsong Saw
+          -- Blades, for a Deadly Blunderbuss): no trip; planned again once it is in your bags
+          any = true
+          if notes then
+            local it = self.model:Item(self:MissingHandIn(o))
+            notes[id] = notes[id] or ("needs a " .. (it and it.name or "?") .. " you do not carry, to trade for " .. (o.name or "?"))
+          end
         elseif self:ObjectiveOpen(id, o) then
           any = true
           local spot = O.Spot(self.model, self.travel, o, self.pos)
           if spot and self:InScope(spot.map, id) then
             local have, need = self.ctx.progress:ObjectiveCount(id, o.name)
+            if o.marker and self.ctx.progress.LineAt then
+              local _
+              _, have, need = self.ctx.progress:LineAt(id, o.idx)
+            end
             if not have and o.useName then have, need = self.ctx.progress:ObjectiveCount(id, o.useName) end
-            tasks[#tasks + 1] = { quest = id, obj = o, spot = spot, have = have, need = need }
+            -- one objective, worded differently in the log ("Gaea seed planted: 4/10"): its only line's count
+            if not have and #self:Objs(id) == 1 then have, need = self.ctx.progress:OnlyCount(id) end
+            local task = { quest = id, obj = o, spot = spot, have = have, need = need }
+            if o.verb == "giver" then task.logText = self.ctx.progress:LineText(id, o.name) end
+            -- a marker: the log's own words for its line ("Northern vial placed")
+            if o.marker then
+              local e = self.ctx.progress:Entry(id)
+              local l = e and (e.objectives or EMPTY)[o.idx]
+              local t = l and type(l.text) == "string" and l.text:gsub("^%s*%d+%s*/%s*%d+%s*", ""):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", "")
+              if t and t ~= "" then task.logText = t end
+            end
+            tasks[#tasks + 1] = task
             placed = true
           elseif notes then
             notes[id] = notes[id] or ((spot and (self.ctx.focus and "not part of the dungeon run" or "objectives outside the selected zones"))
@@ -818,6 +851,12 @@ function Sim:Tips(c)
   end
   if c.fullLog and c.fullLogFull then out[#out + 1] = "Your quest log is full: turn in quests to make room."
   elseif c.nearlyFull then out[#out + 1] = "Your quest log is nearly full: turn-ins first." end
+  if c.kind == "work" then
+    for _, id in ipairs(c.quests or EMPTY) do
+      local tip = model:QuestTip(id)
+      if tip then out[#out + 1] = tip end
+    end
+  end
   if c.kind == "getitem" and c.found then
     local e = model:EndPoints(model:Quest(c.quests[1]))[1]
     out[#out + 1] = "Then bring it to " .. (e and e.who or "the quest giver") .. "."
@@ -974,6 +1013,8 @@ end
 -- it there (Runtime spreads re-plans while walking over several frames). Never called inside table.sort.
 function P.Plan(model, ctx)
   local pause = ctx.yield or function() end
+  -- the quest givers of your faction where the data has one per faction (Model.TWIN_NPCS: the librarians)
+  if ctx.faction then model.faction = ctx.faction end
   local sim = newSim(model, ctx)
   local actual = ctx.actual or sim:Elig():Evaluate()
   sim:Changed()
@@ -1098,15 +1139,31 @@ end
 function P.WorkTargets(s, model)
   local order, byLabel = {}, {}
   for _, t in ipairs(s.cluster and s.cluster.tasks or EMPTY) do
-    local label = (t.obj.verb == "talk" and "talk to " or t.obj.verb == "use" and "use " or t.obj.kind == "kill" and "kill "
-      or t.obj.kind == "object" and "use " or t.obj.bought and "buy " or t.obj.kind == "item" and "collect "
+    -- the giver kept safe, waited for or watched: the log's own line ("Keep Piznik safe while he mines the
+    -- mysterious ore"), else just the name
+    local label = t.obj.verb == "giver" and (t.logText or t.obj.name or "?")
+    label = label or (t.obj.verb == "talk" and "talk to " or t.obj.verb == "use" and "use " or t.obj.kind == "kill" and "kill "
+      or t.obj.kind == "object" and "use " or t.obj.bought and "buy " or t.obj.rewardQuest and "get " or t.obj.kind == "item" and "collect "
       -- an escort's event reads as the log's own line ("Kaya Escorted to Camp Aparaje"), not "explore ..."
       or (model and model:IsEscort(model:Quest(t.quest) or EMPTY) and "") or "explore ")
-      .. (t.obj.useName and (t.obj.useName .. (t.obj.kind == "kill" and " on " or " at ")) or "") .. (t.obj.name or "?")
+      .. (t.obj.marker and (t.obj.useName .. (t.logText and (" (" .. t.logText .. ")") or " at the marked spot"))
+        or (t.obj.useName and (t.obj.useName .. (t.obj.kind == "kill" and " on " or " at ")) or "") .. (t.obj.name or "?"))
     -- a bought item: from whom (the vendor near the step's spot)
-    if t.obj.bought and model then
+    if (t.obj.bought or t.obj.rewardQuest) and model then
       local v = O.SourceNames(model, t.obj, t.spot).vendors[1]
       if v then label = label .. " from " .. v end
+    end
+    -- the reward of that NPC's own quest: what it asks for ("hand in Warsong Report")
+    if t.obj.rewardQuest and model then
+      local names = {}
+      for _, id in ipairs(O.HandIns(model, t.obj)) do
+        local it = model:Item(id); if it and it.name then names[#names + 1] = it.name end
+      end
+      -- one that comes out of the item the quest gave you: open it first ("from your Bundle of Reports")
+      local q = model:Quest(t.quest)
+      local bag = q and q.sourceItem and model:Item(q.sourceItem)
+      local opened = bag and O.ComesOutOf(model, t.obj, q.sourceItem) and bag.name
+      if #names > 0 then label = label .. " (hand in " .. U.Join(names) .. (opened and (", from your " .. opened) or "") .. ")" end
     end
     local e = byLabel[label]
     if not e then

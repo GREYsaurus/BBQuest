@@ -247,6 +247,9 @@ local function createPanel(frame)
         lines[#lines + 1] = Wg.Hex(TH.warn) .. L["The creatures there are elite: you may need a group."] .. "|r"
       end
     end
+    if model:FlagsPvp(q) then
+      lines[#lines + 1] = Wg.Hex(TH.bad) .. L["PvP: this quest flags you for PvP."] .. "|r"
+    end
     if model:IsEscort(q) then
       lines[#lines + 1] = Wg.Hex(TH.bad) .. L["Escort quest: stay close and keep the NPC alive, or the quest fails. Easier in a group."] .. "|r"
     else
@@ -311,13 +314,16 @@ local function createPanel(frame)
         local where = s.loc and s.loc.map and R.model:MapName(s.loc.map) or "?"
         local escort = BBQ.NextAction and BBQ.NextAction.EscortNames(s)
         if escort then table.insert(tip, 2, Wg.Hex(TH.bad) .. L["Escort quest: keep the NPC alive, or the quest fails."] .. "|r") end
+        local pvp = BBQ.NextAction and BBQ.NextAction.PvpWarning(s)
+        if pvp then table.insert(tip, 2, pvp) end
         local timed = BBQ.NextAction and BBQ.NextAction.TimedLines(s)
         for _, l in ipairs(timed or EMPTY) do table.insert(tip, 2, l) end
         local group = BBQ.NextAction and BBQ.NextAction.GroupWarning(s)
         if group then table.insert(tip, 2, group) end
-        add(string.format("%d. %s%s%s%s%s", i, BBQ.Planner.StepText(R.model, s),
+        add(string.format("%d. %s%s%s%s%s%s", i, BBQ.Planner.StepText(R.model, s),
             s.together and (" " .. Wg.Hex(TH.good) .. L["(together)"] .. "|r") or "",
             escort and (" " .. Wg.Hex(TH.bad) .. L["(escort)"] .. "|r") or "",
+            pvp and (" " .. Wg.Hex(TH.bad) .. L["(PvP)"] .. "|r") or "",
             group and (" " .. Wg.Hex(TH.warn) .. L["(group)"] .. "|r") or "",
             timed and (" " .. Wg.Hex(TH.bad) .. L["(timed)"] .. "|r") or ""), where, color,
           function(btn)

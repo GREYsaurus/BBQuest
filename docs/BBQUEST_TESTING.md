@@ -334,6 +334,97 @@ Done so far (2026-11-22):
   window, the trainer reminder and the zone stamp. The corner stamp still cut "STONETALON" short: its zone line may
   now run to the inner ring and down to 7 px (not seen in game). The gallery shots were taken with a temporary
   /bbqshots helper (samples of a timed quest, an escort, a dungeon run and the dungeon offer), removed before release.
+* 0.8.1 (2026-11-28): a count on objectives the log words differently. The tester's New Life (Stonetalon) showed "Use
+  Enchanted Gaea Seeds at Gaea Dirt Mound" with no count while the log said "4/10 Gaea seed planted": the count
+  is matched by name, and neither the mound nor the seeds appear in the log's line. When neither name matches, a
+  quest with one objective in the data and one line in the log now takes that line's count
+  (Progress:OnlyCount). With more lines nothing is guessed. Test: counts "C10 one objective worded differently..."
+  (fails without it). Seen working in game by the tester (2026-11-28).
+* 0.8.1 (2026-11-28): the quest's own giver as its objective is not killed. Gerenzo's Orders (1090, Stonetalon) said
+  "Kill Piznik 0/1": QuestieDB lists the giver, Piznik, as its creature objective with no verb, so it read as a
+  kill, while the log says "Keep Piznik safe while he mines the mysterious ore". 37 quests have their own giver as
+  the creature objective; nearly none are kills (waits, duels, emotes, "listen to", defending). Such an objective now
+  has the verb "giver" (Objectives.lua) and reads as the log's own line without its count (Progress:LineText), else
+  the giver's name alone, never "kill". Gerenzo's Orders and What Is Going On? (3982, defend Gor'shak) are added to
+  Model.ESCORT_IDS, so they come first while under way, like an escort. Test: counts "C11 the quest's own giver...".
+  Seen working in game by the tester (2026-11-28).
+  Also: Questie and QuestieDB were updated in the game folder (2026-11-28) and QuestieDB now files Your Reward has
+  Arrived! (60860) under a world event, so ui_smoke "report a problem" accepts "Its world event is not running now"
+  as well as "Not offered in this game" (it failed on the last commit too).
+* 0.8.1 (2026-11-28): a quest's reward from an NPC is not bought. The Warsong Reports (6543, Ashenvale) said "buy Warsong
+  Scout Update from Warsong Scout": QuestieDB lists the scout as its vendor, but the update is the reward of the
+  scout's own quest (Warsong Scout Update, 6547), for a Warsong Report, which comes out of the Bundle of Reports
+  that Kadrak gives with 6543 (it must be opened first; the scout's Continue stays grey without a report). An item
+  objective that is the reward of a quest ending at its "vendor" now has rewardQuest (Objectives.ItemSource) and
+  reads "get Warsong Scout Update from Warsong Scout (hand in Warsong Report, from your Bundle of Reports)".
+  Test: counts "C12 the reward of an NPC's own quest...". Seen working in game by the tester (2026-11-28).
+  Then the tester asked for a Use item button for the bundle: the item a quest gives you now gets the button also
+  when the step's items come out of it (Objectives.ComesOutOf; a bundle you open has no "Use:" spell, which the
+  button needed until now), while it is in your bags, so it goes once opened. Test: ui_smoke "The Warsong Reports
+  (6543): the Bundle of Reports gets the Use item button...". Seen working in game by the tester (2026-11-28).
+* 0.8.1 (2026-11-28): a trade for an item you do not have is not a trip. Warsong Supplies (6571, Ashenvale) said "collect
+  Warsong Saw Blades" at Pixel, with no Deadly Blunderbuss in the tester's bags: QuestieDB lists Pixel as dropping
+  the blades, but they are the reward of her repeatable quest Warsong Saw Blades (6581), for a Deadly Blunderbuss (an
+  Engineering item; the data has no place for it). The reward-of-an-NPC's-quest check (rewardQuest) now also takes a
+  "dropper" that ends that quest, so it reads "get Warsong Saw Blades from Pixel (hand in Deadly Blunderbuss)". While
+  you do not carry an item it asks for that the data cannot place (Objectives.Placeable), it gets no trip
+  (Sim:MissingHandIn), the route note says what is missing, and the quest's work steps add "Pixel trades Warsong Saw
+  Blades for a Deadly Blunderbuss, which you do not have."; with one in your bags it is routed again. The trade is
+  an objective of the quest you have, so the repeatable-quests setting does not hide it (the tester says a
+  repeatable quest needed for a non-repeatable one is fine to route). Tests: realdata "Warsong Supplies (6571)...",
+  ui_smoke "Warsong Supplies (6571)...".
+  Seen working in game by the tester (2026-11-28).
+* 0.8.1 (2026-11-28): a note on quests that flag you for PvP. The tester asks for one on quests like The Final Message to
+  the Wildhammer (7843: the well in the middle of Aerie Peak, an Alliance town) and Digging for Answers (94727,
+  Riverglades: a Twilight's Hammer miner in Sunnyglade). The data cannot tell: its objective is Clubtoe, a
+  Horde NPC, and a kill target friendly to the other faction may or may not be PvP-flagged (254 kill objectives on
+  one-faction NPCs, many not flagged, like the Kul Tiras marines in Durotar), so it is a list, Model.PVP_FLAG_IDS.
+  At the tester's pointer to Wowhead's database filters it was filled from Wowhead's WoW Forever quests of type PvP
+  (171, 2026-11-28; the "Keeps you PvP flagged" filter matches none there): the 124 that are battleground quests
+  here (Model:Special "pvp") are left as they are, 2 are not in QuestieDB, and the other 45 are on the list (the
+  Wildhammer messages, The Last Barov, Arena Master, Brawl at the Maul, Silithus and Eastern Plaguelands world PvP,
+  Darkspear Islands, For Great Honor, Concerted Efforts, Midsummer and Hallow's End raids), with Digging for
+  Answers, which Wowhead does not mark. They keep their own kind: the PvP setting is for battleground quests only
+  (the tester). Such a quest's pickup and work steps get a red "PvP: this
+  quest flags you for PvP." in the next-step frame and the route tooltip, "(PvP)" in the route list, the line in its
+  quest details, and auto accept leaves it to you like an escort. Test: ui_smoke "Digging for Answers (94727)...".
+  Seen working in game by the tester (2026-11-28).
+* 0.8.1 (2026-11-28): a note on Dwarven Digging (746, Mulgore), at the tester's request: "Use the Prospector's Picks at
+  the forge to smash them into Broken Tools." on its work steps. The data has the picks and the Broken Tools but not
+  that the tools are made at the forge. Hand-written quest tips are a new table, Model.QUEST_TIPS (quest id -> text),
+  added to a work step's tips by Sim:Tips. Test: realdata "Dwarven Digging (746)...".
+  Seen working in game by the tester (2026-11-28).
+* 0.8.1 (2026-11-28): library books for the Alliance. Only the Horde side was set up: QuestieDB lists Owen Thadd
+  (Undercity) as the giver and taker of every library book quest and of Friend of the Library / Greater Friend of
+  the Library, though the quests are open to both factions. The tester: Alliance players bring the books to Garion
+  Wendell in the Mage Tower of Stormwind (about 49.0, 86.4), who offers a turn-in quest for each book carried, with
+  the same milestone rewards (10, 20, 25 books). Model.TWIN_NPCS pairs Owen Thadd with Garion Wendell (211033, in
+  the data at Stormwind 48.9, 86.5); Model:StartPoints / EndPoints add the twin and keep only your faction's
+  librarian (Model.faction, set by the runtime and the planner), and Eligibility's "givers only the other faction
+  can talk to" check counts the twin (it had ruled Friend of the Library out for the Alliance). Tests: realdata
+  "library books: the Alliance brings them to Garion Wendell...", "library books, Alliance route...".
+  Seen working in game by the tester (2026-11-28).
+* 0.8.1 (2026-11-28): a Use item button for The Sacred Flame (1195). Its work step ("collect Filled Etched Phial" at
+  the flame) had none: the Etched Phial is an item the quest has you get first (an objective with source), not an
+  item the quest gives you, which is all the button looked at. Now such an item gets the button too, while it is in
+  your bags and the game says it has a "Use:" effect. Test: ui_smoke "The Sacred Flame (1195)...".
+  Seen working in game by the tester (2026-11-28).
+* 0.8.1 (2026-11-28): A Ludite's Guide to Caring for Your Demonic Pet (79953) sent a level 33 Undead to Owen Thadd, who
+  did not offer it (problem report, 2026-11-28). It is a library book like the others, but QuestieDB lists no drop
+  for its item (215824), so the guide did not see it as one and routed a plain pickup. Now an objective item with no
+  source at all lies at the quest's start object: get the Book in the Swamp of Sorrows (61.5, 22.5) first, then bring
+  it to the librarian. Only this quest changes. Test: realdata "library book with no listed drop...".
+  Seen working in game by the tester (2026-11-28).
+* 0.8.1 (2026-11-28): Valuable Vantages (98095, Hillsbrad) read "Kill Credit" (problem report, 2026-11-28): you place
+  Apothecary Vials on three peaks. Its objectives in the data are hidden kill-credit markers named "Credit". Such a
+  marker ("Credit", or "... Kill Credit ...") of a quest that gives you an item now reads "use <item> at the marked
+  spot". Same for Eyes of the Sentinels (98067) and Destruction in Deadmines (92753). Test: realdata "Valuable
+  Vantages (98095)...".
+  Then: the step did not move on after the southern vial (tester, 2026-11-28). The log names the peaks ("Western
+  vial placed", "Northern ...", "Southern ..."), not "Credit", so no line matched. A marker now goes by its line's
+  position (the log lists them in the data's order: seen in game, west, north, south), with its count, and the step
+  shows the log's words: "use Apothecary Vials (Northern vial placed)".
+  Seen working in game by the tester (2026-11-28).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a

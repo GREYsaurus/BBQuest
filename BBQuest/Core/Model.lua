@@ -173,8 +173,13 @@ function Model:FoundAt(q)
   local items = q.objectives and q.objectives.i or EMPTY
   if #items ~= 1 or #(q.startObjects or EMPTY) == 0 or #(q.startNpcs or EMPTY) == 0 then return nil end
   local item = self:Item(items[1])
+  -- an item with no source at all lies at the start object: A Ludite's Guide to Caring for Your Demonic Pet's book
+  -- (QuestieDB lists no drop for it; the Book object in the Swamp of Sorrows is its start, problem report 2026-11-28)
+  local sourceless = item and #(item.npcDrops or EMPTY) == 0 and #(item.objectDrops or EMPTY) == 0
+    and #(item.vendors or EMPTY) == 0 and #(item.itemDrops or EMPTY) == 0 and #(item.questRewards or EMPTY) == 0
   local out
   for _, oid in ipairs(q.startObjects) do
+    if sourceless then out = out or {}; out[oid] = true end
     for _, d in ipairs(item and item.objectDrops or EMPTY) do
       if d == oid then out = out or {}; out[oid] = true end
     end
@@ -223,10 +228,42 @@ end
 
 -- Where a quest is picked up / turned in: list of { map, x, y, who, kind = "npc"|"object"|"item" }.
 -- A found quest is picked up from its giver only (FoundAt): the object in the world just gives the item.
+-- The other faction's NPC who gives and takes the same quests (QuestieDB lists one): the library books and Friend of
+-- the Library are Owen Thadd's (Undercity) and, for the Alliance, Garion Wendell's in the Mage Tower of Stormwind
+-- (tester, 2026-11-28: he offers a turn-in quest for each book you carry, with the same milestone rewards).
+Model.TWIN_NPCS = { [211022] = 211033 }
+
+-- A quest's NPCs (givers or takers) with their twins, without those only the other faction can talk to when another
+-- remains (self.faction, set by the planner: "Alliance" / "Horde").
+local function withTwins(self, ids)
+  local all, seen = {}, {}
+  for _, id in ipairs(ids or EMPTY) do
+    for _, x in ipairs({ id, Model.TWIN_NPCS[id] }) do
+      if not seen[x] and self:Npc(x) then seen[x] = true; all[#all + 1] = x end
+    end
+  end
+  return all
+end
+
+-- A quest's givers (NPC ids), with their other-faction twins (Model.TWIN_NPCS), for either faction.
+function Model:StartNpcs(q) return withTwins(self, q and q.startNpcs) end
+
+local function npcsFor(self, ids)
+  local all = withTwins(self, ids)
+  local letter = self.faction == "Alliance" and "A" or self.faction == "Horde" and "H" or nil
+  if not letter or #all < 2 then return all end
+  local mine = {}
+  for _, x in ipairs(all) do
+    local f = self:Npc(x).friendly
+    if not (f == "A" or f == "H") or f == letter then mine[#mine + 1] = x end
+  end
+  return #mine > 0 and mine or all
+end
+
 function Model:StartPoints(q)
   local out = {}
   local found = self:FoundAt(q)
-  for _, id in ipairs(q.startNpcs or EMPTY) do
+  for _, id in ipairs(npcsFor(self, q.startNpcs)) do
     local n = self:Npc(id)
     for _, p in ipairs(self:NpcPoints(id)) do p.who, p.kind, p.id = n.name, "npc", id; out[#out + 1] = p end
   end
@@ -239,7 +276,7 @@ function Model:StartPoints(q)
 end
 function Model:EndPoints(q)
   local out = {}
-  for _, id in ipairs(q.endNpcs or EMPTY) do
+  for _, id in ipairs(npcsFor(self, q.endNpcs)) do
     local n = self:Npc(id)
     for _, p in ipairs(self:NpcPoints(id)) do p.who, p.kind, p.id = n.name, "npc", id; out[#out + 1] = p end
   end
@@ -373,8 +410,33 @@ end
 Model.ESCORT_WORDS = { "escort", "protect", "defend", "^help ", "^lead ", "^take .+ to ", "must reach", "rescue",
                        "escape" }
 -- escorts whose objective says otherwise: Jail Break! (Marshal Windsor), The Great Masquerade (Reginald Windsor),
--- Corrupted Sabers (the corrupted cat)
-Model.ESCORT_IDS = { [4322] = true, [6403] = true, [4506] = true }
+-- Corrupted Sabers (the corrupted cat); and the giver to keep alive where you stand: Gerenzo's Orders (Piznik mines
+-- while waves come), What Is Going On? (Gor'shak)
+Model.ESCORT_IDS = { [4322] = true, [6403] = true, [4506] = true, [1090] = true, [3982] = true }
+-- Quests that flag you for PvP, outside the battlegrounds (the data cannot tell). Wowhead's WoW Forever quests of
+-- type PvP (2026-11-28, ids only) that are not battleground quests here (Model:Special's "pvp" kind): The Final Message
+-- to the Wildhammer and its two before (into Aerie Peak), The Last Barov, Arena Master, Brawl at the Maul, Silithus
+-- and Eastern Plaguelands world PvP, Darkspear Islands, For Great Honor, Concerted Efforts, the Midsummer and Hallow's
+-- End raids on the other faction; and as the tester found it: Digging for Answers (94727, Riverglades: a Twilight's
+-- Hammer miner in Sunnyglade). They stay their own kind: the PvP setting is only for battleground quests.
+Model.PVP_FLAG_IDS = {
+  [1657] = true, [1658] = true, [5342] = true, [5344] = true, [7810] = true, [7841] = true, [7842] = true,
+  [7843] = true, [8322] = true, [8367] = true, [8371] = true, [8373] = true, [8385] = true, [8388] = true,
+  [8409] = true, [9419] = true, [9422] = true, [9664] = true, [9665] = true, [94727] = true, [97270] = true,
+  [98887] = true, [98888] = true, [98889] = true, [98890] = true, [98891] = true, [98892] = true, [98893] = true,
+  [98894] = true, [98895] = true, [98896] = true, [98897] = true, [98898] = true, [98899] = true, [98900] = true,
+  [98901] = true, [98902] = true, [98903] = true, [98904] = true, [98905] = true, [98906] = true, [98907] = true,
+  [98908] = true, [98919] = true, [99233] = true, [99234] = true
+}
+-- What to do that the data does not say, by quest id, shown on its work steps (the tester's notes): Dwarven Digging
+-- (746, Mulgore): the Broken Tools are the Prospector's Picks smashed at a forge.
+Model.QUEST_TIPS = {
+  [746] = "Use the Prospector's Picks at the forge to smash them into Broken Tools.",
+}
+function Model:QuestTip(id) return Model.QUEST_TIPS[id] end
+
+function Model:FlagsPvp(q) return q ~= nil and Model.PVP_FLAG_IDS[q.id] == true end
+
 function Model:IsEscort(q)
   if q and Model.ESCORT_IDS[q.id] then return true end
   local t = q and q.trigger

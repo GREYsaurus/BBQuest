@@ -63,12 +63,8 @@ local function line(e, name)
   return nil
 end
 
--- Progress on the log objective about `name`: have, need (numbers), or nil when there is no matching line or it has
--- no count. From the objective's numbers when the client gives them, else from "3/8" in its text.
-function Progress:ObjectiveCount(id, name)
-  local e = self.log[id]
-  local o = e and line(e, name)
-  if not o then return nil end
+-- A log line's count: have, need (numbers), or nil. From the client's numbers, else from "3/8" in its text.
+local function count(o)
   local have, need = tonumber(o.have), tonumber(o.need)
   if not (have and need) and type(o.text) == "string" then
     local h, n = o.text:match("(%d+)%s*/%s*(%d+)")
@@ -76,6 +72,51 @@ function Progress:ObjectiveCount(id, name)
   end
   if not (have and need) or need <= 0 then return nil end
   return have, need
+end
+
+-- Progress on the log objective about `name`: have, need (numbers), or nil when there is no matching line or it has
+-- no count. From the objective's numbers when the client gives them, else from "3/8" in its text.
+function Progress:ObjectiveCount(id, name)
+  local e = self.log[id]
+  local o = e and line(e, name)
+  if not o then return nil end
+  return count(o)
+end
+
+-- Progress of a quest whose log has a single objective line, whatever it is called: have, need, or nil. For a quest
+-- with one objective in the data too, whose log words it differently ("Use Enchanted Gaea Seeds at Gaea Dirt Mound"
+-- is "Gaea seed planted: 4/10" in the log).
+function Progress:OnlyCount(id)
+  local e = self.log[id]
+  local objs = e and e.objectives or EMPTY
+  if #objs ~= 1 then return nil end
+  local o = objs[1]
+  return count(o)
+end
+
+-- The log's objective line at position `idx`, for objectives with no name to match (kill-credit markers):
+-- finished (true/false), have, need, or nil when the quest is not in the log or has no such line. A completed quest
+-- has every line finished.
+function Progress:LineAt(id, idx)
+  local e = self.log[id]
+  if not e then return nil end
+  local o = (e.objectives or EMPTY)[idx]
+  if e.complete then return true, o and count(o) end
+  if not o then return nil end
+  return o.finished == true, count(o)
+end
+
+-- The log's own words for the objective about `name` (else the quest's only line), without its count: "Keep Piznik
+-- safe while he mines the mysterious ore". nil when the log has neither.
+function Progress:LineText(id, name)
+  local e = self.log[id]
+  if not e then return nil end
+  local o = line(e, name)
+  local objs = e.objectives or EMPTY
+  if not o and #objs == 1 then o = objs[1] end
+  if not o or type(o.text) ~= "string" then return nil end
+  local t = o.text:gsub("^%s*%d+%s*/%s*%d+%s*", ""):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", "")
+  return t ~= "" and t or nil
 end
 
 -- Is the log objective about `name` (an NPC, object or item name) finished? true / false / nil (no matching line).
