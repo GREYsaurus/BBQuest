@@ -44,11 +44,13 @@ Store.DEFAULTS = {
   trainer = true,      -- at level 4, 8, 12, ...: a reminder in the middle of the screen to visit your class trainer
   together = true,     -- in a group: share your quest log with members running the guide, and do shared quests first
   autoQuest = false,   -- at a quest giver: turn in ready quests, pick up the route's, accept and complete (not a reward choice)
+  booksOnly = false,   -- books only mode: the route has nothing but the library books (the Books page)
+  booksAt = 10,        -- in books only mode: books carried (bags and bank) before the run to the librarian, 10 to 15
 }
 
 -- Settings each character keeps for itself (the rest are shared by the account). The account keeps the last value
 -- chosen on any character as the starting point for characters set up later.
-Store.CHAR_KEYS = { preset = true, scope = true, ahead = true, flights = true, hearth = true }
+Store.CHAR_KEYS = { preset = true, scope = true, ahead = true, flights = true, hearth = true, booksOnly = true, booksAt = true }
 
 local ACCOUNT_STEPS = {
   [1] = function(a)

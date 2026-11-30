@@ -8,7 +8,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB and TomTom.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom draws the arrow. Questie is optional.
 
-**Status: 0.8.7, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.8.8, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -50,7 +50,7 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 - **TomTom arrow and map markers** lead you there, zone by zone.
 - **A Use item button** for items that start a quest, items you combine and items you use on a creature.
 - **Warnings where they matter:** elite and group quests, timed quests (with a countdown), escorts and PvP flags.
-- **Coming up:** quests that open in your next two levels, and the next dungeon.
+- **Coming up:** quests that open in your next two levels or once you turn in a quest you carry, and the next dungeon.
 - **Ask in chat:** the speech-bubble icon on the next-step frame puts the step's quest link in your chat box, ready for your question.
 
 ## Items
@@ -65,6 +65,9 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 
 - Picks up the books for the library (Undercity for the Horde, Stormwind for the Alliance) while you quest near them. Never a trip just for a book.
 - Once you carry 5 books, it takes you to the librarian. Friend of the Library comes up before you hand them in.
+- **Books only mode** (the Books page): nothing but books, the nearest one next on any map, and the librarian at 10 to
+  15 books (you choose). A book in a zone far above your level gets a warning. The page lists the books you carry and
+  the ones left to find.
 
 ## Dungeons
 
@@ -86,13 +89,13 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 
 ## Help and feedback
 
-- **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm). Paste it into a comment on CurseForge or an issue on [GitHub](https://github.com/GREYsaurus/BBQuest/issues).
+- **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm). Paste it into a comment on CurseForge or WoWInterface, or an issue on [GitHub](https://github.com/GREYsaurus/BBQuest/issues).
 - **Questions, ideas and bugs** are welcome in the CurseForge comments or as a [GitHub issue](https://github.com/GREYsaurus/BBQuest/issues), whichever you prefer.
 - `/bbq why <quest id>` explains why a quest is or isn't in the route.
 
 ## Commands
 
-- `/bbq` opens the window: Route, Zones, Missing here, Ignored and Settings.
+- `/bbq` opens the window: Route, Zones, Missing here, Ignored, Books and Settings.
 - `/bbq setup` runs this character's setup again.
 - `/bbq dungeon` lists dungeons you will soon outlevel.
 - `/bbq report` writes a problem report; `/bbq perf` shows update timings.

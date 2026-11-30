@@ -369,6 +369,69 @@ T("hearthstone: the inn recorded at the innkeeper, else the town's flight point;
   GetBindLocation, GetItemCount, GetItemCooldown = nil, nil, nil
 end)
 
+T("settings: route preset and scope are dropdowns; picking an entry sets it", function()
+  local st = BBQ.Store.Settings()
+  local oldPreset, oldScope = st.preset, st.scope
+  NS.UI.Open(); BBQ.QuestPanel.SetView("settings")
+  -- the rows with a dropdown box, by their label
+  local function rowOf(label)
+    for _, f in ipairs(frames) do
+      local c, l = rawget(f, "choice"), rawget(f, "left")
+      if c and c._shown and l and l._text == label then return f end
+    end
+  end
+  local presetRow, scopeRow = rowOf("Route preset"), rowOf("Route scope")
+  H.ok(presetRow and scopeRow, "two dropdown rows")
+  H.eq(presetRow.choice.label._text, BBQ.Score.PRESET_TEXT[st.preset], "the box shows the chosen preset")
+  presetRow._scripts.OnClick(presetRow, "LeftButton")
+  local menu = _G.BBQuestMenu
+  H.ok(menu and menu._shown, "the list opens")
+  H.eq(#menu.buttons >= 3 and menu.buttons[3].value, "travel", "three presets listed")
+  menu.buttons[3]._scripts.OnClick(menu.buttons[3])
+  H.eq(st.preset, "travel", "picked")
+  H.no(menu._shown, "the list closes after a pick")
+  scopeRow = rowOf("Route scope")
+  scopeRow._scripts.OnClick(scopeRow, "LeftButton")
+  H.ok(menu._shown, "the scope list opens")
+  scopeRow._scripts.OnClick(scopeRow, "LeftButton")
+  H.no(menu._shown, "clicking the row again closes it")
+  scopeRow._scripts.OnClick(scopeRow, "LeftButton")
+  local zone
+  for _, b in ipairs(menu.buttons) do if b._shown and b.value == "zone" then zone = b end end
+  zone._scripts.OnClick(zone)
+  H.eq(st.scope, "zone", "scope picked")
+  R.SetSetting("preset", oldPreset); R.SetSetting("scope", oldScope)
+  BBQ.QuestPanel.SetView("route")
+end)
+
+T("books page: books only mode switch and the hand-in count dropdown (10 to 15)", function()
+  local st = BBQ.Store.Settings()
+  local oldOn, oldAt = st.booksOnly, st.booksAt
+  NS.UI.Open(); BBQ.QuestPanel.SetView("books")
+  local function rowOf(label)
+    for _, f in ipairs(frames) do
+      local l = rawget(f, "left")
+      if f._shown and l and l._text == label then return f end
+    end
+  end
+  local mode = rowOf("Books only mode")
+  H.ok(mode, "the books only switch")
+  mode._scripts.OnClick(mode, "LeftButton")
+  H.eq(st.booksOnly, not oldOn, "switched")
+  local at = rowOf("Hand them in at")
+  H.ok(at and rawget(at, "choice") and at.choice._shown, "the count is a dropdown")
+  H.eq(at.choice.label._text, "10 books", "10 by default")
+  at._scripts.OnClick(at, "LeftButton")
+  local menu = _G.BBQuestMenu
+  local n, pick = 0, nil
+  for _, b in ipairs(menu.buttons) do if b._shown then n = n + 1; if b.value == 13 then pick = b end end end
+  H.eq(n, 6, "10 to 15")
+  pick._scripts.OnClick(pick)
+  H.eq(st.booksAt, 13, "picked 13")
+  R.SetSetting("booksOnly", oldOn); R.SetSetting("booksAt", oldAt)
+  BBQ.QuestPanel.SetView("route")
+end)
+
 T("quests under a collapsed quest-log header still count as in the log", function()
   -- Classic lists only the expanded part of the log, but GetNumQuestLogEntries' second return counts every quest.
   -- Proof of Demise (374) sits under a collapsed header; Your Place In The World (4641) is visible.

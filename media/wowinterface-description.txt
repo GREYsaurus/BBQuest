@@ -29,12 +29,13 @@ If you like it too, please favorite it and leave a comment.
 
 [list]
 [*][b]A few words on what to do[/b], with how to get there in yellow: fly, hearth or walk to the next zone.
+[*][b]Settings your way:[/b] route preset and scope are dropdowns in the window, or [font=Courier New]/bbq preset[/font] and [font=Courier New]/bbq scope[/font].
 [*][b]Track your progress on every target[/b], like "Kill Dark Neophyte 3/8", with the drop chance of items when Questie knows it.
 [*][b]Steps worded like the quest:[/b] "talk to", "free", "heal" or "use on" instead of "kill" when the quest is no fight.
 [*][b]Follow the TomTom arrow and map markers[/b], zone by zone.
 [*][b]One-click Use item button[/b] for items that start a quest, items you combine and items you use on a creature.
 [*][b]Warnings before trouble:[/b] elite and group quests, timed quests (with a countdown), escorts and PvP flags.
-[*][b]Coming up:[/b] quests that open in your next two levels, and the next dungeon.
+[*][b]Coming up:[/b] quests that open in your next two levels or once you turn in a quest you carry, and the next dungeon.
 [*][b]Ask in chat:[/b] the speech-bubble icon on the next-step frame puts the step's quest link in your chat box, ready for your question.
 [/list]
 
@@ -47,6 +48,7 @@ If you like it too, please favorite it and leave a comment.
 [*][b]Your bank counts.[/b] A banked item isn't collected again; the step says to take it out.
 [*][b]Rare drops that start a quest[/b] wait until you loot one, or until nothing else is left.
 [*][b]Library books[/b] for Undercity (Horde) or Stormwind (Alliance) are picked up while you quest near them, never a trip just for a book. With 5 books, it takes you to the librarian.
+[*][b]Books only mode[/b] (the Books page): nothing but books, the nearest one next on any map, and the librarian at 10 to 15 books (you choose). A book in a zone far above your level gets a warning.
 [*][b]Dungeons before you outlevel them:[/b] with dungeon quests on, it suggests a dungeon at the right level. [b]Route it[/b] gathers all of its quests and the quests that lead to them.
 [/list]
 
@@ -67,7 +69,7 @@ If you like it too, please favorite it and leave a comment.
 [list=1]
 [*]Install [b]QuestieDB[/b] and [b]TomTom[/b] (both required), then [b]BB's Tour Guide[/b]. WoWInterface does not install them for you: get [url=https://www.wowinterface.com/downloads/info7032-TomTom.html]TomTom[/url] here and [url=https://www.curseforge.com/wow/addons/questiedb]QuestieDB[/url] from CurseForge.
 [*]Log in. A short setup asks how you like to quest: which quests first, the area, the kinds of quests and travel.
-[*]Follow the [b]next-step frame[/b]. Open the full window with [font=Courier New]/bbq[/font] or the minimap button: Route, Zones, Missing here, Ignored and Settings.
+[*]Follow the [b]next-step frame[/b]. Open the full window with [font=Courier New]/bbq[/font] or the minimap button: Route, Zones, Missing here, Ignored, Books and Settings.
 [/list]
 
 [b]Slash commands[/b]
@@ -111,13 +113,14 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 [b]Will it slow my game down?[/b]
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, [font=Courier New]/bbq perf[/font] shows the timings to include in a report.
 
-[size=4][b]What's new in 0.8.7[/b][/size]
+[size=4][b]What's new in 0.8.8[/b][/size]
 
 [list]
-[*][b]Samophlange Manual:[/b] the pages stay on the step until you have all five, and the next step combines them, with a Use item button.
-[*][b]Library books near your quests:[/b] a book is picked up when the route is within 150 yards of it, or before you leave its zone.
-[*][b]Flights:[/b] on a flight path the step stays as it is until you land.
-[*][b]Problem report:[/b] now says why the step was picked, and your route settings.
+[*][b]Books only mode[/b] and a [b]Books page:[/b] collect library books on any map, nearest first, and hand in 10 to 15 at once. Books in zones far above your level are flagged.
+[*][b]Coming up[/b] also lists quests that open once you turn in a quest you carry.
+[*][b]Settings:[/b] route preset and scope are dropdowns.
+[*][b]Items to get first:[/b] more quests know how many items they need (Elemental Bracers, To Kill With Purpose, Dwarven Digging and others), so the combine step waits for all of them.
+[*][b]Problem reports[/b] can go to GitHub issues too.
 [/list]
 
 [size=4][b]Links and support[/b][/size]

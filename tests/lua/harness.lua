@@ -109,6 +109,8 @@ function H.Ctx(model, progress, o)
   ctx.hasItem = o.hasItem
   ctx.itemCount = o.itemCount
   ctx.maxSteps = o.maxSteps
+  ctx.booksOnly = o.booksOnly
+  ctx.bookRunAt = o.bookRunAt
   return ctx
 end
 

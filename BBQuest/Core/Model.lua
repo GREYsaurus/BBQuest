@@ -218,8 +218,22 @@ end
 -- Capital cities (uiMap) and whose they are. Their quests span every level, so their quest levels say nothing about
 -- the danger there; and a library book in the other faction's capital waits until nothing else is left (Planner).
 -- Items to get first (QuestieDB's requiredSourceItems) that take more than one: the data gives no amount. Samophlange
--- Manual (3924): the cover and five pages (problem report 2026-11-29: one page took the pages off the step).
-Model.SOURCE_COUNTS = { [11148] = 5 }
+-- Manual (3924): the cover and five pages (problem report 2026-11-29: one page took the pages off the step). The rest
+-- from an offline scan of every quest with such items (2026-11-30), amounts from the quest text or Wowhead Classic's
+-- quest page; ones neither states (Dragonmaw Shinbones, Kitchen Assistance, Fetch 'n' Fletch) are left at one.
+Model.SOURCE_COUNTS = {
+  [11148] = 5,   -- Samophlange Manual Page (Samophlange Manual)
+  [4702] = 5,    -- Prospector's Pick (Dwarven Digging: each smashed into one of the 5 Broken Tools)
+  [5165] = 3,    -- Sunscale Feather (The Angry Scytheclaws: one on each of the 3 nests)
+  [12220] = 5,   -- Intact Elemental Bracer (Elemental Bracers: the Divining Scroll on all 5)
+  [15447] = 7,   -- Living Rot (To Kill With Purpose: 7 ground into Coagulated Rot)
+  [206170] = 8,  -- Windfury Cone (Stalk With The Earthmother: 8 into the Pine Salve)
+  [9320] = 20,   -- Witherbark Skull (Grim Message: 20 on Nimboya's Pike)
+  [11018] = 2,   -- Un'Goro Soil (Morrowgrain Research: two with each packet of seeds)
+}
+-- Of those, items used one at a time, each for one count of the quest's other objectives (a pick for one Broken Tools,
+-- a feather for one nest): what is left to get is what those objectives still lack, once the quest is in your log.
+Model.SOURCE_EACH = { [4702] = true, [5165] = true }
 
 Model.CAPITALS = { [1453] = "Alliance", [1455] = "Alliance", [1457] = "Alliance",
                    [1454] = "Horde", [1456] = "Horde", [1458] = "Horde" }

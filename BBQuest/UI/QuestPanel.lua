@@ -25,6 +25,8 @@ local STATE_COLOR = {
 local KIND_LABEL = BBQ.STEP_KIND_TEXT
 local PRESETS = { "strict", "balanced", "travel" }
 local SCOPES = { "zone", "continent", "all" }
+local CHOICE_W = 190 -- the dropdown box on a settings row
+local SCOPE_TEXT = { zone = "Your zone", continent = "This continent", all = "Everywhere" }
 
 -- The point nearest to you among a quest's givers / turn-ins (a quest may be given in several cities): your map first,
 -- then the shortest straight line on your continent, else the first listed.
@@ -52,10 +54,6 @@ local function starterPoints(model, q)
   return src.points
 end
 
-local function nextOf(list, v)
-  for i, x in ipairs(list) do if x == v then return list[i % #list + 1] end end
-  return list[1]
-end
 
 local function createPanel(frame)
   local panel = CreateFrame("Frame", nil, frame)
@@ -78,7 +76,7 @@ local function createPanel(frame)
 
   -- sidebar: one entry per view (accent bar on the selected one), like Questwarden's settings menu
   local navButtons = {}
-  local VIEWS = { { "route", "Route" }, { "zones", "Zones" }, { "missing", "Missing here" }, { "ignored", "Ignored" }, { "settings", "Settings" } }
+  local VIEWS = { { "route", "Route" }, { "zones", "Zones" }, { "missing", "Missing here" }, { "ignored", "Ignored" }, { "books", "Books" }, { "settings", "Settings" } }
   for i, v in ipairs(VIEWS) do
     local b = Wg.NavItem(panel, L[v[2]], SIDE_W, 28)
     b:SetPoint("TOPLEFT", 12, -6 - (i - 1) * 30)
@@ -114,8 +112,9 @@ local function createPanel(frame)
     Wg.TextColor(r.right, TH.muted)
     r.line = Wg.Dashes(r, TH.border)
     r.pill = Wg.Pill(r); r.pill:SetPoint("RIGHT", -8, 0)
+    r.choice = Wg.Choice(r, CHOICE_W); r.choice:SetPoint("RIGHT", -6, 0); r.choice:Hide()
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    r:SetScript("OnClick", function(self, btn) if self.onClick then self.onClick(btn) end end)
+    r:SetScript("OnClick", function(self, btn) if self.onClick then self.onClick(btn, self.choice) end end)
     r:SetScript("OnEnter", function(self)
       if not self.tip then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -127,7 +126,8 @@ local function createPanel(frame)
     return r
   end
   local n
-  -- opts: { icon = texture, toggle = true/false (an on/off pill instead of the right text), header = true }
+  -- opts: { icon = texture, toggle = true/false (an on/off pill instead of the right text), header = true,
+  --         choice = text (a dropdown box showing the chosen value; onClick gets the box, to open Wg.Menu under it) }
   local function add(left, right, color, onClick, tip, opts)
     opts = opts or EMPTY
     n = n + 1
@@ -135,8 +135,8 @@ local function createPanel(frame)
     r.left:ClearAllPoints()
     if opts.icon then r.icon:SetTexture(opts.icon); r.icon:Show(); r.left:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
     else r.icon:Hide(); r.left:SetPoint("LEFT", opts.header and 4 or 8, 0) end
-    r.left:SetPoint("RIGHT", -124, 0)
-    r.left:SetText(left); r.right:SetText(opts.toggle == nil and (right or "") or "")
+    r.left:SetPoint("RIGHT", opts.choice and -(CHOICE_W + 12) or -124, 0)
+    r.left:SetText(left); r.right:SetText((opts.toggle == nil and not opts.choice) and (right or "") or "")
     local c = color or TH.text
     if opts.header then c = TH.accent end
     r.left:SetFontObject(opts.header and "GameFontNormal" or "GameFontHighlightSmall") -- before the colour: it resets it
@@ -149,6 +149,7 @@ local function createPanel(frame)
       r.left:SetPoint("RIGHT", -6, 0)
     else r.line:Hide() end
     if opts.toggle ~= nil then r.pill:Set(opts.toggle); r.pill:Show() else r.pill:Hide() end
+    if opts.choice then r.choice:Set(opts.choice); r.choice:Show() else r.choice:Hide() end
     r.onClick, r.tip = onClick, tip
     r:Show()
   end
@@ -301,6 +302,10 @@ local function createPanel(frame)
         { icon = Wg.STEP_ICON.zone })
       section(L["Route"])
     end
+    if Store.Settings().booksOnly then
+      add(L["Books only mode: the route has only library books."], L["click: Books"], TH.accent, function() view = "books"; panel:Refresh() end,
+        { L["Books only mode"], L["Switch it off on the Books page to get your quests back."] })
+    end
     if not route or #route.steps == 0 then
       add(run and L["Nothing more to pick up or turn in for this run: the rest is inside the dungeon."]
         or L["No route step in the selected zones and level band."], nil, TH.muted, nil, nil, { icon = Wg.STEP_ICON.none })
@@ -320,6 +325,8 @@ local function createPanel(frame)
         for _, l in ipairs(timed or EMPTY) do table.insert(tip, 2, l) end
         local group = BBQ.NextAction and BBQ.NextAction.GroupWarning(s)
         if group then table.insert(tip, 2, group) end
+        local zone = BBQ.NextAction and BBQ.NextAction.ZoneWarning(s)
+        if zone then table.insert(tip, 2, zone) end
         add(string.format("%d. %s%s%s%s%s%s", i, BBQ.Planner.StepText(R.model, s),
             s.together and (" " .. Wg.Hex(TH.good) .. L["(together)"] .. "|r") or "",
             escort and (" " .. Wg.Hex(TH.bad) .. L["(escort)"] .. "|r") or "",
@@ -351,9 +358,15 @@ local function createPanel(frame)
     end
     local soon, soonTotal = R.Upcoming()
     if #soon > 0 then
-      section(string.format(L["Coming up in the next %d levels"], BBQ.Upcoming.LEVELS))
+      section(L["Coming up"])
       for _, e in ipairs(soon) do
-        local tip = { e.name, string.format(L["Opens at level %d. Not in the route yet."], e.opensAt) }
+        local tip = { e.name }
+        if e.after then
+          tip[#tip + 1] = string.format(L["Opens once you turn in %s. Not in the route yet."], BBQ.Upcoming.AfterText(R.model, e))
+          if e.opensAt then tip[#tip + 1] = string.format(L["And at level %d."], e.opensAt) end
+        else
+          tip[#tip + 1] = string.format(L["Opens at level %d. Not in the route yet."], e.opensAt)
+        end
         if e.how then tip[#tip + 1] = e.how end
         tip[#tip + 1] = L["Click: details. Right-click: show the giver on the map."]
         add(BBQ.Upcoming.Text(R.model, e), nil, TH.muted, function(btn)
@@ -440,15 +453,57 @@ local function createPanel(frame)
     end
   end
 
+  -- Books: books only mode, when to hand them in, and the books this character can still get (tester, 2026-11-30)
+  local function fillBooks()
+    local s = Store.Settings()
+    section(L["Library books (this character)"])
+    add(L["Books only mode"], nil, nil, function() R.SetSetting("booksOnly", not s.booksOnly); panel:Refresh() end,
+      { L["Books only mode"], L["The route has nothing but the library books: it goes to the nearest book you can still get, anywhere, and to the librarian once you carry enough of them."],
+        L["The faction rules stay: your own faction's librarian, and books in the other faction's towns only once nothing else is left. A book in a zone far above your level gets a warning."] },
+      { toggle = s.booksOnly == true })
+    local counts = {}
+    for i = 10, 15 do counts[#counts + 1] = { value = i, text = string.format(L["%d books"], i) } end
+    local at = math.max(10, math.min(15, tonumber(s.booksAt) or 10))
+    add(L["Hand them in at"], nil, nil, function(_, box)
+      Wg.Menu(box, counts, at, function(v) R.SetSetting("booksAt", v) end)
+    end, { L["Hand them in at"], L["In books only mode, the route takes your books to the librarian once you carry this many (bags and bank), when you are in his city, or when there is no book left to get."],
+      L["Without books only mode, it takes them there at 5."] }, { choice = string.format(L["%d books"], at) })
+    local books = R.Books()
+    local held = 0
+    for _, b in ipairs(books) do if b.held then held = held + 1 end end
+    section(string.format(L["You carry %d"], held))
+    for _, b in ipairs(books) do
+      if b.held then add(b.name, b.where, STATE_COLOR.ready, function() selectQuest(b.id) end, { b.name, b.where }) end
+    end
+    if held == 0 then add(L["No library book in your bags or bank."], nil, TH.muted) end
+    section(string.format(L["To find (%d)"], #books - held))
+    for _, b in ipairs(books) do
+      if not b.held then add(b.name, b.where, STATE_COLOR.available, function() selectQuest(b.id) end, { b.name, b.where }) end
+    end
+    if #books - held == 0 then add(L["No library book left for you to find."], nil, TH.muted) end
+  end
+
   local function fillSettings()
     local s = Store.Settings()
     section(L["Route (this character)"])
     add(L["Run the setup again"], nil, nil, function() if BBQ.Setup then BBQ.Setup.Show() end end,
       { L["Setup"], L["Route style, area, quest kinds and travel for this character, one page at a time."] })
-    add(L["Route preset: "] .. BBQ.Score.PRESET_TEXT[s.preset], L["click: change"], nil, function() R.SetSetting("preset", nextOf(PRESETS, s.preset)) end,
-      { L["Strict: lowest levels first, narrow level band."], L["Balanced: lower levels first, nearby work within the band wins over long trips."], L["Travel-efficient: wider band, distance weighs most."] })
-    add(L["Route scope: "] .. s.scope, L["click: change"], nil, function() R.SetSetting("scope", nextOf(SCOPES, s.scope)) end,
-      { L["zone: your current map; continent: maps of this continent; all: everywhere (cross-continent only by known boats/zeppelins)"] })
+    -- route preset and scope: dropdowns (tester, 2026-11-30)
+    local presetTip = { strict = L["Lowest levels first, narrow level band."],
+      balanced = L["Lower levels first; nearby work within the band wins over long trips."],
+      travel = L["Wider level band; distance weighs most."] }
+    local presets = {}
+    for i, v in ipairs(PRESETS) do presets[i] = { value = v, text = L[BBQ.Score.PRESET_TEXT[v]], tip = presetTip[v] } end
+    add(L["Route preset"], nil, nil, function(_, box)
+      Wg.Menu(box, presets, s.preset, function(v) R.SetSetting("preset", v) end)
+    end, { L["Route preset"], L["How the route weighs quest level against travel."] }, { choice = L[BBQ.Score.PRESET_TEXT[s.preset]] })
+    local scopeTip = { zone = L["Only the zone you are in."], continent = L["Every zone on this continent."],
+      all = L["Everywhere; to another continent only by the boats and zeppelins it knows."] }
+    local scopes = {}
+    for i, v in ipairs(SCOPES) do scopes[i] = { value = v, text = L[SCOPE_TEXT[v]], tip = scopeTip[v] } end
+    add(L["Route scope"], nil, nil, function(_, box)
+      Wg.Menu(box, scopes, s.scope, function(v) R.SetSetting("scope", v) end)
+    end, { L["Route scope"], L["The area the route plans in."] }, { choice = L[SCOPE_TEXT[s.scope] or s.scope] })
     add(string.format(L["Flight paths (%d known)"], R.FlightCount()), nil, nil, function() R.SetSetting("flights", not s.flights) end,
       { L["Flight paths"], L["Counts flights between the flight points this character has discovered when estimating travel."],
         L["Discovered points are read from a flight master's map: open one once to update the list."] },
@@ -540,7 +595,7 @@ local function createPanel(frame)
         header:SetText("BB's Tour Guide"); sub:SetText(L["Your zone is not known yet."])
       end
       if view == "route" then fillRoute() elseif view == "zones" then fillZones() elseif view == "missing" then fillMissing()
-      elseif view == "ignored" then fillIgnored() else fillSettings() end
+      elseif view == "ignored" then fillIgnored() elseif view == "books" then fillBooks() else fillSettings() end
       if not R.completionKnown then add(L["This client does not report completed quests: completion is unknown unless you mark it."], nil, STATE_COLOR.unknown) end
     elseif R.model then
       header:SetText(L["Working out your quests ..."])

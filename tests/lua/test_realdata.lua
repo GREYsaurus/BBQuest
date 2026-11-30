@@ -575,6 +575,55 @@ T("Confront Lorthuna (92646): its place to reach says to take the portal and joi
   BBQ.Model.EXPLORE_WORDS[92646] = saved
 end)
 
+-- Items to get first that take several (Model.SOURCE_COUNTS, offline scan 2026-11-30): one is not enough to combine,
+-- and one used a piece at a time (Model.SOURCE_EACH) counts only what the quest still lacks.
+local function sourceSteps(qid, lines, bag, o)
+  local p = H.Progress({})
+  p:SetLog({ H.Log(qid, false, lines) })
+  local r = H.Plan(model, p, { level = o.level, faction = "Horde", raceId = o.race or 5, classId = 2, pos = o.pos,
+    transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, scope = { [o.pos.map] = true }, maxSteps = 200,
+    hasItem = function(id) return (bag[id] or 0) > 0 end, itemCount = function(id) return bag[id] or 0 end })
+  local texts = {}
+  for _, s in ipairs(r.steps) do
+    if s.kind == "work" and H.contains(s.quests, qid) then
+      for _, e in ipairs(BBQ.Planner.WorkTargets(s, model)) do texts[#texts + 1] = e.label .. " " .. BBQ.Planner.CountText(e.counts) end
+    end
+  end
+  return table.concat(texts, " || ")
+end
+
+T("To Kill With Purpose (6022): one Living Rot of seven is not ground yet", function()
+  local o = { level = 58, pos = { map = 1423, x = 54, y = 60 } }
+  local lines = { { text = "Coagulated Rot: 0/1", finished = false } }
+  local t = sourceSteps(6022, lines, { [15447] = 1 }, o)
+  local a, b = t:find("collect Living Rot 1/7", 1, true), t:find("combine Living Rot", 1, true)
+  H.ok(a and (not b or a < b), "one: " .. t)
+  t = sourceSteps(6022, lines, { [15447] = 7 }, o)
+  H.ok(t:find("combine Living Rot into Coagulated Rot", 1, true) and not t:find("collect Living Rot", 1, true), "seven: " .. t)
+end)
+
+T("Dwarven Digging (746): picks still to get are the Broken Tools still to make", function()
+  local o = { level = 10, race = 6, pos = { map = 1412, x = 47, y = 58 } }
+  local PICK = 4702
+  local t = sourceSteps(746, { { text = "Broken Tools: 0/5", finished = false } }, { [PICK] = 1 }, o)
+  H.ok(t:find("Prospector's Pick 1/5", 1, true), "none made: " .. t)
+  t = sourceSteps(746, { { text = "Broken Tools: 2/5", finished = false } }, { [PICK] = 1 }, o)
+  H.ok(t:find("Prospector's Pick 1/3", 1, true), "two made: " .. t)
+  t = sourceSteps(746, { { text = "Broken Tools: 2/5", finished = false } }, { [PICK] = 3 }, o)
+  H.ok(not t:find("Prospector's Pick", 1, true), "enough picks: " .. t)
+end)
+
+T("Morrowgrain Research (3786): three Morrowgrain of ten in your bags is not done", function()
+  local o = { level = 52, race = 6, pos = { map = 1449, x = 50, y = 50 } }
+  local SOIL, SEEDS, GRAIN = 11018, 11022, 11040
+  local t = sourceSteps(3786, { { text = "Morrowgrain: 3/10", finished = false } }, { [GRAIN] = 3, [SEEDS] = 1 }, o)
+  H.ok(t:find("collect Un'Goro Soil 0/2", 1, true), "three of ten: " .. t)
+  t = sourceSteps(3786, { { text = "Morrowgrain: 3/10", finished = false } }, { [GRAIN] = 3, [SEEDS] = 1, [SOIL] = 2 }, o)
+  H.ok(t:find("into Morrowgrain 3/10", 1, true) and not t:find("collect Un'Goro Soil", 1, true), "soil held: " .. t)
+  t = sourceSteps(3786, { { text = "Morrowgrain: 10/10", finished = true } }, { [GRAIN] = 10 }, o)
+  H.ok(not t:find("Un'Goro Soil", 1, true) and not t:find("into Morrowgrain", 1, true), "all ten: " .. t)
+end)
+
 T("Samophlange Manual (3924): one page of five does not take the pages off the step; five do", function()
   local COVER, PAGE = 11147, 11148
   local function run(bag)
@@ -607,4 +656,95 @@ T("Samophlange Manual (3924): one page of five does not take the pages off the s
   -- combined: nothing left but the turn-in
   t = run({ [11149] = 1 })
   H.ok(not t:find("combine", 1, true) and not t:find("collect Samophlange", 1, true), "combined: " .. t)
+end)
+
+-- Books only mode (tester, 2026-11-30) ----------------------------------------------------------------------------
+local function bookQuest(id)
+  local q = model:Quest(id)
+  return q and (model:FoundAt(q) or BBQ.Model.NEEDS_A_BOOK[id]) and true or false
+end
+
+T("books only mode: nothing but books, the nearest next, anywhere; the other faction's towns last", function()
+  model.faction = "Horde"
+  local pos = { map = 1420, x = 60, y = 52 }
+  local r = H.Plan(model, H.Progress({}), { level = 36, pos = pos, booksOnly = true, maxSteps = 60 })
+  H.ok(#r.steps > 5, "a route: " .. H.Describe(model, r))
+  local enemySeen = false
+  for i, st in ipairs(r.steps) do
+    if st.kind ~= "flight" and st.kind ~= "sethearth" then
+      for _, id in ipairs(st.quests) do H.ok(bookQuest(id), "step " .. i .. " is a book: " .. BBQ.Planner.StepText(model, st)) end
+    end
+    if st.kind == "getitem" then
+      if st.enemyCity then enemySeen = true else H.no(enemySeen, "a book in the other faction's town before step " .. i .. ": " .. H.Describe(model, r)) end
+    end
+  end
+  -- the first book is the nearest one: no other book this character can get is nearer
+  local first = r.steps[1]
+  H.eq(first.kind, "getitem", "first: get a book: " .. H.Describe(model, r))
+  local travel = H.Ctx(model, H.Progress({}), {}).travel
+  for _, b in ipairs(model:QuestIds()) do
+    local q = model:Quest(b)
+    if b ~= first.quests[1] and model:FoundAt(q) then
+      for _, p in ipairs(model:FoundPoints(q)) do
+        local c = travel:Cost(pos, p)
+        if c and c < first.yards - 1 and not model:EnemyTown(p, "Horde") and r.notes[b] == nil then
+          local zl = model:ZoneLevel(p.map)
+          -- only books this character can do count; one it cannot is not in the route at all
+          local listed = H.StepIndex(r, "getitem", b)
+          H.no(listed, string.format("%s (%d yards) is nearer than the first step (%d yards)", q.name, c, first.yards))
+        end
+      end
+    end
+  end
+  model.faction = nil
+end)
+
+T("books only mode: to the librarian at the chosen count (10 to 15), not at 5", function()
+  model.faction = "Horde"
+  local pos = { map = 1420, x = 60, y = 52 }
+  local r = H.Plan(model, H.Progress({}), { level = 36, pos = pos, booksOnly = true, maxSteps = 60 })
+  local items = {}
+  for _, st in ipairs(r.steps) do if st.kind == "getitem" and not st.enemyCity then items[#items + 1] = st.item end end
+  H.ok(#items >= 12, "enough books for the test: " .. #items)
+  local function carrying(n)
+    local set = {}
+    for i = 1, n do set[items[i]] = true end
+    return function(id) return set[id] == true end
+  end
+  local far = { map = 1413, x = 51.5, y = 30.4 } -- the Barrens: Undercity is far
+  r = H.Plan(model, H.Progress({}), { level = 36, pos = far, booksOnly = true, bookRunAt = 12, hasItem = carrying(12), maxSteps = 30 })
+  H.ok(r.steps[1].kind == "pickup" and r.steps[1].loc.map == 1458, "12 of 12: to Undercity first: " .. H.Describe(model, r))
+  local handed = 0
+  for _, st in ipairs(r.steps) do
+    if st.kind == "getitem" then break end
+    if st.kind == "pickup" and st.loc.map == 1458 and model:FoundAt(model:Quest(st.quests[1])) then handed = handed + 1 end
+  end
+  H.eq(handed, 12, "all twelve in one visit, before the next book: " .. H.Describe(model, r))
+  -- 11 of 12: one more book first, then the run
+  r = H.Plan(model, H.Progress({}), { level = 36, pos = far, booksOnly = true, bookRunAt = 12, hasItem = carrying(11), maxSteps = 30 })
+  H.eq(r.steps[1].kind, "getitem", "11 of 12: a book first: " .. H.Describe(model, r))
+  H.ok(r.steps[2] and r.steps[2].kind == "pickup" and r.steps[2].loc.map == 1458, "then the run: " .. H.Describe(model, r))
+  -- 5 carried: no run (the normal route would go at 5)
+  r = H.Plan(model, H.Progress({}), { level = 36, pos = far, booksOnly = true, bookRunAt = 10, hasItem = carrying(5), maxSteps = 4 })
+  for _, st in ipairs(r.steps) do H.no(st.kind == "pickup" and st.loc.map == 1458, "five books: no run yet: " .. H.Describe(model, r)) end
+  -- in Undercity with a few books: handed in there
+  r = H.Plan(model, H.Progress({}), { level = 36, pos = { map = 1458, x = 77, y = 75 }, booksOnly = true, hasItem = carrying(3), maxSteps = 6 })
+  H.ok(r.steps[1].kind == "pickup" and r.steps[1].loc.map == 1458, "in Undercity: handed in: " .. H.Describe(model, r))
+  model.faction = nil
+end)
+
+T("books only mode: a book in a zone far above you is routed, with a warning", function()
+  model.faction = "Horde"
+  local r = H.Plan(model, H.Progress({}), { level = 36, pos = { map = 1422, x = 43, y = 84 }, booksOnly = true, maxSteps = 10 })
+  local i = H.StepIndex(r, "getitem", 84395)
+  H.ok(i, "Undead Potatoes in Western Plaguelands at level 36: " .. H.Describe(model, r))
+  local st = r.steps[i]
+  H.eq(st.highZone and st.highZone.level, 55, "warned: a zone for about level 55")
+  local said = false
+  for _, w in ipairs(st.why) do if w:find("a zone for about level 55", 1, true) then said = true end end
+  H.ok(said, "the reason says so")
+  -- without books only mode it still waits (unchanged)
+  r = H.Plan(model, H.Progress({}), { level = 36, pos = { map = 1422, x = 43, y = 84 }, scope = { [1422] = true }, maxSteps = 300 })
+  H.no(H.StepIndex(r, "getitem", 84395), "normal route: not at 36")
+  model.faction = nil
 end)

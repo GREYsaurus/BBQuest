@@ -688,6 +688,7 @@ end
 function R.Suggestions()
   local route = R.route
   if not route or not R.eval or not R.model then return {} end
+  if Store.Settings().booksOnly then return {} end -- books only mode: no other zones' quests
   if not route.suggestions then
     local exclude = R.scopeMaps or (R.pos and R.pos.map and { [R.pos.map] = true }) or {}
     route.suggestions, route.suggestionTotal = BBQ.Suggest.Zones(R.model, R.eval, {
@@ -869,13 +870,13 @@ function R.SnoozeDungeon(name)
   R.Schedule(false)
 end
 
--- Quests that open in the next levels (Core/Upcoming.lua), cached with the route.
+-- Quests that open in the next levels or after a quest in your log (Core/Upcoming.lua), cached with the route.
 function R.Upcoming()
   local route = R.route
   if not route or not R.eval or not R.model then return {}, 0 end
   if not route.upcoming then
     route.upcoming, route.upcomingTotal = BBQ.Upcoming.List(R.model, R.eval, {
-      level = UnitLevel and UnitLevel("player") or 1, pos = R.pos, travel = R.Travel() })
+      level = UnitLevel and UnitLevel("player") or 1, pos = R.pos, travel = R.Travel(), ahead = Store.Settings().ahead })
   end
   return route.upcoming, route.upcomingTotal
 end
@@ -1185,6 +1186,12 @@ function R.Replan(async)
   ctx.logMax = R.LogMax()
   ctx.logReserve = s.logReserve
   ctx.scopeMaps = R.ScopeMaps(pos)
+  -- books only mode (the Books page): every map, the nearest book next, to the librarian at s.booksAt books
+  ctx.booksOnly = s.booksOnly == true or nil
+  if ctx.booksOnly then
+    ctx.scopeMaps = nil
+    ctx.bookRunAt = math.max(10, math.min(15, tonumber(s.booksAt) or 10))
+  end
   ctx.hasItem = hasItem
   ctx.itemCount = itemCount
   ctx.prev = Store.char.route and Store.char.route.keys and { keys = Store.char.route.keys } or nil
@@ -1203,6 +1210,7 @@ function R.Replan(async)
     msg(string.format(L["Dungeon run done: nothing left to do for %s."], Store.char.dungeonRun))
     Store.char.dungeonRun, Store.char.dungeonRunEntered, run = nil, nil, nil
   end
+  if ctx.booksOnly then run = nil end -- a dungeon run waits while books only mode is on
   ctx.focus = run and run.set or nil
   ctx.holdInside = run and R.HoldInside(run) or nil
   if run then
@@ -1235,7 +1243,7 @@ function R.Replan(async)
   -- a rare quest-starting drop (the Pendant of Myzrael) is the last thing here: while another zone has quests, that
   -- zone is the next step, not the hunt (the route takes the drop only when nothing else is left, so everything
   -- from it on is the drop and its quest)
-  if route.steps[1] and route.steps[1].rare then
+  if route.steps[1] and route.steps[1].rare and not ctx.booksOnly then
     local ok, zones = pcall(R.Suggestions)
     if ok and zones and zones[1] then
       for i = #route.steps, 1, -1 do route.steps[i] = nil end
@@ -1422,8 +1430,35 @@ function R.SetSetting(key, value)
   if key == "together" and BBQ.Group then BBQ.Group.SetOn(value) end
   if R.DISPLAY_KEYS[key] then notify() return end
   if key == "preset" or key == "scope" or key == "maxSteps" or key == "logReserve" or key == "flights" or key == "hearth"
-    or key == "together" then R.Schedule(false) else R.Schedule(true) end
+    or key == "together" or key == "booksOnly" or key == "booksAt" then R.Schedule(false) else R.Schedule(true) end
 end
+-- The library books this character can still hand in (found quests the evaluation has available), for the Books
+-- page: { id, name, item, held (bags or bank), where (the zones it lies in) }, the carried ones first, then by zone.
+function R.Books()
+  local out, ev, model = {}, R.eval, R.model
+  if not (ev and model) then return out end
+  for _, id in ipairs(ev.byState and ev.byState.available or EMPTY) do
+    local q = model:Quest(id)
+    local found, item = nil, nil
+    if q then found, item = model:FoundAt(q) end
+    if found then
+      local maps, seen = {}, {}
+      for _, p in ipairs(model:FoundPoints(q)) do
+        if not seen[p.map] then seen[p.map] = true; maps[#maps + 1] = model:MapName(p.map) or "?" end
+      end
+      table.sort(maps)
+      out[#out + 1] = { id = id, name = q.name or ("quest " .. id), item = item, held = hasItem(item) and true or false,
+        where = table.concat(maps, ", ") }
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.held ~= b.held then return a.held end
+    if a.where ~= b.where then return a.where < b.where end
+    return a.name < b.name
+  end)
+  return out
+end
+
 function R.SetInclude(kind, on)
   Store.SetInclude(kind, on)
   R.Schedule(true)
@@ -1474,7 +1509,7 @@ local HELP = {
   "/bbq next - print the next steps",
   "/bbq why <id> - state of a quest and why",
   "/bbq log [id] - what BB's Tour Guide reads from your quest log (with an id: that quest's objective lines)",
-  "/bbq report [id] - a text about a quest (default: the next step's) to paste into a CurseForge comment",
+  "/bbq report [id] - a text about a quest (default: the next step's) to paste into a CurseForge comment or a GitHub issue",
   "/bbq setup - this character's setup (route, area, quest kinds, travel)",
   "/bbq dungeon - dungeons you will soon outlevel;  /bbq dungeon <n> - route its quests;  /bbq dungeon stop",
   "/bbq preset strict|balanced|travel",
