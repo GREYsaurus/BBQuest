@@ -10,7 +10,7 @@ BB's Tour Guide does one thing: quests. It has no gear planner or dungeon browse
 turn in, the vendor glow) only serve the route. It reads quest data from the **QuestieDB** addon, which it requires,
 so the data updates whenever QuestieDB does.
 
-**Status: 0.8.6, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.8.7, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.

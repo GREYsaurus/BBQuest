@@ -2100,3 +2100,27 @@ T("an escort you have taken (Protect Kaya, 6523) comes first, until it is done o
   UnitLevel, LOG, C_Map.GetBestMapForUnit = savedLevel, savedLog, savedMap
   R.dirty = true; R.Update()
 end)
+
+T("on a flight path the step stays until you land; what you do still re-plans", function()
+  R.dirty = true; R.Update()
+  H.ok(R.route, "a route")
+  local oldTaxi = UnitOnTaxi
+  UnitOnTaxi = function() return true end
+  local before = R.route
+  fire("ZONE_CHANGED_NEW_AREA")
+  fire("QUEST_LOG_UPDATE")
+  H.ok(R.route == before, "the zone and the log changing in flight: same route")
+  H.ok(R.afterFlight, "a re-plan waits for the landing")
+  -- what you do (a setting, Skip): at once
+  R.Schedule(false)
+  H.ok(R.route ~= before, "your own action re-plans in flight")
+  before = R.route
+  fire("ZONE_CHANGED")
+  H.ok(R.route == before, "still flying: same route")
+  -- landed
+  UnitOnTaxi = function() return false end
+  fire("PLAYER_CONTROL_GAINED")
+  H.ok(R.route ~= before, "landed: re-planned")
+  H.ok(not R.afterFlight, "nothing waits any more")
+  UnitOnTaxi = oldTaxi
+end)

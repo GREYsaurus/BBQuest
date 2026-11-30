@@ -34,6 +34,8 @@ P.DETOUR_FRAC = 0.5
 P.LOG_RESERVE = 1     -- free quest-log slots kept (looted quest items, follow-ups handed out at a turn-in)
 P.FOUND_HERE = 1      -- cost bonus for a found item (library book) within HUB yards: taken before anything else
 P.BOOK_LEVEL_GAP = 5  -- a library book waits while its zone (Model:ZoneLevel) is more than this many levels above you
+P.BOOK_NEAR = 150     -- yards: a library book this close to where the route is (questing near it) is picked up; one
+                      -- farther away waits until nothing else is left in its zone (tester, 2026-11-29)
 P.BOOK_RUN = 5        -- library books carried (bags and bank) from which the route takes them to the librarian first
 P.BOOK_RUN_FIRST = 8  -- cost bonus for handing them in then: before everything but timed quests and escorts
 P.TIMED_FIRST = 10    -- cost bonus for the objectives and turn-in of a timed quest in the log: done before anything else
@@ -292,6 +294,20 @@ function Sim:HasItem(item)
   return self.haveItem[item] or (self.ctx.hasItem and self.ctx.hasItem(item)) or false
 end
 
+-- How many of an item you have (bags and bank; ctx.itemCount), or nil when the context cannot count.
+function Sim:ItemCount(item)
+  return self.ctx.itemCount and self.ctx.itemCount(item) or nil
+end
+
+-- An item to get first, held in the amount it takes (o.need: five Samophlange Manual Pages), or collected earlier
+-- in the plan. Without a count, one in your bags is enough.
+function Sim:HasSource(o)
+  if self.haveItem[o.id] then return true end
+  local n = (o.need or 1) > 1 and self:ItemCount(o.id)
+  if n then return n >= o.need end
+  return self:HasItem(o.id)
+end
+
 -- For an objective that is the reward of an NPC's quest: the first item that quest asks for which you do not carry
 -- and the data has no place for (nil when there is none).
 function Sim:MissingHandIn(o)
@@ -304,12 +320,20 @@ end
 
 function Sim:ObjectiveOpen(id, o)
   if self.objDone[id] and self.objDone[id][o.idx] then return false end
-  -- an item made from bought ones: no trip of its own (it is made from them and used at the quest's object)
-  if o.made then return false end
+  -- an item made from bought ones: no trip of its own (it is made from them and used at the quest's object). One that
+  -- is the objective itself (o.combine: the Samophlange Manual) is made where you stand, once you hold the items to
+  -- make it from (or got them earlier in the plan) and while you do not hold it yet.
+  if o.made then
+    if not o.combine or self:HasItem(o.id) or O.Done(self.ctx.progress, id, o) == true then return false end
+    for _, x in ipairs(self:Objs(id)) do
+      if x.source and not (self:HasSource(x) or (self.objDone[id] and self.objDone[id][x.idx])) then return false end
+    end
+    return true
+  end
   -- an item to get first (Objectives.For, source): done once it is in your bags, once what it is made into is, or
   -- once the quest's other objectives are done
   if o.source then
-    if self:HasItem(o.id) then return false end
+    if self:HasSource(o) then return false end
     local rest, open = false, false
     for _, x in ipairs(self:Objs(id)) do
       if x.made and self:HasItem(x.id) then return false end
@@ -395,8 +419,17 @@ function Sim:Tasks(notes)
         elseif self:ObjectiveOpen(id, o) then
           any = true
           local spot = O.Spot(self.model, self.travel, o, self.pos)
+          if o.combine and self.pos and self.pos.map then
+            spot = { map = self.pos.map, x = self.pos.x, y = self.pos.y, n = 1, yards = 0 }
+          end
           if spot and self:InScope(spot.map, id) then
             local have, need = self.ctx.progress:ObjectiveCount(id, o.name)
+            -- an item to get first has no log line (the made item's line is not its count): what you hold of it
+            if o.source then
+              have, need = nil, nil
+              local n = self:ItemCount(o.id)
+              if n then have, need = math.min(n, o.need or 1), o.need or 1 end
+            end
             if o.marker and self.ctx.progress.LineAt then
               local _
               _, have, need = self.ctx.progress:LineAt(id, o.idx)
@@ -457,7 +490,7 @@ function Sim:Candidates(notes)
   -- pick-ups: available (in the simulation), in scope, in the level band, with room in the log
   local open = {}
   local elig = self:Elig()
-  local lowest
+  local lowest, lowestId
   local pause = ctx.yield
   for i, id in ipairs(self.pool) do
     if pause and i % 100 == 0 then pause() end
@@ -471,7 +504,7 @@ function Sim:Candidates(notes)
           open[#open + 1] = { id = id, q = q, info = info, lvl = lvl }
           -- the lowest open level counts only quests picked up in the route's area: a level-1 quest in a zone far away
           -- would otherwise pull the level band down and hide the zone's own quests
-          if lvl and (not lowest or lvl < lowest) and self:Reachable(id) then lowest = lvl end
+          if lvl and (not lowest or lvl < lowest) and self:Reachable(id) then lowest, lowestId = lvl, id end
         end
       end
     end
@@ -483,10 +516,10 @@ function Sim:Candidates(notes)
     if self:InLog(id) and self:LogWorkInScope(id) then
       local q = model:Quest(id)
       local lvl = q and routeLevel(model, q)
-      if lvl and (not lowest or lvl < lowest) then lowest = lvl end
+      if lvl and (not lowest or lvl < lowest) then lowest, lowestId = lvl, id end
     end
   end
-  self.lowest = lowest
+  self.lowest, self.lowestId = lowest, lowestId
   local band = self.w.band
   local room = self.logCount < self.cap
   self.waitingForRoom = 0
@@ -533,8 +566,16 @@ function Sim:Candidates(notes)
             -- in the other faction's town (Ironforge or Sentinel Hill for the Horde, Orgrimmar for the Alliance): only
             -- when nothing else is left, like a rare drop (tester, 2026-11-29)
             local enemy = model:EnemyTown(p, ctx.faction) and true or nil
+            -- only while you quest near it (P.BOOK_NEAR from where the route is at that point); one across the zone
+            -- waits until nothing else is left in the zone, and is then picked up before the route leaves it
+            -- (zoneLast; tester, 2026-11-29)
+            local far = not (y and y <= P.BOOK_NEAR) or nil
+            if far and notes and not enemy then
+              notes[e.id] = "the book is not near your quests: picked up when the route passes it, or before you leave the zone"
+            end
             cands[#cands + 1] = { kind = "getitem", key = "getitem:" .. e.id, quests = { e.id }, item = fitem, found = true,
-              loc = p, who = p.who, yards = y, label = label, rare = enemy, enemyCity = enemy }
+              loc = p, who = p.who, yards = y, label = label, rare = enemy, enemyCity = enemy,
+              zoneLast = (far and not enemy) or nil }
           end
         else
           local p, y, label = O.Nearest(self.travel, self:StartPoints(e.id), self.pos)
@@ -599,6 +640,20 @@ function Sim:Candidates(notes)
       end
       cands = kept
     end
+  end
+  -- a library book far from your quests (zoneLast): while the zone has anything else, that first; once it has
+  -- nothing else, the book before any other zone
+  local zoneLast, inZone = false, false
+  for _, c in ipairs(cands) do
+    if c.zoneLast then zoneLast = true
+    elseif not c.rare and self.pos and c.loc and c.loc.map == self.pos.map then inZone = true end
+  end
+  if zoneLast then
+    local kept = {}
+    for _, c in ipairs(cands) do
+      if c.rare or (inZone and not c.zoneLast) or (not inZone and c.zoneLast) then kept[#kept + 1] = c end
+    end
+    cands = kept
   end
   -- a rare quest-starting drop (Model.RARE_STARTERS), or a library book in the other faction's capital: only when
   -- there is nothing else to do (Runtime also waits while another zone has quests)
@@ -1141,6 +1196,7 @@ function P.Plan(model, ctx)
       end
     end
     best.why = sim:Why(best)
+    best.lowest, best.lowestId = sim.lowest, sim.lowestId -- the lowest open level then, and the quest that set it
     best.tips, best.travel = sim:Tips(best)
     best.now = sim:IsNow(best, actual)
     best.index = stepIndex

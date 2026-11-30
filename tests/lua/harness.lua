@@ -107,6 +107,7 @@ function H.Ctx(model, progress, o)
   ctx.prev = o.prev
   ctx.hearth = o.hearth
   ctx.hasItem = o.hasItem
+  ctx.itemCount = o.itemCount
   ctx.maxSteps = o.maxSteps
   return ctx
 end

@@ -299,7 +299,10 @@ function O.For(model, q)
     if not own[id] then
       own[id] = true
       local e = O.ItemSource(model, id, q.level)
-      if #e.points > 0 then e.source = true; sources[#sources + 1] = e end
+      if #e.points > 0 then
+        e.source, e.need = true, BBQ.Model.SOURCE_COUNTS[id] -- need: how many (Model.SOURCE_COUNTS), else one
+        sources[#sources + 1] = e
+      end
     end
   end
   -- The item used on a friendly creature of the quest (Kyle's Gone Missing!: feed Kyle the Tender Strider Meat; the
@@ -374,7 +377,17 @@ function O.For(model, q)
   end
   for _, id in ipairs(obj.i or EMPTY) do
     local e = O.ItemSource(model, id, q.level)
-    if made and made.id == id then e.made = true end
+    if made and made.id == id then
+      e.made = true
+      -- no object of the quest to use it at: the made item is the objective itself, made where you stand once you
+      -- hold the items (Samophlange Manual: the cover and five pages; problem report 2026-11-29, the route moved on
+      -- with no step to combine them)
+      if #(obj.o or EMPTY) == 0 then
+        local names = {}
+        for _, x in ipairs(sources) do names[#names + 1] = x.name or "?" end
+        e.combine, e.verb, e.verbText = true, "custom", "combine " .. U.Join(names) .. " into"
+      end
+    end
     add(e)
   end
   if obj.t then
