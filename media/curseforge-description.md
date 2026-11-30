@@ -81,6 +81,7 @@ If you like it too, please favorite it and leave a comment.
 - **Conflicts:** none known so far. If you find one, please report it (see below).
 - **Advisory only.** BB's Tour Guide never moves your character or fights for you.
 - Positions come from QuestieDB and may be off in places on WoW Forever.
+- **Alliance:** testing has started, but it will go slowly, as my wife and I play Horde. Alliance problem reports are especially welcome.
 
 ## FAQ
 

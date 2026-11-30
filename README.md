@@ -13,6 +13,8 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
 
+**Alliance:** testing has started, but it will go slowly, as my wife and I play Horde. Alliance problem reports are especially welcome.
+
 ## Why I made it
 
 I made BB's Tour Guide for my wife, first and foremost. She doesn't care about being efficient or leveling fast. She just wants to do all the things. So I made this to help her with exactly that: it tells her where all the things are.
