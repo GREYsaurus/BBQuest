@@ -95,6 +95,8 @@ BB's Tour Guide's own (the stamp is drawn by `tools/make_journal_media.py`).
   listed as "Needs: carry <item>" and stays out of the route. These come from a hand-kept list, so it is not complete.
 * **Flight paths.** Travel estimates count flights between the flight points this character has discovered. BB's Tour Guide
   learns them when you open a flight master's map, so talk to one once per character. Settings shows how many it knows.
+  While you're on a flight path the step stays as it is until you land, then the route is planned once; your own
+  clicks (Skip, Ignore, a setting) still change it at once.
 * **Hearthstone.** When the stone is in your bags and ready, and your inn is nearer the next step than walking, the
   step says "hearth to <inn>, then ...". The inn's place is recorded when you set your home; until then the flight
   point of the same name stands in. Both can be switched off in Settings.
@@ -142,7 +144,11 @@ BB's Tour Guide's own (the stamp is drawn by `tools/make_journal_media.py`).
   log still needs glow gold (on every page), and a chat line says what to buy here and for which quest.
 * **Items to get first.** When a quest needs items before you can do it (Traditions of the Bluff: four bought in
   Thunder Bluff and combined into Prepared Incense), each one is a step of its own ("buy Bundle of Herbs from Nida
-  Winterhoof"), and the rest of the quest waits until you have them. These glow in the vendor window too.
+  Winterhoof"), and the rest of the quest waits until you have them. These glow in the vendor window too. The step
+  shows how many you hold of each ("Samophlange Manual Page 1/5", bank included). When the quest's item is made from
+  them and used nowhere else (the Samophlange Manual: a cover and five pages), the next step is to combine them where
+  you stand, with the piece to use under Use item. The data gives no amounts, so the counts that aren't one are
+  listed by hand: only the Samophlange Manual Page so far.
 * **Items used on a creature.** "Use Tender Strider Meat on Kyle the Frenzied" instead of "kill", with the Use item
   button while the item is in your bags.
 * **Quest giver window.** When you talk to a quest giver, the quest of the current step (a pick-up or a turn-in) gets
@@ -155,7 +161,8 @@ BB's Tour Guide's own (the stamp is drawn by `tools/make_journal_media.py`).
   you accept yourself. Hold Shift while talking to the giver to do it all by hand.
 * **Library books.** The books you find in the world for the library: Owen Thadd and Oran Snakewrithe in Undercity
   for the Horde, Garion Wendell in Stormwind's Mage Tower for the Alliance. The route says "Get <book>" while you're
-  doing quests in the zone it lies in, at any level and whatever area the route covers; it never sends you to
+  doing quests within 150 yards of it, at any level and whatever area the route covers. A book farther away waits
+  until nothing else is left in its zone, and is picked up before the route leaves the zone; it never sends you to
   another zone just for a book. Picking up a book gives you the book, not a quest: when you're in the librarian's
   city the route says to bring it to him, and he gives the quest and takes it in one visit. Once you carry 5 books or
   more (bags and bank count), the route takes you to the librarian first, wherever you are, and hands them all in.
@@ -171,8 +178,8 @@ BB's Tour Guide's own (the stamp is drawn by `tools/make_journal_media.py`).
   range that has quests for this character and is not offered yet, with how many levels away it is ("Wailing Caverns,
   level 15-24, in 2 levels"). Click it to route it once some of its quests are open.
 * **Report a problem.** The quest details' "Report a problem" button, the note icon on the next-step frame, or
-  `/bbq report [id]` show a short text about the quest, the step, your position, level, race and class (never your
-  name or realm). Press Ctrl+C and paste it into a comment on the guide's CurseForge page.
+  `/bbq report [id]` show a short text about the quest, the step and why it was picked, the route's preset, scope and
+  lowest open level, your position, level, race and class (never your name or realm). Press Ctrl+C and paste it into a comment on the guide's CurseForge page.
 * The world map shows numbered markers for the next steps. The TomTom arrow points to the next step, labelled briefly ("Objectives: Proof of Demise"). When the step is in another zone, it leads the way: to the border of the zone you are in first ("To The Barrens, then: ..."), then the next zone, and so on (or to the flight master or dock when that is the shorter way). When nothing is left in your zone, it leads to the suggested next zone (not during a dungeon run or inside a dungeon: the data has no dungeon entrances, so the arrow is cleared then), and the next-step frame says in yellow how to get there (hearthstone, flight, zeppelin or boat). While you are dead or a ghost, it leaves TomTom's corpse arrow alone and points to the next step again once you are alive. Border points come from the zone-transition data and are approximate; on by default, switch it off in Settings.
 * `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `setup`, `dungeon`, `preset`, `scope`, `include`, `ignore`, `done`,
   `source`, `frame`, `minimap` and the rest.
