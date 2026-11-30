@@ -34,6 +34,8 @@ P.DETOUR_FRAC = 0.5
 P.LOG_RESERVE = 1     -- free quest-log slots kept (looted quest items, follow-ups handed out at a turn-in)
 P.FOUND_HERE = 1      -- cost bonus for a found item (library book) within HUB yards: taken before anything else
 P.BOOK_LEVEL_GAP = 5  -- a library book waits while its zone (Model:ZoneLevel) is more than this many levels above you
+P.BOOK_RUN = 5        -- library books carried (bags and bank) from which the route takes them to the librarian first
+P.BOOK_RUN_FIRST = 8  -- cost bonus for handing them in then: before everything but timed quests and escorts
 P.TIMED_FIRST = 10    -- cost bonus for the objectives and turn-in of a timed quest in the log: done before anything else
 P.FP_NEAR = 250       -- yards: an undiscovered flight point this close is worth the stop
 P.INN_NEAR = 250      -- yards: an inn this close may become your home
@@ -488,6 +490,17 @@ function Sim:Candidates(notes)
   local band = self.w.band
   local room = self.logCount < self.cap
   self.waitingForRoom = 0
+  -- library books you carry now (bags or bank): from P.BOOK_RUN on, the route takes them all to the librarian first,
+  -- whatever the route's area (the tester, 2026-11-29). Counted once, at the start of the plan.
+  if self.booksHeld == nil then
+    local n = 0
+    for _, e in ipairs(open) do
+      local found, fitem = model:FoundAt(e.q)
+      if found and ctx.hasItem and ctx.hasItem(fitem) then n = n + 1 end
+    end
+    self.booksHeld = n
+    self.bookRun = n >= P.BOOK_RUN
+  end
   for i, e in ipairs(open) do
     if pause and i % 10 == 0 then pause() end
     if ctx.focus or not e.lvl or not lowest or e.lvl <= lowest + band then -- a run takes its whole chain
@@ -497,7 +510,18 @@ function Sim:Candidates(notes)
         -- a library book: first get it where it lies (no quest yet, no log slot), then bring it to the giver, who
         -- gives the quest and takes it at once
         if not self:HasItem(fitem) then
-          local p, y, label = O.Nearest(self.travel, model:FoundPoints(e.q), self.pos)
+          -- only in the zone you are doing quests in, whatever the route's area: never a trip for a book (the
+          -- tester, 2026-11-29). Not during a dungeon run.
+          local here, elsewhere = {}, nil
+          for _, fp in ipairs(model:FoundPoints(e.q)) do
+            if self.pos and fp.map == self.pos.map then here[#here + 1] = fp else elsewhere = elsewhere or fp end
+          end
+          local p, y, label
+          if #here > 0 and not ctx.focus then p, y, label = O.Nearest(self.travel, here, self.pos) end
+          if not p and notes and elsewhere then
+            notes[e.id] = string.format("the book lies in %s: picked up while you do quests there",
+              model:MapName(elsewhere.map) or "?")
+          end
           -- not in a zone far above you (tester, 2026-11-29: Undead Potatoes sent a level 36 to Western Plaguelands)
           local zl = p and ctx.level and model:ZoneLevel(p.map)
           if zl and zl > ctx.level + P.BOOK_LEVEL_GAP then
@@ -505,7 +529,7 @@ function Sim:Candidates(notes)
               notes[e.id] = string.format("the book lies in %s, a zone for about level %d: routed from level %d",
                 model:MapName(p.map) or "?", zl, zl - P.BOOK_LEVEL_GAP)
             end
-          elseif p and self:InScope(p.map, e.id) then
+          elseif p then
             -- in the other faction's town (Ironforge or Sentinel Hill for the Horde, Orgrimmar for the Alliance): only
             -- when nothing else is left, like a rare drop (tester, 2026-11-29)
             local enemy = model:EnemyTown(p, ctx.faction) and true or nil
@@ -514,10 +538,12 @@ function Sim:Candidates(notes)
           end
         else
           local p, y, label = O.Nearest(self.travel, self:StartPoints(e.id), self.pos)
-          if p and self:InScope(p.map, e.id) and room then
+          -- with P.BOOK_RUN books or more, to the librarian wherever he is
+          local reach = p and (self.bookRun and not ctx.focus or self:InScope(p.map, e.id))
+          if reach and room then
             cands[#cands + 1] = { kind = "pickup", key = "pickup:" .. e.id, quests = { e.id }, item = fitem, found = true,
-              loc = p, who = p.who, yards = y, label = label }
-          elseif p and self:InScope(p.map, e.id) then
+              loc = p, who = p.who, yards = y, label = label, bookRun = self.bookRun or nil }
+          elseif reach then
             self.waitingForRoom = self.waitingForRoom + 1
           elseif notes then
             local it = model:Item(fitem)
@@ -749,6 +775,8 @@ function Sim:Score(c, cands, stepIndex)
   end
   -- a book right where you stand is one click: take it now rather than walk away and come back
   if c.found and c.kind == "getitem" and c.yards and c.yards <= P.HUB then c.cost = c.cost - P.FOUND_HERE; c.here = true end
+  -- P.BOOK_RUN books or more: hand them in first (timed quests and escorts still lead)
+  if c.bookRun and c.kind == "pickup" and not c.timed and not c.escort then c.cost = c.cost - P.BOOK_RUN_FIRST end
   -- Friend of the Library before the book it needs is handed in (the librarian takes the book at once)
   if c.kind == "pickup" and self.model:BooksFor(model:Quest(c.quests[1])) then c.cost = c.cost - P.FOUND_HERE end
   -- a world event's quest (seasonal or event, routed only while the event runs and its setting is on): before the
@@ -820,7 +848,9 @@ function Sim:Why(c)
   end
   if c.found and c.kind == "getitem" then
     out[#out + 1] = c.here and "a book (or other find) for any level, right here: one click"
-      or "a book (or other find) for any level: picked up when it is on your way"
+      or "a book (or other find) for any level, in the zone you are in"
+  elseif c.bookRun then
+    out[#out + 1] = string.format("you carry %d library books: they are handed in first", self.booksHeld or 0)
   elseif c.found then out[#out + 1] = "it is in your bags: the quest is offered and handed in here, at any level" end
   if c.yards then out[#out + 1] = string.format("about %d yards, %s", math.floor(c.yards + 0.5), c.label or "approx.")
   elseif self.pos then out[#out + 1] = "route unknown: " .. (c.label or "no travel data") end

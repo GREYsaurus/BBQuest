@@ -10,7 +10,7 @@ BB's Tour Guide does one thing: quests. It has no gear planner or dungeon browse
 turn in, the vendor glow) only serve the route. It reads quest data from the **QuestieDB** addon, which it requires,
 so the data updates whenever QuestieDB does.
 
-**Status: 0.8.5, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.8.6, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -154,9 +154,11 @@ BB's Tour Guide's own (the stamp is drawn by `tools/make_journal_media.py`).
   lets you pick. Escort and timed quests, and quests you ignored,
   you accept yourself. Hold Shift while talking to the giver to do it all by hand.
 * **Library books.** The books you find in the world for the Undercity library (Owen Thadd, Oran Snakewrithe):
-  the route says "Get <book>" when you're at it or it's on your way, at any level. Picking up a book gives you the
-  book, not a quest: when you're in Undercity the route says to bring it to the librarian, who gives the quest and
-  takes it in one visit. A book in a zone more than 5 levels above you waits (Undead Potatoes in Western Plaguelands
+  the route says "Get <book>" while you're doing quests in the zone it lies in, at any level and whatever area the
+  route covers; it never sends you to another zone for a book. Picking up a book gives you the book, not a quest:
+  when you're in Undercity the route says to bring it to the librarian, who gives the quest and takes it in one
+  visit. Once you carry 5 books or more (bags and bank count), the route takes you to the librarian first, wherever
+  you are, and hands them all in. A book in a zone more than 5 levels above you waits (Undead Potatoes in Western Plaguelands
   is routed from level 50; the zone's level is read from the quests given there), and a book in the other faction's
   town (its capitals, or near a flight point only they use, like Sentinel Hill for the Horde) comes only once nothing
   else is left.
