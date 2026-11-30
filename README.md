@@ -10,7 +10,7 @@ BB's Tour Guide does one thing: quests. It has no gear planner or dungeon browse
 turn in, the vendor glow) only serve the route. It reads quest data from the **QuestieDB** addon, which it requires,
 so the data updates whenever QuestieDB does.
 
-**Status: 0.8.3, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.8.4, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -65,12 +65,23 @@ BB's Tour Guide's own (the stamp is drawn by `tools/make_journal_media.py`).
   icon next to it puts a link to the step's quest in the chat box (up to 3 for a step with several quests, or the
   dungeon's quests when you are inside one), for you to add a question and send. It has three buttons:
   * Map: open the map at the step.
-  * Ignore: skip the quest.
+  * Ignore: skip the quest, also one already in your log (it is no longer worked or turned in).
   * Settings: open the window on its Settings view.
 * **The guide follows your character.** It reads which quests the game says you've completed, your quest log, level,
   race, class and position, and re-plans when any of them changes. A level-1 character in a starting zone and a
   level-22 character elsewhere each get their own route. WoW Forever's Skyborne (High Order and Windshaper) get their
-  own race's quests.
+  own race's quests. Zephras Isle, the Skyborne Elf starting zone, has had a first pass in game; its secret chain is
+  not covered yet.
+* **Steps worded like the quest.** An objective reads as the quest text has it: "talk to", "inspect", "free", "heal",
+  "use on" or "hide behind" instead of "kill" when the quest is no fight. A few quests also get a tip of what the
+  data does not say ("Use the Prospector's Picks at the forge to smash them into Broken Tools.").
+* **Items in your bank count.** An item you have in the bank is not collected again, and the step says "In your bank:
+  <item>. Take it out first."
+* **The auction house.** When an item a quest asks for can be sold (not soulbound and not a quest item, as the game
+  says), its objectives step adds "Can be bought on the auction house: <item>." The game is asked about each item, so
+  the line can show a moment after the step.
+* **PvP quests.** Quests outside the battlegrounds that flag you for PvP say so on their steps: "PvP: this quest flags
+  you for PvP." The list comes from Wowhead's WoW Forever PvP quests and play, so it is not complete.
 * **Next zone.** When your current zone has nothing left, the next-step frame suggests where to go next, for example
   "Next zone: Ashenvale". "Go there" adds that zone to the route until you arrive. The Route view always lists the
   top three other zones, and `/bbq suggest` prints them.
@@ -157,7 +168,7 @@ BB's Tour Guide's own (the stamp is drawn by `tools/make_journal_media.py`).
 * `/bbq help` lists the commands: `next`, `suggest`, `why <id>`, `report`, `setup`, `dungeon`, `preset`, `scope`, `include`, `ignore`, `done`,
   `source`, `frame`, `minimap` and the rest.
 * **World-event quests** are routed only while their event runs (Questie's event dates when Questie is installed),
-  even with the seasonal and event settings on.
+  even with the seasonal and event settings on, and they come first then, so they are done before the event ends.
 * **Nearly full quest log.** With 5 or fewer free slots (35 of 40), ready turn-ins come before new pick-ups unless a
   pick-up is much nearer, and the next-step frame says "Your quest log is nearly full: turn-ins first."
 * **Full quest log.** When your quest log is full, the route goes to the area where the most of your quests are ready

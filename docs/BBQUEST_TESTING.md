@@ -555,6 +555,14 @@ Done so far (2026-11-22):
   heirloom."), which was left to the tester. The data lists him, a friendly NPC, as dropping it. An open item
   objective a friendly NPC "drops" now counts like a talk objective for him: his option is picked.
   Seen working in game by the tester (2026-11-29).
+* 0.8.4 (2026-11-29): an auction house note (tester, 2026-11-29: Nogg's Ring Redo, 2950, "the objectives for this quest can
+  be bought on the auction house", then for every quest). An objectives step names each item its quests ask for that
+  can be sold: "Can be bought on the auction house: <item>." Whether it can be sold comes from the client's item info
+  (GetItemInfo: bind type none, on equip or on use, and not item class 12, Quest); an item the client has not loaded
+  yet is asked for and the step is redrawn on GET_ITEM_INFO_RECEIVED. Not checked against the real auction house:
+  an item that can be sold may have no listings. README and CurseForge description say so.
+  Test: ui_smoke "Nogg's Ring Redo (2950): a work step names its items...".
+  Seen working in game by the tester (2026-11-29).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a
