@@ -1,0 +1,112 @@
+# Mirrors each GitHub release's add-on zip to WoWInterface.
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Uploads exactly the BBQuest-<version>.zip attached to the release, like the CurseForge workflow; nothing is rebuilt.
+# WoWInterface has no beta channel for a file, so GitHub pre-releases are skipped.
+#
+# One-time setup:
+#   - the add-on must already exist on WoWInterface (the first upload is made by hand and approved by a moderator)
+#   - repository variable WOWI_ADDON_ID = the number in the add-on's page URL (wowinterface.com/downloads/info<ID>-...)
+#   - repository secret  WOWI_API_KEY  = a WoWInterface API token (author control panel > API Tokens)
+# Optional repository variable:
+#   - WOWI_GAME_VERSIONS (default "1.60.1", WoW Forever): comma-separated ids from api.wowinterface.com/addons/compatible.json
+# Without the secret or the id the workflow skips the upload instead of failing.
+#
+# Re-run for an existing release: Actions > "Publish to WoWInterface" > Run workflow > tag, e.g. v0.8.7.
+
+name: Publish to WoWInterface
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to upload (e.g. v0.8.7)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      WOWI_API_KEY: ${{ secrets.WOWI_API_KEY }}
+      WOWI_ID: ${{ vars.WOWI_ADDON_ID }}
+      WOWI_VERSIONS: ${{ vars.WOWI_GAME_VERSIONS || '1.60.1' }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      ADDON: BBQuest
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -z "$WOWI_API_KEY" ] || [ -z "$WOWI_ID" ]; then
+            echo "::notice::WoWInterface upload skipped: set the WOWI_API_KEY secret and the WOWI_ADDON_ID variable."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download release zip and notes
+        id: rel
+        if: steps.cfg.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body,isPrerelease > release.json
+          if [ "$(jq -r .isPrerelease release.json)" = "true" ]; then
+            echo "::notice::$TAG is a pre-release; WoWInterface only gets normal releases."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "${ADDON}-${VERSION}.zip" --dir dist
+          unzip -p "dist/${ADDON}-${VERSION}.zip" "${ADDON}/${ADDON}.toc" | tr -d '\r' | grep -qx "## Version: ${VERSION}" \
+            || { echo "::error::${ADDON}/${ADDON}.toc in the zip does not say '## Version: ${VERSION}'."; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          # release notes: Markdown to the BBCode WoWInterface shows (bold, inline code, links, "- " lists)
+          jq -r .body release.json | python3 -c '
+          import re, sys
+          out, inlist = [], False
+          for line in sys.stdin.read().splitlines():
+              line = re.sub(r"\*\*(.+?)\*\*", r"[b]\1[/b]", line)
+              line = re.sub(r"`([^`]+)`", r"\1", line)
+              line = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"[url=\2]\1[/url]", line)
+              line = re.sub(r"^#+ (.*)", r"[b]\1[/b]", line)
+              item = re.match(r"\s*[-*] (.*)", line)
+              if item and not inlist: out.append("[list]"); inlist = True
+              if not item and inlist: out.append("[/list]"); inlist = False
+              out.append("[*]" + item.group(1) if item else line)
+          if inlist: out.append("[/list]")
+          print("\n".join(out))' > changelog.txt
+          cat changelog.txt
+
+      - name: Check game versions
+        if: steps.cfg.outputs.skip != 'true' && steps.rel.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          curl -sSf https://api.wowinterface.com/addons/compatible.json > compatible.json
+          IFS=',' read -ra WANT <<< "$WOWI_VERSIONS"
+          for v in "${WANT[@]}"; do
+            jq -e --arg v "$v" 'any(.[]; .id == $v)' compatible.json > /dev/null \
+              || { echo "::error::WoWInterface has no game version '$v'. Set WOWI_GAME_VERSIONS to ids from compatible.json."; exit 1; }
+          done
+
+      - name: Upload to WoWInterface
+        if: steps.cfg.outputs.skip != 'true' && steps.rel.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          CODE=$(curl -sS --retry 3 --retry-delay 10 -o response.txt -w "%{http_code}" \
+            -H "x-api-token: $WOWI_API_KEY" \
+            -F "id=$WOWI_ID" \
+            -F "version=$VERSION" \
+            -F "compatible=$WOWI_VERSIONS" \
+            -F "changelog=<changelog.txt" \
+            -F "updatefile=@dist/${ADDON}-${VERSION}.zip" \
+            https://api.wowinterface.com/addons/update)
+          cat response.txt; echo
+          case "$CODE" in
+            202) echo "::notice::Uploaded BB's Tour Guide $VERSION to https://www.wowinterface.com/downloads/info$WOWI_ID" ;;
+            401) echo "::error::No WoWInterface add-on with id $WOWI_ID, or this token may not upload to it."; exit 1 ;;
+            403) echo "::error::WoWInterface refused the API token (WOWI_API_KEY)."; exit 1 ;;
+            *)   echo "::error::WoWInterface upload failed (HTTP $CODE)."; exit 1 ;;
+          esac
