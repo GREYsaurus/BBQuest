@@ -38,6 +38,7 @@ If you like it too, please favorite it and leave a comment.
 - **A Use item button** for items that start a quest, items you combine and items you use on a creature.
 - **Warnings where they matter:** elite and group quests, timed quests (with a countdown), escorts and PvP flags.
 - **Coming up:** quests that open in your next two levels, and the next dungeon.
+- **Ask in chat:** the speech-bubble icon on the next-step frame puts the step's quest link in your chat box, ready for your question.
 
 ## Items
 
@@ -74,7 +75,6 @@ If you like it too, please favorite it and leave a comment.
 
 - **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm). Paste it into a comment here or an issue on [GitHub](https://github.com/GREYsaurus/BBQuest/issues).
 - **Questions, ideas and bugs** are welcome in the comments here or as a [GitHub issue](https://github.com/GREYsaurus/BBQuest/issues), whichever you prefer.
-- **Ask for help:** the speech-bubble icon puts the step's quest link in your chat box.
 - `/bbq why <quest id>` explains why a quest is or isn't in the route.
 
 ## Commands
