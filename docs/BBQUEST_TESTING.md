@@ -563,6 +563,42 @@ Done so far (2026-11-22):
   an item that can be sold may have no listings. README and CurseForge description say so.
   Test: ui_smoke "Nogg's Ring Redo (2950): a work step names its items...".
   Seen working in game by the tester (2026-11-29).
+* 0.8.7 (2026-11-30): the problem report says why the step was picked and what the route thinks is lowest (tester,
+  2026-11-29: Strict lower level first sent a level 36 to Tiger Mastery, level 31, with Shredding Machines, level 23,
+  in the log; not reproduced offline from the saved route and log, and gone after a game restart). New lines: "Why:"
+  (the step's reasons) and "Route: preset, scope, lowest open level (the quest that sets it, its state); step 1".
+  Each step keeps the lowest open level when it was picked and its quest (step.lowest, step.lowestId).
+* 0.8.7 (2026-11-30): on a flight path the step stays until you land (tester, 2026-11-29). While UnitOnTaxi("player"), the
+  position watcher does not re-plan, and neither do updates the game asked for (R.HELD_IN_FLIGHT: zone, quest log,
+  bags, events); R.afterFlight remembers them, and on landing (PLAYER_CONTROL_GAINED, or the position watcher once
+  you are off the taxi) one re-plan runs. What you do in flight (Skip, Ignore, a setting, the target zone) re-plans at
+  once. Not checked: whether PLAYER_CONTROL_GAINED fires on landing in WoW Forever (the position watcher, every 2 s,
+  covers it if not).
+  Test: ui_smoke "on a flight path the step stays until you land...".
+  Seen working in game by the tester (2026-11-29).
+* 0.8.7 (2026-11-30): library books only while you quest near one (tester, 2026-11-29: "make it 150 yards or nothing else
+  left in the zone. just make sure the book is picked up before moving to the next zone"). A book in the zone you are
+  in is a normal candidate only within P.BOOK_NEAR = 150 yards of where the route is at that point. Farther away it is
+  zoneLast: left out while the zone has any other candidate, then the only candidate (with rare ones) until it is
+  picked up, so it comes before any other zone. Its note: "picked up when the route passes it, or before you leave the
+  zone". Books in the other faction's towns stay rare (only when nothing else is left).
+  Test: realdata "library books by zone..." (from Brill and from Deathknell: each book step is within 150 yards of the
+  step before, or the next step that is no book is in another zone). Fails with the limit removed.
+  Seen working in game by the tester (2026-11-29).
+* 0.8.7 (2026-11-30): Samophlange Manual (3924) needs the cover and five pages (problem report 2026-11-29: one page took the
+  pages off the step). QuestieDB's requiredSourceItems has no amounts, so Model.SOURCE_COUNTS gives them by hand
+  (Samophlange Manual Page: 5); such an item to get first stays open until you hold that many (bags and bank,
+  ctx.itemCount). The step shows what you hold of each item to get first ("Samophlange Manual Page 1/5", "Cover 0/1"),
+  not the made item's log line. A change in the count of an item the route counted re-plans (R.countsAsked).
+  Other quests with items to get first that take more than one are not known: only this one is listed.
+  Test: realdata "Samophlange Manual (3924): one page of five...".
+  Seen working in game by the tester (2026-11-29).
+  Then (tester, 2026-11-29: "there should've been a use item button before moving on to the next step"): a made item
+  that is the objective itself, with no object of the quest to use it at (Objectives.For: combine), is a step of its
+  own once you hold the items to make it from: "combine Samophlange Manual Page and Samophlange Manual Cover into
+  Samophlange Manual", where you stand, with the page under Use item (NextAction.UsableItem: an item to get first that
+  has a "Use:" effect). Held already, or done in the log: no step. Same test (all held, four pages, combined).
+  Seen working in game by the tester (2026-11-29).
 * 0.8.6 (2026-11-29): library books by zone (tester, 2026-11-29: "only send you to pick up books while you are doing
   quests in that zone. Then every 5 books in inventory/bank route to the turn in no matter what").
   1. A book is a candidate only when it lies in the zone the route is in at that point of the plan (Sim pos), whatever

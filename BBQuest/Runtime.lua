@@ -576,6 +576,11 @@ local function hasItem(id)
   local b = R.BankCount(id)
   return b ~= nil and b > 0
 end
+-- How many of an item you have, bags and bank together (an item to get first that takes more than one: five
+-- Samophlange Manual Pages).
+local function itemCount(id)
+  return (R.ItemCount(id) or 0) + (R.BankCount(id) or 0)
+end
 
 -- The items some quests need in your bags to show at all (NEEDS_CARRIED): { [item] = true } and a key that changes
 -- when one comes or goes.
@@ -593,10 +598,13 @@ end
 
 -- The items the last route asked about (quest-starting and found items) and the answers: a bag update re-plans only
 -- when one of them came or went (most loot touches none of them).
-R.itemsAsked = {}
+R.itemsAsked, R.countsAsked = {}, {}
 local function itemsChanged()
   for id, had in pairs(R.itemsAsked) do
     if hasItem(id) ~= had then return true end
+  end
+  for id, n in pairs(R.countsAsked) do
+    if itemCount(id) ~= n then return true end
   end
   return false
 end
@@ -897,10 +905,21 @@ function R.ReportText(id)
     if mine then
       local where = s.loc and s.loc.map and string.format("%s (%d) %.1f, %.1f", R.model:MapName(s.loc.map), s.loc.map, s.loc.x or 0, s.loc.y or 0) or "?"
       add(string.format("Route step %d: %s - at %s", i, BBQ.Planner.StepText(R.model, s), where))
+      if s.why and #s.why > 0 then add("Why: " .. table.concat(s.why, "; ")) end
       break
     end
   end
   if route and route.notes and route.notes[id] then add("Route note: " .. route.notes[id]) end
+  -- the route's settings and its lowest open level at the first step, with the quest that sets it (a report of "not
+  -- the lowest quest first" can then say which one the route thinks is lowest)
+  local first = route and route.steps[1]
+  if first then
+    local set, lq = Store.Settings(), first.lowestId and R.model:Quest(first.lowestId)
+    local st1 = first.lowestId and R.eval and R.eval.state[first.lowestId]
+    add(string.format("Route: preset %s, scope %s, lowest open level %s%s; step 1: %s", tostring(set.preset), tostring(set.scope),
+      tostring(first.lowest or "?"), lq and string.format(" (%s, %d, %s)", lq.name or "?", first.lowestId, st1 and (BBQ.STATE_TEXT[st1] or st1) or "?") or "",
+      BBQ.Planner.StepText(R.model, first)))
+  end
   local p = R.pos
   add("You: " .. (p and p.map and string.format("%s (%d)%s", R.model:MapName(p.map), p.map,
     p.x and string.format(" %.1f, %.1f", p.x, p.y) or "") or "position unknown"))
@@ -1084,6 +1103,14 @@ end
 -- async: the re-plan runs in slices over frames (event-driven updates); direct calls plan at once.
 -- R.dirty: evaluate again. R.logCheck: read the log and evaluate only if it changed. R.itemCheck: re-plan only if a
 -- quest-starting item the planner asked about came or went.
+-- On a flight path: the step stays as it was until you land (tester, 2026-11-29); the re-plans the game asked for
+-- meanwhile (R.HELD_IN_FLIGHT, the position watcher) become one on landing (PLAYER_CONTROL_GAINED, or the position
+-- watcher once you are off the taxi).
+function R.InFlight()
+  return UnitOnTaxi and UnitOnTaxi("player") and true or false
+end
+R.HELD_IN_FLIGHT = { zone = true, ["quest log"] = true, bags = true, events = true }
+
 function R.Update(async)
   R.pending = false
   if not Store.char or not R.EnsureData() then notify() return end
@@ -1127,6 +1154,9 @@ function R.Update(async)
     if not (itemCheck and itemsChanged()) then perf.skipped = true return end
   end
   R.replanNeeded = false
+  -- flying: what the game did (moving, the zone, the log, bags) waits until you land; what you did (Skip, Ignore,
+  -- a setting) does not
+  if R.route and R.InFlight() and R.HELD_IN_FLIGHT[why] then R.afterFlight = true; perf.skipped = true return end
   R.perfNow = perf
   if async then R.ReplanSoon() else R.Replan() end
 end
@@ -1156,6 +1186,7 @@ function R.Replan(async)
   ctx.logReserve = s.logReserve
   ctx.scopeMaps = R.ScopeMaps(pos)
   ctx.hasItem = hasItem
+  ctx.itemCount = itemCount
   ctx.prev = Store.char.route and Store.char.route.keys and { keys = Store.char.route.keys } or nil
   ctx.actual = R.eval
   ctx.maxSteps = s.maxSteps
@@ -1195,10 +1226,12 @@ function R.Replan(async)
   local asked = {}
   local hi = ctx.hasItem
   ctx.hasItem = function(id) local h = hi(id); asked[id] = h; return h end
+  local counted, ic = {}, ctx.itemCount
+  if ic then ctx.itemCount = function(id) local n = ic(id); counted[id] = n; return n end end
   local route = BBQ.Planner.Plan(R.model, ctx)
   if async then spent = spent + clock() - R.sliceStart else spent = t0 and (clock() - t0) or nil end
   R.pos, R.scopeMaps, R.route = pos, ctx.scopeMaps, route
-  R.itemsAsked = asked
+  R.itemsAsked, R.countsAsked = asked, counted
   -- a rare quest-starting drop (the Pendant of Myzrael) is the last thing here: while another zone has quests, that
   -- zone is the next step, not the hunt (the route takes the drop only when nothing else is left, so everything
   -- from it on is the drop and its quest)
@@ -1276,6 +1309,14 @@ local function positionTick()
   -- every 30 s: Questie finished working out the world events (after login), so evaluate again
   ticks = ticks + 1
   if ticks % 15 == 0 and R.EventsKey() ~= R.eventsKey then R.Schedule(true, "events") return end
+  -- landed: the re-plans held during the flight, now
+  if R.afterFlight and not R.InFlight() then
+    R.afterFlight = nil
+    lastPos = R.Position()
+    ns.SafeCall("bbq-replan", R.ReplanSoon)
+    return
+  end
+  if R.InFlight() then if R.route then R.afterFlight = true end return end
   local p = R.Position()
   if not p then return end
   local moved
@@ -1316,6 +1357,12 @@ ev:SetScript("OnEvent", function(_, event, a1)
     R.Schedule(false, "home")
   elseif event == "TAXIMAP_OPENED" then
     ns.SafeCall("bbq-flights", R.ReadFlights)
+  elseif event == "PLAYER_CONTROL_GAINED" then
+    -- off a flight path: the re-plans held while flying (R.Replan)
+    if R.afterFlight and not R.InFlight() then
+      R.afterFlight = nil
+      R.Schedule(false, "landed")
+    end
   elseif event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" then
     R.Schedule(false, "zone")
   elseif event == "QUEST_LOG_UPDATE" then
@@ -1342,7 +1389,7 @@ function R.Login()
   end
   for _, e in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP",
                        "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "BAG_UPDATE_DELAYED", "TAXIMAP_OPENED", "CONFIRM_BINDER", "HEARTHSTONE_BOUND",
-                       "SKILL_LINES_CHANGED" }) do
+                       "SKILL_LINES_CHANGED", "PLAYER_CONTROL_GAINED" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   -- the data is loaded when something needs it: the next-action frame (on by default) or the quest window

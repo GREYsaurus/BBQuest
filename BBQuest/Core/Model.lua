@@ -217,6 +217,10 @@ end
 
 -- Capital cities (uiMap) and whose they are. Their quests span every level, so their quest levels say nothing about
 -- the danger there; and a library book in the other faction's capital waits until nothing else is left (Planner).
+-- Items to get first (QuestieDB's requiredSourceItems) that take more than one: the data gives no amount. Samophlange
+-- Manual (3924): the cover and five pages (problem report 2026-11-29: one page took the pages off the step).
+Model.SOURCE_COUNTS = { [11148] = 5 }
+
 Model.CAPITALS = { [1453] = "Alliance", [1455] = "Alliance", [1457] = "Alliance",
                    [1454] = "Horde", [1456] = "Horde", [1458] = "Horde" }
 -- The other faction's town a point lies in, for a character of `faction` ("Alliance" / "Horde"): its capital, or

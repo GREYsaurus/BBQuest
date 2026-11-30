@@ -346,6 +346,31 @@ T("library books by zone: only in the zone you are in, whatever the route's area
       H.eq(r.steps[i - 1] and r.steps[i - 1].loc and r.steps[i - 1].loc.map, 1421, "the step before is in Silverpine")
     end
   end
+  -- only while questing near it (tester, 2026-11-29): the step before a book (or where you start) is within 150
+  -- yards of it; else nothing else is left in its zone, so the next step that is no book is in another zone
+  local function nearOrLast(r, START)
+  for i, st in ipairs(r.steps) do
+    if st.kind == "getitem" and st.found and not st.enemyCity then
+      local prev = i == 1 and START or r.steps[i - 1].loc
+      local d = prev and prev.map == st.loc.map and BBQ.Geo.Straight(model, prev, st.loc)
+      local zoneDone = true
+      for j = i + 1, #r.steps do
+        local n = r.steps[j]
+        if not (n.kind == "getitem" and n.found) then
+          zoneDone = not (n.loc and n.loc.map == st.loc.map)
+          break
+        end
+      end
+      H.ok((d and d <= 150) or zoneDone, string.format("book step %d is %s yards from the step before, and the zone has more: %s",
+        i, tostring(d and math.floor(d)), H.Describe(model, r)))
+    end
+  end
+  end
+  nearOrLast(r, { map = 1420, x = 60, y = 52 })
+  -- from Deathknell, across the zone from the book
+  local r2 = H.Plan(model, H.Progress({}), { level = 20, pos = { map = 1420, x = 31, y = 64 }, maxSteps = 400 })
+  H.ok(H.StepIndex(r2, "getitem", 79095), "the Primer is still picked up: " .. H.Describe(model, r2))
+  nearOrLast(r2, { map = 1420, x = 31, y = 64 })
   -- in Silverpine with only Tirisfal in scope: the book where you stand is still picked up
   r = H.Plan(model, H.Progress({}), { level = 20, pos = { map = 1421, x = 63.5, y = 63.2 }, scope = { [1420] = true }, maxSteps = 50 })
   H.ok(H.StepIndex(r, "getitem", 78127), "the Dalaran Digest where you stand: " .. H.Describe(model, r))
@@ -548,4 +573,38 @@ T("Confront Lorthuna (92646): its place to reach says to take the portal and joi
     "the log names it after the quest too (in game): the quest's text")
   H.eq(said({ { text = "Portal taken: 0/1", finished = false } }), "Portal taken", "a log line of its own")
   BBQ.Model.EXPLORE_WORDS[92646] = saved
+end)
+
+T("Samophlange Manual (3924): one page of five does not take the pages off the step; five do", function()
+  local COVER, PAGE = 11147, 11148
+  local function run(bag)
+    local p = H.Progress({})
+    p:SetLog({ H.Log(3924, false, { { text = "Samophlange Manual: 0/1", finished = false } }) })
+    local r = H.Plan(model, p, { level = 36, faction = "Horde", raceId = 5, classId = 2, pos = { map = 1413, x = 61.1, y = 4.0 },
+      transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, scope = { [1413] = true }, maxSteps = 200,
+      hasItem = function(id) return (bag[id] or 0) > 0 end, itemCount = function(id) return bag[id] or 0 end })
+    local texts = {}
+    for _, s in ipairs(r.steps) do
+      if s.kind == "work" and H.contains(s.quests, 3924) then
+        for _, e in ipairs(BBQ.Planner.WorkTargets(s, model)) do texts[#texts + 1] = e.label .. " " .. BBQ.Planner.CountText(e.counts) end
+      end
+    end
+    if #texts == 0 then for i, s in ipairs(r.steps) do texts[#texts + 1] = BBQ.Planner.StepText(model, s) end end
+    return table.concat(texts, " || ")
+  end
+  local t = run({ [PAGE] = 1 })
+  H.ok(t:find("Samophlange Manual Page 1/5", 1, true) and t:find("Samophlange Manual Cover 0/1", 1, true), t)
+  t = run({ [PAGE] = 5 })
+  H.ok(not t:find("collect Samophlange Manual Page", 1, true) and t:find("Samophlange Manual Cover 0/1", 1, true), t)
+  t = run({ [PAGE] = 5, [COVER] = 1 })
+  H.ok(not t:find("collect Samophlange", 1, true), "all held: " .. t)
+  -- all held, not combined yet: a step to combine them where you stand (tester, 2026-11-29: the route moved on)
+  H.ok(t:find("combine Samophlange Manual Page and Samophlange Manual Cover into Samophlange Manual 0/1", 1, true), t)
+  -- a page still to find: it comes first, the combine step after it
+  t = run({ [PAGE] = 4, [COVER] = 1 })
+  local a, b = t:find("collect Samophlange Manual Page 4/5", 1, true), t:find("combine", 1, true)
+  H.ok(a and b and a < b, "four pages: " .. t)
+  -- combined: nothing left but the turn-in
+  t = run({ [11149] = 1 })
+  H.ok(not t:find("combine", 1, true) and not t:find("collect Samophlange", 1, true), "combined: " .. t)
 end)
