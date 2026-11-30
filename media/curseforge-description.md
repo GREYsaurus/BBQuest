@@ -109,6 +109,7 @@ Route updates are spread over several frames so the game doesn't stutter. If it 
 - **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm). Paste it into a comment here or an issue on [GitHub](https://github.com/GREYsaurus/BBQuest/issues).
 - **Questions, ideas and bugs** are welcome in the comments here or as a [GitHub issue](https://github.com/GREYsaurus/BBQuest/issues), whichever you prefer.
 - **Source code:** [github.com/GREYsaurus/BBQuest](https://github.com/GREYsaurus/BBQuest)
+- **Also on WoWInterface:** [wowinterface.com/downloads/info27336](https://www.wowinterface.com/downloads/info27336-BBsTourGuide.html)
 
 ## Credits and license
 
