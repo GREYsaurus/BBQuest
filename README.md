@@ -153,15 +153,19 @@ BB's Tour Guide's own (the stamp is drawn by `tools/make_journal_media.py`).
   quest's, or the only one there is (several and none marked: left to you). With a choice of rewards it stops and
   lets you pick. Escort and timed quests, and quests you ignored,
   you accept yourself. Hold Shift while talking to the giver to do it all by hand.
-* **Library books.** The books you find in the world for the Undercity library (Owen Thadd, Oran Snakewrithe):
-  the route says "Get <book>" while you're doing quests in the zone it lies in, at any level and whatever area the
-  route covers; it never sends you to another zone for a book. Picking up a book gives you the book, not a quest:
-  when you're in Undercity the route says to bring it to the librarian, who gives the quest and takes it in one
-  visit. Once you carry 5 books or more (bags and bank count), the route takes you to the librarian first, wherever
-  you are, and hands them all in. A book in a zone more than 5 levels above you waits (Undead Potatoes in Western Plaguelands
-  is routed from level 50; the zone's level is read from the quests given there), and a book in the other faction's
-  town (its capitals, or near a flight point only they use, like Sentinel Hill for the Horde) comes only once nothing
-  else is left.
+* **Library books.** The books you find in the world for the library: Owen Thadd and Oran Snakewrithe in Undercity
+  for the Horde, Garion Wendell in Stormwind's Mage Tower for the Alliance. The route says "Get <book>" while you're
+  doing quests in the zone it lies in, at any level and whatever area the route covers; it never sends you to
+  another zone just for a book. Picking up a book gives you the book, not a quest: when you're in the librarian's
+  city the route says to bring it to him, and he gives the quest and takes it in one visit. Once you carry 5 books or
+  more (bags and bank count), the route takes you to the librarian first, wherever you are, and hands them all in.
+  A book in a zone more than 5 levels above you waits (Undead Potatoes in Western Plaguelands is routed from level
+  50; a zone's level is read from the quests given there). A book in the other faction's town (its capitals, or near
+  a flight point only they use, like Sentinel Hill for the Horde) comes only once nothing else is left. Friend of the
+  Library comes up once you carry a book, before you hand it in.
+* **Rare drops that start a quest** (the Pendant of Myzrael for Crystal in the Mountains) get no step of their own:
+  once you loot one, its quest is routed as usual; otherwise it comes up only when nothing else is left, and not
+  while another zone has quests for you.
 * **Coming up.** The Route view lists quests that open in the next two levels near you, with their level and how far
   away the giver is. With dungeon quests on, it also names the dungeon coming up next: the one with the lowest level
   range that has quests for this character and is not offered yet, with how many levels away it is ("Wailing Caverns,
