@@ -15,6 +15,9 @@ REWORD = [
      "WoWInterface does not install them for you: get [url=https://www.wowinterface.com/downloads/info7032-TomTom.html]TomTom[/url] "
      "here and [url=https://www.curseforge.com/wow/addons/questiedb]QuestieDB[/url] from CurseForge."),
     (" (the Forever flavor on CurseForge)", ""),
+    # the WoWInterface page doesn't link to itself; it links to CurseForge instead (added at the end)
+    ("- **Also on WoWInterface:** [wowinterface.com/downloads/info27336]"
+     "(https://www.wowinterface.com/downloads/info27336-BBsTourGuide.html)\n", ""),
 ]
 
 

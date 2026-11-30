@@ -25,7 +25,8 @@ If you like it too, please favorite it on CurseForge and leave a comment.
    not load BB's Tour Guide without it.
 2. Install **TomTom**. It is required too: it draws the arrow that points you to the next step.
 3. Copy the `BBQuest` folder into `World of Warcraft\_forever_\Interface\AddOns`, or install it from
-   [CurseForge](https://www.curseforge.com/wow/addons/bb-quest).
+   [CurseForge](https://www.curseforge.com/wow/addons/bb-quest) or
+   [WoWInterface](https://www.wowinterface.com/downloads/info27336-BBsTourGuide.html).
 4. Optional: **Questie** (BB's Tour Guide then uses Questie's current list of quests the game does not offer).
 5. Log in. A short setup asks how you like to quest: which quests first, the area, the kinds of quests and travel.
    Then follow the **next-step frame**, and open the full window with `/bbq` or the minimap button.
