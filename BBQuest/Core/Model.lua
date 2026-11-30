@@ -215,6 +215,60 @@ function Model:BooksFor(q)
   return out
 end
 
+-- Capital cities (uiMap) and whose they are. Their quests span every level, so their quest levels say nothing about
+-- the danger there; and a library book in the other faction's capital waits until nothing else is left (Planner).
+Model.CAPITALS = { [1453] = "Alliance", [1455] = "Alliance", [1457] = "Alliance",
+                   [1454] = "Horde", [1456] = "Horde", [1458] = "Horde" }
+-- The other faction's town a point lies in, for a character of `faction` ("Alliance" / "Horde"): its capital, or
+-- within TOWN_YARDS of a flight point that only the other faction uses (Sentinel Hill's for a Horde character, tester
+-- 2026-11-29: a book in the Westfall inn), with no flight point you can use that close (Light's Hope Chapel and
+-- Everlook have one for each faction: shared towns). Returns the town's name or nil.
+Model.TOWN_YARDS = 250
+function Model:EnemyTown(p, faction)
+  if not (p and p.map and faction) then return nil end
+  local city = Model.CAPITALS[p.map]
+  if city then return city ~= faction and self:MapName(p.map) or nil end
+  local flights = self.data and self.data.travel and self.data.travel.flights
+  if not flights then return nil end
+  local mine = faction == "Alliance" and "A" or "H"
+  local enemy
+  for _, f in ipairs(flights) do
+    if f[3] == p.map then
+      local d = BBQ.Geo.Straight(self, p, { map = f[3], x = f[4], y = f[5] })
+      if d and d <= Model.TOWN_YARDS then
+        if (f[6] or ""):find(mine, 1, true) then return nil end
+        enemy = enemy or f[2]
+      end
+    end
+  end
+  return enemy
+end
+
+-- About which level a zone is for (uiMap): the lower quartile of the levels of the quests given there (found quests
+-- left out), so a few low quests do not make a high zone look safe. nil for a capital, or a zone with fewer than 10
+-- quests. Western Plaguelands: 55; Swamp of Sorrows: 38; Tirisfal Glades: 6.
+function Model:ZoneLevel(map)
+  local ix = self.index
+  if not ix.zoneLevel then
+    local by = {}
+    for _, id in ipairs(self:QuestIds()) do
+      local q = self:Quest(id)
+      local lv = q and q.level
+      if lv and lv > 0 and not self:FoundAt(q) then
+        local p = self:StartPoints(q)[1]
+        if p and p.map then by[p.map] = by[p.map] or {}; local t = by[p.map]; t[#t + 1] = lv end
+      end
+    end
+    local out = {}
+    for m, t in pairs(by) do
+      if #t >= 10 then table.sort(t); out[m] = t[math.floor(#t * 0.25) + 1] end
+    end
+    ix.zoneLevel = out
+  end
+  if not map or Model.CAPITALS[map] then return nil end
+  return ix.zoneLevel[map]
+end
+
 -- Where a found quest's item lies: { map, x, y, who, kind = "object", id }.
 function Model:FoundPoints(q)
   local out = {}

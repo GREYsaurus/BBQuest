@@ -33,6 +33,7 @@ P.DETOUR_ABS = 150    -- yards: a pickup on the way may add at most max(this, DE
 P.DETOUR_FRAC = 0.5
 P.LOG_RESERVE = 1     -- free quest-log slots kept (looted quest items, follow-ups handed out at a turn-in)
 P.FOUND_HERE = 1      -- cost bonus for a found item (library book) within HUB yards: taken before anything else
+P.BOOK_LEVEL_GAP = 5  -- a library book waits while its zone (Model:ZoneLevel) is more than this many levels above you
 P.TIMED_FIRST = 10    -- cost bonus for the objectives and turn-in of a timed quest in the log: done before anything else
 P.FP_NEAR = 250       -- yards: an undiscovered flight point this close is worth the stop
 P.INN_NEAR = 250      -- yards: an inn this close may become your home
@@ -497,9 +498,19 @@ function Sim:Candidates(notes)
         -- gives the quest and takes it at once
         if not self:HasItem(fitem) then
           local p, y, label = O.Nearest(self.travel, model:FoundPoints(e.q), self.pos)
-          if p and self:InScope(p.map, e.id) then
+          -- not in a zone far above you (tester, 2026-11-29: Undead Potatoes sent a level 36 to Western Plaguelands)
+          local zl = p and ctx.level and model:ZoneLevel(p.map)
+          if zl and zl > ctx.level + P.BOOK_LEVEL_GAP then
+            if notes then
+              notes[e.id] = string.format("the book lies in %s, a zone for about level %d: routed from level %d",
+                model:MapName(p.map) or "?", zl, zl - P.BOOK_LEVEL_GAP)
+            end
+          elseif p and self:InScope(p.map, e.id) then
+            -- in the other faction's town (Ironforge or Sentinel Hill for the Horde, Orgrimmar for the Alliance): only
+            -- when nothing else is left, like a rare drop (tester, 2026-11-29)
+            local enemy = model:EnemyTown(p, ctx.faction) and true or nil
             cands[#cands + 1] = { kind = "getitem", key = "getitem:" .. e.id, quests = { e.id }, item = fitem, found = true,
-              loc = p, who = p.who, yards = y, label = label }
+              loc = p, who = p.who, yards = y, label = label, rare = enemy, enemyCity = enemy }
           end
         else
           local p, y, label = O.Nearest(self.travel, self:StartPoints(e.id), self.pos)
@@ -563,7 +574,8 @@ function Sim:Candidates(notes)
       cands = kept
     end
   end
-  -- a rare quest-starting drop (Model.RARE_STARTERS): only when there is nothing else to do
+  -- a rare quest-starting drop (Model.RARE_STARTERS), or a library book in the other faction's capital: only when
+  -- there is nothing else to do (Runtime also waits while another zone has quests)
   local other, rare = false, false
   for _, c in ipairs(cands) do if c.rare then rare = true else other = true end end
   if rare and other then
