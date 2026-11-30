@@ -1776,6 +1776,33 @@ T("a library book in the bank: not collected again; the step says to take it out
   R.dirty = true; R.Update()
 end)
 
+T("Nogg's Ring Redo (2950): a work step names its items that can be bought on the auction house", function()
+  local savedInfo, savedC = GetItemInfo, C_Item
+  C_Item = nil
+  local q = R.model:Quest(2950)
+  local items = q and q.objectives and q.objectives.i or {}
+  H.ok(#items > 0, "Nogg's Ring Redo asks for items")
+  local step = { kind = "work", quests = { 2950 } }
+  local bind, class, loaded = 0, 7, true
+  GetItemInfo = function(id)
+    if not loaded then return nil end
+    return "Item " .. id, nil, 1, 1, 1, "Trade Goods", "Parts", 20, "", 0, 0, class, 0, bind
+  end
+  local line = BBQ.NextAction.AuctionLine(step)
+  H.ok(line and line:find("Can be bought on the auction house: Item " .. items[1], 1, true), tostring(line))
+  H.ok(BBQ.NextAction.WhyText(step):find("auction house", 1, true), "shown in the step's notes")
+  bind = 1
+  H.eq(BBQ.NextAction.AuctionLine(step), nil, "bound when picked up: no line")
+  bind, class = 0, 12
+  H.eq(BBQ.NextAction.AuctionLine(step), nil, "a quest item: no line")
+  class, loaded = 7, false
+  H.eq(BBQ.NextAction.AuctionLine(step), nil, "not loaded yet: no line")
+  H.ok(BBQ.NextAction.auctionWaiting, "waits for the item info")
+  loaded = true
+  H.eq(BBQ.NextAction.AuctionLine({ kind = "turnin", quests = { 2950 } }), nil, "only on work steps")
+  GetItemInfo, C_Item = savedInfo, savedC
+end)
+
 T("a running world event's quests (Darkmoon Faire in Mulgore) join the route's maps wherever you are", function()
   local savedEval = R.eval
   R.eval = { state = { [7899] = "available" } } -- Small Furry Paws, Yebb Neblegear at the Faire

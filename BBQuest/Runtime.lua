@@ -538,6 +538,22 @@ function R.ItemCount(id)
   return n
 end
 
+-- Whether an item can be sold on the auction house, from the client's own item info: not bound when picked up and no
+-- quest item (bind type 0 none, 2 on equip, 3 on use; 1 on pickup and 4 quest cannot be sold; item class 12 is
+-- Quest). nil while the client does not have the item yet: it is asked for, and GET_ITEM_INFO_RECEIVED follows.
+-- Returns sellable, name.
+function R.Sellable(id)
+  local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  if not (id and info) then return nil end
+  local name, _, _, _, _, _, _, _, _, _, _, classId, _, bindType = info(id)
+  if not name then
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    return nil
+  end
+  if classId == 12 or bindType == nil then return false, name end
+  return (bindType == 0 or bindType == 2 or bindType == 3), name
+end
+
 -- How many of an item are in your bank (not your bags): the client's count with the bank minus the one without.
 -- 0 or nil when the client cannot tell.
 function R.BankCount(id)

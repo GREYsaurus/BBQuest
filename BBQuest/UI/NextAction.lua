@@ -169,6 +169,15 @@ function NA.Create()
       ns.SafeCall("bbq-bankline", NA.Refresh, R.route)
     end
   end)
+  -- an item the client had not loaded: once it has, the step's auction house line can say whether it can be sold
+  local items = CreateFrame("Frame")
+  items:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+  items:SetScript("OnEvent", function()
+    if NA.auctionWaiting and f:IsShown() and NA.cur and NA.cur.step then
+      NA.auctionWaiting = nil
+      ns.SafeCall("bbq-auctionline", NA.Refresh, R.route)
+    end
+  end)
   -- the countdown of a timed quest: the notes once a second while one shows
   local clock, acc = CreateFrame("Frame", nil, f), 0
   clock:SetScript("OnUpdate", function(_, dt)
@@ -315,6 +324,33 @@ function NA.BankLine(step)
   return Wg.Hex(Wg.THEME.warn) .. string.format(L["In your bank: %s. Take it out first."], table.concat(names, ", ")) .. "|r"
 end
 
+-- The items of a work step's quests that can be bought on the auction house (tester, 2026-11-29: Nogg's Ring Redo):
+-- their names, nil when none. Only items still short of the count asked for; the client says whether an item can be
+-- sold (Runtime.Sellable), so an item it has not loaded yet is left out until it has (GET_ITEM_INFO_RECEIVED).
+function NA.AuctionItems(step)
+  if not (step and step.kind == "work" and R.model and R.Sellable) then return nil end
+  local names, seen = {}, {}
+  NA.auctionWaiting = nil
+  for _, id in ipairs(step.quests or {}) do
+    local q = R.model:Quest(id)
+    for _, item in ipairs(q and q.objectives and q.objectives.i or {}) do
+      if not seen[item] then
+        seen[item] = true
+        local ok, name = R.Sellable(item)
+        if ok == nil then NA.auctionWaiting = true end
+        if ok and name then names[#names + 1] = name end
+      end
+    end
+  end
+  return #names > 0 and names or nil
+end
+
+function NA.AuctionLine(step)
+  local names = NA.AuctionItems(step)
+  if not names then return nil end
+  return string.format(L["Can be bought on the auction house: %s."], table.concat(names, ", "))
+end
+
 function NA.PvpWarning(step)
   if not NA.PvpNames(step) then return nil end
   local Wg = ns.UI.W
@@ -453,6 +489,8 @@ function NA.WhyText(step)
   if pvp then parts[#parts + 1] = pvp end
   local bank = NA.BankLine(step)
   if bank then parts[#parts + 1] = bank end
+  local auction = NA.AuctionLine(step)
+  if auction then parts[#parts + 1] = auction end
   local group = NA.GroupWarning(step)
   if group then parts[#parts + 1] = group end
   for _, l in ipairs(NA.OutsideLines(step) or {}) do parts[#parts + 1] = l end
