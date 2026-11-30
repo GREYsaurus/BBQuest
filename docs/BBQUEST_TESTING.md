@@ -563,6 +563,20 @@ Done so far (2026-11-22):
   an item that can be sold may have no listings. README and CurseForge description say so.
   Test: ui_smoke "Nogg's Ring Redo (2950): a work step names its items...".
   Seen working in game by the tester (2026-11-29).
+* 0.8.5 (2026-11-29): library books in the wrong places (tester, 2026-11-29).
+  1. Undead Potatoes (84395) sent a level 36 Undead from Tirisfal to Western Plaguelands for the book (problem report,
+     0.8.3). A book now waits while its zone is more than 5 levels above you (P.BOOK_LEVEL_GAP). A zone's level
+     (Model:ZoneLevel) is the lower quartile of the levels of the quests given there (Western Plaguelands 55, Swamp of
+     Sorrows 38); capitals have none. The quest's note says from which level it is routed.
+  2. "Books in alliance cities should not be routed for horde and vice versa unless there is absolutely nothing else
+     left", and "lower level cities too" (the inn in Westfall). A book in the other faction's town (Model:EnemyTown: its
+     capital, or within 250 yards of a flight point only the other faction uses, with none of yours that close) is
+     held back like the Pendant of Myzrael: only when nothing else is left here, and not while another zone has
+     quests. Found: Ironforge, Sentinel Hill and Thelsamar (Rumi of Gnomeregan) for the Horde; Orgrimmar and the
+     Sepulcher (Ataeric) for the Alliance; Light's Hope Chapel and Everlook are shared, so neither.
+  Tests: realdata "Undead Potatoes (84395)...", "books in the other faction's towns...", "a library book in the other
+  faction's capital...".
+  Seen working in game by the tester (2026-11-29).
 * 0.6.0 (2026-11-24): dungeon quests you can do outside the dungeon. The tester asks for Deviate Hides and
   Serpentbloom (Wailing Caverns), done in the cave in front of the entrance, which is still called Wailing Caverns.
   A dungeon quest (not a raid's) of the original game counts when its giver, its turn-in and every objective have a

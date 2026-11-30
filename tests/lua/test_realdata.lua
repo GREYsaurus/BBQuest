@@ -283,6 +283,54 @@ T("library book with no listed drop (A Ludite's Guide, 79953): got from the Book
   model.faction = nil
 end)
 
+T("Undead Potatoes (84395): a level 36 is not sent to Western Plaguelands for the book; a level 52 is", function()
+  H.eq(model:ZoneLevel(1422), 55, "Western Plaguelands is for about level 55")
+  H.eq(model:ZoneLevel(1458), nil, "a capital has no zone level")
+  local q = model:Quest(84395)
+  H.ok(model:FoundAt(q), "a library book")
+  model.faction = "Horde"
+  local scope = { [1420] = true, [1421] = true, [1422] = true, [1458] = true }
+  local pos = { map = 1420, x = 82.0, y = 69.4 }
+  local r = H.Plan(model, H.Progress({}), { level = 36, pos = pos, scope = scope, maxSteps = 300 })
+  H.no(H.StepIndex(r, "getitem", 84395), "not at level 36: " .. H.Describe(model, r))
+  H.ok(r.notes[84395] and r.notes[84395]:find("a zone for about level 55: routed from level 50", 1, true), tostring(r.notes[84395]))
+  r = H.Plan(model, H.Progress({}), { level = 52, pos = { map = 1422, x = 38.2, y = 54.6 }, scope = scope, maxSteps = 300 })
+  H.ok(H.StepIndex(r, "getitem", 84395), "at level 52: " .. H.Describe(model, r))
+  model.faction = nil
+end)
+
+T("a library book in the other faction's capital (Antonidas' autobiography, Ironforge) waits until nothing else is left", function()
+  local q = model:Quest(79091)
+  local fp = model:FoundPoints(q)[1]
+  H.eq(fp.map, 1455, "the book lies in Ironforge")
+  model.faction = "Horde"
+  -- Ironforge and Tirisfal in scope: Tirisfal's quests come first, the book is held back
+  local r = H.Plan(model, H.Progress({}), { level = 20, pos = { map = 1455, x = fp.x, y = fp.y }, scope = { [1455] = true, [1420] = true }, maxSteps = 300 })
+  local i = H.StepIndex(r, "getitem", 79091)
+  H.ok(i == nil or i == #r.steps, "only once nothing else is left: step " .. tostring(i) .. " of " .. #r.steps)
+  H.ok(i == nil or i > 1, "not the first step while there is other work")
+  -- Ironforge alone: nothing else there, so the book is the step
+  r = H.Plan(model, H.Progress({}), { level = 20, pos = { map = 1455, x = fp.x, y = fp.y }, scope = { [1455] = true }, maxSteps = 300 })
+  H.ok(H.StepIndex(r, "getitem", 79091), "when nothing else is left: " .. H.Describe(model, r))
+  model.faction = "Alliance"
+  r = H.Plan(model, H.Progress({}), { level = 20, pos = { map = 1455, x = fp.x, y = fp.y }, scope = { [1455] = true, [1426] = true }, maxSteps = 300 })
+  H.ok(H.StepIndex(r, "getitem", 79091), "the Alliance gets it in its own capital: " .. H.Describe(model, r))
+  model.faction = nil
+end)
+
+T("books in the other faction's towns: Sentinel Hill and Thelsamar for the Horde, the Sepulcher for the Alliance; shared towns are neither", function()
+  local function town(id, faction, map)
+    for _, p in ipairs(model:FoundPoints(model:Quest(id))) do if p.map == map then return model:EnemyTown(p, faction) end end
+  end
+  H.eq(town(79093, "Horde", 1436), "Sentinel Hill", "Rumi of Gnomeregan in the Westfall inn")
+  H.eq(town(79093, "Horde", 1432), "Thelsamar")
+  H.eq(town(79093, "Alliance", 1436), nil, "the Alliance's own town")
+  H.eq(town(79096, "Alliance", 1421), "The Sepulcher")
+  H.eq(town(84398, "Horde", 1423), nil, "Light's Hope Chapel is shared")
+  H.eq(town(84399, "Alliance", 1452), nil, "Everlook is shared")
+  H.eq(town(79094, "Alliance", 1454), "Orgrimmar")
+end)
+
 T("Valuable Vantages (98095): place the Apothecary Vials at the three marked spots, not kill Credit", function()
   local objs = BBQ.Objectives.For(model, model:Quest(98095))
   H.eq(#objs, 3)
