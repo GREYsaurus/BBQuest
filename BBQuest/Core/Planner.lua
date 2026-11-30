@@ -38,6 +38,12 @@ P.BOOK_NEAR = 150     -- yards: a library book this close to where the route is 
                       -- farther away waits until nothing else is left in its zone (tester, 2026-11-29)
 P.BOOK_RUN = 5        -- library books carried (bags and bank) from which the route takes them to the librarian first
 P.BOOK_RUN_FIRST = 8  -- cost bonus for handing them in then: before everything but timed quests and escorts
+-- Books only mode (ctx.booksOnly; tester, 2026-11-30): the route has nothing but the library books, Friend of the
+-- Library and errands. It goes to the nearest book anywhere (no zone or "near your quests" limits; the other
+-- faction's towns still only once nothing else is left), and to the librarian once you carry ctx.bookRunAt books
+-- (10 to 15, the Books page), when you are in his city, or when there is no book left to get. A book in a zone far
+-- above you (P.BOOK_LEVEL_GAP) is routed too, with a warning on its step (step.highZone).
+P.BOOKS_AT = 10       -- books carried before the run to the librarian, in books only mode (default of the setting)
 P.TIMED_FIRST = 10    -- cost bonus for the objectives and turn-in of a timed quest in the log: done before anything else
 P.FP_NEAR = 250       -- yards: an undiscovered flight point this close is worth the stop
 P.INN_NEAR = 250      -- yards: an inn this close may become your home
@@ -119,6 +125,7 @@ local function newSim(model, ctx)
   s.points = { start = {}, ends = {} }
   s.haveItem, s.itemSources = {}, {}  -- quest-starting items the plan has collected; where such items come from
   s.fpTaken, s.innSet = {}, false     -- errands done in the plan
+  s.booksOnly = ctx.booksOnly and true or false
   return s
 end
 
@@ -136,6 +143,12 @@ function Sim:Elig()
   return self.elig
 end
 function Sim:Changed() self.elig = nil end
+
+-- A quest of books only mode: a library book (a found quest) or one a librarian offers while you carry one.
+function Sim:BookQuest(id)
+  local q = self.model:Quest(id)
+  return q ~= nil and (self.model:FoundAt(q) ~= nil or BBQ.Model.NEEDS_A_BOOK[id] == true)
+end
 
 function Sim:Objs(id)
   local o = self.objectives[id]
@@ -301,10 +314,39 @@ end
 
 -- An item to get first, held in the amount it takes (o.need: five Samophlange Manual Pages), or collected earlier
 -- in the plan. Without a count, one in your bags is enough.
+-- How many of an item to get first the quest still needs: Model.SOURCE_COUNTS, and for one used a piece at a time
+-- (Model.SOURCE_EACH: Dwarven Digging's picks) only what the quest's other objectives still lack in the log.
+function Sim:SourceNeed(o)
+  local need = o.need or 1
+  local p = self.ctx.progress
+  if need <= 1 or not BBQ.Model.SOURCE_EACH[o.id] or not (p.Entry and p:Entry(o.quest)) then return need end
+  local left = 0
+  for _, x in ipairs(self:Objs(o.quest)) do
+    if not x.source and not x.made then
+      local done = O.Done(p, o.quest, x)
+      if done == nil then return need end
+      if done ~= true then
+        local have, of = p:ObjectiveCount(o.quest, x.name)
+        left = left + ((have and of) and math.max(of - have, 0) or 1)
+      end
+    end
+  end
+  return math.min(need, left)
+end
+
+-- Whether a made item (Objectives.For: made) is made already: in your bags, or, when the log wants several (Morrowgrain
+-- Research: 10 Morrowgrain; Fetch 'n' Fletch: 20 spears), once the log has them all. One in your bags is not enough.
+function Sim:MadeHeld(id, o)
+  local have, need = self.ctx.progress:ObjectiveCount(id, o.name)
+  if have and need and need > 1 then return have >= need end
+  return self:HasItem(o.id)
+end
+
 function Sim:HasSource(o)
   if self.haveItem[o.id] then return true end
-  local n = (o.need or 1) > 1 and self:ItemCount(o.id)
-  if n then return n >= o.need end
+  local need = self:SourceNeed(o)
+  local n = need > 1 and self:ItemCount(o.id)
+  if n then return n >= need end
   return self:HasItem(o.id)
 end
 
@@ -324,19 +366,19 @@ function Sim:ObjectiveOpen(id, o)
   -- is the objective itself (o.combine: the Samophlange Manual) is made where you stand, once you hold the items to
   -- make it from (or got them earlier in the plan) and while you do not hold it yet.
   if o.made then
-    if not o.combine or self:HasItem(o.id) or O.Done(self.ctx.progress, id, o) == true then return false end
+    if not o.combine or self:MadeHeld(id, o) or O.Done(self.ctx.progress, id, o) == true then return false end
     for _, x in ipairs(self:Objs(id)) do
       if x.source and not (self:HasSource(x) or (self.objDone[id] and self.objDone[id][x.idx])) then return false end
     end
     return true
   end
-  -- an item to get first (Objectives.For, source): done once it is in your bags, once what it is made into is, or
-  -- once the quest's other objectives are done
+  -- an item to get first (Objectives.For, source): done once it is in your bags, once what it is made into is (all of
+  -- it, Sim:MadeHeld), or once the quest's other objectives are done
   if o.source then
     if self:HasSource(o) then return false end
     local rest, open = false, false
     for _, x in ipairs(self:Objs(id)) do
-      if x.made and self:HasItem(x.id) then return false end
+      if x.made and self:MadeHeld(id, x) then return false end
       if not x.source and not x.made then
         rest = true
         if O.Done(self.ctx.progress, id, x) ~= true then open = true end
@@ -428,7 +470,8 @@ function Sim:Tasks(notes)
             if o.source then
               have, need = nil, nil
               local n = self:ItemCount(o.id)
-              if n then have, need = math.min(n, o.need or 1), o.need or 1 end
+              local want = self:SourceNeed(o)
+              if n then have, need = math.min(n, want), want end
             end
             if o.marker and self.ctx.progress.LineAt then
               local _
@@ -468,7 +511,7 @@ function Sim:Candidates(notes)
   local cands = {}
   -- turn-ins
   for _, id in ipairs(self.logIds) do
-    if self:InLog(id) and self:Complete(id) then
+    if self:InLog(id) and self:Complete(id) and (not self.booksOnly or self:BookQuest(id)) then
       local p, y, label = O.Nearest(self.travel, self:EndPoints(id), self.pos)
       if p and self:InScope(p.map, id) then
         cands[#cands + 1] = { kind = "turnin", key = "turnin:" .. id, quests = { id }, loc = p, who = p.who, yards = y, label = label }
@@ -481,6 +524,11 @@ function Sim:Candidates(notes)
   end
   -- work areas
   local tasks = self:Tasks(notes)
+  if self.booksOnly then
+    local kept = {}
+    for _, t in ipairs(tasks) do if self:BookQuest(t.quest) then kept[#kept + 1] = t end end
+    tasks = kept
+  end
   self.tasks = tasks
   for _, cl in ipairs(C.Build(model, tasks)) do
     local loc = { map = cl.map, x = cl.x, y = cl.y }
@@ -494,7 +542,7 @@ function Sim:Candidates(notes)
   local pause = ctx.yield
   for i, id in ipairs(self.pool) do
     if pause and i % 100 == 0 then pause() end
-    if not self:InLog(id) and not self.projected[id] then
+    if not self:InLog(id) and not self.projected[id] and (not self.booksOnly or self:BookQuest(id)) then
       local st, info = elig:Classify(id)
       if st == "available" then
         local q = model:Quest(id)
@@ -525,15 +573,17 @@ function Sim:Candidates(notes)
   self.waitingForRoom = 0
   -- library books you carry now (bags or bank): from P.BOOK_RUN on, the route takes them all to the librarian first,
   -- whatever the route's area (the tester, 2026-11-29). Counted once, at the start of the plan.
-  if self.booksHeld == nil then
+  -- In books only mode they are counted at every step, books the plan picks up included, from ctx.bookRunAt on.
+  if self.booksHeld == nil or self.booksOnly then
     local n = 0
     for _, e in ipairs(open) do
       local found, fitem = model:FoundAt(e.q)
-      if found and ctx.hasItem and ctx.hasItem(fitem) then n = n + 1 end
+      if found and (self.booksOnly and self:HasItem(fitem) or (ctx.hasItem and ctx.hasItem(fitem))) then n = n + 1 end
     end
     self.booksHeld = n
-    self.bookRun = n >= P.BOOK_RUN
+    self.bookRun = n >= (self.booksOnly and (ctx.bookRunAt or P.BOOKS_AT) or P.BOOK_RUN)
   end
+  local waitBooks = false -- books only: a hand-in waits while there are books to get (see below)
   for i, e in ipairs(open) do
     if pause and i % 10 == 0 then pause() end
     if ctx.focus or not e.lvl or not lowest or e.lvl <= lowest + band then -- a run takes its whole chain
@@ -547,7 +597,8 @@ function Sim:Candidates(notes)
           -- tester, 2026-11-29). Not during a dungeon run.
           local here, elsewhere = {}, nil
           for _, fp in ipairs(model:FoundPoints(e.q)) do
-            if self.pos and fp.map == self.pos.map then here[#here + 1] = fp else elsewhere = elsewhere or fp end
+            -- books only: wherever it lies, the nearest copy by travel
+            if self.booksOnly or (self.pos and fp.map == self.pos.map) then here[#here + 1] = fp else elsewhere = elsewhere or fp end
           end
           local p, y, label
           if #here > 0 and not ctx.focus then p, y, label = O.Nearest(self.travel, here, self.pos) end
@@ -557,7 +608,8 @@ function Sim:Candidates(notes)
           end
           -- not in a zone far above you (tester, 2026-11-29: Undead Potatoes sent a level 36 to Western Plaguelands)
           local zl = p and ctx.level and model:ZoneLevel(p.map)
-          if zl and zl > ctx.level + P.BOOK_LEVEL_GAP then
+          local high = zl and zl > ctx.level + P.BOOK_LEVEL_GAP or nil
+          if high and not self.booksOnly then
             if notes then
               notes[e.id] = string.format("the book lies in %s, a zone for about level %d: routed from level %d",
                 model:MapName(p.map) or "?", zl, zl - P.BOOK_LEVEL_GAP)
@@ -569,21 +621,26 @@ function Sim:Candidates(notes)
             -- only while you quest near it (P.BOOK_NEAR from where the route is at that point); one across the zone
             -- waits until nothing else is left in the zone, and is then picked up before the route leaves it
             -- (zoneLast; tester, 2026-11-29)
-            local far = not (y and y <= P.BOOK_NEAR) or nil
+            local far = not self.booksOnly and not (y and y <= P.BOOK_NEAR) or nil
             if far and notes and not enemy then
               notes[e.id] = "the book is not near your quests: picked up when the route passes it, or before you leave the zone"
             end
             cands[#cands + 1] = { kind = "getitem", key = "getitem:" .. e.id, quests = { e.id }, item = fitem, found = true,
               loc = p, who = p.who, yards = y, label = label, rare = enemy, enemyCity = enemy,
-              zoneLast = (far and not enemy) or nil }
+              zoneLast = (far and not enemy) or nil,
+              highZone = high and { level = zl, map = p.map, name = model:MapName(p.map) } or nil }
           end
         else
           local p, y, label = O.Nearest(self.travel, self:StartPoints(e.id), self.pos)
           -- with P.BOOK_RUN books or more, to the librarian wherever he is
           local reach = p and (self.bookRun and not ctx.focus or self:InScope(p.map, e.id))
+          -- books only: at the librarian once you carry enough books, when you are in his city, or when no book is
+          -- left to get
+          local wait = self.booksOnly and p and not self.bookRun and not (self.pos and self.pos.map == p.map) or nil
           if reach and room then
+            if wait then waitBooks = true end
             cands[#cands + 1] = { kind = "pickup", key = "pickup:" .. e.id, quests = { e.id }, item = fitem, found = true,
-              loc = p, who = p.who, yards = y, label = label, bookRun = self.bookRun or nil }
+              loc = p, who = p.who, yards = y, label = label, bookRun = self.bookRun or nil, bookWait = wait }
           elseif reach then
             self.waitingForRoom = self.waitingForRoom + 1
           elseif notes then
@@ -618,6 +675,15 @@ function Sim:Candidates(notes)
           cands[#cands + 1] = { kind = "pickup", key = "pickup:" .. e.id, quests = { e.id }, loc = p, who = p.who, yards = y, label = label, starter = starter }
         end
       end
+    end
+  end
+  if waitBooks then
+    local toGet = false
+    for _, c in ipairs(cands) do if c.kind == "getitem" and c.found and not c.rare then toGet = true break end end
+    if toGet then
+      local kept = {}
+      for _, c in ipairs(cands) do if not c.bookWait then kept[#kept + 1] = c end end
+      cands = kept
     end
   end
   -- a dungeon run gathers first (ctx.runOwn = { [id] = true }, the dungeon's own quests): their work waits while the
@@ -815,6 +881,8 @@ function Sim:Score(c, cands, stepIndex)
   end
   c.level, c.terms, c.found = lvl, t, found and not lvl
   c.cost = Score.Combine(t, self.w)
+  -- books only: the nearest first, whatever the preset (travel only; the bonuses below still apply)
+  if self.booksOnly then c.cost = U.Round(t.T + (t.unknown and Score.UNKNOWN_ROUTE or 0), 6) end
   -- a timed quest you have taken: its objectives and turn-in before anything else
   if c.kind == "work" or c.kind == "turnin" then
     for _, id in ipairs(c.quests) do
@@ -901,7 +969,12 @@ function Sim:Why(c)
     if self.lowest and c.level <= self.lowest then out[#out + 1] = string.format("lowest open level (%d)", c.level)
     else out[#out + 1] = string.format("level %d (lowest open: %s)", c.level, tostring(self.lowest or "?")) end
   end
-  if c.found and c.kind == "getitem" then
+  if c.found and c.kind == "getitem" and self.booksOnly then
+    out[#out + 1] = "books only: the nearest book you can still get"
+    if c.highZone then
+      out[#out + 1] = string.format("%s is a zone for about level %d: careful there", c.highZone.name or "?", c.highZone.level)
+    end
+  elseif c.found and c.kind == "getitem" then
     out[#out + 1] = c.here and "a book (or other find) for any level, right here: one click"
       or "a book (or other find) for any level, in the zone you are in"
   elseif c.bookRun then

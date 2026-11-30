@@ -375,6 +375,91 @@ function W.Pill(parent)
   return sw
 end
 
+-- A dropdown box drawn on a row: the chosen value and a down arrow (not clickable itself: the row opens W.Menu).
+-- box:Set(text).
+W.ARROW_DOWN = "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up"
+function W.Choice(parent, w)
+  local box = CreateFrame("Frame", nil, parent, W.BACKDROP_TEMPLATE)
+  box:SetSize(w or 190, 16)
+  W.Skin(box, "raised")
+  local arrow = box:CreateTexture(nil, "OVERLAY")
+  arrow:SetSize(16, 16); arrow:SetPoint("RIGHT", 0, 0); arrow:SetTexture(W.ARROW_DOWN)
+  local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  fs:SetPoint("LEFT", 6, 0); fs:SetPoint("RIGHT", arrow, "LEFT", -2, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
+  W.TextColor(fs, T.text)
+  box.label = fs
+  function box:Set(text) fs:SetText(text or "") end
+  return box
+end
+
+-- A dropdown list under `anchor`: items = { { value, text, tip } }; the current value is marked; a click on an item
+-- calls onPick(value) and closes the list. One shared list: a click anywhere else, Escape, or opening it again from
+-- the same anchor closes it.
+local menu
+local MENU_ROW = 20
+function W.Menu(anchor, items, current, onPick)
+  if not menu then
+    menu = CreateFrame("Frame", "BBQuestMenu", UIParent, W.BACKDROP_TEMPLATE)
+    W.Skin(menu, "raised")
+    W.Shadow(menu)
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    if menu.SetClampedToScreen then menu:SetClampedToScreen(true) end
+    menu:EnableMouse(true)
+    menu.buttons = {}
+    if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = "BBQuestMenu" end
+    menu:SetScript("OnEvent", function(self)
+      if self:IsMouseOver() or (self.anchor and self.anchor:IsMouseOver()) then return end
+      self:Hide()
+    end)
+    -- a click elsewhere closes it (pcall: a client without the event still closes it with Escape or its row)
+    menu:SetScript("OnShow", function(self) pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
+    menu:SetScript("OnHide", function(self) pcall(self.UnregisterEvent, self, "GLOBAL_MOUSE_DOWN"); self.anchor = nil end)
+    menu:Hide()
+  end
+  if menu:IsShown() and menu.anchor == anchor then menu:Hide() return end
+  local width = math.max(anchor:GetWidth() or 0, 160)
+  for i, it in ipairs(items) do
+    local b = menu.buttons[i]
+    if not b then
+      b = CreateFrame("Button", nil, menu)
+      b:SetHeight(MENU_ROW)
+      local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); color(hl, T.hover, 0.8)
+      b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetPoint("TOPLEFT"); b.bar:SetPoint("BOTTOMLEFT"); b.bar:SetWidth(3)
+      color(b.bar, T.accent)
+      b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      b.label:SetPoint("LEFT", 10, 0); b.label:SetPoint("RIGHT", -6, 0); b.label:SetJustifyH("LEFT"); b.label:SetWordWrap(false)
+      b:SetScript("OnEnter", function(self)
+        if not self.tip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(self.text or "", 1, 0.82, 0, true)
+        GameTooltip:AddLine(self.tip, 0.9, 0.9, 0.9, true)
+        GameTooltip:Show()
+      end)
+      b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      b:SetScript("OnClick", function(self) local pick = menu.onPick; menu:Hide(); if pick then pick(self.value) end end)
+      menu.buttons[i] = b
+    end
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", 1, -1 - (i - 1) * MENU_ROW); b:SetPoint("RIGHT", menu, "RIGHT", -1, 0)
+    b.value, b.tip, b.text = it.value, it.tip, it.text
+    b.label:SetText(it.text)
+    if it.value == current then b.bar:Show(); W.TextColor(b.label, T.accent) else b.bar:Hide(); W.TextColor(b.label, T.text) end
+    b:Show()
+  end
+  for i = #items + 1, #menu.buttons do menu.buttons[i]:Hide() end
+  menu:SetSize(width, #items * MENU_ROW + 2)
+  menu:ClearAllPoints()
+  menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+  menu.anchor, menu.onPick = anchor, onPick
+  -- the list goes with the window: closed when its box is hidden
+  if not anchor.bbqMenuHooked and anchor.HookScript then
+    anchor.bbqMenuHooked = true
+    anchor:HookScript("OnHide", function(self) if menu.anchor == self then menu:Hide() end end)
+  end
+  menu:Show()
+  return menu
+end
+
 -- Thin accent thumb on a UIPanelScrollFrameTemplate scroll bar (the arrow buttons stay).
 function W.SkinScroll(scroll)
   local bar = scroll.ScrollBar

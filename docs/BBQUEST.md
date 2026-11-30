@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **0.8.7, out of beta.** The logic is tested offline. In game
+Status: **0.8.8, out of beta.** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -65,7 +65,7 @@ BBQuest/
   Runtime.lua        client glue: data source choice, events, debounce, position watcher, /bbq commands
   Group.lua          play together, the client side: addon messages to the group, the roster
   UI/Widgets.lua     the look (Questwarden's flat dark theme, one accent colour) and the widgets built from it
-  UI/QuestPanel.lua  the window's content: Route, Zones, Missing here, Ignored, Settings, quest details
+  UI/QuestPanel.lua  the window's content: Route, Zones, Missing here, Ignored, Books, Settings, quest details
   UI/NextAction.lua  the next-step frame
   UI/Cues.lua        the sounds, the frame's flash, the "zone complete" message
   UI/Trainer.lua     the "visit your trainer" reminder at level 4, 8, 12, ... (never in combat)
@@ -252,9 +252,16 @@ of the screen (`UICues.ShowStamp`). The zone's progress is the stamp in the next
 
 ### Coming up
 
-`Upcoming.lua` lists quests in state `blocked_level` that open within 2 levels of yours, on your continent: sooner
-first, then nearer. Candidates are ranked by straight line; the travel cost is worked out only for the 8 shown. They
-never enter the route until you reach the level.
+`Upcoming.lua` lists, on your continent:
+
+* quests in state `blocked_prereq` whose every missing prerequisite is in your log (taken or ready to turn in; for
+  "one of", one of them is enough), and whose own level opens within 2 levels of yours: "After Plainstrider Menace:
+  Raptor Thieves - Gazrog, The Barrens". These come first. One that also waits on a quest you are not on, or on an
+  item you carry, is not listed;
+* quests in state `blocked_level` that open within 2 levels of yours.
+
+Then sooner first, then nearer. Candidates are ranked by straight line; the travel cost is worked out only for the 8
+shown. They never enter the route until they open.
 
 ### Next zone
 
@@ -306,6 +313,12 @@ the librarian offers the quest and takes it at once. The route follows that:
   "lowest open level".
 * **Not a reason to travel:** next-zone suggestions do not count books as pickups at the librarian.
 * A turn-in outside the route's area notes who takes it and where, for every quest.
+* **Books only mode** (the Books page in the window, per character): the route has nothing but the books, Friend of
+  the Library and errands, on every map. The nearest book by travel comes next, whatever the preset; the route goes
+  to the librarian once you carry the count chosen there (10 to 15, bags and bank), when you are in his city, or when
+  no book is left to get. The other faction's towns still wait until nothing else is left. A book in a zone more than
+  5 levels above you is routed in this mode, with a warning on its step. The Books page also lists the books you carry
+  and the ones left to find, with their zones.
 
 ### Dungeon runs
 
@@ -439,7 +452,8 @@ The older form `/bbq quests <command>` still works.
   reminder is given for them; an inn whose innkeeper QuestieDB places wrongly is suggested in the wrong spot. Both
   reminders work in game (Orgrimmar's flight point, an inn in the Sepulcher, 2026-11-22). A flight point on a continent
   whose flight map this character never opened is not known, so it may be suggested though you have it.
-* **Coming up** shows quests that open by level only; ones waiting on a prerequisite are not listed.
+* **Coming up** shows quests that open by level, or once you turn in a quest in your log. A quest further down a chain
+  (two turn-ins away) is not listed.
 * **Item-started quests are routed only when the data says where the item comes from.** Of 371 such quests in
   QuestieDB 1.1.4 (after the hidden list), a place to get the item is known for 93: drops or objects for 81, a vendor
   for 2, another item it comes out of for 69 (counts overlap). For 4 more, the data names only the quest that rewards

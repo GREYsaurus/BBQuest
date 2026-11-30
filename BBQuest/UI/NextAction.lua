@@ -493,6 +493,8 @@ function NA.WhyText(step)
   if auction then parts[#parts + 1] = auction end
   local group = NA.GroupWarning(step)
   if group then parts[#parts + 1] = group end
+  local zone = NA.ZoneWarning(step)
+  if zone then parts[#parts + 1] = zone end
   for _, l in ipairs(NA.OutsideLines(step) or {}) do parts[#parts + 1] = l end
   local Wg = ns.UI.W
   for _, w in ipairs(step and step.travel or {}) do parts[#parts + 1] = Wg.Hex(Wg.THEME.gold) .. w .. "|r" end
@@ -534,6 +536,15 @@ end
 -- The notes as they are shown (the zone's progress moved to the stamp; kept for the countdown's refresh).
 function NA.WithProgress(text)
   return text
+end
+
+-- An orange warning for a book (books only mode) in a zone far above your level, or nil.
+function NA.ZoneWarning(step)
+  local h = step and step.highZone
+  if not h then return nil end
+  local Wg = ns.UI.W
+  return Wg.Hex(Wg.THEME.warn) .. string.format(L["%s is a zone for about level %d: the creatures there are far above you."],
+    h.name or "?", h.level or 0) .. "|r"
 end
 
 -- A red warning for a step with an escort quest, or nil.

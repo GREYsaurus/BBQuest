@@ -26,12 +26,13 @@ If you like it too, please favorite it and leave a comment.
 ## Know exactly what to do next
 
 - **A few words on what to do**, with how to get there in yellow: fly, hearth or walk to the next zone.
+- **Settings your way:** route preset and scope are dropdowns in the window, or `/bbq preset` and `/bbq scope`.
 - **Track your progress on every target**, like "Kill Dark Neophyte 3/8", with the drop chance of items when Questie knows it.
 - **Steps worded like the quest:** "talk to", "free", "heal" or "use on" instead of "kill" when the quest is no fight.
 - **Follow the TomTom arrow and map markers**, zone by zone.
 - **One-click Use item button** for items that start a quest, items you combine and items you use on a creature.
 - **Warnings before trouble:** elite and group quests, timed quests (with a countdown), escorts and PvP flags.
-- **Coming up:** quests that open in your next two levels, and the next dungeon.
+- **Coming up:** quests that open in your next two levels or once you turn in a quest you carry, and the next dungeon.
 - **Ask in chat:** the speech-bubble icon on the next-step frame puts the step's quest link in your chat box, ready for your question.
 
 ## Quest items, books and dungeons
@@ -42,6 +43,7 @@ If you like it too, please favorite it and leave a comment.
 - **Your bank counts.** A banked item isn't collected again; the step says to take it out.
 - **Rare drops that start a quest** wait until you loot one, or until nothing else is left.
 - **Library books** for Undercity (Horde) or Stormwind (Alliance) are picked up while you quest near them, never a trip just for a book. With 5 books, it takes you to the librarian.
+- **Books only mode** (the Books page): nothing but books, the nearest one next on any map, and the librarian at 10 to 15 books (you choose). A book in a zone far above your level gets a warning.
 - **Dungeons before you outlevel them:** with dungeon quests on, it suggests a dungeon at the right level. **Route it** gathers all of its quests and the quests that lead to them.
 
 ## Play your way
@@ -58,7 +60,7 @@ If you like it too, please favorite it and leave a comment.
 
 1. Install **QuestieDB** and **TomTom** (both required), then **BB's Tour Guide**. The CurseForge app installs the required addons for you.
 2. Log in. A short setup asks how you like to quest: which quests first, the area, the kinds of quests and travel.
-3. Follow the **next-step frame**. Open the full window with `/bbq` or the minimap button: Route, Zones, Missing here, Ignored and Settings.
+3. Follow the **next-step frame**. Open the full window with `/bbq` or the minimap button: Route, Zones, Missing here, Ignored, Books and Settings.
 
 **Slash commands**
 
@@ -97,12 +99,13 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.8.7
+## What's new in 0.8.8
 
-- **Samophlange Manual:** the pages stay on the step until you have all five, and the next step combines them, with a Use item button.
-- **Library books near your quests:** a book is picked up when the route is within 150 yards of it, or before you leave its zone.
-- **Flights:** on a flight path the step stays as it is until you land.
-- **Problem report:** now says why the step was picked, and your route settings.
+- **Books only mode** and a **Books page:** collect library books on any map, nearest first, and hand in 10 to 15 at once. Books in zones far above your level are flagged.
+- **Coming up** also lists quests that open once you turn in a quest you carry.
+- **Settings:** route preset and scope are dropdowns.
+- **Items to get first:** more quests know how many items they need (Elemental Bracers, To Kill With Purpose, Dwarven Digging and others), so the combine step waits for all of them.
+- **Problem reports** can go to GitHub issues too.
 
 ## Links and support
 

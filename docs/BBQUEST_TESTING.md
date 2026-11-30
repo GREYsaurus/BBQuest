@@ -576,6 +576,55 @@ Done so far (2026-11-22):
   covers it if not).
   Test: ui_smoke "on a flight path the step stays until you land...".
   Seen working in game by the tester (2026-11-29).
+* 0.8.8 (2026-11-30): problem reports can go to GitHub too (tester, 2026-11-30: the repository is public now, so issues
+  can be filed there as well as CurseForge comments). The Report a problem window's hint names both places, and so
+  does the `/bbq report` line in `/bbq help`. Seen working in game by the tester (2026-11-30).
+* 0.8.8 (2026-11-30): Books only mode and a Books page (tester, 2026-11-30: "can we add a books only mode, as well as a
+  books tab ... routes turn ins at 10-15 books ... goes to the next closest eligible book"; and "add a warning on book
+  pick ups if the book is in a zone who's level is far above the player's"). A new Books entry in the window's sidebar:
+  a Books only mode switch, a "Hand them in at" dropdown (10 to 15 books, default 10; per character), the books you
+  carry and the books left to find, with the zones they lie in. In books only mode the route has nothing but the
+  library books, Friend of the Library and errands: any map (the scope setting and a dungeon run are set aside, no
+  next-zone suggestions), the nearest book by travel next whatever the preset, to the librarian once you carry the
+  chosen count (bags and bank, books the plan picks up included), when you are in his city, or when no book is left to
+  get. Faction rules stay: your own librarian, books in the other faction's towns only once nothing else is left. A
+  book in a zone more than 5 levels above you is routed in this mode (the normal route still waits), with an orange
+  warning on the next-step frame and in the Route view tooltip ("Western Plaguelands is a zone for about level 55: the
+  creatures there are far above you."). The Route view says when the mode is on. Without the mode, nothing changes
+  (still to the librarian at 5).
+  Tests: realdata "books only mode: ..." (3), ui_smoke "books page: ...".
+  Seen working in game by the tester (2026-11-30).
+* 0.8.8 (2026-11-30): Settings: route preset and route scope are dropdowns (tester, 2026-11-30: "can we make them drop down
+  selectors instead of just click to change"). Each row shows its value in a box with a down arrow; a click opens a
+  list under it (Widgets W.Choice, W.Menu: one shared list in the window's colours, the chosen entry marked in
+  terracotta, a tooltip per entry). Picking an entry sets it and closes the list; so do Escape, clicking the row
+  again, or clicking anywhere else (GLOBAL_MOUSE_DOWN, registered in a pcall in case the client lacks it). Scope
+  entries read "Your zone", "This continent", "Everywhere". The old click-to-cycle is gone; `/bbq preset` and
+  `/bbq scope` are unchanged.
+  Test: ui_smoke "settings: route preset and scope are dropdowns...".
+  Seen working in game by the tester (2026-11-30).
+* 0.8.8 (2026-11-30): Coming up lists quests that open once you turn in a quest in your log (tester, 2026-11-30: "let's do
+  this now"). Upcoming.List adds quests in blocked_prereq whose every missing prerequisite is taken or ready to turn in
+  (for "one of", one is enough) and whose own level (required level, or the quest level less the difficulty setting)
+  is at most 2 above yours. They come first, as "After Now: Follow Up - Far Elder, ..." ("After X, level 6: ..." when
+  their level is above yours too); the tooltip says which turn-in opens them. Not listed: one that also waits on a
+  quest you are not on, on an item you carry, or two turn-ins away. The section is now called "Coming up".
+  Tests: upcoming U5, U6 (synthetic). Seen working in game by the tester (2026-11-30).
+* 0.8.8 (2026-11-30): counts for more items to get first, from an offline scan of every quest with QuestieDB
+  requiredSourceItems (121 quests; amounts from the quest text or Wowhead Classic's quest page). Model.SOURCE_COUNTS now
+  also has Prospector's Pick 5 (Dwarven Digging), Sunscale Feather 3 (The Angry Scytheclaws), Intact Elemental Bracer 5
+  (Elemental Bracers), Living Rot 7 (To Kill With Purpose), Windfury Cone 8 (Stalk With The Earthmother), Witherbark
+  Skull 20 (Grim Message) and Un'Goro Soil 2 (Morrowgrain Research). Before, the combine step of Elemental Bracers, To
+  Kill With Purpose and Stalk With The Earthmother came after one item. Items used one at a time (Model.SOURCE_EACH:
+  the picks, the feathers) count only what the quest's other objectives still lack once it is in your log
+  (Sim:SourceNeed: Broken Tools 2/5 means 3 picks). Left at one, because no source states the amount: Dragonmaw
+  Shinbones, Kitchen Assistance, Fetch 'n' Fletch.
+  A made item the log wants several of (Morrowgrain 10, Makeshift Stickin' Spear 20) is made only once the log has them
+  all (Sim:MadeHeld), not once one is in your bags: until then its items to get first come back and the combine step
+  follows them ("collect Un'Goro Soil 0/2", then "... into Morrowgrain 3/10"). Not checked: Morrowgrain grows from the
+  planted seeds over time in the game, which the route does not model.
+  Tests: realdata "To Kill With Purpose (6022)...", "Dwarven Digging (746)..." (both fail without the counts),
+  "Morrowgrain Research (3786)..." (fails without Sim:MadeHeld).
 * 0.8.7 (2026-11-30): library books only while you quest near one (tester, 2026-11-29: "make it 150 yards or nothing else
   left in the zone. just make sure the book is picked up before moving to the next zone"). A book in the zone you are
   in is a normal candidate only within P.BOOK_NEAR = 150 yards of where the route is at that point. Farther away it is
