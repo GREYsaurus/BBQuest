@@ -41,7 +41,7 @@ If you like the addon too, please favorite it and leave a comment.
 - **Items used on a creature** read "Use Tender Strider Meat on Kyle the Frenzied", with a Use item button.
 - **Quest giver window.** The quest of your current step gets a gold highlight when you talk to its giver.
 - **Auto accept and turn in** (off by default). At a quest giver it turns in what is ready and picks up the quests the route wants there, and leaves the rest alone. With a choice of rewards it lets you pick; escort and timed quests you accept yourself. Hold Shift to do it all by hand.
-- **Library books.** The route sends you to pick up the books for the Undercity library when you're near them, at any level, but not in a zone far above you, and in the other faction's towns only once nothing else is left; then to bring them to the librarian when you're in Undercity. Friend of the Library comes up once you carry a book, before you hand it in.
+- **Library books.** The route has you pick up the books for the Undercity library while you're doing quests in their zone (never a trip just for a book), not in a zone far above you, and in the other faction's towns only once nothing else is left. It brings them to the librarian when you're in Undercity, and once you carry 5 books, it takes you there first. Friend of the Library comes up once you carry a book, before you hand it in.
 - **Next zone.** When your zone has nothing left, it suggests where to go next.
 - **Quests the game does not offer** are left out (Questie's list when Questie is installed, otherwise a built-in list).
 - **Map markers** for the next steps, and the **TomTom arrow** pointing to the next step, leading you zone by zone when it is in another zone, and to the next zone when yours has nothing left.

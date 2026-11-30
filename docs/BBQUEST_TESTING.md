@@ -563,6 +563,16 @@ Done so far (2026-11-22):
   an item that can be sold may have no listings. README and CurseForge description say so.
   Test: ui_smoke "Nogg's Ring Redo (2950): a work step names its items...".
   Seen working in game by the tester (2026-11-29).
+* 0.8.6 (2026-11-29): library books by zone (tester, 2026-11-29: "only send you to pick up books while you are doing
+  quests in that zone. Then every 5 books in inventory/bank route to the turn in no matter what").
+  1. A book is a candidate only when it lies in the zone the route is in at that point of the plan (Sim pos), whatever
+     the route's area setting; never during a dungeon run. Elsewhere, its note says "picked up while you do quests
+     there". The level gap and the other faction's towns still apply.
+  2. Books carried at the start of the plan (bags or bank, ctx.hasItem) are counted; from 5 (P.BOOK_RUN), handing each
+     to the librarian is a candidate wherever he is, with a bonus (P.BOOK_RUN_FIRST = 8) that puts it before
+     everything but timed quests and escorts. With fewer, as before: when you are in Undercity.
+  Tests: realdata "library books by zone...", "five library books carried...", "Undead Potatoes (84395)..." (note).
+  Seen working in game by the tester (2026-11-29).
 * 0.8.5 (2026-11-29): library books in the wrong places (tester, 2026-11-29).
   1. Undead Potatoes (84395) sent a level 36 Undead from Tirisfal to Western Plaguelands for the book (problem report,
      0.8.3). A book now waits while its zone is more than 5 levels above you (P.BOOK_LEVEL_GAP). A zone's level
