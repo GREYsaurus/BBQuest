@@ -2,7 +2,7 @@
 
 **The scenic route to every quest.**
 
-BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists every quest your character can still do, tells you why it can't do the rest, and plans a route through them: lower levels first, nearby work together, one short step at a time.
+**BB's Tour Guide is a quest guide for WoW Forever players who want to do every quest, not just level fast.** It finds every quest your character can still do, tells you why it can't do the rest, and plans a leveling route through them: lower levels first, nearby quests together, one short step at a time, with a TomTom arrow to each one.
 
 **Requires QuestieDB and TomTom.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom draws the arrow. Questie is optional.
 
@@ -12,58 +12,41 @@ I made BB's Tour Guide for my wife, first and foremost. She doesn't care about b
 
 If you like it too, please favorite it and leave a comment.
 
-## Getting started
+## Never miss a quest
 
-1. Install QuestieDB and TomTom, then BB's Tour Guide.
-2. Log in. A short setup asks how you like to quest: which quests first, the area, the kinds of quests and travel.
-3. Follow the **next-step frame**. Open the full window with `/bbq` or the minimap button.
+- **See every quest you can still do**, zone by zone, and the reason for each one you can't (level, race, class, a missing earlier quest, already done).
+- **Do quests in a sensible order:** lower levels first, and quests that share mobs, drops or an area in one trip.
+- **Keep the route up to date without thinking about it.** It follows your completed quests, quest log, level, race, class and position, and re-plans when any of them changes.
+- **Travel less.** It counts the flight paths you have found, suggests your hearthstone when your inn is closer, and suggests the next zone when yours is done.
+- **Never lose a quest you took.** Quests in your log are always routed. Profession quests are offered only for the professions you have.
+- **Keep room in your quest log.** From 35 of 40, turn-ins come first; once it is full, the route goes where the most turn-ins are.
+- **Catch world events** while they run, first, so you finish before they end.
+- **Pick up handy errands:** a flight point you walk past, or a new inn to call home when your hearthstone points far away.
 
-## The route
-
-- **Every quest you can still do**, zone by zone, with the reason for each one you can't (level, race, class, a missing earlier quest, already done).
-- **Lower levels first, shared work together.** Quests that need the same mobs, drops or area are done in one trip.
-- **Follows your character.** It reads your completed quests, quest log, level, race, class and position, and re-plans when any of them changes.
-- **Travel that makes sense.** It counts the flight paths you have found and suggests your hearthstone when your inn is closer. When your zone is done, it suggests where to go next.
-- **Quests you took are always routed.** Profession quests are offered only for the professions you have.
-- **Full quest log?** From 35 of 40, turn-ins come first. Once it is full, the route goes where the most turn-ins are.
-- **World events** are routed only while they run, and first, so you finish before they end.
-- **Errands:** a flight point you walk past, or a new inn to call home when your hearthstone points far away.
-
-## The next step
+## Know exactly what to do next
 
 - **A few words on what to do**, with how to get there in yellow: fly, hearth or walk to the next zone.
-- **Your progress on every target**, like "Kill Dark Neophyte 3/8", and the drop chance of items when Questie knows it.
-- **Worded like the quest:** "talk to", "free", "heal" or "use on" instead of "kill" when the quest is no fight.
-- **TomTom arrow and map markers** lead you there, zone by zone.
-- **A Use item button** for items that start a quest, items you combine and items you use on a creature.
-- **Warnings where they matter:** elite and group quests, timed quests (with a countdown), escorts and PvP flags.
+- **Track your progress on every target**, like "Kill Dark Neophyte 3/8", with the drop chance of items when Questie knows it.
+- **Steps worded like the quest:** "talk to", "free", "heal" or "use on" instead of "kill" when the quest is no fight.
+- **Follow the TomTom arrow and map markers**, zone by zone.
+- **One-click Use item button** for items that start a quest, items you combine and items you use on a creature.
+- **Warnings before trouble:** elite and group quests, timed quests (with a countdown), escorts and PvP flags.
 - **Coming up:** quests that open in your next two levels, and the next dungeon.
 - **Ask in chat:** the speech-bubble icon on the next-step frame puts the step's quest link in your chat box, ready for your question.
 
-## Items
+## Quest items, books and dungeons
 
 - **Quests that start from an item:** it sends you where the item drops, lies or is sold.
 - **Items to get first** are their own steps, with a count ("Samophlange Manual Page 1/5") and a combine step.
 - **Bought items:** it takes you to the nearest vendor, and in the vendor window the items you need glow gold. Items that can be sold say they're on the auction house.
 - **Your bank counts.** A banked item isn't collected again; the step says to take it out.
 - **Rare drops that start a quest** wait until you loot one, or until nothing else is left.
+- **Library books** for Undercity (Horde) or Stormwind (Alliance) are picked up while you quest near them, never a trip just for a book. With 5 books, it takes you to the librarian.
+- **Dungeons before you outlevel them:** with dungeon quests on, it suggests a dungeon at the right level. **Route it** gathers all of its quests and the quests that lead to them.
 
-## Library books
+## Play your way
 
-- Picks up the books for the library (Undercity for the Horde, Stormwind for the Alliance) while you quest near them. Never a trip just for a book.
-- Once you carry 5 books, it takes you to the librarian. Friend of the Library comes up before you hand them in.
-
-## Dungeons
-
-- With dungeon quests on, it suggests a dungeon before you outlevel it.
-- **Route it** gathers all of that dungeon's quests and the quests that lead to them, then lists them inside.
-
-## Playing together
-
-- In a party or raid, it shares your quest log (quest ids only) with members who also use it, and puts the quests you share first. Nothing is sent outside a group, and you can switch it off.
-
-## Comfort
-
+- **Play together:** in a party or raid, it shares your quest log (quest ids only) with members who also use it, and puts the quests you share first. Nothing is sent outside a group, and you can switch it off.
 - **Auto accept and turn in** (off by default), leaving reward choices, escorts and timed quests to you. Hold Shift to do it by hand.
 - **Sounds and flashes** when an objective finishes, a quest is ready or the route moves on.
 - **Zone progress** on the next-step frame, and a fanfare when you finish a zone.
@@ -71,25 +54,61 @@ If you like it too, please favorite it and leave a comment.
 - **Bigger frames for a TV:** drag the corner grip, or `/bbq size 1.5`.
 - **Smooth play:** route updates are spread over frames, so the game doesn't stutter.
 
-## Help and feedback
+## Install and get started
+
+1. Install **QuestieDB** and **TomTom** (both required), then **BB's Tour Guide**. The CurseForge app installs the required addons for you.
+2. Log in. A short setup asks how you like to quest: which quests first, the area, the kinds of quests and travel.
+3. Follow the **next-step frame**. Open the full window with `/bbq` or the minimap button: Route, Zones, Missing here, Ignored and Settings.
+
+**Slash commands**
+
+- `/bbq` opens or closes the quest window; `/bbq next` prints the next steps.
+- `/bbq setup` runs this character's setup again.
+- `/bbq why <quest id>` explains why a quest is or isn't in the route.
+- `/bbq preset strict|balanced|travel` and `/bbq scope zone|continent|all` change how and where the route plans.
+- `/bbq dungeon` lists dungeons you will soon outlevel; `/bbq suggest` lists zones worth going to next.
+- `/bbq report` writes a problem report; `/bbq perf` shows update timings.
+- `/bbq import questwarden` brings over your Questwarden settings.
+- `/bbq help` lists the rest.
+
+## Compatibility
+
+- **Game:** WoW Forever, game version 1.60.1 (the Forever flavor on CurseForge). It is made for WoW Forever only.
+- **Required:** QuestieDB (quest data) and TomTom (the arrow).
+- **Optional:** Questie (BB's Tour Guide then uses Questie's current list of quests the game does not offer) and Questwarden (to import its settings).
+- **Conflicts:** none known so far. If you find one, please report it (see below).
+- **Advisory only.** BB's Tour Guide never moves your character or fights for you.
+- Positions come from QuestieDB and may be off in places on WoW Forever.
+
+## FAQ
+
+**Do I need Questie?**
+No. BB's Tour Guide needs QuestieDB (the quest data) and TomTom (the arrow). Questie is optional.
+
+**Why isn't a quest in my route?**
+Open the window's **Missing here** view, or type `/bbq why <quest id>`. Both give the reason, such as your level, an earlier quest you haven't done, or a quest kind you switched off in Settings.
+
+**Does it play for me?**
+No. It only tells you where to go and what to do. It never moves your character, targets or fights.
+
+**Does it work in groups?**
+Yes. Members who also run it share their quest logs (quest ids only), and the route puts the quests you share first.
+
+**Will it slow my game down?**
+Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
+
+## What's new in 0.8.7
+
+- **Samophlange Manual:** the pages stay on the step until you have all five, and the next step combines them, with a Use item button.
+- **Library books near your quests:** a book is picked up when the route is within 150 yards of it, or before you leave its zone.
+- **Flights:** on a flight path the step stays as it is until you land.
+- **Problem report:** now says why the step was picked, and your route settings.
+
+## Links and support
 
 - **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm). Paste it into a comment here or an issue on [GitHub](https://github.com/GREYsaurus/BBQuest/issues).
 - **Questions, ideas and bugs** are welcome in the comments here or as a [GitHub issue](https://github.com/GREYsaurus/BBQuest/issues), whichever you prefer.
-- `/bbq why <quest id>` explains why a quest is or isn't in the route.
-
-## Commands
-
-- `/bbq` opens the window: Route, Zones, Missing here, Ignored and Settings.
-- `/bbq setup` runs this character's setup again.
-- `/bbq dungeon` lists dungeons you will soon outlevel.
-- `/bbq report` writes a problem report; `/bbq perf` shows update timings.
-- `/bbq help` lists the rest.
-
-## Good to know
-
-- **Advisory only.** BB's Tour Guide never moves your character or fights for you.
-- Quests the game doesn't offer are left out (Questie's list when it is installed, otherwise a built-in one).
-- Positions come from QuestieDB and may be off in places on WoW Forever.
+- **Source code:** [github.com/GREYsaurus/BBQuest](https://github.com/GREYsaurus/BBQuest)
 
 ## Credits and license
 
