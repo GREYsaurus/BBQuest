@@ -72,7 +72,8 @@ If you like it too, please favorite it and leave a comment.
 
 ## Help and feedback
 
-- **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm) to paste in a comment here.
+- **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm). Paste it into a comment here or an issue on [GitHub](https://github.com/GREYsaurus/BBQuest/issues).
+- **Questions, ideas and bugs** are welcome in the comments here or as a [GitHub issue](https://github.com/GREYsaurus/BBQuest/issues), whichever you prefer.
 - **Ask for help:** the speech-bubble icon puts the step's quest link in your chat box.
 - `/bbq why <quest id>` explains why a quest is or isn't in the route.
 
@@ -92,4 +93,4 @@ If you like it too, please favorite it and leave a comment.
 
 ## Credits and license
 
-GPL-3.0. The completionist logic is adapted from Questwarden. Quest data comes from your installed QuestieDB (not bundled). Zone crossings come from Carbonite (GPL-3.0). Full notices are in THIRD_PARTY_NOTICES.md in the source.
+GPL-3.0. The completionist logic is adapted from Questwarden. Quest data comes from your installed QuestieDB (not bundled). Zone crossings come from Carbonite (GPL-3.0). Full notices are in THIRD_PARTY_NOTICES.md in the [source on GitHub](https://github.com/GREYsaurus/BBQuest).

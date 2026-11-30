@@ -84,7 +84,8 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 
 ## Help and feedback
 
-- **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm) to paste in a comment on CurseForge.
+- **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm). Paste it into a comment on CurseForge or an issue on [GitHub](https://github.com/GREYsaurus/BBQuest/issues).
+- **Questions, ideas and bugs** are welcome in the CurseForge comments or as a [GitHub issue](https://github.com/GREYsaurus/BBQuest/issues), whichever you prefer.
 - **Ask for help:** the speech-bubble icon puts the step's quest link in your chat box.
 - `/bbq why <quest id>` explains why a quest is or isn't in the route.
 
