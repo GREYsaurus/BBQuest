@@ -457,7 +457,7 @@ function Model:Special(q, faction)
   elseif S.SORT_SEASONAL[sort] then kind = "seasonal"
   elseif q.reqSkill or S.SORT_PROFESSION[sort] then kind = "profession"
   elseif U.HasBit(q.specialFlags or 0, S.SPECIAL_FLAG_REPEATABLE) then kind = "repeatable"
-  elseif sort < 0 and (q.classes or 0) == 0 and not S.SORT_CLASS[sort] then kind = "event"
+  elseif sort < 0 and (q.classes or 0) == 0 and not S.SORT_CLASS[sort] and not S.SORT_ORDINARY[sort] then kind = "event"
   elseif q.level and q.level < 0 then kind = "event"
   elseif q.reqRep then kind = "reputation"
   elseif d then kind = d.raid and "raid" or "dungeon"
@@ -508,6 +508,16 @@ Model.QUEST_TIPS = {
   [95534] = "Use dynamite or an AoE fire spell for the Ancient Fire Elemental.",
 }
 function Model:QuestTip(id) return Model.QUEST_TIPS[id] end
+
+-- WoW Forever's Camping 101 quests (QuestSort -666 "Camping"): "Camping 101: Cooking" is finished by learning that
+-- profession from the trainer it sends you to (tester, 2026-11-30: the step said only "talk to Gremlock Pilsnor").
+-- Returns the profession's skill line id and name, or nil.
+function Model:CampingSkill(q)
+  local prof = q and q.sort == -666 and q.name and q.name:match("^Camping 101: (.+)$")
+  if not prof then return nil end
+  for id, name in pairs(BBQ.PROFESSIONS) do if name == prof then return id, name end end
+  return nil
+end
 
 function Model:FlagsPvp(q) return q ~= nil and Model.PVP_FLAG_IDS[q.id] == true end
 

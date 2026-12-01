@@ -116,6 +116,14 @@ function DR.PartsElsewhere(model, id, dungeon, entry)
   return out
 end
 
+-- Is this quest turned in inside a dungeon? true when it has an ender but the data places none of them (dungeon NPCs
+-- have no positions: Deathstalker Vincent for Deathstalkers in Shadowfang).
+function DR.TurnedInInside(model, id)
+  local q = model:Quest(id)
+  if not q or #model:EndPoints(q) > 0 then return false end
+  return #(q.endNpcs or EMPTY) > 0 or #(q.endObjects or EMPTY) > 0
+end
+
 -- Is anything of this log entry left to do in `dungeon`? false when the quest has parts (DUNGEON_PARTS) and every
 -- objective done in there is finished (A Moon-Kissed Blade with its lumber: nothing left in the Deadmines).
 function DR.LeftHere(model, id, dungeon, entry)
@@ -163,6 +171,11 @@ function DR.Inside(model, eval, progress, ids, hasItem, dungeon)
         it.done = true
         local p = model:EndPoints(q)[1]
         if p then it.who, it.map = p.who, p.map end
+        -- a quest without objectives that ends with someone in here (Deathstalkers in Shadowfang): find them
+        if not p and e.noObjectives then
+          local n = model:Npc((q.endNpcs or EMPTY)[1] or 0)
+          it.find = n and n.name or nil
+        end
       else
         it.objectives = {}
         for _, o in ipairs(e.objectives or EMPTY) do

@@ -748,3 +748,89 @@ T("books only mode: a book in a zone far above you is routed, with a warning", f
   H.no(H.StepIndex(r, "getitem", 84395), "normal route: not at 36")
   model.faction = nil
 end)
+
+T("Camping quests (WoW Forever's sort -666) are ordinary quests, not a world event that goes first", function()
+  -- problem report 2026-11-30: a level 4 Dwarf Hunter in Coldridge Valley was sent 1,500 yards to The Great Outdoors
+  -- (96608, "a world event's quest: done first") away from the quests in their log
+  for _, id in ipairs({ 96608, 95998, 96627, 97979 }) do
+    local q = model:Quest(id)
+    if q then H.eq(model:Special(q), nil, (q.name or id) .. " (" .. id .. ") is an ordinary quest") end
+  end
+  model.faction = "Alliance"
+  local include = { event = true, seasonal = true, dungeon = true, group = true, reputation = true }
+  local r = H.Plan(model, H.Progress({}), { level = 4, raceId = 3, classId = 3, faction = "Alliance", include = include,
+    pos = { map = 1426, x = 22.0, y = 80.2 }, maxSteps = 30 })
+  for _, st in ipairs(r.steps) do
+    for _, w in ipairs(st.why or {}) do H.no(w:find("world event", 1, true), "no world event step: " .. w) end
+  end
+  H.ok(r.steps[1] and not (r.steps[1].kind == "pickup" and r.steps[1].quests and r.steps[1].quests[1] == 96608),
+    "The Great Outdoors is not first: " .. H.Describe(model, r))
+  model.faction = nil
+end)
+
+T("The Adventurer is turned in to Eric Brighthammer before The Great Outdoors is picked up from him", function()
+  -- problem report 2026-11-30: level 5 Dwarf Hunter with The Adventurer (96628) ready; the route picked up The Great
+  -- Outdoors (96608) from the same NPC first
+  model.faction = "Alliance"
+  local done = { [282] = true }
+  local p = H.Progress(done)
+  p:SetLog({ H.Log(96628, true, {}) })
+  local r = H.Plan(model, p, { level = 5, raceId = 3, classId = 3, faction = "Alliance",
+    pos = { map = 1426, x = 48.8, y = 49.1 }, scope = { [1426] = true }, maxSteps = 30 })
+  local t, k = H.StepIndex(r, "turnin", 96628), H.StepIndex(r, "pickup", 96608)
+  H.ok(t, "the turn-in is routed: " .. H.Describe(model, r))
+  H.ok(not k or t < k, "turn in (" .. tostring(t) .. ") before the pick-up (" .. tostring(k) .. "): " .. H.Describe(model, r))
+  model.faction = nil
+end)
+
+T("Camping 101: Cooking says to learn Cooking from Gremlock Pilsnor, unless you know it", function()
+  -- problem report 2026-11-30: the step said only "talk to Gremlock Pilsnor 1/1"; the quest needs Cooking learned
+  model.faction = "Alliance"
+  local q = model:Quest(96629)
+  H.ok(q and q.name == "Camping 101: Cooking", "96629 is Camping 101: Cooking")
+  local function tipsFor(skills)
+    local p = H.Progress({ [282] = true })
+    p:SetLog({ H.Log(96629, false, { { text = "Talk to Gremlock Pilsnor: 0/1", finished = false } }) })
+    local ctx = H.Ctx(model, p, { level = 6, raceId = 3, classId = 3, faction = "Alliance",
+      pos = { map = 1426, x = 49.6, y = 48.5 }, scope = { [1426] = true }, maxSteps = 30 })
+    ctx.skills = skills
+    local r = BBQ.Planner.Plan(model, ctx)
+    local i = H.StepIndex(r, "work", 96629)
+    H.ok(i, "the quest is worked: " .. H.Describe(model, r))
+    return table.concat(r.steps[i].tips or {}, " | ")
+  end
+  local t = tipsFor({ [393] = 32 })
+  H.ok(t:find("Learn Cooking from Gremlock Pilsnor to finish this quest.", 1, true), "without Cooking: " .. t)
+  t = tipsFor({ [393] = 32, [185] = 1 })
+  H.no(t:find("Learn Cooking", 1, true), "with Cooking: no tip: " .. t)
+  model.faction = nil
+end)
+
+T("Kharanos turn-ins come before the 950-yard trip to turn in Evershine", function()
+  -- problem report 2026-11-30: level 7 Dwarf Hunter south of Kharanos with Evershine (318), The Grizzled Den (313),
+  -- Flintfire's Shipment (98321) and Secure the Mountain (98323) ready: the route went 950 yards to Rejold Barleybrew
+  -- first (two givers side by side there), past the turn-ins in Kharanos, whose givers stand 50-150 yards apart
+  model.faction = "Alliance"
+  local done = {}
+  for _, id in ipairs(model:QuestIds()) do local q = model:Quest(id); if q.level and q.level > 0 and q.level <= 5 then done[id] = true end end
+  for _, id in ipairs({ 282, 96628, 96608, 96629, 317 }) do done[id] = true end
+  local p = H.Progress(done)
+  p:SetLog({ H.Log(313, true, {}), H.Log(318, true, {}), H.Log(98321, true, {}), H.Log(98323, true, {}),
+             H.Log(384, false, { { text = "Crag Boar Rib: 6/6", finished = true }, { text = "Rhapsody Malt: 0/1", finished = false } }),
+             H.Log(5541, false, { { text = "Rumbleshot's Ammo: 0/1", finished = false } }),
+             H.Log(97277, false, { { text = "Gozwin's Mechanic's Log: 0/1", finished = false },
+                                   { text = "Snow Leopard Prowler slain: 0/1", finished = false } }) })
+  local r = H.Plan(model, p, { level = 7, raceId = 3, classId = 3, faction = "Alliance",
+    pos = { map = 1426, x = 45.3, y = 64.1 }, scope = { [1426] = true }, maxSteps = 12 })
+  local ever = H.StepIndex(r, "turnin", 318)
+  for _, id in ipairs({ 98321, 98323 }) do
+    local i = H.StepIndex(r, "turnin", id)
+    H.ok(i and (not ever or i < ever), (model:Quest(id).name) .. " (" .. tostring(i) .. ") before Evershine ("
+      .. tostring(ever) .. "): " .. H.Describe(model, r))
+  end
+  -- the route before the change started with Evershine: it is not kept (a much farther trip)
+  r = H.Plan(model, p, { level = 7, raceId = 3, classId = 3, faction = "Alliance",
+    pos = { map = 1426, x = 45.3, y = 64.1 }, scope = { [1426] = true }, maxSteps = 12, prev = { keys = { "turnin:318" } } })
+  H.ok(r.steps[1].key ~= "turnin:318", "the old first step, 950 yards off, is not kept: " .. H.Describe(model, r))
+  model.faction = nil
+end)

@@ -746,7 +746,11 @@ function R.RunFirst()
   for _, id in ipairs(run.dungeon[4] or EMPTY) do
     local e = progress:Entry(id)
     -- (a quest of several places whose part in this dungeon is done is not: A Moon-Kissed Blade after the lumber)
-    if e and not e.complete and not placed[id] and BBQ.DungeonRun.LeftHere(R.model, id, run.dungeon[1], e) then
+    -- A ready quest counts too when it is turned in in there (no turn-in place in the data): Deathstalkers in
+    -- Shadowfang has no objectives, so the log calls it ready at once, and it ends at Deathstalker Vincent inside
+    -- (tester, 2026-11-30: it was left off the list)
+    if e and (not e.complete or BBQ.DungeonRun.TurnedInInside(R.model, id)) and not placed[id]
+      and BBQ.DungeonRun.LeftHere(R.model, id, run.dungeon[1], e) then
       out[#out + 1] = id
     end
   end
@@ -1107,8 +1111,11 @@ end
 -- On a flight path: the step stays as it was until you land (tester, 2026-11-29); the re-plans the game asked for
 -- meanwhile (R.HELD_IN_FLIGHT, the position watcher) become one on landing (PLAYER_CONTROL_GAINED, or the position
 -- watcher once you are off the taxi).
+-- Dead or a ghost (tester, 2026-11-30: the step changing while you run back to your corpse is confusing): held the
+-- same way until you are alive again (PLAYER_UNGHOST / PLAYER_ALIVE, or the position watcher).
 function R.InFlight()
-  return UnitOnTaxi and UnitOnTaxi("player") and true or false
+  if UnitOnTaxi and UnitOnTaxi("player") then return true end
+  return UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") and true or false
 end
 R.HELD_IN_FLIGHT = { zone = true, ["quest log"] = true, bags = true, events = true }
 
@@ -1365,8 +1372,8 @@ ev:SetScript("OnEvent", function(_, event, a1)
     R.Schedule(false, "home")
   elseif event == "TAXIMAP_OPENED" then
     ns.SafeCall("bbq-flights", R.ReadFlights)
-  elseif event == "PLAYER_CONTROL_GAINED" then
-    -- off a flight path: the re-plans held while flying (R.Replan)
+  elseif event == "PLAYER_CONTROL_GAINED" or event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
+    -- off a flight path, or alive again: the re-plans held meanwhile (R.Update)
     if R.afterFlight and not R.InFlight() then
       R.afterFlight = nil
       R.Schedule(false, "landed")
@@ -1397,7 +1404,7 @@ function R.Login()
   end
   for _, e in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP",
                        "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "BAG_UPDATE_DELAYED", "TAXIMAP_OPENED", "CONFIRM_BINDER", "HEARTHSTONE_BOUND",
-                       "SKILL_LINES_CHANGED", "PLAYER_CONTROL_GAINED" }) do
+                       "SKILL_LINES_CHANGED", "PLAYER_CONTROL_GAINED", "PLAYER_UNGHOST", "PLAYER_ALIVE" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   -- the data is loaded when something needs it: the next-action frame (on by default) or the quest window

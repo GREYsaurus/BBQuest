@@ -38,6 +38,9 @@ BBQ.Schema = {
   -- class QuestSort ids -> class id (UnitClass): class quests whose record names no class mask
   SORT_CLASS = { [-61] = 9, [-81] = 1, [-82] = 7, [-141] = 2, [-161] = 8, [-162] = 4, [-261] = 3, [-262] = 5,
                  [-263] = 11 },
+  -- QuestSort ids WoW Forever added for ordinary quests (Questie's lookupQuestCategories): Camping (The Great Outdoors,
+  -- The Adventurer, Camping 101) and Night Elf. Not world events, whatever the "negative sort, no class" rule says.
+  SORT_ORDINARY = { [-666] = true, [-676] = true },
   PVP_AREAS = { [2597] = true, [3277] = true, [3358] = true }, -- Alterac Valley, Warsong Gulch, Arathi Basin
   NONE = "__bbq_none__", -- override value meaning "this field is empty" (never written by the converter)
 }

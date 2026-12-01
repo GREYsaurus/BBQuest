@@ -100,13 +100,13 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.8.8
+## What's new in 0.8.9
 
-- **Books only mode** and a **Books page:** collect library books on any map, nearest first, and hand in 10 to 15 at once. Books in zones far above your level are flagged.
-- **Coming up** also lists quests that open once you turn in a quest you carry.
-- **Settings:** route preset and scope are dropdowns.
-- **Items to get first:** more quests know how many items they need (Elemental Bracers, To Kill With Purpose, Dwarven Digging and others), so the combine step waits for all of them.
-- **Problem reports** can go to GitHub issues too.
+- **Village turn-ins first:** the quest givers of a village count as one stop, so their turn-ins are no longer passed over for one far away.
+- **Turn in, then pick up:** at the same quest giver, a quest ready to turn in comes before a new one.
+- **While you are dead** or a ghost, the step stays as it is until you are alive again.
+- **Dungeon runs** list quests turned in inside the dungeon (Deathstalkers in Shadowfang).
+- **WoW Forever's Camping quests** are routed as ordinary quests, and Camping 101 steps say which profession to learn.
 
 ## Links and support
 

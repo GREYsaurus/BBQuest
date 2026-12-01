@@ -2187,3 +2187,54 @@ T("on a flight path the step stays until you land; what you do still re-plans", 
   H.ok(not R.afterFlight, "nothing waits any more")
   UnitOnTaxi = oldTaxi
 end)
+
+T("dead or a ghost: the step stays until you are alive again; what you do still re-plans", function()
+  -- tester, 2026-11-30: the guide changing while you run back to your corpse is confusing
+  R.dirty = true; R.Update()
+  H.ok(R.route, "a route")
+  local old = UnitIsDeadOrGhost
+  UnitIsDeadOrGhost = function() return true end
+  local before = R.route
+  fire("ZONE_CHANGED_NEW_AREA")
+  fire("QUEST_LOG_UPDATE")
+  H.ok(R.route == before, "the zone and the log changing as a ghost: same route")
+  H.ok(R.afterFlight, "a re-plan waits until you are alive")
+  R.Schedule(false)
+  H.ok(R.route ~= before, "your own action still re-plans")
+  before = R.route
+  fire("ZONE_CHANGED")
+  fire("PLAYER_ALIVE") -- released your spirit: still a ghost
+  H.ok(R.route == before, "still a ghost: same route")
+  UnitIsDeadOrGhost = function() return false end
+  fire("PLAYER_UNGHOST")
+  H.ok(R.route ~= before, "alive again: re-planned")
+  H.ok(not R.afterFlight, "nothing waits any more")
+  UnitIsDeadOrGhost = old
+end)
+
+T("Shadowfang Keep run: Deathstalkers in Shadowfang (no objectives, turned in inside) stays on 'finish these inside first'", function()
+  -- tester, 2026-11-30: a level 26 Undead Warrior had 1098 in the log, but the run listed only The Book of Ur and
+  -- Arugal Must Die. A quest with no objectives is ready at once, and the list skipped every ready quest.
+  local savedLevel, savedLog, savedRace = UnitLevel, LOG, UnitRace
+  UnitLevel = function() return 26 end
+  UnitRace = function() return "Undead", "Scourge", 5 end
+  local include = BBQ.Store.Settings().include.dungeon
+  R.SetInclude("dungeon", true)
+  LOG = { { id = 1013, title = "The Book of Ur", obj = { { "Book of Ur: 0/1", false } } },
+          { id = 1014, title = "Arugal Must Die", obj = { { "Head of Arugal: 0/1", false } } },
+          { id = 1098, title = "Deathstalkers in Shadowfang", complete = true, obj = {} } }
+  R.StartRun("Shadowfang Keep")
+  R.dirty = true; R.Update()
+  local full = R.route
+  R.route = { steps = {}, notes = {} }
+  local first = R.RunFirst() or {}
+  for _, id in ipairs({ 1013, 1014, 1098 }) do H.ok(H.contains(first, id), "listed: " .. id) end
+  local text = BBQ.NextAction.InsideText(R.RunFirstItems(first))
+  H.ok(text:find("Deathstalkers in Shadowfang", 1, true) and text:find("find Deathstalker Vincent in here", 1, true),
+    "what to do: " .. text)
+  R.route = full
+  R.StopRun(true)
+  R.SetInclude("dungeon", include)
+  UnitLevel, LOG, UnitRace = savedLevel, savedLog, savedRace
+  R.dirty = true; R.Update()
+end)
