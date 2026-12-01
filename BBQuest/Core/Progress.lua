@@ -175,6 +175,27 @@ function Progress:Talked(id, npcId)
   return t ~= nil and t[id] ~= nil and t[id][npcId] == true
 end
 
+-- Quests a giver did not offer when you talked to it, per character: { npc = creature id, via = the quest the giver
+-- was asked for (itself, or another version of it: a branch you can do only one of) }. The game keeps a quest away
+-- from its giver once you did it, even where it never reports it as done: Camping 101: Blacksmithing done in Tirisfal,
+-- neither version flagged, Brakk in Durotar did not offer 97900 (tester, 2026-11-30). Cleared when a giver offers it.
+function Progress:ObserveNotOffered(id, npcId, via)
+  local t = self.store.notOffered or {}
+  self.store.notOffered = t
+  t[id] = { npc = npcId, via = via or id }
+end
+function Progress:ObserveOffered(id)
+  local t = self.store.notOffered
+  if not t then return end
+  for k, v in pairs(t) do
+    if k == id or (type(v) == "table" and v.via == id) then t[k] = nil end
+  end
+end
+function Progress:NotOffered(id)
+  local t = self.store.notOffered
+  return t and t[id] or nil
+end
+
 -- Events: record what this client saw (persisted in the store; never inferred for other characters).
 function Progress:ObserveTurnIn(id, when)
   self.store.observed = self.store.observed or {}

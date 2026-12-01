@@ -100,10 +100,9 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.0
+## What's new in 0.9.1
 
-- **Nearly full quest log:** on the way to a turn-in, easy work of quests you carry comes first, so you arrive with more to hand in.
-- **Bought quest items** say where to buy them ("Buy Rhapsody Malt from Innkeeper Belm"), even where the quest data also lists the seller as dropping them.
+- **Quests a giver doesn't offer** leave the route: when you talk to a quest giver and the quest isn't in its list (done elsewhere, like Camping 101 in another starting zone), the guide drops it and its other versions.
 
 ## Links and support
 

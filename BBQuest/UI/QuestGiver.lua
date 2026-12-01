@@ -127,10 +127,78 @@ function QG.Update()
   return shown
 end
 
-local function later()
+-- The quests the open giver offers to pick up: { ids = {}, names = {} }, or nil when its list can't be read.
+function QG.Offered(event)
+  local ids, names = {}, {}
+  local function add(id, title)
+    if id then ids[id] = true end
+    local n = QG.Clean(title)
+    if n and n ~= "" then names[n] = true end
+  end
+  if event == "GOSSIP_SHOW" then
+    local G = C_GossipInfo
+    if not (G and G.GetAvailableQuests) then return nil end
+    local ok, list = pcall(G.GetAvailableQuests)
+    if not ok or type(list) ~= "table" then return nil end
+    for _, q in ipairs(list) do add(tonumber(q.questID), q.title) end
+  elseif event == "QUEST_GREETING" then
+    if not (GetNumAvailableQuests and GetAvailableTitle) then return nil end
+    for i = 1, GetNumAvailableQuests() or 0 do
+      local id = GetAvailableQuestInfo and select(5, GetAvailableQuestInfo(i))
+      add(tonumber(id), GetAvailableTitle(i))
+    end
+  else
+    return nil
+  end
+  return { ids = ids, names = names }
+end
+
+-- You talked to a giver the route sends you to for a pick-up, and it did not offer that quest: noted (Progress:
+-- ObserveNotOffered), with the other versions of it you could do only one of, so the route drops them. A quest it
+-- does offer clears the note. Returns the quest ids noted as not offered.
+function QG.NoteOffers(event, npcId)
+  local model, progress, route = R.model, R.progress, R.route
+  local offered = npcId and model and progress and QG.Offered(event)
+  if not offered then return nil end
+  local out = {}
+  for _, s in ipairs(route and route.steps or {}) do
+    if s.kind == "pickup" then
+      for _, id in ipairs(s.quests or {}) do
+        local q = model:Quest(id)
+        local fromHere = false
+        for _, n in ipairs(q and q.startNpcs or {}) do if n == npcId then fromHere = true end end
+        if fromHere and not progress:InLog(id) then
+          if offered.ids[id] or (q.name and offered.names[q.name]) then
+            progress:ObserveOffered(id)
+          elseif progress:Completed(id) ~= true and not progress:NotOffered(id) then
+            progress:ObserveNotOffered(id, npcId)
+            out[#out + 1] = id
+            for other in pairs(model:ExclusiveOf(id)) do
+              if not progress:InLog(other) and not progress:NotOffered(other) then progress:ObserveNotOffered(other, npcId, id) end
+            end
+          end
+        end
+      end
+    end
+  end
+  if #out > 0 then R.dirty = true end
+  return out
+end
+
+local function noteOffers(event)
+  local A = BBQ.AutoQuest
+  local npcId = A and A.NpcId and A.NpcId()
+  local out = QG.NoteOffers(event, npcId)
+  if out and #out > 0 and R.Schedule then R.Schedule(true, "not offered") end
+end
+
+local function later(event)
   -- the game fills the list in its own handler of the same event: look once it has
-  if C_Timer and C_Timer.After then C_Timer.After(0, function() ns.SafeCall("bbq-questgiver", QG.Update) end)
-  else ns.SafeCall("bbq-questgiver", QG.Update) end
+  local function run()
+    ns.SafeCall("bbq-questgiver", QG.Update)
+    if event == "GOSSIP_SHOW" or event == "QUEST_GREETING" then ns.SafeCall("bbq-questgiver-offers", noteOffers, event) end
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(0, run) else run() end
 end
 
 -- scrolling the gossip list reuses its line frames for other quests
@@ -140,7 +208,7 @@ local function hookScroll()
   if hooked or not box then return end
   hooked = true
   if type(box.RegisterCallback) == "function" then
-    pcall(box.RegisterCallback, box, "OnDataRangeChanged", later, QG)
+    pcall(box.RegisterCallback, box, "OnDataRangeChanged", function() later() end, QG)
   end
 end
 
@@ -148,7 +216,7 @@ local ev = CreateFrame("Frame")
 for _, e in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "GOSSIP_CLOSED", "QUEST_FINISHED" }) do ev:RegisterEvent(e) end
 ev:SetScript("OnEvent", function(_, event)
   if event == "GOSSIP_SHOW" then hookScroll() end
-  later()
+  later(event)
 end)
 -- the route moved on (a quest taken or turned in with the window still open): the highlight follows the new step
 R.OnUpdate(function() if open() then QG.Update() end end)

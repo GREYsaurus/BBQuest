@@ -576,6 +576,16 @@ Done so far (2026-11-22):
   covers it if not).
   Test: ui_smoke "on a flight path the step stays until you land...".
   Seen working in game by the tester (2026-11-29).
+* 0.9.1 (2026-11-30): a quest giver that doesn't offer the quest you were sent for: the guide drops that quest and its
+  other versions (tester, 2026-11-30: Camping 101: Blacksmithing done in Tirisfal by an undead warrior; the server
+  flags neither 97952 nor 97900, so the guide sent them to Brakk in Durotar, who didn't have it). When you open a
+  giver the route sends you to for a pick-up and the quest isn't in its list, the guide notes it for this character
+  and marks it and every version you can do only one of as unavailable ("Brakk did not offer it when you talked to
+  them"). A giver that offers it again clears the note.
+  Test: ui_smoke "Camping 101: Blacksmithing done in Tirisfal: Brakk in Durotar doesn't offer 97900 ..." (fails
+  without the fix).
+  Check: talk to Brakk; the route should move on, and `/bbq why 97900` / `/bbq why 97952` say not offered.
+  Seen working in game by the tester (2026-11-30).
 * 0.9.0 (2026-11-30): an item an NPC sells says where to buy it, though the data also has him dropping it (tester,
   2026-11-30: Beer Basted Boar Ribs said "Collect Rhapsody Malt 0/1"; QuestieDB lists Innkeeper Belm, Yanni Stoutheart
   and Innkeeper Thulfram as both selling and dropping it, and a dropped item is "collect"). Objectives.ItemSource
