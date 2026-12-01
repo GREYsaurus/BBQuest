@@ -576,6 +576,62 @@ Done so far (2026-11-22):
   covers it if not).
   Test: ui_smoke "on a flight path the step stays until you land...".
   Seen working in game by the tester (2026-11-29).
+* 0.8.9 (2026-11-30): a village's turn-ins are not passed over for one far away (problem report 2026-11-30: a level 7
+  Dwarf Hunter south of Kharanos with The Grizzled Den, Flintfire's Shipment and Secure the Mountain ready in Kharanos,
+  350-550 yards off, was sent 950 yards to turn in Evershine first). Evershine's turn-in got the batch bonus for two
+  other quest givers right beside Rejold Barleybrew and the chain bonus for its follow-up, while the Kharanos givers
+  stand 50-150 yards apart and only counted within P.HUB (60 yards). For a turn-in, the batch bonus now counts the
+  pick-ups and turn-ins within P.BATCH_NEAR (150 yards); pick-ups keep P.HUB. Kharanos's turn-ins now come first,
+  Evershine after them. The "N more pick-up/turn-in here" line of a turn-in counts the same 150 yards.
+  After a /reload the game still showed Evershine (tester, 2026-11-30): the route keeps its previous first step while
+  it costs at most Score.STABILITY_MARGIN more than the best (so the step does not flicker as you move), and the saved
+  route started with Evershine. It is no longer kept when it is more than P.KEEP_FARTHER (200 yards) farther than the
+  better step. Still Evershine in game: the previous route's step also gets a small bonus in its cost (St), and with
+  the Crag Boar Ribs done nothing near was cheap enough to beat it. That bonus no longer keeps a step more than 200
+  yards farther than the step that wins without it.
+  Test: realdata "Kharanos turn-ins come before the 950-yard trip ..." (the tester's log; each part fails without its
+  change). Seen working in game by the tester (2026-11-30): Flintfire's Shipment first, 385 yards.
+* 0.8.9 (2026-11-30): dead or a ghost, the step stays as it is until you are alive again (tester, 2026-11-30: the guide
+  changing while you run back to your corpse may confuse players). Same hold as on a flight path: R.InFlight is also
+  true while UnitIsDeadOrGhost("player"), so the zone, quest log, bags and position re-plans wait (R.afterFlight); one
+  re-plan follows on PLAYER_UNGHOST or PLAYER_ALIVE once you are alive (releasing your spirit fires PLAYER_ALIVE while
+  still a ghost, so that one waits), or from the position watcher. Your own clicks (Skip, Ignore, settings) still
+  re-plan at once. The TomTom corpse arrow was already left alone.
+  Test: ui_smoke "dead or a ghost: the step stays ..." (fails without the hold).
+  Seen working in game by the tester (2026-11-30).
+* 0.8.9 (2026-11-30): Camping 101 steps say to learn the profession (problem report 2026-11-30: Camping 101: Cooking,
+  96629, showed only "talk to Gremlock Pilsnor 1/1"; the quest needs Cooking learned, and every race's Camping 101
+  quest works the same way). Model:CampingSkill reads the profession from the quest name (QuestSort -666, "Camping
+  101: <profession>"); when your professions do not include it, the step's tip says "Learn Cooking from Gremlock
+  Pilsnor to finish this quest." (the NPC of its talk-to objective, else "its trainer"). No tip once you know it.
+  Test: realdata "Camping 101: Cooking says to learn Cooking ...".
+  Seen working in game by the tester (2026-11-30).
+* 0.8.9 (2026-11-30): a ready turn-in at the same stop goes before a pick-up there (problem report 2026-11-30: a level 5
+  Dwarf Hunter with The Adventurer, 96628, ready was sent to pick up The Great Outdoors, 96608, from the same NPC, Eric
+  Brighthammer, and turned The Adventurer in only after finishing it). QuestieDB has no prerequisite between them.
+  Planner Sim:TurnInHere: when the chosen step is a pick-up and a ready turn-in is within P.HUB (60 yards) of it, the
+  nearest such turn-in comes first ("turn in first: same stop as the pick-up of ..."). Not checked: whether Eric offers
+  The Great Outdoors before The Adventurer is turned in.
+  Test: realdata "The Adventurer is turned in to Eric Brighthammer before ..." (fails without the rule).
+  Seen working in game by the tester (2026-11-30).
+* 0.8.9 (2026-11-30): a dungeon run lists a quest you are on that is turned in inside the dungeon (tester, 2026-11-30: a
+  level 26 Undead Warrior on a Shadowfang Keep run had Deathstalkers in Shadowfang, 1098, in the log, but "Finish these
+  inside first" listed only The Book of Ur and Arugal Must Die). 1098 has no objectives, so the log reads it as ready
+  at once, and R.RunFirst skipped every ready quest. Its ender, Deathstalker Vincent, is inside and has no position in
+  the data, so no turn-in step stood for it either. R.RunFirst now keeps a ready quest whose ender the data places
+  nowhere (DungeonRun.TurnedInInside), and the list says "Deathstalkers in Shadowfang - find Deathstalker Vincent in
+  here and turn it in".
+  Test: ui_smoke "Shadowfang Keep run: Deathstalkers in Shadowfang ..." (fails without the fix).
+  Seen working in game by the tester (2026-11-30).
+* 0.8.9 (2026-11-30): Camping quests are ordinary quests, not a world event (problem report 2026-11-30: a level 4 Dwarf
+  Hunter in Coldridge Valley was sent 1,500 yards to The Great Outdoors, 96608, "a world event's quest: done first",
+  away from the quests in their log). WoW Forever files The Great Outdoors, The Adventurer and Camping 101 under a new
+  QuestSort, -666 "Camping" (and the Night Elf quest 97979 under -676); Model:Special called every unknown negative
+  sort without a class an event, and Questie's event list does not have them, so they were routed all year and put
+  first from level 4. Schema.SORT_ORDINARY now lists both sorts: they are routed like any quest by level and distance
+  (Camping 101 for a profession stays a profession quest).
+  Test: realdata "Camping quests (WoW Forever's sort -666) ..." (fails without the fix).
+  Seen working in game by the tester (2026-11-30).
 * 0.8.8 (2026-11-30): problem reports can go to GitHub too (tester, 2026-11-30: the repository is public now, so issues
   can be filed there as well as CurseForge comments). The Report a problem window's hint names both places, and so
   does the `/bbq report` line in `/bbq help`. Seen working in game by the tester (2026-11-30).

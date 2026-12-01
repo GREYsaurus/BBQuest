@@ -29,6 +29,10 @@ BBQ.Planner = P
 
 P.MAX_STEPS = 30
 P.HUB = 60            -- yards: pickups / turn-ins this close are one stop ("batching")
+P.KEEP_FARTHER = 200  -- yards: the previous first step is not kept when it is this much farther than the better one
+P.BATCH_NEAR = 150    -- yards: for a turn-in, the pickups / turn-ins this close count for its batch bonus: the quest
+                      -- givers of a village (Kharanos) are one stop, so its turn-ins are not passed over for a far one
+                      -- with two givers side by side (tester, 2026-11-30: Evershine, 950 yards, before four in Kharanos)
 P.DETOUR_ABS = 150    -- yards: a pickup on the way may add at most max(this, DETOUR_FRAC * trip)
 P.DETOUR_FRAC = 0.5
 P.LOG_RESERVE = 1     -- free quest-log slots kept (looted quest items, follow-ups handed out at a turn-in)
@@ -869,7 +873,7 @@ function Sim:Score(c, cands, stepIndex)
     for _, o in ipairs(cands) do
       if o ~= c and (o.kind == "pickup" or o.kind == "turnin") and o.loc.map == c.loc.map then
         local d = BBQ.Geo.Straight(model, o.loc, c.loc)
-        if d and d <= P.HUB then k = k + 1 end
+        if d and d <= (c.kind == "turnin" and P.BATCH_NEAR or P.HUB) then k = k + 1 end
       end
     end
     c.batch = k
@@ -1059,6 +1063,15 @@ function Sim:Tips(c)
     for _, id in ipairs(c.quests or EMPTY) do
       local tip = model:QuestTip(id)
       if tip then out[#out + 1] = tip end
+      -- Camping 101: learn the profession there to finish it (unless you have it already)
+      local skill, prof = model:CampingSkill(model:Quest(id))
+      local skills = self.ctx.skills
+      if skill and not (skills and skills[skill]) then
+        local who
+        for _, o in ipairs(self:Objs(id)) do if o.kind == "kill" and o.name then who = o.name break end end
+        out[#out + 1] = who and string.format("Learn %s from %s to finish this quest.", prof, who)
+          or string.format("Learn %s from its trainer to finish this quest.", prof)
+      end
     end
   end
   if c.kind == "getitem" and c.found then
@@ -1134,6 +1147,21 @@ function Sim:PickupFirst(best, cands)
           if not pick or detour < pickDetour or (detour == pickDetour and c.key < pick.key) then pick, pickDetour = c, detour end
         end
       end
+    end
+  end
+  return pick
+end
+
+-- Turn-in before pick-up at the same stop: a ready turn-in within P.HUB yards of the chosen pick-up goes first (the
+-- quest giver may offer the next quest only after it, and it frees a log slot). The Adventurer is turned in to Eric
+-- Brighthammer, who gives The Great Outdoors (tester, 2026-11-30: the route picked up first). Nearest one first.
+function Sim:TurnInHere(best, cands)
+  if not (best.loc and best.loc.map) then return nil end
+  local pick, pickD
+  for _, c in ipairs(cands) do
+    if c.kind == "turnin" and c.loc and c.loc.map == best.loc.map then
+      local d = BBQ.Geo.Straight(self.model, c.loc, best.loc)
+      if d and d <= P.HUB and (not pick or d < pickD or (d == pickD and c.key < pick.key)) then pick, pickD = c, d end
     end
   end
   return pick
@@ -1250,13 +1278,28 @@ function P.Plan(model, ctx)
     sim:FullLog(cands)
     table.sort(cands, Score.Before)
     local best = cands[1]
+    -- the bonus for the previous route's step (St) does not keep a trip much farther than the step that wins without
+    -- it (tester, 2026-11-30: Evershine, 950 yards off, kept over Kharanos's turn-ins after a re-plan)
+    local st = best.terms and best.terms.St or 0
+    if st > 0 and best.yards then
+      for i = 2, #cands do
+        local c = cands[i]
+        if c.cost > best.cost + st * sim.w.wSt then break end
+        if c.yards and best.yards - c.yards > P.KEEP_FARTHER then best = c break end
+      end
+    end
     -- a pinned errand goes first, but not before a timed quest's work (or one whose item runs out): the clock runs
     local pinned = not (best.timed or best.escort) and sim:Pinned(cands)
     if pinned then
       best = pinned
     elseif stepIndex == 1 and ctx.prev and ctx.prev.keys and ctx.prev.keys[1] and best.key ~= ctx.prev.keys[1] then
       for _, c in ipairs(cands) do
-        if c.key == ctx.prev.keys[1] and c.cost - best.cost <= Score.STABILITY_MARGIN then best = c; best.kept = true break end
+        -- (not a trip much farther than the better step: tester, 2026-11-30, Evershine kept 950 yards off)
+        local farther = c.yards and best.yards and c.yards - best.yards > P.KEEP_FARTHER
+        if c.key == ctx.prev.keys[1] and c.cost - best.cost <= Score.STABILITY_MARGIN and not farther then
+          best = c; best.kept = true
+        end
+        if c.key == ctx.prev.keys[1] then break end
       end
     end
     if best.kind == "work" and best.cluster and not (best.timed or best.escort) and not pinned then -- a timed quest or an escort waits for no pick-up
@@ -1265,6 +1308,13 @@ function P.Plan(model, ctx)
         local names = {}
         for _, id in ipairs(best.quests) do local q = model:Quest(id); names[#names + 1] = q and q.name or id end
         first.forced = "pick up first: its objectives are in the area you are heading to (" .. table.concat(names, ", ") .. ")"
+        best = first
+      end
+    end
+    if best.kind == "pickup" and not pinned then
+      local first = sim:TurnInHere(best, cands)
+      if first then
+        first.forced = "turn in first: same stop as the pick-up of " .. ((model:Quest(best.quests[1]) or EMPTY).name or best.quests[1])
         best = first
       end
     end

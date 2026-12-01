@@ -672,7 +672,9 @@ function NA.InsideText(items)
   local gold, good, muted = Wg.Hex(Wg.THEME.gold), Wg.Hex(Wg.THEME.good), Wg.Hex(Wg.THEME.muted)
   local out = {}
   for _, it in ipairs(items) do
-    if it.done then
+    if it.done and it.find then
+      out[#out + 1] = gold .. it.name .. "|r " .. muted .. string.format(L["- find %s in here and turn it in"], it.find) .. "|r"
+    elseif it.done then
       out[#out + 1] = good .. it.name .. "|r " .. muted .. (it.who
         and string.format(L["- done: turn in to %s in %s"], it.who, R.model:MapName(it.map) or "?")
         or L["- done: turn it in here"]) .. "|r"
