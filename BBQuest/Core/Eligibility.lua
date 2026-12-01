@@ -147,6 +147,8 @@ function E:classify(id)
       return "unavailable", { reason = "other branch", other = other }
     end
   end
+  local no = ctx.progress.NotOffered and ctx.progress:NotOffered(id)
+  if no then return "unavailable", { reason = "not offered", npc = no.npc, other = no.via ~= id and no.via or nil } end
   if q.breadcrumbFor and (self:Done(q.breadcrumbFor) == true or self:InLog(q.breadcrumbFor)) then
     return "unavailable", { reason = "breadcrumb", other = q.breadcrumbFor }
   end
@@ -269,6 +271,12 @@ function E.Explain(model, state, info)
       return "Its world event is not running now (" .. tostring(info.source or "Questie's list") .. ")"
     end
     if info.reason == "not in the game" then return "Not offered in this game (" .. tostring(info.source or "Questie's list") .. ")" end
+    if info.reason == "not offered" then
+      local n = info.npc and model:Npc(info.npc)
+      local who = n and n.name or "Its giver"
+      if o then return who .. " did not offer " .. (o.name or "it") .. " (" .. info.other .. "), another version of it: done elsewhere" end
+      return who .. " did not offer it when you talked to them: done elsewhere, or closed"
+    end
     if info.reason == "breadcrumb" then return "Optional lead-in; " .. (o and o.name or "its target") .. " is already taken or done" end
     return "Needs " .. (o and o.name or "a quest") .. ", which this character can no longer do"
   elseif state == "excluded" then

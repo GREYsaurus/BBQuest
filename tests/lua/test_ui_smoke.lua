@@ -2262,3 +2262,37 @@ T("Shadowfang Keep run: Deathstalkers in Shadowfang (no objectives, turned in in
   UnitLevel, LOG, UnitRace = savedLevel, savedLog, savedRace
   R.dirty = true; R.Update()
 end)
+
+T("Camping 101: Blacksmithing done in Tirisfal: Brakk in Durotar doesn't offer 97900, so no version of it is routed", function()
+  -- tester, 2026-11-30: a level 27 undead warrior did it in Tirisfal; the server flags neither 97952 nor 97900, and
+  -- the guide sent them to Brakk, who did not have it
+  local QG, model, progress = BBQ.QuestGiver, R.model, R.progress
+  local brakk = model:Quest(97900).startNpcs[1]
+  local savedG, savedRoute = C_GossipInfo, R.route
+  local offered = { { questID = 12345, title = "Something Else" } }
+  C_GossipInfo = { GetAvailableQuests = function() return offered end, GetActiveQuests = function() return {} end }
+  R.route = { steps = { { kind = "pickup", quests = { 97900 } } } }
+  H.eq(#QG.NoteOffers("GOSSIP_SHOW", 999999), 0, "another NPC: nothing noted")
+  local out = QG.NoteOffers("GOSSIP_SHOW", brakk)
+  H.eq(out and out[1], 97900, "Brakk didn't offer it: noted")
+  H.ok(progress:NotOffered(97900), "97900 not offered")
+  H.eq(progress:NotOffered(97952).via, 97900, "the Tirisfal version too, through 97900")
+  H.ok(progress:NotOffered(97928), "and the Mulgore one")
+  R.route = savedRoute
+  R.dirty = true; R.Update()
+  for _, step in ipairs(R.route.steps) do H.no(H.contains(step.quests or {}, 97900) or H.contains(step.quests or {}, 97928), "not routed") end
+  H.eq(R.eval.state[97900], "unavailable", "97900 unavailable")
+  H.eq(R.eval.info[97952].reason, "not offered", "97952: not offered")
+  local text = BBQ.Eligibility.Explain(model, "unavailable", { reason = "not offered", npc = brakk })
+  H.ok(text:find("did not offer it", 1, true), text)
+  text = BBQ.Eligibility.Explain(model, "unavailable", { reason = "not offered", npc = brakk, other = 97900 })
+  H.ok(text:find("another version of it", 1, true), text)
+  -- the giver offers it after all: forgotten, with the versions noted through it
+  R.route = { steps = { { kind = "pickup", quests = { 97900 } } } }
+  offered = { { questID = 97900, title = "Camping 101: Blacksmithing" } }
+  QG.NoteOffers("GOSSIP_SHOW", brakk)
+  H.no(progress:NotOffered(97900), "offered: cleared")
+  H.no(progress:NotOffered(97952), "and its other versions")
+  C_GossipInfo, R.route = savedG, savedRoute
+  R.dirty = true; R.Update()
+end)
