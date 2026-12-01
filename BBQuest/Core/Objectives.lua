@@ -55,6 +55,19 @@ function O.ItemSource(model, itemId, questLevel, more)
   local e = { kind = "item", id = itemId, name = it and it.name, targets = {}, points = {},
               droppers = O.Droppers(model, itemId, questLevel), objects = {}, allDroppers = #(it and it.npcDrops or EMPTY),
               vendors = {}, containers = {}, rewards = {} }
+  -- an NPC the data lists as both selling and dropping it sells it (Rhapsody Malt: Innkeeper Belm is in both lists;
+  -- tester, 2026-11-30: the step said "collect", not where to buy it)
+  if it and it.vendors and #it.vendors > 0 and #e.droppers > 0 then
+    local sells, keep = {}, {}
+    for _, v in ipairs(it.vendors) do sells[v] = true end
+    for _, n in ipairs(e.droppers) do if not sells[n] then keep[#keep + 1] = n end end
+    if #keep < #e.droppers then
+      e.droppers = keep
+      local n = 0
+      for _, d in ipairs(it.npcDrops or EMPTY) do if not sells[d] then n = n + 1 end end
+      e.allDroppers = n
+    end
+  end
   for _, n in ipairs(e.droppers) do e.targets["npc:" .. n] = true; model:NpcPoints(n, e.points) end
   for _, o in ipairs(it and it.objectDrops or EMPTY) do
     e.objects[#e.objects + 1] = o

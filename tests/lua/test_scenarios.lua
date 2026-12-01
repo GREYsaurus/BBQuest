@@ -382,16 +382,39 @@ T("17b a full quest log routes to the area with the most turn-ins", function()
   p:SetLog({ H.Log(1, true), H.Log(2, true), H.Log(3, true), H.Log(4, true), H.Log(5, false, { { text = "Boar slain: 0/5" } }) })
   local pos = { map = 1, x = 20, y = 20 }
   local r = H.Plan(m, p, { pos = pos, logMax = 6, logReserve = 1 })
-  for i = 1, 3 do
+  -- Quest 5's boars are right next to you, on the way: done first, so it is one more to hand in (tester, 2026-11-30)
+  H.ok(r.steps[1].kind == "work" and r.steps[1].quests[1] == 5, "step 1: the boars on the way (" .. H.Describe(m, r) .. ")")
+  H.ok(table.concat(r.steps[1].why, "|"):find("on the way to turning in", 1, true), table.concat(r.steps[1].why, "|"))
+  for i = 2, 4 do
     local s = r.steps[i]
     H.ok(s.kind == "turnin" and (s.quests[1] == 2 or s.quests[1] == 3 or s.quests[1] == 4), "step " .. i .. " is a far turn-in (" .. H.Describe(m, r) .. ")")
   end
-  H.ok(table.concat(r.steps[1].why, "|"):find("quest log is full", 1, true), table.concat(r.steps[1].why, "|"))
-  H.ok(table.concat(r.steps[2].why, "|"):find("making room", 1, true), "kept for the area: " .. table.concat(r.steps[2].why, "|"))
+  H.ok(table.concat(r.steps[2].why, "|"):find("quest log is full", 1, true), table.concat(r.steps[2].why, "|"))
+  H.ok(table.concat(r.steps[3].why, "|"):find("making room", 1, true), "kept for the area: " .. table.concat(r.steps[3].why, "|"))
   -- with room in the log: the near turn-in first, as before
   local r2 = H.Plan(m, p, { pos = pos, logMax = 20, logReserve = 1 })
   H.ok(r2.steps[1].kind ~= "turnin" or r2.steps[1].quests[1] == 1, "room: nearest first (" .. H.Describe(m, r2) .. ")")
   H.ok(not table.concat(r2.steps[1].why, "|"):find("log is full", 1, true), "no full-log note with room")
+end)
+
+T("17f a nearly full log: easy work on the way to the turn-in comes first, work off the way does not", function()
+  -- tester, 2026-11-30: "if a player is on the way to turn in a quest and there is a kill quest on the way or closer,
+  -- they should go do that so they have more quests that can be turned in"
+  local d = H.Data()
+  H.Npc(d, 10, "Elder", { [1] = { { 60, 20 } } })        -- the turn-in, east
+  H.Npc(d, 100, "Boar", { [1] = { { 40, 20 } } })        -- on the way east
+  H.Npc(d, 101, "Wolf", { [1] = { { 20, 75 } } })        -- far south, off the way
+  H.KillQuest(d, 1, 10, 100); H.KillQuest(d, 2, 10, 100); H.KillQuest(d, 3, 10, 101)
+  for id = 4, 6 do H.KillQuest(d, id, 10, 100) end       -- available: the log has no room to spare for them
+  local m = H.Model(d)
+  local p = H.Progress({})
+  p:SetLog({ H.Log(1, true), H.Log(2, false, { { text = "Boar slain: 0/5" } }), H.Log(3, false, { { text = "Wolf slain: 0/5" } }) })
+  local pos = { map = 1, x = 20, y = 20 }
+  local r = H.Plan(m, p, { pos = pos, logMax = 7, logReserve = 1 })
+  H.ok(r.steps[1].kind == "work" and r.steps[1].quests[1] == 2, "the boars on the way first (" .. H.Describe(m, r) .. ")")
+  H.ok(table.concat(r.steps[1].why, "|"):find("on the way to turning in Quest 1", 1, true), table.concat(r.steps[1].why, "|"))
+  local wolves, turnin = H.StepIndex(r, "work", 3), H.StepIndex(r, "turnin", 1)
+  H.ok(turnin and (not wolves or turnin < wolves), "the wolves, off the way, after the turn-in (" .. H.Describe(m, r) .. ")")
 end)
 
 -- 17. Quest-log capacity: no pickups while the log is full.

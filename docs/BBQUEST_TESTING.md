@@ -576,6 +576,21 @@ Done so far (2026-11-22):
   covers it if not).
   Test: ui_smoke "on a flight path the step stays until you land...".
   Seen working in game by the tester (2026-11-29).
+* 0.9.0 (2026-11-30): an item an NPC sells says where to buy it, though the data also has him dropping it (tester,
+  2026-11-30: Beer Basted Boar Ribs said "Collect Rhapsody Malt 0/1"; QuestieDB lists Innkeeper Belm, Yanni Stoutheart
+  and Innkeeper Thulfram as both selling and dropping it, and a dropped item is "collect"). Objectives.ItemSource
+  drops an item's vendors from its droppers; with no dropper left it is bought: "Buy Rhapsody Malt from Innkeeper Belm
+  0/1", the nearest seller, gold in his vendor window.
+  Test: ui_smoke "Beer Basted Boar Ribs (384): buy the Rhapsody Malt ..." (fails without the fix).
+  Seen working in game by the tester (2026-11-30).
+* 0.9.0 (2026-11-30): with the quest log nearly full (35 of 40) or full, easy work on the way to the turn-in comes first
+  (tester, 2026-11-30: "if a player is on the way to turn in a quest and there is a kill quest on the way or closer,
+  they should go do that so they have more quests that can be turned in"). Planner Sim:OnTheWay: the favoured turn-in
+  (the nearly-full or full-log bonus) is the target; work of a quest in your log that is easy (not above your level,
+  no elite) and no farther than the turn-in, or a detour within P.DETOUR_ABS / P.DETOUR_FRAC of the trip, goes just
+  before it ("on the way to turning in ...: one more quest to hand in"). Scenario 17b changes: the boars next to you
+  come before the far turn-ins.
+  Tests: scenarios 17f (new), 17b (both fail without it). Seen working in game by the tester (2026-11-30).
 * 0.8.9 (2026-11-30): a village's turn-ins are not passed over for one far away (problem report 2026-11-30: a level 7
   Dwarf Hunter south of Kharanos with The Grizzled Den, Flintfire's Shipment and Secure the Mountain ready in Kharanos,
   350-550 yards off, was sent 950 yards to turn in Evershine first). Evershine's turn-in got the batch bonus for two

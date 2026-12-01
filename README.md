@@ -8,7 +8,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB and TomTom.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom draws the arrow. Questie is optional.
 
-**Status: 0.8.9, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.9.0, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -40,7 +40,7 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 - **Follows your character.** It reads your completed quests, quest log, level, race, class and position, and re-plans when any of them changes.
 - **Travel that makes sense.** It counts the flight paths you have found and suggests your hearthstone when your inn is closer. When your zone is done, it suggests where to go next.
 - **Quests you took are always routed.** Profession quests are offered only for the professions you have.
-- **Full quest log?** From 35 of 40, turn-ins come first. Once it is full, the route goes where the most turn-ins are.
+- **Full quest log?** From 35 of 40, turn-ins come first. Once it is full, the route goes where the most turn-ins are. Easy work on the way comes first, for more to hand in.
 - **World events** are routed only while they run, and first, so you finish before they end.
 - **Errands:** a flight point you walk past, or a new inn to call home when your hearthstone points far away.
 

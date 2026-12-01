@@ -946,6 +946,10 @@ function Sim:Why(c)
     return out
   end
   if c.forced then out[#out + 1] = c.forced end
+  if c.onTheWay then
+    local q = model:Quest(c.onTheWay)
+    out[#out + 1] = "on the way to turning in " .. (q and q.name or c.onTheWay) .. ": one more quest to hand in while your log is (nearly) full"
+  end
   if c.together then
     local q = model:Quest(c.together.id)
     out[#out + 1] = string.format("%s %s %s too: do it together", BBQ.Together.Names(c.together.names),
@@ -1117,11 +1121,38 @@ function Sim:FullLog(cands)
     end
     self.turninArea = area
   end
-  if not area then return end
-  local n = 0
-  for _, c in ipairs(ins) do if near(c.loc, area) then n = n + 1 end end
-  for _, c in ipairs(ins) do
-    if near(c.loc, area) then c.cost = c.cost - P.FULL_LOG; c.fullLog, c.fullLogFull = n, full end
+  if area then
+    local n = 0
+    for _, c in ipairs(ins) do if near(c.loc, area) then n = n + 1 end end
+    for _, c in ipairs(ins) do
+      if near(c.loc, area) then c.cost = c.cost - P.FULL_LOG; c.fullLog, c.fullLogFull = n, full end
+    end
+  end
+  self:OnTheWay(cands)
+end
+
+-- Log nearly full or full: easy work of quests in your log on the way to the favoured turn-in (or nearer than it) gets
+-- the same bonus, so you arrive with more quests to hand in (tester, 2026-11-30). Easy: not above your level and no
+-- elite (difficulty term 0). On the way: no farther than the turn-in, or a detour within P.DETOUR_ABS /
+-- P.DETOUR_FRAC of the trip.
+function Sim:OnTheWay(cands)
+  local target, bonus
+  for _, c in ipairs(cands) do
+    if c.kind == "turnin" and (c.fullLog or c.nearlyFull) and c.yards and (not target or c.cost < target.cost) then target = c end
+  end
+  if not target then return end
+  bonus = target.fullLog and P.FULL_LOG or P.NEARLY_FULL
+  for _, c in ipairs(cands) do
+    if c.kind == "work" and c.yards and c.loc and c.terms and c.terms.D == 0 and not c.terms.unknown then
+      local on = c.yards <= target.yards
+      if not on then
+        local leg = self.travel:Cost(c.loc, target.loc)
+        local detour = leg and (c.yards + leg - target.yards)
+        on = detour ~= nil and detour <= math.max(P.DETOUR_ABS, P.DETOUR_FRAC * target.yards)
+      end
+      -- before the turn-in it is on the way to
+      if on then c.cost = math.min(c.cost - bonus, target.cost - 0.001); c.onTheWay = target.quests[1] end
+    end
   end
 end
 
