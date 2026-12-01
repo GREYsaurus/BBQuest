@@ -1533,6 +1533,30 @@ T("Unending Torment's items in Undercity: buy the Toxic Skullcap from Tawny Gris
   R.dirty = true; R.Update()
 end)
 
+T("Beer Basted Boar Ribs (384): buy the Rhapsody Malt from an innkeeper, though the data also says he drops it", function()
+  -- tester, 2026-11-30: the step said "Collect Rhapsody Malt 0/1", not where to buy it (QuestieDB lists Innkeeper
+  -- Belm and the other sellers as dropping it too)
+  local savedLevel, savedLog, savedMap, savedPos = UnitLevel, LOG, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition
+  local savedRace, savedFaction = UnitRace, UnitFactionGroup
+  UnitLevel = function() return 7 end
+  UnitRace = function() return "Dwarf", "Dwarf", 3 end
+  UnitFactionGroup = function() return "Alliance" end
+  C_Map.GetBestMapForUnit = function() return 1426 end
+  C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.453, 0.641 end } end
+  LOG = { { id = 384, title = "Beer Basted Boar Ribs", obj = { { "Crag Boar Rib: 6/6", true }, { "Rhapsody Malt: 0/1", false } } } }
+  R.dirty = true; R.Update()
+  local text = {}
+  for _, st in ipairs(R.route.steps) do
+    if st.kind == "work" and H.contains(st.quests, 384) then text[#text + 1] = BBQ.NextAction.StepText(st) end
+  end
+  local all = table.concat(text, " / ")
+  H.ok(all:find("Buy Rhapsody Malt from ", 1, true), "where to buy it: " .. all .. " || route: " .. H.Describe(R.model, R.route) .. " || note: " .. tostring(R.route.notes[384]))
+  H.no(all:find("Collect Rhapsody Malt", 1, true), "not 'collect': " .. all)
+  UnitLevel, LOG, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition = savedLevel, savedLog, savedMap, savedPos
+  UnitRace, UnitFactionGroup = savedRace, savedFaction
+  R.dirty = true; R.Update()
+end)
+
 T("next-step frame: wide enough for its longest line (360 to 560), so a target and its count stay on one line", function()
   local NA = BBQ.NextAction
   local f = NA.frame
