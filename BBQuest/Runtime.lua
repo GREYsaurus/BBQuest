@@ -538,6 +538,73 @@ function R.ItemCount(id)
   return n
 end
 
+-- Every item in your bags (not the bank): { [item id] = count }. Empty when the client has no container API.
+function R.BagItems()
+  local out = {}
+  local C = C_Container or EMPTY
+  local slots = C.GetContainerNumSlots or GetContainerNumSlots
+  local itemId = C.GetContainerItemID or GetContainerItemID
+  if not (slots and itemId) then return out end
+  local info = C.GetContainerItemInfo
+  for bag = 0, (NUM_BAG_SLOTS or 4) do
+    for slot = 1, slots(bag) or 0 do
+      local id = itemId(bag, slot)
+      if id then
+        local count = 1
+        if info then
+          local i = info(bag, slot)
+          if type(i) == "table" then count = i.stackCount or 1 elseif type(i) == "number" then count = select(2, info(bag, slot)) or 1 end
+        end
+        out[id] = (out[id] or 0) + count
+      end
+    end
+  end
+  return out
+end
+
+-- Is it a quest item (item class 12)? nil while the client does not know the item yet.
+function R.IsQuestItem(id)
+  local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  if not (id and instant) then return nil end
+  local itemID, _, _, _, _, classId = instant(id)
+  if not itemID then return nil end
+  return classId == 12
+end
+
+-- Leftover quest items in your bags (BBQ.Leftovers): R.leftovers (list) and R.leftoverSet ({ [item id] = entry }).
+-- Off with /bbq junk off. Items you chose to keep: Store.char.keepItems.
+function R.ReadLeftovers()
+  R.leftovers, R.leftoverSet = {}, {}
+  local s = Store.Settings()
+  if not (R.model and R.progress and R.eval and Store.char) or s.leftovers == false then return end
+  local eval = R.eval
+  local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  R.leftovers = BBQ.Leftovers.Find(R.model, R.progress, R.BagItems(), {
+    state = function(id) return eval.state[id], eval.info and eval.info[id] end,
+    isQuestItem = R.IsQuestItem,
+    keep = Store.char.keepItems,
+    name = function(id) return info and (info(id)) or nil end,
+  })
+  for _, e in ipairs(R.leftovers) do R.leftoverSet[e.item] = e end
+end
+function R.LeftoverKey()
+  local t = {}
+  for _, e in ipairs(R.leftovers or EMPTY) do t[#t + 1] = e.item .. "x" .. e.count end
+  return table.concat(t, ",")
+end
+-- Why an item can go: "The Essence of Aku'Mai is done".
+function R.LeftoverReason(e)
+  local eval = R.eval
+  return BBQ.Leftovers.Reason(R.model, e, eval and function(id) return eval.state[id] end)
+end
+-- Keep an item: the guide stops asking you to throw it away (on this character; /bbq junk reset asks again).
+function R.KeepItem(id, on)
+  if not (Store.char and id) then return end
+  Store.char.keepItems = Store.char.keepItems or {}
+  Store.char.keepItems[id] = on ~= false or nil
+  R.Schedule("items", "keep item")
+end
+
 -- Whether an item can be sold on the auction house, from the client's own item info: not bound when picked up and no
 -- quest item (bind type 0 none, 2 on equip, 3 on use; 1 on pickup and 4 quest cannot be sold; item class 12 is
 -- Quest). nil while the client does not have the item yet: it is asked for, and GET_ITEM_INFO_RECEIVED follows.
@@ -1157,6 +1224,12 @@ function R.Update(async)
     for id in pairs(R.itemTimers or EMPTY) do if not before[id] then R.replanNeeded = true end before[id] = nil end
     if next(before) then R.replanNeeded = true end
   end
+  -- leftover quest items: the next-step frame and the bags follow when the list changed
+  if itemCheck or evaluated or not R.leftovers then
+    local before = R.LeftoverKey()
+    ns.SafeCall("bbq-leftovers", R.ReadLeftovers)
+    if R.LeftoverKey() ~= before then R.replanNeeded = true end
+  end
   if async and not evaluated and not R.replanNeeded then
     -- only checks were asked for: re-plan when a quest-starting item came or went, else nothing changed
     if not (itemCheck and itemsChanged()) then perf.skipped = true return end
@@ -1518,6 +1591,7 @@ local HELP = {
   "/bbq log [id] - what BB's Tour Guide reads from your quest log (with an id: that quest's objective lines)",
   "/bbq report [id] - a text about a quest (default: the next step's) to paste into a CurseForge comment or a GitHub issue",
   "/bbq setup - this character's setup (route, area, quest kinds, travel)",
+  "/bbq junk - quest items in your bags no quest needs any more;  /bbq junk on|off|reset",
   "/bbq dungeon - dungeons you will soon outlevel;  /bbq dungeon <n> - route its quests;  /bbq dungeon stop",
   "/bbq preset strict|balanced|travel",
   "/bbq scope zone|continent|all",
@@ -1593,6 +1667,23 @@ function BBQ.Command(cmd)
     end
     for i, z in ipairs(list) do msg(string.format("%d. %s", i, BBQ.Suggest.Text(z))) end
     msg(L["/bbq suggest <n> routes there."])
+  elseif sub == "junk" then
+    if arg == "on" or arg == "off" then
+      Store.Settings().leftovers = arg == "on"
+      R.Schedule("items", "junk"); msg(arg == "on" and L["Leftover quest items: shown."] or L["Leftover quest items: not shown."])
+      return
+    end
+    if arg == "reset" then
+      if Store.char then Store.char.keepItems = nil end
+      R.Schedule("items", "junk"); msg(L["Items you kept are suggested again."])
+      return
+    end
+    R.Update()
+    if Store.Settings().leftovers == false then msg(L["Leftover quest items are switched off (/bbq junk on)."]) return end
+    if #(R.leftovers or EMPTY) == 0 then msg(L["No leftover quest items in your bags."]) return end
+    for _, e in ipairs(R.leftovers) do
+      msg(string.format(L["Throw away %s (%d): %s."], e.name, e.count, R.LeftoverReason(e)))
+    end
   elseif sub == "dungeon" then
     R.Update()
     if arg == "stop" then

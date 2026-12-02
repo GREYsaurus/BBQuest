@@ -486,6 +486,7 @@ W.STEP_ICON = {
   flight = "Interface\\Icons\\Ability_Hunter_EagleEye",
   sethearth = "Interface\\Icons\\INV_Misc_Rune_01",
   zone = "Interface\\Icons\\INV_Misc_Map_01",
+  discard = "Interface\\Buttons\\UI-GroupLoot-Pass-Up", -- a leftover quest item to throw away (red X)
   none = "Interface\\GossipFrame\\GossipGossipIcon",
 }
 -- BB's Tour Guide's own pictures (BBQuest/Media, 32-bit TGA): the logo (title bars, next-step frame, addon list), its

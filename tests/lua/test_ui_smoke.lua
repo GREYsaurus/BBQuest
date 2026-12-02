@@ -768,7 +768,12 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   -- offered by the quests this character has there, not by faction: An Ancient Grudge (given inside, both factions)
   -- puts the Hall of Thanes on the list for the Horde, its Alliance-only quests do not; Ragefire Chasm (more quests,
   -- same top level) comes first
-  H.deepEq(byName["Hall of Thanes"] and byName["Hall of Thanes"].quests, { 96395 }, "Hall of Thanes: An Ancient Grudge only")
+  -- (QuestieDB 1.1.8 lists Important Heirlooms, 96403, for both factions too)
+  local thanes = byName["Hall of Thanes"] and byName["Hall of Thanes"].quests or {}
+  H.ok(H.contains(thanes, 96395), "Hall of Thanes: An Ancient Grudge: " .. table.concat(thanes, ","))
+  for _, id in ipairs({ 96393, 96394, 98423 }) do
+    H.no(H.contains(thanes, id), "no Alliance-only quest: " .. id)
+  end
   H.eq(list[1].name, "Ragefire Chasm", "the same top level: the dungeon with more of your quests first")
   for _, d in ipairs(NS.DUNGEON_QUESTS) do
     if d[1] == "The Stockade" then
@@ -2294,5 +2299,121 @@ T("Camping 101: Blacksmithing done in Tirisfal: Brakk in Durotar doesn't offer 9
   H.no(progress:NotOffered(97900), "offered: cleared")
   H.no(progress:NotOffered(97952), "and its other versions")
   C_GossipInfo, R.route = savedG, savedRoute
+  R.dirty = true; R.Update()
+end)
+
+T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a step to throw it away, marked in the bags", function()
+  -- tester, 2026-12-01: three Sapphires of Aku'Mai (16784) left in the bags after The Essence of Aku'Mai (6563)
+  local SAPPHIRE, ESSENCE = 16784, 6563
+  local savedC, savedInstant, savedBaganator, savedBagnon = C_Container, GetItemInfoInstant, Baganator, Bagnon
+  local savedLevel = UnitLevel
+  UnitLevel = function() return 30 end
+  local bags = { [0] = { [1] = SAPPHIRE, [2] = 6948 } }
+  C_Container = {
+    GetContainerNumSlots = function(bag) return bags[bag] and 16 or 0 end,
+    GetContainerItemID = function(bag, slot) return bags[bag] and bags[bag][slot] end,
+    GetContainerItemInfo = function(bag, slot) return { stackCount = bags[bag][slot] == SAPPHIRE and 3 or 1 } end,
+  }
+  GetItemInfoInstant = function(id) return id, "Quest", "Quest", "", 0, (id == SAPPHIRE) and 12 or 15 end
+  H.eq(R.BagItems()[SAPPHIRE], 3, "three in the bags")
+  -- the quest not done: nothing to throw away
+  flagged[ESSENCE] = nil
+  R.dirty = true; R.Update()
+  H.eq(#R.leftovers, 0, "The Essence of Aku'Mai still to do: kept")
+  -- in the log: kept
+  local savedLog = LOG
+  LOG = { { id = ESSENCE, title = "The Essence of Aku'Mai", obj = { { "Sapphire of Aku'Mai: 3/20", false } } } }
+  R.dirty = true; R.Update()
+  H.eq(#R.leftovers, 0, "in the log: kept")
+  LOG = savedLog
+  -- done: a leftover, the next-step frame asks to throw it away
+  flagged[ESSENCE] = true
+  R.dirty = true; R.Update()
+  H.eq(#R.leftovers, 1, "one leftover")
+  H.eq(R.leftovers[1].item, SAPPHIRE)
+  H.eq(R.leftovers[1].count, 3)
+  H.no(R.leftoverSet[6948], "the hearthstone is no quest item")
+  local NA = BBQ.NextAction
+  H.ok(NA.frame.text._text:find("Throw away ", 1, true), "the step: " .. tostring(NA.frame.text._text))
+  H.ok(NA.frame.why._text:find("The Essence of Aku'Mai is done", 1, true), "why: " .. tostring(NA.frame.why._text))
+  H.eq(NA.frame.skip._text, "Keep", "the second button keeps it")
+  -- marked in the bags: a stock bag button
+  local LU = BBQ.LeftoverUI
+  local frame = CreateFrame("Frame", "ContainerFrame1")
+  frame.GetName = function() return "ContainerFrame1" end
+  local b1, b2 = CreateFrame("Button", "ContainerFrame1Item1", frame), CreateFrame("Button", "ContainerFrame1Item2", frame)
+  b1.GetBagID = function() return 0 end; b1.GetID = function() return 1 end
+  b2.GetBagID = function() return 0 end; b2.GetID = function() return 2 end
+  LU.UpdateStock()
+  H.ok(rawget(b1, "bbqLeftover") and rawget(b1, "bbqLeftover").x, "the sapphire's slot: a red X")
+  H.no(rawget(b2, "bbqLeftover"), "the hearthstone's slot: nothing")
+  -- Baganator: a corner widget for the item
+  local reg
+  Baganator = { API = { RegisterCornerWidget = function(label, id, onUpdate, onInit, pos) reg = { label = label, id = id, onUpdate = onUpdate, onInit = onInit, pos = pos } end,
+    RequestItemButtonsRefresh = function() end } }
+  LU.baganator = nil; LU.HookBaganator()
+  H.ok(reg and reg.id == "bbquest_leftover", "Baganator widget registered")
+  H.eq(reg.onUpdate(nil, { itemID = SAPPHIRE }), true, "Baganator: shown on the sapphire")
+  H.eq(reg.onUpdate(nil, { itemID = 6948 }), false, "Baganator: not on the hearthstone")
+  H.ok(reg.onInit(CreateFrame("Button")), "Baganator: the X texture")
+  -- Bagnon: its item class's UpdateBorder is hooked
+  local hooked
+  local savedHook = hooksecurefunc
+  hooksecurefunc = function(t, name, fn) if t == Bagnon.Item and name == "UpdateBorder" then hooked = fn end end
+  Bagnon = { Item = { UpdateBorder = function() end } }
+  LU.bagnon = nil; LU.HookBagnon()
+  hooksecurefunc = savedHook
+  H.ok(hooked, "Bagnon hooked")
+  local nb = CreateFrame("Button"); nb.info = { itemID = SAPPHIRE }
+  hooked(nb)
+  H.ok(rawget(nb, "bbqLeftover") and rawget(nb, "bbqLeftover").x, "Bagnon button: a red X")
+  -- tooltip line
+  local lines = {}
+  local tt = { AddLine = function(_, s) lines[#lines + 1] = s end }
+  H.ok(LU.TooltipLine(tt, SAPPHIRE), "tooltip line")
+  H.ok(lines[1]:find("no quest of yours needs this", 1, true), lines[1] or "")
+  -- /bbq junk lists it
+  slash("junk")
+  H.ok(messages[#messages]:find("Throw away Sapphire", 1, true) or messages[#messages]:find("Throw away", 1, true), messages[#messages])
+  -- Throw away: the button asks first; only Yes deletes the slot's stack
+  H.eq(NA.frame.map._text, "Throw Away", "the first button: Throw Away")
+  local savedPopups, savedShow, savedCursor, savedDelete, savedClear = StaticPopupDialogs, StaticPopup_Show, GetCursorInfo, DeleteCursorItem, ClearCursor
+  local shown, cursor, deleted
+  StaticPopupDialogs = {}
+  StaticPopup_Show = function(which, a, b, data) shown = { which = which, text = a, data = data } end
+  C_Container.PickupContainerItem = function(bag, slot) cursor = bags[bag][slot] end
+  GetCursorInfo = function() if cursor then return "item", cursor end end
+  DeleteCursorItem = function() deleted = cursor; bags[0][1] = nil; cursor = nil end
+  ClearCursor = function() cursor = nil end
+  NA.frame.map._scripts.OnClick()
+  H.ok(shown and shown.which == "BBQUEST_THROW_AWAY", "the game's question first")
+  H.eq(shown.text, "Sapphire of Aku'Mai (3)", "names the stack: " .. tostring(shown.text))
+  H.eq(deleted, nil, "nothing deleted before Yes")
+  cursor = 6948
+  H.no(BBQ.LeftoverUI.Delete(SAPPHIRE), "holding something else: nothing deleted")
+  cursor = nil
+  StaticPopupDialogs.BBQUEST_THROW_AWAY.OnAccept(nil, shown.data)
+  H.eq(deleted, SAPPHIRE, "Yes: the sapphires are deleted")
+  H.no(BBQ.LeftoverUI.FindSlot(SAPPHIRE), "gone from the bags")
+  R.Schedule("items", "bags"); R.Update()
+  H.eq(#R.leftovers, 0, "nothing left to throw away")
+  H.eq(NA.frame.map._text, "Map", "the button is Map again")
+  bags[0][1] = SAPPHIRE
+  StaticPopupDialogs, StaticPopup_Show, GetCursorInfo, DeleteCursorItem, ClearCursor = savedPopups, savedShow, savedCursor, savedDelete, savedClear
+  R.Schedule("items", "bags"); R.Update()
+  -- Keep: not asked again on this character
+  NA.frame.skip._scripts.OnClick()
+  R.Update()
+  H.eq(#R.leftovers, 0, "kept: no longer suggested")
+  slash("junk reset")
+  R.Update()
+  H.eq(#R.leftovers, 1, "/bbq junk reset: suggested again")
+  slash("junk off"); R.Update()
+  H.eq(#R.leftovers, 0, "/bbq junk off: none")
+  slash("junk on"); R.Update()
+  H.eq(#R.leftovers, 1, "/bbq junk on: back")
+  LU.Mark(b1, false)
+  flagged[ESSENCE] = nil
+  C_Container, GetItemInfoInstant, Baganator, Bagnon, UnitLevel = savedC, savedInstant, savedBaganator, savedBagnon, savedLevel
   R.dirty = true; R.Update()
 end)

@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **0.9.1, out of beta.** The logic is tested offline. In game
+Status: **0.9.2, out of beta.** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -55,6 +55,7 @@ BBQuest/
     Summary.lua        zone totals with explicit denominators, missing list, prerequisite chains
     Suggest.lua        next-zone suggestions, ranked with the route preset
     Upcoming.lua       "coming up": quests that open in the next levels
+    Leftovers.lua      leftover quest items: in your bags, no quest of yours needs them any more
     Store.lua          saved variables, versioned migrations, Questwarden import
     QuestieSource.lua  live adapter for the installed QuestieDB addon
   Data/
@@ -70,6 +71,7 @@ BBQuest/
   UI/Cues.lua        the sounds, the frame's flash, the "zone complete" message
   UI/Trainer.lua     the "visit your trainer" reminder at level 4, 8, 12, ... (never in combat)
   UI/Merchant.lua    the vendor window: a gold glow on items quests in your log still need, and a chat line
+  UI/Leftovers.lua   leftover quest items marked in the bags (game bags, Baganator, Bagnon) and their tooltip
   UI/Report.lua      "report a problem": a copyable text about one quest
   UI/Setup.lua       the setup wizard, once per character
   UI/DungeonOffer.lua  the "dungeon before you outlevel it" popup
@@ -356,6 +358,22 @@ the librarian offers the quest and takes it at once. The route follows that:
   15-16, 8 with the quests leading to them). The run's first step is "Searching for the Lost Satchel" in Thunder
   Bluff, which leads to an RFC quest.
 
+### Leftover quest items
+
+* A quest item in your bags (item class 12) is a **leftover** when at least one quest in the data uses it (an
+  objective, the item that starts it, an item it hands you or needs you to bring), none of those quests is in your
+  log, and each is done or closed to this character (`completed`, `ineligible`, or `unavailable` other than "event not
+  running"). A quest that only waits (a level, an earlier quest, an event that comes back, a kind switched off) still
+  needs it. Items no quest in the data uses are never flagged. First case: Sapphire of Aku'Mai after The Essence of
+  Aku'Mai (tester, 2026-12-01).
+* The next-step frame shows "Throw away <item> (<count>)" before the route's step, with the reason; **Keep** stops
+  asking about that item on this character (`/bbq junk reset` asks again). `/bbq junk` lists them all; `/bbq junk
+  off|on` switches it.
+* In the bags: a red tint and a red X on the slot, in the game's bags, in **Baganator** (an icon corner widget,
+  "BB's Tour Guide: throw away", placed top right; move or remove it in Baganator's Icons settings) and in **Bagnon**
+  (its item buttons). The tooltip gets a red line. Advisory only: the guide never deletes an item.
+* Not checked against Bagnon in game (only its source); Baganator's API was read from the installed copy.
+
 ## 5. Performance
 
 * Event-driven. Quest events mark the evaluation dirty, and a 0.4 s debounce merges a burst into one update. Moving
@@ -423,6 +441,7 @@ reset` sets both frames.
 `/bbq` opens or closes the window. `/bbq help` lists everything else:
 
 * `next`, `suggest`, `suggest <n>`, `suggest stop`, `why <id>`, `report [id]`, `log`
+* `junk`, `junk on|off|reset`
 * `setup`, `dungeon [n|name|stop]`, `preset`, `scope`, `include <kind> on|off`
 * `ignore|restore <id>`, `done|notdone|clear <id>`
 * `frame on|off`, `minimap on|off`, `size <0.6-2>|reset`

@@ -239,6 +239,18 @@ function Sim:LogWorkInScope(id)
   return false
 end
 
+-- Can the route do anything for this quest in the log: hand it in (complete, with a known turn-in), or reach one of
+-- its open objectives? This Is Spinal Axe (96874, level 10) with only Rough Grinding Stone left (crafted, no place in
+-- the data) has no step; it set the lowest open level to 10 all the same, so every quest of 20 and up scored as
+-- equally high and a level-30 turn-in nearby beat the level-23 quests (tester, 2026-12-01).
+function Sim:LogRoutable(id)
+  if self:Complete(id) then return #self:EndPoints(id) > 0 end
+  for _, o in ipairs(self:Objs(id) or EMPTY) do
+    if self:ObjectiveOpen(id, o) and O.Spot(self.model, self.travel, o, self.pos) then return true end
+  end
+  return false
+end
+
 -- The timed quest whose clock this quest in the log runs on: itself, or a timed quest in the log that needs an item
 -- this one rewards (Finding the Antidote gives the Venomtail Antidote that Need for a Cure asks for). nil otherwise.
 function Sim:TimedFor(id)
@@ -565,7 +577,7 @@ function Sim:Candidates(notes)
     -- a quest in the log counts only when what is left of it is in the route's area: a level-10 turn-in in another
     -- zone would otherwise hide every quest of this zone above 10 + band (and the next-zone suggestion, which has no
     -- band, would send you back and forth between two zones)
-    if self:InLog(id) and self:LogWorkInScope(id) then
+    if self:InLog(id) and self:LogWorkInScope(id) and self:LogRoutable(id) then
       local q = model:Quest(id)
       local lvl = q and routeLevel(model, q)
       if lvl and (not lowest or lvl < lowest) then lowest, lowestId = lvl, id end

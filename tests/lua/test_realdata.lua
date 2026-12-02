@@ -834,3 +834,84 @@ T("Kharanos turn-ins come before the 950-yard trip to turn in Evershine", functi
   H.ok(r.steps[1].key ~= "turnin:318", "the old first step, 950 yards off, is not kept: " .. H.Describe(model, r))
   model.faction = nil
 end)
+
+T("The Way of the Hunter (92482) is for hunters: its class mask also has Paladin, its quest category says Hunter", function()
+  -- tester, 2026-12-01: a level 36 undead paladin was sent to Zephras Isle for it. QuestieDB's mask is 278 (Paladin,
+  -- Hunter, Priest, Warlock); the category (QuestSort -261) is Hunter.
+  local UNDEAD, PALADIN, HUNTER, WARRIOR = 5, 2, 3, 1
+  local function state(id, classId)
+    local ctx = H.Ctx(model, H.Progress({}), { level = 36, raceId = UNDEAD, classId = classId, faction = "Horde", pos = START })
+    return (BBQ.Eligibility.New(ctx):Classify(id))
+  end
+  H.eq(state(92482, PALADIN), "ineligible", "paladin: not for you")
+  H.ok(state(92482, HUNTER) ~= "ineligible", "hunter: " .. tostring(state(92482, HUNTER)))
+  -- a mask without the category's class: the mask stands (A Scribbled Letter: category Warrior, mask Hunter)
+  H.eq(state(92479, WARRIOR) == "ineligible" or state(92479, WARRIOR) == "unknown", true, "92479 warrior: the mask says hunter")
+end)
+
+T("strict, everywhere: This Is Spinal Axe with only a crafted item left doesn't hold the lowest open level at 10", function()
+  -- tester, 2026-12-01: level 36 undead paladin in Desolace, strict, scope everywhere, 26 quests in the log. This Is
+  -- Spinal Axe (96874, level 10) has only Rough Grinding Stone left (crafted, nowhere in the data), so it has no step;
+  -- it set the lowest open level to 10, every other quest scored as just as high, and the level-30 turn-in of
+  -- Alliance Relations nearby came first instead of the level-23 quests.
+  local LOGIDS = { 95534, 6571, 1362, 96874, 515, 676, 557, 503, 1432, 6521, 1068, 1095, 1088, 185, 190, 575, 194, 1153,
+    4841, 1147, 5361, 1066, 1196, 1131, 97985, 1164 }
+  local COMPLETE = { [1362] = true, [1432] = true, [1095] = true, [1153] = true, [5361] = true, [97985] = true }
+  local OBJ = { [96874] = { { text = "Weathered Spine: 5/5", finished = true }, { text = "Rough Grinding Stone: 0/5", finished = false } } }
+  local inlog, done = {}, {}
+  for _, id in ipairs(LOGIDS) do inlog[id] = true end
+  for _, id in ipairs(model:QuestIds()) do
+    if (model:Quest(id).level or 99) <= 24 and not inlog[id] then done[id] = true end
+  end
+  local p = H.Progress(done)
+  local log = {}
+  for _, id in ipairs(LOGIDS) do log[#log + 1] = H.Log(id, COMPLETE[id] or false, OBJ[id]) end
+  p:SetLog(log)
+  local ctx = H.Ctx(model, p, { level = 36, raceId = 5, classId = 2, faction = "Horde", pos = { map = 1443, x = 25.0, y = 71.4 },
+    transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, preset = "strict", logMax = 40, maxSteps = 6 })
+  local route = BBQ.Planner.Plan(model, ctx)
+  local desc = H.Describe(model, route)
+  H.ok(route.lowest and route.lowest > 10, "lowest open level not 10: " .. tostring(route.lowest) .. " || " .. desc)
+  local first = model:Quest(route.steps[1].quests[1])
+  H.ok(first.level <= 25, "the first step is low level work: " .. desc)
+  H.no(H.contains(route.steps[1].quests, 1432), "not the level-30 turn-in first")
+end)
+
+T("Important Heirlooms (96403) is not for the Horde: Thom Filch stands in Ironforge", function()
+  -- tester, 2026-12-01: a level 36 undead paladin was sent to Thom Filch (QuestieDB 1.1.8 gives the quest to both
+  -- factions, and he is friendly to both)
+  local function classify(raceId, faction)
+    local ctx = H.Ctx(model, H.Progress({}), { level = 36, raceId = raceId, classId = 1, faction = faction, pos = START })
+    return BBQ.Eligibility.New(ctx):Classify(96403)
+  end
+  local st, info = classify(5, "Horde")
+  H.eq(st, "ineligible", "Horde: not for you")
+  H.ok(tostring(info.reason):find("Ironforge", 1, true), "says where: " .. tostring(info.reason))
+  H.ok(classify(3, "Alliance") ~= "ineligible", "Alliance: still offered")
+  -- An Ancient Grudge, given inside the dungeon, stays for both
+  local ctx = H.Ctx(model, H.Progress({}), { level = 36, raceId = 5, classId = 1, faction = "Horde", pos = START })
+  H.ok(BBQ.Eligibility.New(ctx):Classify(96395) ~= "ineligible", "An Ancient Grudge: Horde too")
+end)
+
+T("leftover quest items: kept while a quest that uses them can still need them", function()
+  local LO, SAPPHIRE, ESSENCE = BBQ.Leftovers, 16784, 6563
+  H.ok(H.contains(LO.Uses(model)[SAPPHIRE] or {}, ESSENCE), "The Essence of Aku'Mai uses the sapphire")
+  local quest = function() return true end
+  local function find(st, reason, opts)
+    local o = { state = function() return st, reason and { reason = reason } end, isQuestItem = quest }
+    for k, v in pairs(opts or {}) do o[k] = v end
+    return #LO.Find(model, H.Progress({}), { [SAPPHIRE] = 3 }, o)
+  end
+  H.eq(find("completed"), 1, "done: leftover")
+  H.eq(find("unavailable", "other branch"), 1, "closed: leftover")
+  H.eq(find("ineligible", "class"), 1, "not for you: leftover")
+  H.eq(find("unavailable", "event not running"), 0, "its event comes back: kept")
+  H.eq(find("blocked_level"), 0, "a level away: kept")
+  H.eq(find("excluded", "kind"), 0, "a kind you switched off: kept")
+  H.eq(find("available"), 0, "to do: kept")
+  H.eq(find("completed", nil, { isQuestItem = function() return false end }), 0, "not a quest item: never")
+  H.eq(find("completed", nil, { isQuestItem = function() return nil end }), 0, "unknown item class: never")
+  H.eq(find("completed", nil, { keep = { [SAPPHIRE] = true } }), 0, "kept by you")
+  H.eq(#LO.Find(model, H.Progress({}), { [999999] = 1 }, { state = function() return "completed" end, isQuestItem = quest }), 0,
+    "an item no quest uses: never")
+end)
