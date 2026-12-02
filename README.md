@@ -8,7 +8,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB and TomTom.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom draws the arrow. Questie is optional.
 
-**Status: 0.9.1, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.9.2, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -62,6 +62,7 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 - **Bought items:** it takes you to the nearest vendor, and in the vendor window the items you need glow gold. Items that can be sold say they're on the auction house.
 - **Your bank counts.** A banked item isn't collected again; the step says to take it out.
 - **Rare drops that start a quest** wait until you loot one, or until nothing else is left.
+- **Leftover quest items:** a quest item no quest of yours needs any more gets a step to throw it away and a red X in your bags (the game's bags, Baganator and Bagnon). Keep it if you like; `/bbq junk` lists them.
 
 ## Library books
 

@@ -576,6 +576,51 @@ Done so far (2026-11-22):
   covers it if not).
   Test: ui_smoke "on a flight path the step stays until you land...".
   Seen working in game by the tester (2026-11-29).
+* 0.9.2 (2026-12-02): a Throw Away button on the leftover step (the step's first button, Map elsewhere): it asks first
+  (the game's question, "Throw away <item>? You can't undo this."), and only Yes deletes the stack in the first bag
+  slot holding it (picked up, checked on the cursor, deleted). Not in combat; nothing happens while you hold another
+  item. A stack in several slots takes one click per slot.
+  Test: ui_smoke "leftover quest items ..." (the question first, nothing deleted before Yes or while holding
+  something else, the bags and step after).
+  Check: Throw Away on the sapphires, Yes; the step moves on.
+  Not checked in game.
+* 0.9.2 (2026-12-02): leftover quest items (tester, 2026-12-01: three Sapphires of Aku'Mai left after The Essence of
+  Aku'Mai). A quest item no quest of yours needs any more gets a "Throw away <item> (<count>)" step on the next-step
+  frame (Keep: not asked again; `/bbq junk reset`), a red tint and X on its bag slot (the game's bags, Baganator's icon
+  corner widget, Bagnon's item buttons) and a red tooltip line. `/bbq junk` lists them; `/bbq junk off|on`. Never
+  deletes anything.
+  Tests: realdata "leftover quest items: kept while a quest that uses them can still need them"; ui_smoke "leftover
+  quest items: Sapphire of Aku'Mai ..." (the step, Keep, `/bbq junk`, the stock bag mark, Baganator and Bagnon with
+  mocks of their APIs).
+  Check: the paladin with the sapphires: the step, the red X in the bags (Baganator: top right corner), the tooltip
+  line; Keep moves on. Bagnon not installed here: unchecked.
+  Seen working in game by the tester (2026-12-01).
+* 0.9.2 (2026-12-02): a quest whose givers all stand in a town of the other faction is not offered (tester, 2026-12-01:
+  a level 36 undead paladin was sent to Thom Filch in Ironforge for Important Heirlooms, 96403; QuestieDB 1.1.8 gives
+  it to both factions, and he is friendly to both). `/bbq why` says where the giver is. Also leaves out the Lunar
+  Festival elders in the other faction's capitals.
+  Test: realdata "Important Heirlooms (96403) is not for the Horde ..." (fails without the fix).
+  Check: on the paladin, the route no longer sends you to Thom Filch; `/bbq why 96403` names Ironforge.
+  Seen working in game by the tester (2026-12-01).
+* 0.9.2 (2026-12-02): a quest in the log the route can do nothing for no longer sets the lowest open level (tester,
+  2026-12-01: level 36 undead paladin in Desolace, strict, scope everywhere. This Is Spinal Axe, 96874, level 10,
+  had only Rough Grinding Stone left, which is crafted and has no place in the data. It held the lowest open level at
+  10, so every other quest, all 20 or more levels above, scored as equally high, and the level-30 turn-in of
+  Alliance Relations nearby came first instead of the level-23 quests). Only a log quest with a known turn-in (when
+  complete) or an open objective with a known place counts now.
+  Test: realdata "strict, everywhere: This Is Spinal Axe with only a crafted item left ..." (fails without the fix).
+  Check: on the paladin, the route starts with the lowest quests it can route (Shredding Machines or Blood of
+  Innocents, level 23), and the report's "lowest open level" is no longer 10.
+  Seen working in game by the tester (2026-12-01).
+* 0.9.2 (2026-12-02): a class quest whose class mask lists other classes too goes to its own class only (tester,
+  2026-12-01: a level 36 undead paladin was sent to Zephras Isle for The Way of the Hunter, 92482; QuestieDB's mask
+  278 has Paladin, Hunter, Priest and Warlock, its quest category says Hunter). The category's class now decides
+  when the mask includes it; a mask without that class still stands (A Scribbled Letter, 92479). About 140 class
+  quests have such masks, mostly the Forever paladin, shaman, priest and druid chains.
+  Test: realdata "The Way of the Hunter (92482) is for hunters ..." (fails without the fix). The dungeon-run test
+  now allows Important Heirlooms (96403), which QuestieDB 1.1.8 lists for both factions.
+  Check: on the paladin, `/bbq why 92482` says not for this character (class), and the route no longer starts with it.
+  Seen working in game by the tester (2026-12-01).
 * 0.9.1 (2026-11-30): a quest giver that doesn't offer the quest you were sent for: the guide drops that quest and its
   other versions (tester, 2026-11-30: Camping 101: Blacksmithing done in Tirisfal by an undead warrior; the server
   flags neither 97952 nor 97900, so the guide sent them to Brakk in Durotar, who didn't have it). When you open a

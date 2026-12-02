@@ -47,6 +47,7 @@ If you like it too, please favorite it and leave a comment.
 [*][b]Bought items:[/b] it takes you to the nearest vendor, and in the vendor window the items you need glow gold. Items that can be sold say they're on the auction house.
 [*][b]Your bank counts.[/b] A banked item isn't collected again; the step says to take it out.
 [*][b]Rare drops that start a quest[/b] wait until you loot one, or until nothing else is left.
+[*][b]Leftover quest items:[/b] a quest item no quest of yours needs any more gets a step to throw it away and a red X in your bags (the game's bags, Baganator and Bagnon). Keep it if you like; [font=Courier New]/bbq junk[/font] lists them.
 [*][b]Library books[/b] for Undercity (Horde) or Stormwind (Alliance) are picked up while you quest near them, never a trip just for a book. With 5 books, it takes you to the librarian.
 [*][b]Books only mode[/b] (the Books page): nothing but books, the nearest one next on any map, and the librarian at 10 to 15 books (you choose). A book in a zone far above your level gets a warning.
 [*][b]Dungeons before you outlevel them:[/b] with dungeon quests on, it suggests a dungeon at the right level. [b]Route it[/b] gathers all of its quests and the quests that lead to them.
@@ -114,10 +115,13 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 [b]Will it slow my game down?[/b]
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, [font=Courier New]/bbq perf[/font] shows the timings to include in a report.
 
-[size=4][b]What's new in 0.9.1[/b][/size]
+[size=4][b]What's new in 0.9.2[/b][/size]
 
 [list]
-[*][b]Quests a giver doesn't offer[/b] leave the route: when you talk to a quest giver and the quest isn't in its list (done elsewhere, like Camping 101 in another starting zone), the guide drops it and its other versions.
+[*][b]Leftover quest items:[/b] a quest item no quest of yours needs any more gets a step to throw it away, with a [b]Throw Away[/b] button (it asks first) and a red X in your bags: the game's bags, Baganator and Bagnon. Keep it if you like; [font=Courier New]/bbq junk[/font] lists them.
+[*][b]Lowest levels first, really:[/b] a quest in your log the guide can't route (like an item you craft) no longer holds the lowest open level down.
+[*][b]Class quests[/b] go to their own class only, even where the quest data lists other classes too.
+[*][b]Quests given in the other faction's towns[/b] (like Important Heirlooms in Ironforge) are left out.
 [/list]
 
 [size=4][b]Links and support[/b][/size]

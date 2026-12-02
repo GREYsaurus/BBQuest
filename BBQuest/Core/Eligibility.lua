@@ -89,6 +89,26 @@ local function otherFactionOnly(model, q, faction)
   return true
 end
 
+-- The other faction's town every giver of the quest stands in (Model:EnemyTown), or nil. Important Heirlooms (96403):
+-- QuestieDB 1.1.8 gives it to both factions and Thom Filch is friendly to both, but he stands in Ironforge (a level
+-- 36 undead paladin was sent there; tester, 2026-12-01).
+local function enemyTownOnly(model, q, faction)
+  if not faction or #(q.startObjects or EMPTY) > 0 or #(q.startItems or EMPTY) > 0 then return nil end
+  local npcs = model:StartNpcs(q)
+  if #npcs == 0 then return nil end
+  local town
+  for _, id in ipairs(npcs) do
+    local pts = model:NpcPoints(id)
+    if #pts == 0 then return nil end
+    for _, pt in ipairs(pts) do
+      local t = model:EnemyTown(pt, faction)
+      if not t then return nil end
+      town = town or t
+    end
+  end
+  return town
+end
+
 function E:Classify(id)
   local m = self.memo[id]
   if m then return m[1], m[2] end
@@ -116,11 +136,18 @@ function E:classify(id)
   r = restricted(q.classes, ctx.classId)
   if r == nil then return "unknown", { reason = "class restriction, your class is not known" }
   elseif r then return "ineligible", { reason = "class" } end
-  -- a class quest whose record has no class mask: its QuestSort names the class
-  local sortClass = (q.classes or 0) == 0 and BBQ.Schema.SORT_CLASS[q.sort or 0]
-  if sortClass and ctx.classId and sortClass ~= ctx.classId then return "ineligible", { reason = "class" } end
+  -- a class quest: its QuestSort names the class. It decides when the record has no class mask, or a mask with
+  -- that class and others too: The Way of the Hunter (92482, Hunter) has Paladin, Priest and Warlock in its mask
+  -- (an undead paladin was sent for it; tester, 2026-12-01). A mask without the sort's class stands.
+  local sortClass = BBQ.Schema.SORT_CLASS[q.sort or 0]
+  if sortClass and ctx.classId and sortClass ~= ctx.classId
+    and ((q.classes or 0) == 0 or U.HasBit(q.classes, sortClass)) then
+    return "ineligible", { reason = "class" }
+  end
   -- faction: many records have no race mask, but only the other faction's NPCs give the quest
   if otherFactionOnly(model, q, ctx.faction) then return "ineligible", { reason = "faction" } end
+  local town = enemyTownOnly(model, q, ctx.faction)
+  if town then return "ineligible", { reason = "its giver is in " .. town .. ", a town of the other faction" } end
   -- what the character has done
   local done, evidence = self:Done(id)
   if done == true then return "completed", { evidence = evidence } end

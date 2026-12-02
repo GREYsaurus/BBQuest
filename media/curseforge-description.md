@@ -42,6 +42,7 @@ If you like it too, please favorite it and leave a comment.
 - **Bought items:** it takes you to the nearest vendor, and in the vendor window the items you need glow gold. Items that can be sold say they're on the auction house.
 - **Your bank counts.** A banked item isn't collected again; the step says to take it out.
 - **Rare drops that start a quest** wait until you loot one, or until nothing else is left.
+- **Leftover quest items:** a quest item no quest of yours needs any more gets a step to throw it away and a red X in your bags (the game's bags, Baganator and Bagnon). Keep it if you like; `/bbq junk` lists them.
 - **Library books** for Undercity (Horde) or Stormwind (Alliance) are picked up while you quest near them, never a trip just for a book. With 5 books, it takes you to the librarian.
 - **Books only mode** (the Books page): nothing but books, the nearest one next on any map, and the librarian at 10 to 15 books (you choose). A book in a zone far above your level gets a warning.
 - **Dungeons before you outlevel them:** with dungeon quests on, it suggests a dungeon at the right level. **Route it** gathers all of its quests and the quests that lead to them.
@@ -100,9 +101,12 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.1
+## What's new in 0.9.2
 
-- **Quests a giver doesn't offer** leave the route: when you talk to a quest giver and the quest isn't in its list (done elsewhere, like Camping 101 in another starting zone), the guide drops it and its other versions.
+- **Leftover quest items:** a quest item no quest of yours needs any more gets a step to throw it away, with a **Throw Away** button (it asks first) and a red X in your bags: the game's bags, Baganator and Bagnon. Keep it if you like; `/bbq junk` lists them.
+- **Lowest levels first, really:** a quest in your log the guide can't route (like an item you craft) no longer holds the lowest open level down.
+- **Class quests** go to their own class only, even where the quest data lists other classes too.
+- **Quests given in the other faction's towns** (like Important Heirlooms in Ironforge) are left out.
 
 ## Links and support
 

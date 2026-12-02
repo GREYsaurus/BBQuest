@@ -97,6 +97,8 @@ function NA.Create()
   f.skip = button(f, L["Ignore"], 64); f.skip:SetPoint("LEFT", f.map, "RIGHT", 4, 0)
   f.open = button(f, L["Settings"], 64); f.open:SetPoint("LEFT", f.skip, "RIGHT", 4, 0)
   f.map:SetScript("OnClick", function()
+    -- a leftover quest item: the button throws it away (after the game's question)
+    if NA.cur.junk and not NA.cur.step then BBQ.LeftoverUI.ThrowAway(NA.cur.junk.item) return end
     local s, z = NA.cur.step, NA.cur.zone
     if s and s.loc and s.loc.x then ns.ShowOnMap({ mapID = s.loc.map, x = s.loc.x, y = s.loc.y, name = BBQ.Planner.StepText(R.model, s) })
     elseif z and z.point then ns.ShowOnMap({ mapID = z.point.map, x = z.point.x, y = z.point.y, name = z.name .. " - " .. (z.point.who or "") }) end
@@ -104,14 +106,16 @@ function NA.Create()
   -- "Ignore" for a step; "Go there" when the frame suggests the next zone
   f.skip:SetScript("OnClick", function()
     local s, z = NA.cur.step, NA.cur.zone
-    if s and (s.kind == "flight" or s.kind == "sethearth") then R.DeclineErrand(s.key)
+    if NA.cur.junk and not s then R.KeepItem(NA.cur.junk.item, true)
+    elseif s and (s.kind == "flight" or s.kind == "sethearth") then R.DeclineErrand(s.key)
     elseif s then R.SetIgnored(s.quests[1], true)
     elseif z then R.SetTargetZone(z.map)
     elseif NA.cur.run then R.StopRun() end
   end)
   f.skip:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:AddLine(NA.cur.zone and not NA.cur.step and L["Route to this zone until you arrive (stop: /bbq suggest stop)"]
+    GameTooltip:AddLine(NA.cur.junk and not NA.cur.step and L["Keep it: not suggested again on this character (/bbq junk reset)"]
+      or NA.cur.zone and not NA.cur.step and L["Route to this zone until you arrive (stop: /bbq suggest stop)"]
       or NA.cur.run and not NA.cur.step and L["Stop the dungeon run: the route goes back to your area and level band"]
       or NA.cur.step and (NA.cur.step.kind == "flight" or NA.cur.step.kind == "sethearth")
         and L["Skip this: not suggested again on this character"]
@@ -766,6 +770,7 @@ function NA.Refresh(route)
   NA.cur = { step = step }
   NA.ticking = false
   f.skip:SetText(L["Ignore"])
+  f.map:SetText(L["Map"]); f.map:SetWidth(64)
   local icon = Wg.STEP_ICON.none
   local inside = R.model and R.Inside()
   local run = R.model and R.RunFocus()
@@ -807,6 +812,22 @@ function NA.Refresh(route)
       local text = string.format(L["%d quests to do inside."], #run.own)
       f.why:SetText(#items > 0 and (text .. "\n" .. NA.InsideText(items)) or text)
     end
+  elseif R.leftovers and R.leftovers[1] then
+    -- a quest item no quest of yours needs any more: throw it away (marked in your bags), or keep it
+    local e = R.leftovers[1]
+    NA.cur.junk, NA.cur.step, step = e, nil, nil
+    icon = Wg.STEP_ICON.discard
+    f.skip:SetText(L["Keep"])
+    f.map:SetText(L["Throw Away"]); f.map:SetWidth(84)
+    f.head:SetText("BB's Tour Guide  " .. muted .. L["bag space"] .. "|r")
+    f.text:SetText(string.format(L["Throw away %s (%d)"], e.name, e.count))
+    local lines = { string.format(L["No quest of yours needs it: %s."], R.LeftoverReason(e)),
+      Wg.Hex(Wg.THEME.muted) .. L["Marked in your bags with a red X."] .. "|r" }
+    if #R.leftovers > 1 then
+      lines[#lines + 1] = Wg.Hex(Wg.THEME.muted) .. string.format(L["%d more leftover quest items (/bbq junk)."], #R.leftovers - 1) .. "|r"
+    end
+    f.why:SetText(table.concat(lines, "\n"))
+    NA.cur.linkIds = e.quests
   elseif not step then
     local waiting = route and route.waitingForRoom or 0
     -- nothing left where the route looks: suggest the next zone (not when the log is just full)
