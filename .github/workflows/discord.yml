@@ -1,0 +1,71 @@
+# Announces each GitHub release in the Discord's #announcements channel.
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Posts through a channel webhook (no bot): the version and date, a ping for the BB's Tour Guide role, the release
+# notes as "What's new", the CurseForge, WoWInterface and GitHub links, and where to report problems. The message is
+# built by tools/discord_release_post.py. Pre-releases are skipped.
+#
+# A webhook cannot publish a message to the servers that follow the channel: click Publish on the post in Discord.
+#
+# One-time setup:
+#   - repository secret   DISCORD_ANNOUNCE_WEBHOOK = the #announcements webhook URL (channel settings > Integrations)
+#   - repository variable DISCORD_ROLE_ID          = the BB's Tour Guide role id (pinged)
+# Optional repository variable:
+#   - DISCORD_BUGS_CHANNEL_ID: the #bug-reports channel id, for a clickable channel link
+# Without the secret the workflow skips the post instead of failing.
+#
+# Re-run for an existing release: Actions > "Announce on Discord" > Run workflow > tag, e.g. v0.9.3.
+
+name: Announce on Discord
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to announce (e.g. v0.9.3)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    env:
+      WEBHOOK: ${{ secrets.DISCORD_ANNOUNCE_WEBHOOK }}
+      ROLE: ${{ vars.DISCORD_ROLE_ID }}
+      BUGS: ${{ vars.DISCORD_BUGS_CHANNEL_ID }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the post
+        id: post
+        run: |
+          set -euo pipefail
+          if [ -z "$WEBHOOK" ]; then
+            echo "::notice::Discord announcement skipped: set the DISCORD_ANNOUNCE_WEBHOOK secret."
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,publishedAt,body,isPrerelease > release.json
+          if [ "$(jq -r .isPrerelease release.json)" = "true" ]; then
+            echo "::notice::$TAG is a pre-release; only normal releases are announced."
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          [ -n "$ROLE" ] || echo "::warning::DISCORD_ROLE_ID is not set: the post pings no one."
+          python3 tools/discord_release_post.py --role "$ROLE" --bugs "$BUGS" < release.json > payload.json
+          jq -r .content payload.json
+
+      - name: Post to #announcements
+        if: steps.post.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          CODE=$(curl -sS --retry 3 --retry-delay 10 -o response.json -w "%{http_code}" \
+            -H "Content-Type: application/json" --data @payload.json "$WEBHOOK?wait=true")
+          case "$CODE" in
+            200) echo "::notice::Posted in #announcements. Click Publish on it in Discord to send it to followers." ;;
+            *)   echo "::error::Discord refused the post (HTTP $CODE): $(cat response.json)"; exit 1 ;;
+          esac
