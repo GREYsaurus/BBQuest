@@ -22,7 +22,7 @@ CURSEFORGE = "https://www.curseforge.com/wow/addons/bb-quest"
 WOWINTERFACE = "https://www.wowinterface.com/downloads/info27336-BBsTourGuide.html"
 # who the post comes from: the addon's name and the server icon (media/discord), whatever the webhook is called
 POSTER = "BB's Tour Guide"
-AVATAR = f"https://raw.githubusercontent.com/{REPO}/bbquest/media/discord/bbs-addons-icon-512.png"
+AVATAR = f"https://raw.githubusercontent.com/{REPO}/bbquest/media/discord/greys-addons-icon-512.png"
 
 
 def build(release, role=None, bugs=None):
