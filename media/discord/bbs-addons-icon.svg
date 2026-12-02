@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- BB's Addons server icon: compass rose with a map pin. Original artwork, GPL-3.0 like the addon. -->
+  <!-- Enlarged 1.12x from concept A so the ring fills Discord's circle crop. -->
+  <rect width="512" height="512" fill="#1b2824"/>
+  <g transform="translate(256 256) scale(1.12) translate(-256 -256)">
+    <circle cx="256" cy="256" r="214" fill="#22312c" stroke="#d98b5f" stroke-width="14"/>
+    <circle cx="256" cy="256" r="182" fill="none" stroke="#4a5f57" stroke-width="4" stroke-dasharray="10 12"/>
+    <!-- diagonal points -->
+    <g fill="#9fb3a9">
+      <polygon points="256,256 370,142 290,250"/>
+      <polygon points="256,256 370,370 262,290"/>
+      <polygon points="256,256 142,370 222,262"/>
+      <polygon points="256,256 142,142 250,222"/>
+    </g>
+    <!-- main points: lit half cream, shaded half terracotta -->
+    <polygon points="256,62 256,256 222,222" fill="#e9e4d6"/>
+    <polygon points="256,62 290,222 256,256" fill="#d98b5f"/>
+    <polygon points="450,256 256,256 290,222" fill="#e9e4d6"/>
+    <polygon points="450,256 290,290 256,256" fill="#d98b5f"/>
+    <polygon points="256,450 256,256 290,290" fill="#e9e4d6"/>
+    <polygon points="256,450 222,290 256,256" fill="#d98b5f"/>
+    <polygon points="62,256 256,256 222,290" fill="#e9e4d6"/>
+    <polygon points="62,256 222,222 256,256" fill="#d98b5f"/>
+    <!-- map pin in the middle -->
+    <path d="M256 330 C 232 296, 206 272, 206 244 A 50 50 0 1 1 306 244 C 306 272, 280 296, 256 330 Z" fill="#ffd14d" stroke="#1b2824" stroke-width="8" stroke-linejoin="round"/>
+    <circle cx="256" cy="244" r="18" fill="#1b2824"/>
+  </g>
+</svg>
