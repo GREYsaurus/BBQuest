@@ -4,7 +4,7 @@
 
 [center][url=https://discord.gg/2e2tkJx5k5][img]https://img.shields.io/badge/Discord-Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white[/img][/url][/center]
 
-[b]Join our Discord: [url=https://discord.gg/2e2tkJx5k5]discord.gg/2e2tkJx5k5[/url][/b] for bug reports, ideas, help and release notes.
+[b]Join our Discord: [url=https://discord.gg/2e2tkJx5k5]discord.gg/2e2tkJx5k5[/url][/b] for bug reports, ideas, help and release notes. In game: the blurple button on the Settings page, or [font=Courier New]/bbq discord[/font].
 
 [b]BB's Tour Guide is a quest guide for WoW Forever players who want to do every quest, not just level fast.[/b] It finds every quest your character can still do, tells you why it can't do the rest, and plans a leveling route through them: lower levels first, nearby quests together, one short step at a time, with a TomTom arrow to each one.
 
@@ -85,7 +85,7 @@ If you like it too, please favorite it and leave a comment.
 [*][font=Courier New]/bbq why <quest id>[/font] explains why a quest is or isn't in the route.
 [*][font=Courier New]/bbq preset strict|balanced|travel[/font] and [font=Courier New]/bbq scope zone|continent|all[/font] change how and where the route plans.
 [*][font=Courier New]/bbq dungeon[/font] lists dungeons you will soon outlevel; [font=Courier New]/bbq suggest[/font] lists zones worth going to next.
-[*][font=Courier New]/bbq report[/font] writes a problem report; [font=Courier New]/bbq perf[/font] shows update timings.
+[*][font=Courier New]/bbq report[/font] writes a problem report; [font=Courier New]/bbq discord[/font] shows the Discord link; [font=Courier New]/bbq perf[/font] shows update timings.
 [*][font=Courier New]/bbq import questwarden[/font] brings over your Questwarden settings.
 [*][font=Courier New]/bbq help[/font] lists the rest.
 [/list]
@@ -119,13 +119,11 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 [b]Will it slow my game down?[/b]
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, [font=Courier New]/bbq perf[/font] shows the timings to include in a report.
 
-[size=4][b]What's new in 0.9.2[/b][/size]
+[size=4][b]What's new in 0.9.3[/b][/size]
 
 [list]
-[*][b]Leftover quest items:[/b] a quest item no quest of yours needs any more gets a step to throw it away, with a [b]Throw Away[/b] button (it asks first) and a red X in your bags: the game's bags, Baganator and Bagnon. Keep it if you like; [font=Courier New]/bbq junk[/font] lists them.
-[*][b]Lowest levels first, really:[/b] a quest in your log the guide can't route (like an item you craft) no longer holds the lowest open level down.
-[*][b]Class quests[/b] go to their own class only, even where the quest data lists other classes too.
-[*][b]Quests given in the other faction's towns[/b] (like Important Heirlooms in Ironforge) are left out.
+[*][b]Join our Discord:[/b] BB's Tour Guide has a Discord now, for bug reports, ideas, help and release notes. A blurple [b]Join our Discord[/b] button on the Settings page and [font=Courier New]/bbq discord[/font] give you the link, and a one-time message at your next login says hello.
+[*][b]Report a problem[/b] now points to #bug-reports on the Discord. CurseForge, WoWInterface and GitHub still work.
 [/list]
 
 [size=4][b]Links and support[/b][/size]
