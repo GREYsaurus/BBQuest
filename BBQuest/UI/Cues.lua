@@ -11,7 +11,7 @@
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
-local R, Store = BBQ.Runtime, BBQ.Store
+local Store = BBQ.Store
 local L = ns.L
 
 local UC = {}

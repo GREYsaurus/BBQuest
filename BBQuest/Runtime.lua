@@ -48,7 +48,8 @@ local function dungeonQuests()
 end
 
 -- Quests the game does not offer: Questie's own computed list when the Questie addon is loaded and initialised
--- (it follows Questie's updates and content phases), else the snapshot in Data/Hidden.lua. Returns set, source.
+-- (it follows Questie's updates and content phases), else the snapshot in Data/Hidden.lua. Returns set, source, live
+-- (true when the set is Questie's own list).
 function R.HiddenQuests()
   local loader = rawget(_G, "QuestieLoader")
   if type(loader) == "table" and loader.ImportModule then
@@ -58,13 +59,43 @@ function R.HiddenQuests()
       local set = {}
       for id, v in pairs(live) do if v == true then set[id] = true end end -- "HIDE_ON_MAP": real quests, kept
       R.AddInvasionQuests(loader, set)
-      return set, "Questie's list"
+      return set, "Questie's list", true
     end
   end
   local snap = ns.HIDDEN_QUESTS
   local set = {}
   for _, id in ipairs(snap and snap.ids or EMPTY) do set[id] = true end
-  return set, (snap and snap.source) or "Questie's list"
+  return set, (snap and snap.source) or "Questie's list", false
+end
+
+-- Questie fills its list in a startup stage a few seconds after PLAYER_LOGIN (QuestieInit.Stages[1] calls
+-- QuestieCorrections.Initialize), after the guide built its model, so the model starts on the snapshot. Tester,
+-- 2026-12-02: "I have installed Questie and QuestieDB, but Tour Guide still uses the embedded hidden quests
+-- snapshot." While Questie is loaded, this checks again every 2 seconds (for up to a minute) and swaps Questie's list
+-- in once it is there. Returns true once the model uses Questie's list.
+function R.UpgradeHidden()
+  if not R.model then return false end
+  if R.model.hiddenLive then return true end
+  local hidden, source, live = R.HiddenQuests()
+  if not live then return false end
+  R.model.hidden, R.model.hiddenSource, R.model.hiddenLive = hidden, source, true
+  R.hiddenSource = source
+  if R.Schedule then R.Schedule(true, "Questie's quest list") end
+  return true
+end
+
+function R.WatchHidden()
+  if R.hiddenTicker or not (R.model and not R.model.hiddenLive) then return end
+  if type(rawget(_G, "QuestieLoader")) ~= "table" or not (C_Timer and C_Timer.NewTicker) then return end
+  local tries = 0
+  R.hiddenTicker = C_Timer.NewTicker(2, function(t)
+    tries = tries + 1
+    local ok, done = pcall(R.UpgradeHidden)
+    if (ok and done) or tries >= 30 then
+      if t and t.Cancel then t:Cancel() end
+      R.hiddenTicker = nil
+    end
+  end, 30)
 end
 
 -- The Scourge Invasion quests: Questie keeps them out of its hidden list (QuestieQuestBlacklist.InvasionQuests) and
@@ -103,9 +134,11 @@ function R.EnsureData()
     return false, R.dataError
   end
   local layers = { { "forever", BBQ.FOREVER_OVERRIDES or {} } }
-  local hidden, hiddenSource = R.HiddenQuests()
+  local hidden, hiddenSource, hiddenLive = R.HiddenQuests()
   R.hiddenSource = hiddenSource
   R.model = BBQ.Model.New(data, layers, { dungeonQuests = dungeonQuests(), hidden = hidden, hiddenSource = hiddenSource })
+  R.model.hiddenLive = hiddenLive
+  R.WatchHidden() -- Questie may still be starting up: switch to its list when it is ready
   -- your faction's quest givers where the data has one per faction (Model.TWIN_NPCS); the planner sets it too
   R.model.faction = UnitFactionGroup and UnitFactionGroup("player") or nil
   -- drop chances from QuestieDB's drop tables (optional: without them no percentages are shown)

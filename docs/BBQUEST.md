@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **0.9.3, out of beta.** The logic is tested offline. In game
+Status: **0.9.4, out of beta.** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -122,7 +122,9 @@ six capital innkeepers but is a promotion quest. The full Questie addon keeps th
 
 * **Where the list comes from:**
   * With Questie installed and initialised, `Runtime.lua` uses Questie's own computed list
-    (`QuestieCorrections.hiddenQuests`). That list follows Questie's updates.
+    (`QuestieCorrections.hiddenQuests`). That list follows Questie's updates. Questie fills it in a startup stage a
+    few seconds after login, after the model is built, so the model starts on the snapshot and `R.WatchHidden` checks
+    every 2 seconds (for up to a minute) and swaps Questie's list in once it is there.
   * Otherwise, the snapshot in `Data/Hidden.lua` is used (`tools/data/build_hidden.py`, Questie 12.12.0: 2,442 ids,
     391 of them in QuestieDB 1.1.4).
 * **What it does:** such a quest is `unavailable`, unless you completed it or it is in your log. Quests that need it

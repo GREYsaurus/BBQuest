@@ -56,6 +56,16 @@ function U.Set(list)
   return s
 end
 
+-- obj:method(...) for a game object that may lack the method or fail (another addon's frame, an older client): the
+-- first result, or nil.
+function U.Call(obj, method, ...)
+  if type(obj) ~= "table" and type(obj) ~= "userdata" then return nil end
+  local fn = obj[method]
+  if type(fn) ~= "function" then return nil end
+  local ok, a = pcall(fn, obj, ...)
+  if ok then return a end
+end
+
 -- "a, b and c"
 function U.Join(list, last)
   local n = #list

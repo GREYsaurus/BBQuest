@@ -246,6 +246,37 @@ T("hidden quests: Questie's live list when Questie is loaded, else the snapshot"
   QuestieLoader = nil
 end)
 
+T("hidden quests: Questie's list replaces the snapshot once Questie finishes starting up", function()
+  H.ok(R.EnsureData(), "model built")
+  local model = R.model
+  local savedHidden, savedSource, savedLive, savedR = model.hidden, model.hiddenSource, model.hiddenLive, R.hiddenSource
+  local savedTimer = C_Timer.NewTicker
+  -- at login Questie is loaded but its startup stage has not filled the list yet
+  local qc = { hiddenQuests = {} }
+  QuestieLoader = { ImportModule = function(_, name) if name == "QuestieCorrections" then return qc end end }
+  local _, src0 = R.HiddenQuests()
+  model.hidden, model.hiddenSource, model.hiddenLive, R.hiddenSource = R.HiddenQuests()
+  model.hiddenLive = false
+  H.ok(src0:find("snapshot") and model:IsHidden(60860), "the snapshot stands in at first: " .. src0)
+  local tick
+  C_Timer.NewTicker = function(_, fn) tick = fn; return { Cancel = function() tick = nil end } end
+  R.hiddenTicker = nil
+  R.WatchHidden()
+  H.ok(tick, "a check is scheduled while Questie is still starting")
+  tick({ Cancel = function() tick = nil end })
+  H.ok(not model.hiddenLive, "still the snapshot while Questie's list is empty")
+  -- Questie's startup stage ran
+  qc.hiddenQuests = { [111] = true }
+  tick({ Cancel = function() tick = nil end })
+  H.eq(model.hiddenSource, "Questie's list", "the model switched to Questie's list")
+  H.eq(R.hiddenSource, "Questie's list", "the Settings page shows Questie's list")
+  H.ok(model:IsHidden(111) and not model:IsHidden(60860), "Questie's ids are used, the snapshot's are gone")
+  H.eq(R.hiddenTicker, nil, "the checks stop")
+  C_Timer.NewTicker, QuestieLoader = savedTimer, nil
+  model.hidden, model.hiddenSource, model.hiddenLive, R.hiddenSource = savedHidden, savedSource, savedLive, savedR
+  R.Schedule(true, "test: back to the snapshot") -- evaluate again, without the test's Questie list
+end)
+
 T("errands pin when they reach step 1 and unpin when the planner stops offering them", function()
   local c = BBQuestCharDB.completionist
   local saved = c.pinnedErrands

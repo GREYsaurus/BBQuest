@@ -14,7 +14,6 @@ local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
 local U, Geo = BBQ.Util, BBQ.Geo
-local EMPTY = U.EMPTY
 
 local C = {}
 BBQ.Cluster = C
