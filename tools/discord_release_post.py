@@ -20,6 +20,9 @@ LIMIT = 2000
 REPO = "GREYsaurus/BBQuest"
 CURSEFORGE = "https://www.curseforge.com/wow/addons/bb-quest"
 WOWINTERFACE = "https://www.wowinterface.com/downloads/info27336-BBsTourGuide.html"
+# who the post comes from: the addon's name and the server icon (media/discord), whatever the webhook is called
+POSTER = "BB's Tour Guide"
+AVATAR = f"https://raw.githubusercontent.com/{REPO}/bbquest/media/discord/bbs-addons-icon-512.png"
 
 
 def build(release, role=None, bugs=None):
@@ -48,6 +51,8 @@ def build(release, role=None, bugs=None):
         notes = "\n".join(kept) + more
     content = head + "\n\n" + notes + tail
     return {
+        "username": POSTER,
+        "avatar_url": AVATAR,
         "content": content,
         "allowed_mentions": {"parse": [], "roles": [str(role)] if role else []},
         "flags": 4,  # no link previews: three download links would make three big cards
