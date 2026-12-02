@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- BB's Addons server icon: compass rose with a map pin. Original artwork, GPL-3.0 like the addon. -->
+  <!-- Grey's Addons server icon: compass rose with a map pin. Original artwork, GPL-3.0 like the addon. -->
   <!-- Enlarged 1.12x from concept A so the ring fills Discord's circle crop. -->
   <rect width="512" height="512" fill="#1b2824"/>
   <g transform="translate(256 256) scale(1.12) translate(-256 -256)">
