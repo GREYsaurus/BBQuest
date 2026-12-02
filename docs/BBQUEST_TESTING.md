@@ -584,7 +584,7 @@ Done so far (2026-11-22):
   there, then evaluates again. Expected: a few seconds after login the Settings page says "Quests not offered in this
   game: Questie's list".
   Test: ui_smoke "hidden quests: Questie's list replaces the snapshot once Questie finishes starting up".
-  Not checked in game.
+  Seen working in game by the tester (2026-12-02).
 * 0.9.3 (2026-12-02): a one-time "Join our Discord" popup at login for people already using the addon (user, 2026-12-02):
   the same link window with its own text and a "Got it" button; closing it in any way remembers it for the account
   (discordSeen), so it never comes back. Not while the setup wizard is due (a later login), not in combat (after it).
