@@ -36,13 +36,7 @@ function QG.Wanted()
   return { ids = ids, names = names }
 end
 
-local function call(obj, method, ...)
-  if type(obj) ~= "table" and type(obj) ~= "userdata" then return nil end
-  local fn = obj[method]
-  if type(fn) ~= "function" then return nil end
-  local ok, a = pcall(fn, obj, ...)
-  if ok then return a end
-end
+local call = BBQ.Util.Call
 
 -- The quest lines of the open window (the modern gossip list scrolls, so only its shown lines are frames).
 function QG.Buttons()

@@ -105,10 +105,10 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.3
+## What's new in 0.9.4
 
-- **Join our Discord:** BB's Tour Guide has a Discord now, for bug reports, ideas, help and release notes. A blurple **Join our Discord** button on the Settings page and `/bbq discord` give you the link, and a one-time message at your next login says hello.
-- **Report a problem** now points to #bug-reports on the Discord. CurseForge, WoWInterface and GitHub still work.
+- **Questie's list of quests not offered in this game is used again:** with Questie installed, the guide used its built-in snapshot (Questie 12.12.0) instead of Questie's own list, because it read the list before Questie had finished loading. It now switches to Questie's list a few seconds after login, so it follows your Questie version. The Settings page shows which list is in use. Thanks for the report on Discord!
+- **Code tidy-up:** removed unused code and merged a duplicated helper. Nothing changes in game.
 
 ## Links and support
 

@@ -576,6 +576,15 @@ Done so far (2026-11-22):
   covers it if not).
   Test: ui_smoke "on a flight path the step stays until you land...".
   Seen working in game by the tester (2026-11-29).
+* 0.9.4 (2026-12-02): with Questie installed, "Quests not offered in this game" now switches from the Questie 12.12.0
+  snapshot to Questie's own list (tester on Discord, 2026-12-02: "I have installed Questie and QuestieDB, but Tour
+  Guide still uses the embedded hidden quests snapshot"). Cause: Questie fills QuestieCorrections.hiddenQuests in a
+  startup stage a few seconds after login, after the guide built its model, and the guide never looked again. Now,
+  while Questie is loaded, the guide checks every 2 seconds for up to a minute and swaps Questie's list in when it is
+  there, then evaluates again. Expected: a few seconds after login the Settings page says "Quests not offered in this
+  game: Questie's list".
+  Test: ui_smoke "hidden quests: Questie's list replaces the snapshot once Questie finishes starting up".
+  Not checked in game.
 * 0.9.3 (2026-12-02): a one-time "Join our Discord" popup at login for people already using the addon (user, 2026-12-02):
   the same link window with its own text and a "Got it" button; closing it in any way remembers it for the account
   (discordSeen), so it never comes back. Not while the setup wizard is due (a later login), not in combat (after it).

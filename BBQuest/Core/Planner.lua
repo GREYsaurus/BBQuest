@@ -1038,7 +1038,7 @@ function P.TravelTips(label)
   end
   local from, to = label:match("^fly (.-) to (.-) %(flight")
   if from then out[#out + 1] = string.format("Fly from %s to %s.", from, to) end
-  local kind, tfrom, tto = label:match("^by (%a+) (.-) to (.-) %(transfer")
+  local kind, _, tto = label:match("^by (%a+) (.-) to (.-) %(transfer")
   if kind then out[#out + 1] = string.format("Take the %s to %s.", kind, (tto:gsub("^near ", ""))) end
   return out
 end

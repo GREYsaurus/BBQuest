@@ -19,12 +19,7 @@ function LU.IsLeftover(item)
   return item ~= nil and R.leftoverSet ~= nil and R.leftoverSet[item] ~= nil
 end
 
-local function call(obj, method, ...)
-  local fn = obj and obj[method]
-  if type(fn) ~= "function" then return nil end
-  local ok, a = pcall(fn, obj, ...)
-  if ok then return a end
-end
+local call = BBQ.Util.Call
 
 -- The red tint and X on an item button, shown or hidden.
 function LU.Mark(button, on)
