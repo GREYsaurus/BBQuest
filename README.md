@@ -2,6 +2,10 @@
 
 **The scenic route to every quest.**
 
+[![Join our Discord](https://img.shields.io/badge/Discord-Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/2e2tkJx5k5)
+
+**Join our Discord: [discord.gg/2e2tkJx5k5](https://discord.gg/2e2tkJx5k5)** for bug reports, ideas, help and release notes. In game: the blurple button on the Settings page, or `/bbq discord`.
+
 *Formerly BB Quest. The addon folder (`BBQuest`), the `/bbq` command and your saved settings keep their old names.*
 
 BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists every quest your character can still do, tells you why it can't do the rest, and plans a route through them: lower levels first, nearby work together, one short step at a time.
@@ -92,8 +96,9 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 
 ## Help and feedback
 
-- **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm). Paste it into a comment on CurseForge or WoWInterface, or an issue on [GitHub](https://github.com/GREYsaurus/BBQuest/issues).
-- **Questions, ideas and bugs** are welcome in the CurseForge comments or as a [GitHub issue](https://github.com/GREYsaurus/BBQuest/issues), whichever you prefer.
+- **Discord:** [discord.gg/2e2tkJx5k5](https://discord.gg/2e2tkJx5k5) is the main place for bug reports, ideas, questions and release notes.
+- **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm). Paste it into a new post in #bug-reports on the [Discord](https://discord.gg/2e2tkJx5k5). A comment on CurseForge or WoWInterface, or an issue on [GitHub](https://github.com/GREYsaurus/BBQuest/issues), works too.
+- **Questions and ideas** are welcome in #help and #suggestions on the [Discord](https://discord.gg/2e2tkJx5k5), in the CurseForge comments or as a [GitHub issue](https://github.com/GREYsaurus/BBQuest/issues), whichever you prefer.
 - `/bbq why <quest id>` explains why a quest is or isn't in the route.
 
 ## Commands
@@ -101,7 +106,7 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 - `/bbq` opens the window: Route, Zones, Missing here, Ignored, Books and Settings.
 - `/bbq setup` runs this character's setup again.
 - `/bbq dungeon` lists dungeons you will soon outlevel.
-- `/bbq report` writes a problem report; `/bbq perf` shows update timings.
+- `/bbq report` writes a problem report; `/bbq discord` shows the Discord link; `/bbq perf` shows update timings.
 - `/bbq help` lists the rest.
 
 ## Good to know

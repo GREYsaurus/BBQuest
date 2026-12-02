@@ -2,6 +2,10 @@
 
 [center][size=4][b]The scenic route to every quest.[/b][/size][/center]
 
+[center][url=https://discord.gg/2e2tkJx5k5][img]https://img.shields.io/badge/Discord-Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white[/img][/url][/center]
+
+[b]Join our Discord: [url=https://discord.gg/2e2tkJx5k5]discord.gg/2e2tkJx5k5[/url][/b] for bug reports, ideas, help and release notes.
+
 [b]BB's Tour Guide is a quest guide for WoW Forever players who want to do every quest, not just level fast.[/b] It finds every quest your character can still do, tells you why it can't do the rest, and plans a leveling route through them: lower levels first, nearby quests together, one short step at a time, with a TomTom arrow to each one.
 
 [b]Requires QuestieDB and TomTom.[/b] Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom draws the arrow. Questie is optional.
@@ -127,8 +131,9 @@ Route updates are spread over several frames so the game doesn't stutter. If it 
 [size=4][b]Links and support[/b][/size]
 
 [list]
-[*][b]Report a problem:[/b] one click gives a short text about the quest and step (never your character's name or realm). Paste it into a comment here or an issue on [url=https://github.com/GREYsaurus/BBQuest/issues]GitHub[/url].
-[*][b]Questions, ideas and bugs[/b] are welcome in the comments here or as a [url=https://github.com/GREYsaurus/BBQuest/issues]GitHub issue[/url], whichever you prefer.
+[*][b]Discord:[/b] [url=https://discord.gg/2e2tkJx5k5]discord.gg/2e2tkJx5k5[/url] is the main place for bug reports, ideas, questions and release notes.
+[*][b]Report a problem:[/b] one click gives a short text about the quest and step (never your character's name or realm). Paste it into a new post in #bug-reports on the [url=https://discord.gg/2e2tkJx5k5]Discord[/url]. A comment here or an issue on [url=https://github.com/GREYsaurus/BBQuest/issues]GitHub[/url] works too.
+[*][b]Questions and ideas[/b] are welcome in #help and #suggestions on the [url=https://discord.gg/2e2tkJx5k5]Discord[/url], in the comments here or as a [url=https://github.com/GREYsaurus/BBQuest/issues]GitHub issue[/url], whichever you prefer.
 [*][b]Source code:[/b] [url=https://github.com/GREYsaurus/BBQuest]github.com/GREYsaurus/BBQuest[/url]
 [/list]
 

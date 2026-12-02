@@ -73,6 +73,7 @@ BBQuest/
   UI/Merchant.lua    the vendor window: a gold glow on items quests in your log still need, and a chat line
   UI/Leftovers.lua   leftover quest items marked in the bags (game bags, Baganator, Bagnon) and their tooltip
   UI/Report.lua      "report a problem": a copyable text about one quest
+  UI/Discord.lua     "Join our Discord": the blurple button on the Settings page, the link window, /bbq discord
   UI/Setup.lua       the setup wizard, once per character
   UI/DungeonOffer.lua  the "dungeon before you outlevel it" popup
   UI/MapPins.lua     numbered route markers, the "show on map" target, the TomTom waypoint (zone by zone via Travel:NextHop)
@@ -440,7 +441,7 @@ reset` sets both frames.
 
 `/bbq` opens or closes the window. `/bbq help` lists everything else:
 
-* `next`, `suggest`, `suggest <n>`, `suggest stop`, `why <id>`, `report [id]`, `log`
+* `next`, `suggest`, `suggest <n>`, `suggest stop`, `why <id>`, `report [id]`, `discord`, `log`
 * `junk`, `junk on|off|reset`
 * `setup`, `dungeon [n|name|stop]`, `preset`, `scope`, `include <kind> on|off`
 * `ignore|restore <id>`, `done|notdone|clear <id>`

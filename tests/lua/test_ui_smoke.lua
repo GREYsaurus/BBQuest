@@ -23,6 +23,7 @@ local function mock(kind)
     if k == "UnregisterEvent" then return function(self, ev) self._events[ev] = nil end end
     if k == "Show" then return function(self) self._shown = true; if self._scripts.OnShow then self._scripts.OnShow(self) end end end
     if k == "Hide" then return function(self) self._shown = false end end
+    if k == "SetShown" then return function(self, v) if v then self:Show() else self:Hide() end end end
     if k == "IsShown" or k == "IsVisible" or k == "IsEnabled" then return function(self) return self._shown end end
     if k == "SetText" then return function(self, s) self._text = s end end
     if k == "GetText" then return function(self) return self._text end end
@@ -339,10 +340,40 @@ T("report a problem: a text about the quest, without the character's name", func
   -- "Its world event is not running now"
   H.ok(t2:find("(60860)", 1, true) and (t2:find("Not offered in this game", 1, true)
     or t2:find("Its world event is not running now", 1, true)), "any quest, with its state:\n" .. t2)
+  local texts, mkText = {}, NS.UI.W.Text
+  NS.UI.W.Text = function(...) local t = mkText(...); texts[#texts + 1] = t; return t end
   BBQ.Command("report")
+  NS.UI.W.Text = mkText
   H.ok(_G.BBQuestReport and _G.BBQuestReport:IsShown(), "the popup opens")
+  -- where to paste it: the Discord first (the main place for reports since 2026-12-02)
+  local hint
+  for _, t in ipairs(texts) do local s = rawget(t, "_text"); if s and s:find("Ctrl+C", 1, true) then hint = s end end
+  H.ok(hint and hint:find("#bug-reports on the guide's Discord (discord.gg/2e2tkJx5k5)", 1, true), "hint names the Discord:\n" .. tostring(hint))
   BBQ.Command("report 60860")
   H.note(t2)
+end)
+
+T("Join our Discord: a blurple button on the Settings page only, a window with the link to copy, /bbq discord", function()
+  NS.UI.Open(); BBQ.QuestPanel.SetView("route")
+  local d = NS.UI.panel.discord
+  H.ok(d, "the Settings page has a Discord button")
+  H.no(d:IsShown(), "not on the route page")
+  BBQ.QuestPanel.SetView("settings")
+  H.ok(d:IsShown(), "shown on the Settings page")
+  H.eq(rawget(d.label, "_text"), "Join our Discord", "its label")
+  d._scripts.OnClick(d)
+  local w = _G.BBQuestDiscord
+  H.ok(w and w:IsShown(), "the click opens the link window")
+  H.eq(w.edit:GetText(), "https://discord.gg/2e2tkJx5k5", "the invite link, ready to copy")
+  w.edit._scripts.OnTextChanged(w.edit, true)
+  H.eq(w.edit:GetText(), "https://discord.gg/2e2tkJx5k5", "typing cannot change it")
+  w:Hide()
+  BBQ.Command("discord")
+  H.ok(w:IsShown(), "/bbq discord opens it too")
+  H.ok(messages[#messages]:find("discord.gg/2e2tkJx5k5", 1, true), tostring(messages[#messages]))
+  BBQ.QuestPanel.SetView("route")
+  H.no(d:IsShown(), "hidden again away from Settings")
+  w:Hide()
 end)
 
 T("hearthstone: the inn recorded at the innkeeper, else the town's flight point; nothing while on cooldown; settings render", function()

@@ -33,6 +33,10 @@ def convert(md: str) -> str:
         md = md.replace(a, b)
     out, lst = [], None
     for line in md.splitlines():
+        m_badge = re.match(r"\[!\[[^\]]*\]\((\S+)\)\]\((\S+)\)$", line)  # [![alt](image)](link): a linked image
+        if m_badge:
+            out.append(f"[center][url={m_badge.group(2)}][img]{m_badge.group(1)}[/img][/url][/center]")
+            continue
         m_img = re.match(r"!\[[^\]]*\]\((\S+)\)", line)
         m_ul = re.match(r"- (.*)", line)
         m_ol = re.match(r"\d+\. (.*)", line)
