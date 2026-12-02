@@ -3,8 +3,13 @@
 --
 -- The game cannot open a web page, and addons cannot write to the clipboard, so the link is shown selected in an edit
 -- box: Ctrl+C copies it, then it goes into a web browser or Discord's "Join a Server". The button is Discord's own
--- blurple so it stands out on the page; it sits in the quest window's title bar and in the report window, and
+-- blurple so it stands out on the page; it sits at the top right of the quest window's Settings page, and
 -- /bbq discord opens the same window.
+--
+-- Once per account, at a login, the same window opens by itself to announce the Discord (user, 2026-12-02: "a one
+-- time pop up for people already using the addon"). Closing it in any way (Got it, the X, Escape) remembers that in
+-- the account record (discordSeen), so it never comes back. Not while the setup wizard is due (it waits for a later
+-- login), not in combat (it waits for combat to end).
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L
@@ -61,8 +66,8 @@ local function create()
   Wg.CloseButton(f, function() f:Hide() end)
   local hint = Wg.Text(f, "GameFontHighlightSmall")
   hint:SetPoint("TOPLEFT", 12, -(Wg.TITLE_H + 10)); hint:SetPoint("RIGHT", -12, 0)
-  hint:SetText(L["Bug reports, ideas, help and release notes. Press Ctrl+C to copy the link, then paste it into your web browser, or into Discord: + (Add a Server), Join a Server."])
   Wg.TextColor(hint, TH.text)
+  f.hint = hint
   local box = Wg.Box(f)
   box:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", -2, -10); box:SetPoint("RIGHT", -10, 0)
   box:SetHeight(28)
@@ -78,17 +83,59 @@ local function create()
   local done = UI.makeButton(f, L["Close"], 90, 22)
   done:SetPoint("BOTTOMRIGHT", -10, 10)
   done:SetScript("OnClick", function() f:Hide() end)
+  f.done = done
+  -- the announcement counts as seen however it is closed
+  f:SetScript("OnHide", function(self)
+    if self.announce then
+      self.announce = nil
+      if BBQ.Store.account then BBQ.Store.account.discordSeen = (time and time()) or true end
+    end
+  end)
   if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestDiscord") end
   return f
 end
 
--- Shows the invite link, selected for Ctrl+C.
-function UI.ShowDiscord()
+UI.DISCORD_HINT = "Bug reports, ideas, help and release notes. Press Ctrl+C to copy the link, then paste it into your web browser, or into Discord: + (Add a Server), Join a Server."
+UI.DISCORD_ANNOUNCE = "BB's Tour Guide has a Discord now! Report bugs, share ideas, get help and see release notes first. Press Ctrl+C to copy the link, then paste it into your web browser, or into Discord: + (Add a Server), Join a Server. This shows only once: the link is always on the Settings page, and in /bbq discord."
+
+-- Shows the invite link, selected for Ctrl+C. announce: the one-time announcement (its own text, "Got it").
+function UI.ShowDiscord(announce)
   popup = popup or create()
+  popup.announce = announce and true or nil
+  popup.hint:SetText(L[announce and UI.DISCORD_ANNOUNCE or UI.DISCORD_HINT])
+  popup.done:SetText(L[announce and "Got it" or "Close"])
+  popup:SetHeight(announce and 185 or 150)
   popup.edit:SetText(ns.DISCORD)
   popup:SetScale(Wg.ClampScale(popup, UI.WindowScale and UI.WindowScale() or 1))
   popup:Show()
   popup.edit:SetFocus()
   popup.edit:HighlightText()
   return popup
+end
+
+-- The one-time announcement ------------------------------------------------------------------------------------------
+
+function UI.DiscordAnnounceDue()
+  local a = BBQ.Store and BBQ.Store.account
+  if not a or a.discordSeen or BBQ.Store.newer then return false end
+  if BBQ.Setup and BBQ.Setup.Pending and BBQ.Setup.Pending() then return false end -- the setup wizard comes first
+  return true
+end
+
+local waiting
+function UI.MaybeAnnounceDiscord()
+  if not UI.DiscordAnnounceDue() then return false end
+  if InCombatLockdown and InCombatLockdown() then
+    if not waiting then
+      waiting = CreateFrame("Frame")
+      waiting:SetScript("OnEvent", function(self)
+        self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+        ns.SafeCall("bbq-discord", UI.MaybeAnnounceDiscord)
+      end)
+    end
+    waiting:RegisterEvent("PLAYER_REGEN_ENABLED")
+    return false
+  end
+  UI.ShowDiscord(true)
+  return true
 end

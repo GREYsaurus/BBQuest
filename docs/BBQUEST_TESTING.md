@@ -576,11 +576,15 @@ Done so far (2026-11-22):
   covers it if not).
   Test: ui_smoke "on a flight path the step stays until you land...".
   Seen working in game by the tester (2026-11-29).
-* (unreleased): a blurple "Join our Discord" button at the top right of the Settings page (only there), opening a
+* 0.9.3 (2026-12-02): a one-time "Join our Discord" popup at login for people already using the addon (user, 2026-12-02):
+  the same link window with its own text and a "Got it" button; closing it in any way remembers it for the account
+  (discordSeen), so it never comes back. Not while the setup wizard is due (a later login), not in combat (after it).
+  Seen working in game by the tester (2026-12-02).
+* 0.9.3 (2026-12-02): a blurple "Join our Discord" button at the top right of the Settings page (only there), opening a
   small window with the invite link selected for Ctrl+C; `/bbq discord` opens it too and prints the link (user,
   2026-12-02: in the settings window, not the guide window). The README and both description pages show a Discord
   badge and line under the tagline. Not checked in game.
-* (unreleased): the report window, README and description pages point to the new Discord server
+* 0.9.3 (2026-12-02): the report window, README and description pages point to the new Discord server
   (discord.gg/2e2tkJx5k5, #bug-reports) as the main place for problem reports; CurseForge, WoWInterface and GitHub
   still work. Not checked in game.
 * 0.9.2 (2026-12-02): a Throw Away button on the leftover step (the step's first button, Map elsewhere): it asks first

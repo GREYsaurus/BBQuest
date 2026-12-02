@@ -1491,6 +1491,11 @@ function R.Login()
     local function open() if Setup.Pending() then ns.SafeCall("bbq-setup", Setup.Show) end end
     if C_Timer and C_Timer.After then C_Timer.After(4, open) else open() end
   end
+  -- once per account: the Discord announcement (UI/Discord.lua), after the login screens and never with the setup wizard
+  if ns.UI.MaybeAnnounceDiscord and ns.UI.DiscordAnnounceDue() then
+    local function announce() ns.SafeCall("bbq-discord", ns.UI.MaybeAnnounceDiscord) end
+    if C_Timer and C_Timer.After then C_Timer.After(6, announce) else announce() end
+  end
 end
 
 -- Actions used by the UI and the commands ---------------------------------------------------------------------------

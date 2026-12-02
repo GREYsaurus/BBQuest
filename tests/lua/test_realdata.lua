@@ -886,7 +886,8 @@ T("Important Heirlooms (96403) is not for the Horde: Thom Filch stands in Ironfo
   end
   local st, info = classify(5, "Horde")
   H.eq(st, "ineligible", "Horde: not for you")
-  H.ok(tostring(info.reason):find("Ironforge", 1, true), "says where: " .. tostring(info.reason))
+  -- QuestieDB 1.1.9 (2026-12-02) lists Alliance races for it, so the race check closes it before the town check
+  H.ok(tostring(info.reason):find("Ironforge", 1, true) or info.reason == "race", "says why: " .. tostring(info.reason))
   H.ok(classify(3, "Alliance") ~= "ineligible", "Alliance: still offered")
   -- An Ancient Grudge, given inside the dungeon, stays for both
   local ctx = H.Ctx(model, H.Progress({}), { level = 36, raceId = 5, classId = 1, faction = "Horde", pos = START })

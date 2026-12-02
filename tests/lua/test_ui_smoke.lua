@@ -376,6 +376,45 @@ T("Join our Discord: a blurple button on the Settings page only, a window with t
   w:Hide()
 end)
 
+T("Discord announcement: once per account at login, never again once closed; after combat; not with the setup wizard", function()
+  local Store, UI = BBQ.Store, NS.UI
+  local setup = Store.char.setup
+  Store.account.discordSeen = nil
+  -- the setup wizard is due on this character: it comes first, the announcement waits for a later login
+  Store.char.setup = nil
+  H.no(UI.DiscordAnnounceDue(), "not with the setup wizard")
+  H.no(UI.MaybeAnnounceDiscord(), "nothing shown")
+  Store.char.setup = setup or true
+  H.ok(UI.DiscordAnnounceDue(), "due for someone already using the addon")
+  -- in combat: waits for combat to end
+  local lockdown = InCombatLockdown
+  InCombatLockdown = function() return true end
+  H.no(UI.MaybeAnnounceDiscord(), "not in combat")
+  local waiter
+  for _, f in ipairs(frames) do if f._events and f._events.PLAYER_REGEN_ENABLED and f._scripts.OnEvent then waiter = f end end
+  H.ok(waiter, "waits for combat to end")
+  InCombatLockdown = function() return false end
+  waiter._scripts.OnEvent(waiter, "PLAYER_REGEN_ENABLED")
+  InCombatLockdown = lockdown
+  local w = _G.BBQuestDiscord
+  H.ok(w and w:IsShown(), "shown once combat ends")
+  H.ok(w.hint:GetText():find("has a Discord now", 1, true) and w.hint:GetText():find("shows only once", 1, true), w.hint:GetText())
+  H.eq(w.done:GetText(), "Got it", "its button")
+  H.eq(w.edit:GetText(), "https://discord.gg/2e2tkJx5k5", "the link, ready to copy")
+  H.no(Store.account.discordSeen, "not remembered while still open")
+  w.done._scripts.OnClick(w.done)
+  if w._scripts.OnHide then w._scripts.OnHide(w) end
+  H.no(w:IsShown(), "Got it closes it")
+  H.ok(Store.account.discordSeen, "remembered for the account")
+  H.no(UI.DiscordAnnounceDue(), "never due again")
+  H.no(UI.MaybeAnnounceDiscord(), "and never shown again")
+  -- the plain window afterwards has its normal text and button, and closing it remembers nothing new
+  UI.ShowDiscord()
+  H.ok(w.hint:GetText():find("^Bug reports"), w.hint:GetText())
+  H.eq(w.done:GetText(), "Close", "its button")
+  w:Hide()
+end)
+
 T("hearthstone: the inn recorded at the innkeeper, else the town's flight point; nothing while on cooldown; settings render", function()
   GetBindLocation = function() return "Crossroads" end
   GetItemCount = function(id) return id == 6948 and 1 or 0 end
