@@ -73,6 +73,13 @@ local function createPanel(frame)
   local sub = Wg.Font(Wg.Text(panel, "GameFontHighlightSmall"), "note", 13)
   sub:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -3); sub:SetPoint("RIGHT", strip, "RIGHT", -10, 0); sub:SetWordWrap(false)
   Wg.TextColor(sub, TH.muted)
+  -- Settings only: a blurple "Join our Discord" button at the right of the header (UI/Discord.lua)
+  local discord = Wg.DiscordButton and Wg.DiscordButton(panel, nil, 150, 26)
+  if discord then discord:SetPoint("RIGHT", strip, "RIGHT", -8, 0); discord:Hide() end
+  panel.discord = discord
+  local function headerRight(gap)
+    header:SetPoint("RIGHT", strip, "RIGHT", -10 - gap, 0); sub:SetPoint("RIGHT", strip, "RIGHT", -10 - gap, 0)
+  end
 
   -- sidebar: one entry per view (accent bar on the selected one), like Questwarden's settings menu
   local navButtons = {}
@@ -579,6 +586,7 @@ local function createPanel(frame)
   function panel:Refresh()
     if not panel:IsShown() then return end
     for key, b in pairs(navButtons) do b:SetSelected(key == view) end
+    if discord then discord:SetShown(view == "settings"); headerRight(view == "settings" and 166 or 0) end
     n = 0
     if not R.model then
       local ok, why = R.EnsureData()

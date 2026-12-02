@@ -2,6 +2,10 @@
 
 **The scenic route to every quest.**
 
+[![Join our Discord](https://img.shields.io/badge/Discord-Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/2e2tkJx5k5)
+
+**Join our Discord: [discord.gg/2e2tkJx5k5](https://discord.gg/2e2tkJx5k5)** for bug reports, ideas, help and release notes.
+
 **BB's Tour Guide is a quest guide for WoW Forever players who want to do every quest, not just level fast.** It finds every quest your character can still do, tells you why it can't do the rest, and plans a leveling route through them: lower levels first, nearby quests together, one short step at a time, with a TomTom arrow to each one.
 
 **Requires QuestieDB and TomTom.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom draws the arrow. Questie is optional.
@@ -110,8 +114,9 @@ Route updates are spread over several frames so the game doesn't stutter. If it 
 
 ## Links and support
 
-- **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm). Paste it into a comment here or an issue on [GitHub](https://github.com/GREYsaurus/BBQuest/issues).
-- **Questions, ideas and bugs** are welcome in the comments here or as a [GitHub issue](https://github.com/GREYsaurus/BBQuest/issues), whichever you prefer.
+- **Discord:** [discord.gg/2e2tkJx5k5](https://discord.gg/2e2tkJx5k5) is the main place for bug reports, ideas, questions and release notes.
+- **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm). Paste it into a new post in #bug-reports on the [Discord](https://discord.gg/2e2tkJx5k5). A comment here or an issue on [GitHub](https://github.com/GREYsaurus/BBQuest/issues) works too.
+- **Questions and ideas** are welcome in #help and #suggestions on the [Discord](https://discord.gg/2e2tkJx5k5), in the comments here or as a [GitHub issue](https://github.com/GREYsaurus/BBQuest/issues), whichever you prefer.
 - **Source code:** [github.com/GREYsaurus/BBQuest](https://github.com/GREYsaurus/BBQuest)
 - **Also on WoWInterface:** [wowinterface.com/downloads/info27336](https://www.wowinterface.com/downloads/info27336-BBsTourGuide.html)
 

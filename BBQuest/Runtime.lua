@@ -1589,7 +1589,8 @@ local HELP = {
   "/bbq next - print the next steps",
   "/bbq why <id> - state of a quest and why",
   "/bbq log [id] - what BB's Tour Guide reads from your quest log (with an id: that quest's objective lines)",
-  "/bbq report [id] - a text about a quest (default: the next step's) to paste into a CurseForge comment or a GitHub issue",
+  "/bbq report [id] - a text about a quest (default: the next step's) to paste into #bug-reports on our Discord",
+  "/bbq discord - the link to our Discord: bug reports, ideas, help and release notes",
   "/bbq setup - this character's setup (route, area, quest kinds, travel)",
   "/bbq junk - quest items in your bags no quest needs any more;  /bbq junk on|off|reset",
   "/bbq dungeon - dungeons you will soon outlevel;  /bbq dungeon <n> - route its quests;  /bbq dungeon stop",
@@ -1762,6 +1763,9 @@ function BBQ.Command(cmd)
     R.dirty = true; R.Update()
   elseif sub == "setup" then
     if BBQ.Setup then BBQ.Setup.Show() end
+  elseif sub == "discord" then
+    if ns.UI.ShowDiscord then ns.UI.ShowDiscord() end
+    msg(L["Our Discord: "] .. (ns.DISCORD or ""))
   elseif sub == "report" then
     R.Update()
     ns.UI.ShowReport(id)
