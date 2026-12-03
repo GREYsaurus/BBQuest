@@ -96,10 +96,23 @@ function G.Partners()
   return out
 end
 
+-- Is this sender you? Your own messages come back to you. WoW Forever may give the sender in a longer form than
+-- UnitName("player") ("Sabrine Grey has this quest too" for the tester's own character, 2026-12-02): your name
+-- followed by a space or a hyphen counts too, and the game's full name.
+function G.IsMe(sender)
+  if type(sender) ~= "string" then return false end
+  local me = UnitName and UnitName("player")
+  if type(me) ~= "string" or me == "" then return false end
+  if sender == me or shortName(sender) == me then return true end
+  if sender:sub(1, #me) == me and sender:sub(#me + 1, #me + 1):match("[%s%-]") then return true end
+  local full = GetUnitName and GetUnitName("player", true)
+  return type(full) == "string" and full ~= "" and sender == full
+end
+
 function G.OnMessage(prefix, text, _, sender)
   if prefix ~= T.PREFIX or not G.On() then return end
   local name = shortName(sender)
-  if not name or name == (UnitName and UnitName("player")) then return end
+  if not name or G.IsMe(sender) then return end
   local what = G.inbox:Add(name, text)
   if what == "request" then G.SendSoon()
   elseif what == "log" then R.Schedule(false, "group") end

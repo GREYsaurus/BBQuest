@@ -576,6 +576,27 @@ Done so far (2026-11-22):
   covers it if not).
   Test: ui_smoke "on a flight path the step stays until you land...".
   Seen working in game by the tester (2026-11-29).
+* 0.9.6 (2026-12-02): drop camps no longer cost a slow frame on every route update (stutters reported on a player's PC,
+  2026-12-02, Ryzen 7 5800X / GTX 1660 Super / 16 GB). Objectives.CampPoints (0.9.5) compared every spawn of a drop
+  with every other one, and each route update builds its objectives anew, so it ran again for every drop objective
+  in reach: up to 76 ms in one frame offline (Identifying the Brood, 1169: 384 spawns), which the sliced re-plan
+  cannot split. Now spawns go into a grid of SPOT_RADIUS cells (only neighbouring cells are compared), and the result
+  is kept on the model for the session (per quest, objective and spawn count).
+  Test: realdata "drop camps are worked out once per objective and fast ..." (fails on 0.9.5: 77 ms). Not checked
+  in game; that this was the cause of the reported stutters is likely, not proven (`/bbq perf` from that player
+  would show it).
+* 0.9.6 (2026-12-02): Play together no longer lists you as a partner (tester, 2026-12-02: "<their own character> has this
+  quest too" with Play together on). Your own addon messages come back to you; the check compared the sender with
+  UnitName("player") only, and WoW Forever seems to give the sender in a longer form (the line showed two words).
+  Group.IsMe: your name, or your name followed by a space or a hyphen, or GetUnitName("player", true); a member whose
+  name only starts like yours still counts.
+  Test: ui_smoke "play together: ..." (fails without the fix). Not checked in game.
+* 0.9.6 (2026-12-02): the auction house line names only the step's own items (tester, 2026-12-02: "Collect Smoky Iron Ingot
+  0/15" for Brutal Armor, 1838, with "Can be bought on the auction house: Iron Bar."; the quest asks for four items,
+  and the Iron Bar is another step's). NA.AuctionItems takes the item objectives of the step's tasks; a step without
+  them falls back to its quests' items, as before.
+  Test: ui_smoke "Brutal Armor: a step for the Smoky Iron Ingot does not name the Iron Bar ..." (fails without the
+  fix). Not checked in game.
 * 0.9.5 (2026-12-02): gamepad mode: the guide's windows no longer lock the controller (tester, 2026-12-02: players on WoW
   Forever's gamepad mode had to reload after a window popped up). The one-time Discord announcement and the problem
   report focused their text box for Ctrl+C; a focused text box takes every key and controller button, and a

@@ -494,19 +494,46 @@ function O.CampPoints(model, o)
   if o.campPoints then return o.campPoints end
   local pts = o.points or EMPTY
   local farm = o.kind == "item" and #(o.droppers or EMPTY) > 0 and #(o.objects or EMPTY) == 0
-    and #(o.vendors or EMPTY) == 0 and #(o.containers or EMPTY) == 0 and #pts >= 2 and #pts <= 400
+    and #(o.vendors or EMPTY) == 0 and #(o.containers or EMPTY) == 0 and #pts >= 2
   if farm and model.dropRates then
     local lo = model.dropRates:Range(o.id, o.droppers)
     if lo and lo >= O.SURE_DROP then farm = false end
   end
   if not farm then o.campPoints = pts; return pts end
+  -- kept for the session: each route update builds its objectives anew, and comparing hundreds of spawns pairwise
+  -- took up to 76 ms in one frame (Identifying the Brood, 384 spawns; stutters reported 2026-12-02)
+  local cache = model.index.campPoints
+  if not cache then cache = {}; model.index.campPoints = cache end
+  local key = tostring(o.quest) .. ":" .. tostring(o.idx) .. ":" .. tostring(o.id) .. ":" .. #pts
+  if cache[key] then o.campPoints = cache[key]; return cache[key] end
+  -- spawns in yards on their map, in a grid of SPOT_RADIUS cells: only the 3x3 cells around a spawn can be near it
+  local R2, cell = O.SPOT_RADIUS * O.SPOT_RADIUS, O.SPOT_RADIUS
+  local wx, wy, grid = {}, {}, {}
+  for i, p in ipairs(pts) do
+    local c, x, y = BBQ.Geo.World(model, p.map, p.x, p.y)
+    if c then
+      wx[i], wy[i] = x, y
+      local k = p.map .. ":" .. math.floor(x / cell) .. ":" .. math.floor(y / cell)
+      local b = grid[k]
+      if not b then b = {}; grid[k] = b end
+      b[#b + 1] = i
+    end
+  end
   local counts, most = {}, {}
   for i, p in ipairs(pts) do
-    local n = 0
-    for _, q in ipairs(pts) do
-      if q.map == p.map then
-        local d = q == p and 0 or BBQ.Geo.Straight(model, p, q)
-        if d and d <= O.SPOT_RADIUS then n = n + 1 end
+    local n = 1
+    local x, y = wx[i], wy[i]
+    if x then
+      local cx, cy = math.floor(x / cell), math.floor(y / cell)
+      for gx = cx - 1, cx + 1 do
+        for gy = cy - 1, cy + 1 do
+          for _, j in ipairs(grid[p.map .. ":" .. gx .. ":" .. gy] or EMPTY) do
+            if j ~= i then
+              local dx, dy = wx[j] - x, wy[j] - y
+              if dx * dx + dy * dy <= R2 then n = n + 1 end
+            end
+          end
+        end
       end
     end
     counts[i] = n
@@ -514,7 +541,7 @@ function O.CampPoints(model, o)
   end
   local out = {}
   for i, p in ipairs(pts) do if counts[i] >= most[p.map] * O.CAMP_SHARE then out[#out + 1] = p end end
-  o.campPoints = out
+  cache[key], o.campPoints = out, out
   return out
 end
 

@@ -1384,6 +1384,15 @@ T("play together: the log goes to the group, a member's log puts shared quests f
   H.ok(#sent > count, "a request is answered with this log")
   fire("CHAT_MSG_ADDON", "BBQuest", TG.Encode({ { id = 1 } }, 1)[1], "PARTY", "Tester")
   H.deepEq(G.Partners(), { "Nivia" }, "your own messages are not a partner")
+  -- the sender in a longer form than UnitName("player") gives (tester, 2026-12-02: "Sabrine Grey has this quest too"
+  -- for their own character, Play together on)
+  for _, me in ipairs({ "Tester Grey", "Tester-Some Realm", "Tester - Realm" }) do
+    fire("CHAT_MSG_ADDON", "BBQuest", TG.Encode({ { id = 1 } }, 1)[1], "PARTY", me)
+    H.deepEq(G.Partners(), { "Nivia" }, "your own messages as " .. me)
+  end
+  fire("CHAT_MSG_ADDON", "BBQuest", TG.Encode({ { id = 1 } }, 1)[1], "PARTY", "Testerella")
+  H.ok(G.inbox.logs.Testerella, "a member whose name only starts like yours is a partner")
+  G.inbox.logs.Testerella = nil
   NS.UI.Open(); BBQ.QuestPanel.SetView("settings")
   inGroup = false
   fire("GROUP_ROSTER_UPDATE")
@@ -2094,6 +2103,31 @@ T("Beasts of Thunder Ridge: the auction house line names only items the quest lo
   R.progress:SetLog({ { id = 96875, title = "Beasts of Thunder Ridge",
     objectives = { { text = "Rough Lizard Hide: 2/5", finished = false }, { text = "Cured Light Hide: 1/1", finished = true } } } })
   H.eq(BBQ.NextAction.AuctionLine(step), nil, "already have it: no line")
+  GetItemInfo, C_Item = savedInfo, savedC
+  R.progress.log = savedLog
+end)
+
+T("Brutal Armor: a step for the Smoky Iron Ingot does not name the Iron Bar, which another step gets", function()
+  -- tester, 2026-12-02: "Collect Smoky Iron Ingot 0/15" with "Can be bought on the auction house: Iron Bar."; Brutal
+  -- Armor (1838) asks for four items, and the step was only for the ingots
+  local savedInfo, savedC, savedLog = GetItemInfo, C_Item, R.progress.log
+  C_Item = nil
+  local q = R.model:Quest(1838)
+  H.ok(q and H.contains(q.objectives.i, 7126) and H.contains(q.objectives.i, 3575), "ingots and bars")
+  local NAMES = { [7126] = "Smoky Iron Ingot", [3575] = "Iron Bar" }
+  GetItemInfo = function(id)
+    if not NAMES[id] then return savedInfo and savedInfo(id) end
+    return NAMES[id], nil, 1, 1, 1, "Trade Goods", "Metal", 20, "", 0, 0, id == 7126 and 12 or 7, 0, 0
+  end
+  R.progress:SetLog({ { id = 1838, title = "Brutal Armor", objectives = {
+    { text = "Smoky Iron Ingot: 0/15", finished = false }, { text = "Iron Bar: 0/10", finished = false } } } })
+  local function step(items)
+    local tasks = {}
+    for _, id in ipairs(items) do tasks[#tasks + 1] = { quest = 1838, obj = { kind = "item", id = id, name = NAMES[id] } } end
+    return { kind = "work", quests = { 1838 }, cluster = { tasks = tasks } }
+  end
+  H.eq(BBQ.NextAction.AuctionLine(step({ 7126 })), nil, "the ingot step: no line")
+  H.ok((BBQ.NextAction.AuctionLine(step({ 3575 })) or ""):find("Iron Bar", 1, true), "the bar step: named")
   GetItemInfo, C_Item = savedInfo, savedC
   R.progress.log = savedLog
 end)

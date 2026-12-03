@@ -351,16 +351,24 @@ function NA.AuctionItems(step)
   if not (step and step.kind == "work" and R.model and R.Sellable) then return nil end
   local names, seen = {}, {}
   NA.auctionWaiting = nil
-  for _, id in ipairs(step.quests or {}) do
-    local q = R.model:Quest(id)
-    local entry = R.progress and R.progress:Entry(id)
-    for _, item in ipairs(q and q.objectives and q.objectives.i or {}) do
-      if not seen[item] then
-        seen[item] = true
-        local ok, name = R.Sellable(item)
-        if ok == nil then NA.auctionWaiting = true end
-        if ok and name and logAsks(entry, name) then names[#names + 1] = name end
-      end
+  local function consider(id, item)
+    if seen[item] then return end
+    seen[item] = true
+    local ok, name = R.Sellable(item)
+    if ok == nil then NA.auctionWaiting = true end
+    if ok and name and logAsks(R.progress and R.progress:Entry(id), name) then names[#names + 1] = name end
+  end
+  -- the step's own item objectives: not an item of its quests another step gets (Brutal Armor: the Iron Bar under
+  -- "Collect Smoky Iron Ingot 0/15"; tester, 2026-12-02)
+  local tasks = step.cluster and step.cluster.tasks
+  if tasks then
+    for _, t in ipairs(tasks) do
+      if t.obj and t.obj.kind == "item" and t.obj.id then consider(t.quest or (step.quests or {})[1], t.obj.id) end
+    end
+  else
+    for _, id in ipairs(step.quests or {}) do
+      local q = R.model:Quest(id)
+      for _, item in ipairs(q and q.objectives and q.objectives.i or {}) do consider(id, item) end
     end
   end
   return #names > 0 and names or nil
