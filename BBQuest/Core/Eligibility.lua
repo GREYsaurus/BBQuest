@@ -211,12 +211,24 @@ function E:classify(id)
     end
   end
   info.needs = needs
+  -- a giver offered it when you talked to it: the game says its prerequisites are done, whatever the flags say
+  local offered = #needs > 0 and ctx.progress.Offered and ctx.progress:Offered(id)
+  -- not while something it needs is in your quest log: that is not done (a note from a title shared by a chain)
+  for _, n in ipairs(offered and needs or EMPTY) do
+    for _, p in ipairs(n.any or { n.id }) do if self:InLog(p) then offered = nil end end
+  end
+  if offered then info.offeredBy, needs, permanent = offered, EMPTY, nil end
   if permanent then
     info.reason, info.other = "needs a quest this character can no longer do", permanent
     return "unavailable", info
   end
   if self.ignored[id] then info.reason = "ignored by you"; return "excluded", info end
-  if kind and not self.include[kind] and not flags.outside then info.reason = "kind"; return "excluded", info end
+  -- Camping 101 for a profession this character has: part of the camping start every race gets (talk to its
+  -- trainer), routed with profession quests off too (tester, 2026-12-02: Camping 101: Skinning, a skinner)
+  local camp = kind == "profession" and ctx.skills and model:CampingSkill(q)
+  if kind and not self.include[kind] and not flags.outside and not (camp and ctx.skills[camp]) then
+    info.reason = "kind"; return "excluded", info
+  end
   -- profession quests: only for professions this character has, at the rank the quest asks for
   if kind == "profession" and ctx.skills then
     local sid, need = model:ProfessionSkill(q)
@@ -323,6 +335,10 @@ function E.Explain(model, state, info)
   elseif state == "completed" then
     local ev = { manual = "marked by you", observed = "turn-in seen by the guide", server = "server completion flag", planned = "planned" }
     return "Completed (" .. (ev[info.evidence] or "?") .. ")"
+  elseif state == "available" and info.offeredBy then
+    local n = type(info.offeredBy) == "number" and model:Npc(info.offeredBy)
+    return (BBQ.STATE_TEXT[state] or state) .. " (" .. (n and n.name or "its giver")
+      .. " offered it, so what it needs counts as done)"
   end
   return BBQ.STATE_TEXT[state] or state
 end

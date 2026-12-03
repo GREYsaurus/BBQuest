@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **0.9.4, out of beta.** The logic is tested offline. In game
+Status: **0.9.5, out of beta.** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -77,6 +77,7 @@ BBQuest/
                      and the one-time announcement at login (once per account)
   UI/Setup.lua       the setup wizard, once per character
   UI/DungeonOffer.lua  the "dungeon before you outlevel it" popup
+  UI/ClassOffer.lua    the "class quest" popup (Core/ClassRun.lua: which quests, what a run routes)
   UI/MapPins.lua     numbered route markers, the "show on map" target, the TomTom waypoint (zone by zone via Travel:NextHop)
   UI/Window.lua      the main window and ns.ShowOnMap
   UI/MinimapButton.lua
@@ -325,6 +326,29 @@ the librarian offers the quest and takes it at once. The route follows that:
   no book is left to get. The other faction's towns still wait until nothing else is left. A book in a zone more than
   5 levels above you is routed in this mode, with a warning on its step. The Books page also lists the books you carry
   and the ones left to find, with their zones.
+
+### Class quest runs
+
+`ClassRun.lua` offers a run for a class quest; a run routes only that quest until it is done (user, 2026-12-02).
+
+* **A class quest:** filed under a class (a class QuestSort, `Schema.SORT_CLASS`), or limited to at most three
+  classes by its class mask. A mask that allows more (Vile Familiars: every class but the warlock) is an ordinary
+  quest with an exception.
+* **Offered:** each class quest open for this character now: one to pick up, one in the quest log, or one ready to
+  turn in. In the log first, then the lowest level. A small popup under the next-step frame (never in combat; the
+  dungeon popup waits while it is up), and `/bbq class`.
+  * Route it (or `/bbq class <n>`): the route follows only that quest and what it needs first, on any map and ignoring
+    the level band (`ctx.focus`, as for a dungeon run). The next-step frame's header says "class quest run", and the
+    Route view has a "Class quest run" line (click: stop).
+  * Not now (or the X): asks again after the next level-up or login.
+  * No thanks: not offered again on this character (`classDeclined`); `/bbq class` still lists it.
+  * `/bbq class off` stops the popup for good (`classRuns` setting); `/bbq class on` brings it back.
+* **The chain:** once the quest is turned in, the run carries on with the next class quest of its chain that is open
+  now (Taming the Beast parts 1 to 3, then Training the Beast). It ends when nothing of the chain is open now (done,
+  or the next quest needs a higher level: that one is offered on its own once it opens), with `/bbq class stop`, or
+  "Stop run" on the next-step frame.
+* **One run at a time:** starting a class run stops a dungeon run, and the other way round.
+* Outside a run, class quests still get a small route bonus (`P.CLASS_FIRST`).
 
 ### Dungeon runs
 

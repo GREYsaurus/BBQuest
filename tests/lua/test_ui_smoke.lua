@@ -446,6 +446,34 @@ T("Discord announcement: once per account at login, never again once closed; aft
   w:Hide()
 end)
 
+T("gamepad mode: the Discord and report windows do not take the keyboard focus, so the controller keeps working", function()
+  -- tester, 2026-12-02: players on WoW Forever's gamepad mode had to reload after a window popped up: a focused text
+  -- box takes every key and controller button, and a controller has no Escape to let go of it
+  local UI = NS.UI
+  local savedPad = C_GamePad
+  local function opened(show, edit)
+    local focused, mouse = false, nil
+    rawset(edit, "SetFocus", function() focused = true end)
+    rawset(edit, "EnableMouse", function(_, v) mouse = v end)
+    show()
+    return focused, mouse
+  end
+  UI.ShowDiscord(); local w = _G.BBQuestDiscord; w:Hide()
+  C_GamePad = { IsEnabled = function() return false end }
+  local focused, mouse = opened(function() UI.ShowDiscord() end, w.edit)
+  H.ok(focused, "keyboard and mouse: the link is selected for Ctrl+C"); H.ok(mouse ~= false, "and can be clicked")
+  w:Hide()
+  C_GamePad = { IsEnabled = function() return true end }
+  focused, mouse = opened(function() UI.ShowDiscord() end, w.edit)
+  H.no(focused, "gamepad: no focus"); H.eq(mouse, false, "and the virtual cursor cannot give it one")
+  w:Hide()
+  UI.ShowReport(); local r = _G.BBQuestReport; r:Hide()
+  focused, mouse = opened(function() UI.ShowReport() end, r.edit)
+  H.no(focused, "the report window too"); H.eq(mouse, false)
+  r:Hide()
+  C_GamePad = savedPad
+end)
+
 T("hearthstone: the inn recorded at the innkeeper, else the town's flight point; nothing while on cooldown; settings render", function()
   GetBindLocation = function() return "Crossroads" end
   GetItemCount = function(id) return id == 6948 and 1 or 0 end
@@ -846,7 +874,53 @@ T("route view: the dungeon coming up next, after the ones you will soon outlevel
   NS.UI.frame:Hide()
 end)
 
+T("class quest run: offered for a class quest, Route it routes only it, stop ends it; it holds the dungeon popup back", function()
+  local level = UnitLevel
+  UnitLevel = function() return 10 end
+  R.dirty = true; R.Update()
+  local offers = R.ClassOffers()
+  local names = {}
+  for _, e in ipairs(offers) do names[#names + 1] = e.name .. " (" .. tostring(e.level) .. ")" end
+  H.note("level 10 orc warrior, class quests open: " .. table.concat(names, " | "))
+  for _, e in ipairs(offers) do H.no(e.id == 792, "Vile Familiars (every class but the warlock) is no class quest") end
+  H.ok(#offers > 0, "a class quest to offer")
+  for _, e in ipairs(offers) do H.ok(BBQ.ClassRun.IsClass(R.model:Quest(e.id)), "a class quest: " .. e.name) end
+  local f = _G.BBQuestClassOffer
+  H.ok(f and f:IsShown() and f.entry, "popup shown")
+  H.eq(R.DungeonOffer(), nil, "one popup at a time: the dungeon offer waits")
+  local id = f.entry.id
+  f.later._scripts.OnClick()
+  H.ok(not f:IsShown() or f.entry.id ~= id, "Not now hides it")
+  R.classSnoozed = {}
+  R.dirty = true; R.Update()
+  H.ok(f:IsShown() and f.entry.id == id, "offered again (next level / login)")
+  f.go._scripts.OnClick()
+  H.eq(BBQuestCharDB.completionist.classRun, id, "run started")
+  R.dirty = true; R.Update()
+  local run = R.ClassFocus()
+  H.ok(run and run.set[id], "the run routes the quest")
+  for _, s in ipairs(R.route.steps) do
+    for _, q in ipairs(s.quests) do H.ok(run.set[q], "every step is part of the run: " .. BBQ.Planner.StepText(R.model, s)) end
+  end
+  H.note("class run route: " .. (R.route.steps[1] and BBQ.Planner.StepText(R.model, R.route.steps[1]) or "no step"))
+  H.ok(not f:IsShown(), "no popup during a run")
+  slash("class")
+  H.ok(messages[#messages]:find("Class quest run:", 1, true), messages[#messages])
+  slash("class stop")
+  H.eq(BBQuestCharDB.completionist.classRun, nil, "stopped")
+  BBQ.ClassOffer.frame.no._scripts.OnClick()
+  H.ok(BBQuestCharDB.completionist.classDeclined[id], "No thanks remembered for this character")
+  slash("class off")
+  R.dirty = true; R.Update()
+  H.eq(#R.ClassOffers(), 0, "/bbq class off: no popup")
+  slash("class on")
+  BBQuestCharDB.completionist.classDeclined = nil
+  UnitLevel = level
+  R.dirty = true; R.Update()
+end)
+
 T("dungeon run: offered only with dungeons on, Route it follows the chain, stop ends it", function()
+  BBQ.Store.Settings().classRuns = false -- the class quest popup would come first
   local level = UnitLevel
   UnitLevel = function() return 18 end
   local wasOn = BBQ.Store.Settings().include.dungeon
@@ -929,6 +1003,7 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   H.eq(BBQuestCharDB.completionist.dungeonRun, nil, "a dungeon with nothing left is done: no run")
   H.ok(messages[#messages]:find("The Stockade is done", 1, true), messages[#messages])
   BBQuestCharDB.completionist.dungeonDeclined = nil
+  BBQ.Store.Settings().classRuns = nil
   R.SetInclude("dungeon", wasOn)
   UnitLevel = level
   R.dirty = true; R.Update()
@@ -1996,6 +2071,33 @@ T("Nogg's Ring Redo (2950): a work step names its items that can be bought on th
   GetItemInfo, C_Item = savedInfo, savedC
 end)
 
+T("Beasts of Thunder Ridge: the auction house line names only items the quest log still asks for", function()
+  -- tester, 2026-12-02: "Can be bought on the auction house: Cured Light Hide." under "Collect Rough Lizard Hide 2/5";
+  -- the data lists both items for 96875, the log asks only for the Rough Lizard Hide (which cannot be bought)
+  local savedInfo, savedC, savedLog = GetItemInfo, C_Item, R.progress.log
+  C_Item = nil
+  local q = R.model:Quest(96875)
+  H.ok(q and H.contains(q.objectives.i, 4231) and H.contains(q.objectives.i, 275720), "the data lists both hides")
+  GetItemInfo = function(id)
+    local name = id == 4231 and "Cured Light Hide" or id == 275720 and "Rough Lizard Hide" or nil
+    if not name then return savedInfo(id) end
+    return name, nil, 1, 1, 1, "Trade Goods", "Leather", 20, "", 0, 0, id == 275720 and 12 or 7, 0, 0
+  end
+  local step = { kind = "work", quests = { 96875 } }
+  R.progress:SetLog({ { id = 96875, title = "Beasts of Thunder Ridge",
+    objectives = { { text = "Rough Lizard Hide: 2/5", finished = false } } } })
+  H.eq(BBQ.NextAction.AuctionLine(step), nil, "Cured Light Hide is not asked for: no line")
+  -- a log that asks for it, not yet done: named; done: not
+  R.progress:SetLog({ { id = 96875, title = "Beasts of Thunder Ridge",
+    objectives = { { text = "Rough Lizard Hide: 2/5", finished = false }, { text = "Cured Light Hide: 0/1", finished = false } } } })
+  H.ok((BBQ.NextAction.AuctionLine(step) or ""):find("Cured Light Hide", 1, true), "asked for: named")
+  R.progress:SetLog({ { id = 96875, title = "Beasts of Thunder Ridge",
+    objectives = { { text = "Rough Lizard Hide: 2/5", finished = false }, { text = "Cured Light Hide: 1/1", finished = true } } } })
+  H.eq(BBQ.NextAction.AuctionLine(step), nil, "already have it: no line")
+  GetItemInfo, C_Item = savedInfo, savedC
+  R.progress.log = savedLog
+end)
+
 T("a running world event's quests (Darkmoon Faire in Mulgore) join the route's maps wherever you are", function()
   local savedEval = R.eval
   R.eval = { state = { [7899] = "available" } } -- Small Furry Paws, Yebb Neblegear at the Faire
@@ -2400,6 +2502,97 @@ T("Camping 101: Blacksmithing done in Tirisfal: Brakk in Durotar doesn't offer 9
   H.no(progress:NotOffered(97900), "offered: cleared")
   H.no(progress:NotOffered(97952), "and its other versions")
   C_GossipInfo, R.route = savedG, savedRoute
+  R.dirty = true; R.Update()
+end)
+
+local function forgetOffers(progress, ...)
+  for _, id in ipairs({ ... }) do
+    for _, k in ipairs({ "offered", "observed", "notOffered" }) do if progress.store[k] then progress.store[k][id] = nil end end
+  end
+end
+
+T("a giver's offered quests are noted as open: Brakk's Camping 101: Cooking without The Great Outdoors flagged", function()
+  -- tester, 2026-12-02: Brakk offered Camping 101: Cooking (96655); the guide waited for The Great Outdoors
+  local QG, model, progress = BBQ.QuestGiver, R.model, R.progress
+  local brakk = model:Quest(96655).startNpcs[1]
+  local savedG, savedRoute = C_GossipInfo, R.route
+  C_GossipInfo = { GetAvailableQuests = function() return { { questID = 96655, title = "Camping 101: Cooking" } } end,
+                   GetActiveQuests = function() return {} end }
+  R.route = { steps = {} }
+  H.no(progress:Offered(96655), "not noted yet")
+  local out, fresh = QG.NoteOffers("GOSSIP_SHOW", brakk)
+  H.eq(#out, 0, "nothing not offered")
+  H.ok(fresh, "a quest the guide held back: re-plan")
+  H.eq(progress:Offered(96655), brakk, "noted with its giver")
+  H.no(select(2, QG.NoteOffers("GOSSIP_SHOW", brakk)), "the second time: nothing new")
+  progress:ObserveTurnIn(96655)
+  H.no(progress:Offered(96655), "turned in: forgotten")
+  forgetOffers(progress, 96655)
+  -- the greeting window (QUEST_GREETING) gives titles only: matched to the quests of that name Brakk gives, by his
+  -- creature id or, under another id, by his name
+  local savedN, savedT, savedI = GetNumAvailableQuests, GetAvailableTitle, GetAvailableQuestInfo
+  GetNumAvailableQuests = function() return 2 end
+  GetAvailableTitle = function(i) return ({ "Camping 101: Cooking", "Camping 101: Skinning" })[i] end
+  GetAvailableQuestInfo = function() return false, 0, false, false, nil end
+  progress:ObserveNotOffered(97908, brakk)
+  QG.NoteOffers("QUEST_GREETING", brakk)
+  H.eq(progress:Offered(96655), brakk, "Cooking: by title")
+  H.eq(progress:Offered(97908), brakk, "Skinning: by title")
+  H.no(progress:NotOffered(97908), "an old not-offered note on it is cleared")
+  H.no(progress:Offered(96629), "not the Dwarf version of the same name")
+  forgetOffers(progress, 96655, 97908)
+  QG.NoteOffers("QUEST_GREETING", 999999, model:Npc(brakk).name)
+  H.ok(progress:Offered(96655), "a copy of Brakk under another id: by his name")
+  forgetOffers(progress, 96655, 97908)
+  GetNumAvailableQuests, GetAvailableTitle, GetAvailableQuestInfo = savedN, savedT, savedI
+  C_GossipInfo, R.route = savedG, savedRoute
+  R.dirty = true; R.Update()
+end)
+
+T("auto accept: Brakk's Camping 101 quests are taken at the first talk, once the guide sees he offers them", function()
+  -- tester, 2026-12-02: the first talk only noted them (the route did not have them yet); the second took them
+  local QG, model, progress = BBQ.QuestGiver, R.model, R.progress
+  local brakk = model:Quest(96655).startNpcs[1]
+  local saved = { GetNumAvailableQuests, GetAvailableTitle, GetAvailableQuestInfo, GetNumActiveQuests, SelectAvailableQuest,
+                  QuestFrameGreetingPanel, UnitLevel, UnitGUID, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition }
+  -- standing at Brakk (the tester was): the route takes Cooking from him once it is open
+  local at = R.model:NpcPoints(brakk)[1]
+  C_Map.GetBestMapForUnit = function() return at.map end
+  C_Map.GetPlayerMapPosition = function() return { GetXY = function() return at.x / 100, at.y / 100 end } end
+  local picked = {}
+  GetNumAvailableQuests = function() return 2 end
+  GetAvailableTitle = function(i) return ({ "Camping 101: Cooking", "Camping 101: Skinning" })[i] end
+  GetAvailableQuestInfo = function() return false, 0, false, false, nil end
+  GetNumActiveQuests = function() return 0 end
+  SelectAvailableQuest = function(i) picked[#picked + 1] = i end
+  UnitLevel = function() return 11 end
+  UnitGUID = function(u) if u == "npc" then return "Creature-0-1-2-3-" .. brakk .. "-0000" end end
+  QuestFrameGreetingPanel = CreateFrame("Frame"); QuestFrameGreetingPanel:Show()
+  R.SetSetting("autoQuest", true)
+  BBQ.AutoQuest.picked = {}
+  -- waiting for The Great Outdoors, the greeting window gives titles only: taken by its title, from this giver
+  R.dirty = true; R.Update()
+  H.eq(R.eval.state[96655], "blocked_prereq", "Cooking held back")
+  H.eq(BBQ.AutoQuest.Greeting(), "pickup", "taken: Brakk offers it, so what it needs is done")
+  H.eq(picked[1], 1, "Camping 101: Cooking"); picked = {}
+  BBQ.AutoQuest.picked = {}
+  -- taken for closed (Brakk did not offer The Great Outdoors: noted, so what needs it looked closed too)
+  progress:ObserveNotOffered(96655, brakk)
+  R.dirty = true; R.Update()
+  H.eq(R.eval.state[96655], "unavailable", "Cooking taken for closed")
+  -- the window opens: auto accept has nothing it wants yet (the route's Camping 101: Cooking is another race's, from
+  -- another giver)
+  H.eq(BBQ.AutoQuest.Greeting(), nil, "nothing taken before the guide sees the offer")
+  -- the guide notes the offer, re-plans, and auto accept looks again while the window is open
+  local _, fresh = QG.NoteOffers("QUEST_GREETING", brakk)
+  H.ok(fresh, "held back: re-plan")
+  R.dirty = true; R.Update()
+  H.eq(picked[1], 1, "Camping 101: Cooking taken at the first talk")
+  H.eq(QG.autoAgain, nil, "only once")
+  R.SetSetting("autoQuest", false)
+  GetNumAvailableQuests, GetAvailableTitle, GetAvailableQuestInfo, GetNumActiveQuests, SelectAvailableQuest,
+    QuestFrameGreetingPanel, UnitLevel, UnitGUID, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition = unpack(saved, 1, 10)
+  forgetOffers(progress, 96655, 97908)
   R.dirty = true; R.Update()
 end)
 

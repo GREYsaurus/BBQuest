@@ -806,6 +806,79 @@ T("Camping 101: Cooking says to learn Cooking from Gremlock Pilsnor, unless you 
   model.faction = nil
 end)
 
+T("Brakk's Camping 101: Cooking and Skinning are routed for a skinner once Brakk offers them", function()
+  -- problem report 2026-12-02: a level 11 Orc Hunter (Skinning 59) in Durotar; Brakk offered Camping 101: Cooking
+  -- (96655) and Camping 101: Skinning (97908), the route never did. Skinning: a profession quest, and profession
+  -- quests are off. Cooking: it needs The Great Outdoors, which the game did not report as done.
+  model.faction = "Horde"
+  local COOK, SKIN = 96655, 97908
+  local brakk = model:Quest(COOK).startNpcs[1]
+  H.eq(model:Quest(SKIN).startNpcs[1], brakk, "both from Brakk")
+  local done = {}
+  for _, id in ipairs(model:QuestIds()) do
+    local q = model:Quest(id)
+    if q.level and q.level > 0 and q.level <= 9 and q.sort ~= -666 then done[id] = true end
+  end
+  local function run(offered, skills)
+    local p = H.Progress(done)
+    p:SetLog({ H.Log(837, false, {}) })
+    -- Brakk no longer offers The Great Outdoors (96604, done; never flagged): noted with its other versions
+    p:ObserveNotOffered(96604, brakk)
+    for other in pairs(model:ExclusiveOf(96604)) do p:ObserveNotOffered(other, brakk, 96604) end
+    if offered then p:ObserveAvailable(COOK, brakk); p:ObserveAvailable(SKIN, brakk) end
+    local ctx = H.Ctx(model, p, { level = 11, raceId = ORC, classId = 3, faction = "Horde",
+      pos = { map = 1411, x = 52.0, y = 47.2 }, scope = { [1411] = true }, maxSteps = 40 })
+    ctx.skills = skills
+    return BBQ.Planner.Plan(model, ctx), ctx
+  end
+  local r = run(true, { [393] = 59, [165] = 1 })
+  H.ok(H.StepIndex(r, "pickup", COOK), "Cooking picked up: " .. H.Describe(model, r))
+  H.ok(H.StepIndex(r, "pickup", SKIN), "Skinning picked up: " .. H.Describe(model, r))
+  -- before Brakk offered them: The Great Outdoors looks closed, so they did too
+  r = run(false, { [393] = 59 })
+  H.no(H.StepIndex(r, "pickup", COOK), "not offered yet: Cooking looks closed")
+  -- no Skinning: Camping 101: Skinning is still a profession quest for someone else
+  r = run(true, { [165] = 1 })
+  H.no(H.StepIndex(r, "pickup", SKIN), "not a skinner: not routed")
+  H.ok(H.StepIndex(r, "pickup", COOK), "Cooking still is")
+  model.faction = nil
+end)
+
+T("Hidden Enemies: the Lieutenant's Insignia is farmed at Skull Rock, not at the six Burning Blade on Thunder Ridge", function()
+  -- problem report 2026-12-02: a level 11 Orc Hunter at Durotar 41.4, 24.9 was sent to 42.3, 26.7 (six Burning Blade
+  -- spawns) for a 20% drop; Skull Rock (about 53, 9) has some thirty
+  model.faction = "Horde"
+  local p = H.Progress({})
+  p:SetLog({ H.Log(5726, false, { { text = "Lieutenant's Insignia: 0/1", finished = false } }) })
+  local ctx = H.Ctx(model, p, { level = 11, raceId = ORC, classId = 3, faction = "Horde",
+    pos = { map = 1411, x = 41.4, y = 24.9 }, scope = { [1411] = true }, maxSteps = 60 })
+  ctx.focus = { [5726] = true }
+  local r = BBQ.Planner.Plan(model, ctx)
+  local i = H.StepIndex(r, "work", 5726)
+  H.ok(i, "worked: " .. H.Describe(model, r))
+  local loc = r.steps[i].loc
+  H.ok(loc.map == 1411 and loc.x > 50 and loc.y < 13, string.format("at Skull Rock, not %.1f, %.1f", loc.x, loc.y))
+  model.faction = nil
+end)
+
+T("Threat from Below: Orgnil offering the first one by title does not open its follow-up of the same name", function()
+  -- problem report 2026-12-02: 99051 in the log (Naga Spinefin 0/9); the route said to pick up 99052 from Orgnil
+  -- Soulscar, "Orgnil Soulscar offered it": noted when Orgnil's window listed "Threat from Below" (99051)
+  model.faction = "Horde"
+  local orgnil = model:Quest(99052).startNpcs[1]
+  local ids = model:OfferedNamed("Threat from Below", orgnil)
+  H.deepEq(ids, { 99051 }, "only the first: the follow-up needs a quest of the same name")
+  -- a stale note (from before the fix) does not count while what it needs is in the log
+  local p = H.Progress({ [99049] = true })
+  p:SetLog({ H.Log(99051, false, { { text = "Naga Spinefin: 0/9", finished = false } }) })
+  p:ObserveAvailable(99052, orgnil)
+  local ctx = H.Ctx(model, p, { level = 11, raceId = ORC, classId = 3, faction = "Horde",
+    pos = { map = 1411, x = 52.2, y = 43.2 }, scope = { [1411] = true } })
+  local eval = BBQ.Eligibility.New(ctx):Evaluate()
+  H.eq(eval.state[99052], "blocked_prereq", "waits for 99051, in the log")
+  model.faction = nil
+end)
+
 T("Kharanos turn-ins come before the 950-yard trip to turn in Evershine", function()
   -- problem report 2026-11-30: level 7 Dwarf Hunter south of Kharanos with Evershine (318), The Grizzled Den (313),
   -- Flintfire's Shipment (98321) and Secure the Mountain (98323) ready: the route went 950 yards to Rejold Barleybrew

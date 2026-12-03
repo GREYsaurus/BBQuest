@@ -384,9 +384,10 @@ end
 function Model:BuildIndexes()
   if self.index.built then return self.index end
   local ix = self.index
-  ix.requiredBy, ix.byHomeMap, ix.exclusiveOf = {}, {}, {}
+  ix.requiredBy, ix.byHomeMap, ix.exclusiveOf, ix.byName = {}, {}, {}, {}
   for _, id in ipairs(self:QuestIds()) do
     local q = self:Quest(id)
+    if q.name then addTo(ix.byName, q.name, id) end
     for _, p in ipairs(q.preAll or EMPTY) do addTo(ix.requiredBy, p, id) end
     for _, p in ipairs(q.preAny or EMPTY) do addTo(ix.requiredBy, p, id) end
     local home = self:HomeMap(q)
@@ -404,6 +405,36 @@ end
 function Model:RequiredBy(id) return self:BuildIndexes().requiredBy[id] or EMPTY end
 function Model:ExclusiveOf(id) return self:BuildIndexes().exclusiveOf[id] or EMPTY end
 function Model:QuestsOnMap(map) return self:BuildIndexes().byHomeMap[map] or EMPTY end
+function Model:QuestsNamed(name) return name and self:BuildIndexes().byName[name] or EMPTY end
+
+-- The quest a giver offers under a title, where the game gives the title only (the greeting window): the quests of
+-- that name it starts (by creature id, or by its name for a copy of it under another id). All of them when several
+-- versions share the giver, but not one that needs another of them first: Orgnil Soulscar gives Threat from Below
+-- 99051 and then 99052, the same title (tester, 2026-12-02: offering 99051 opened 99052 too).
+local function firstOfChain(self, ids)
+  if #ids < 2 then return ids end
+  local set = {}
+  for _, id in ipairs(ids) do set[id] = true end
+  local out = {}
+  for _, id in ipairs(ids) do
+    local q, after = self:Quest(id), false
+    for _, p in ipairs(q.preAll or EMPTY) do if set[p] then after = true end end
+    for _, p in ipairs(q.preAny or EMPTY) do if set[p] then after = true end end
+    if not after then out[#out + 1] = id end
+  end
+  return #out > 0 and out or ids
+end
+function Model:OfferedNamed(name, npcId, npcName)
+  local byId, byName = {}, {}
+  for _, id in ipairs(self:QuestsNamed(name)) do
+    for _, n in ipairs(self:StartNpcs(self:Quest(id))) do
+      if n == npcId then byId[#byId + 1] = id break end
+      local npc = npcName and self:Npc(n)
+      if npc and npc.name == npcName then byName[#byName + 1] = id break end
+    end
+  end
+  return firstOfChain(self, #byId > 0 and byId or byName)
+end
 
 -- Special kinds ----------------------------------------------------------------------------------------------------
 

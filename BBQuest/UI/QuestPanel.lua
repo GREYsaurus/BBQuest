@@ -309,6 +309,16 @@ local function createPanel(frame)
         { icon = Wg.STEP_ICON.zone })
       section(L["Route"])
     end
+    local crun = R.ClassFocus()
+    if crun then
+      local q = R.model:Quest(crun.own[1] or crun.id)
+      section(L["Class quest run"])
+      add(q and q.name or tostring(crun.id), L["click: stop"], TH.text, function() R.StopClassRun() end,
+        { q and q.name or L["Class quest run"], L["The route follows only this class quest, and what it needs first, wherever it is, until it is done; then the next class quest of its chain."],
+          L["Stop: /bbq class stop"] },
+        { icon = Wg.STEP_ICON.zone })
+      section(L["Route"])
+    end
     if Store.Settings().booksOnly then
       add(L["Books only mode: the route has only library books."], L["click: Books"], TH.accent, function() view = "books"; panel:Refresh() end,
         { L["Books only mode"], L["Switch it off on the Books page to get your quests back."] })

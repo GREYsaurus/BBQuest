@@ -483,9 +483,44 @@ function O.Spot(model, travel, o, from)
   return c or nil
 end
 
+-- A drop from creatures only: the camps worth farming it at. On each map, the spawn points with at least O.CAMP_SHARE
+-- of the spawns around that map's busiest point (within SPOT_RADIUS) - not a handful when a camp of thirty stands on
+-- the same map (Hidden Enemies' Lieutenant's Insignia, a 20% drop: six Burning Blade on Thunder Ridge, thirty at Skull
+-- Rock; tester, 2026-12-02). Any point does for a likely drop (O.SURE_DROP or more where the chance is known), and
+-- for anything else. Cached on the objective.
+O.CAMP_SHARE = 1 / 3
+O.SURE_DROP = 50 -- percent
+function O.CampPoints(model, o)
+  if o.campPoints then return o.campPoints end
+  local pts = o.points or EMPTY
+  local farm = o.kind == "item" and #(o.droppers or EMPTY) > 0 and #(o.objects or EMPTY) == 0
+    and #(o.vendors or EMPTY) == 0 and #(o.containers or EMPTY) == 0 and #pts >= 2 and #pts <= 400
+  if farm and model.dropRates then
+    local lo = model.dropRates:Range(o.id, o.droppers)
+    if lo and lo >= O.SURE_DROP then farm = false end
+  end
+  if not farm then o.campPoints = pts; return pts end
+  local counts, most = {}, {}
+  for i, p in ipairs(pts) do
+    local n = 0
+    for _, q in ipairs(pts) do
+      if q.map == p.map then
+        local d = q == p and 0 or BBQ.Geo.Straight(model, p, q)
+        if d and d <= O.SPOT_RADIUS then n = n + 1 end
+      end
+    end
+    counts[i] = n
+    if n > (most[p.map] or 0) then most[p.map] = n end
+  end
+  local out = {}
+  for i, p in ipairs(pts) do if counts[i] >= most[p.map] * O.CAMP_SHARE then out[#out + 1] = p end end
+  o.campPoints = out
+  return out
+end
+
 function spotFor(model, travel, o, from)
   local best, bestCost, bestLabel
-  for _, p in ipairs(o.points) do
+  for _, p in ipairs(O.CampPoints(model, o)) do
     local c, label
     if from then c, label = travel:Cost(from, p) end
     -- without a position, prefer the first map in id order and its first point (deterministic)

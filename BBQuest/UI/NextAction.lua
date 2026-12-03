@@ -44,7 +44,11 @@ function NA.Create()
   -- size grip (bottom-right corner; the Use item button sits left of it)
   Wg.ScaleGrip(f, function() return Store.account.settings.nextScale end,
     function(sc) Store.account.settings.nextScale = sc end,
-    function(self) savePos(self); if BBQ.DungeonOffer and BBQ.DungeonOffer.Place then BBQ.DungeonOffer.Place() end end)
+    function(self)
+      savePos(self)
+      if BBQ.DungeonOffer and BBQ.DungeonOffer.Place then BBQ.DungeonOffer.Place() end
+      if BBQ.ClassOffer and BBQ.ClassOffer.Place then BBQ.ClassOffer.Place() end
+    end)
 
   -- a journal page: the header is a note at the top ("BB's Tour Guide  pick up"), a dashed rule under it
   local strip = f:CreateTexture(nil, "BORDER")
@@ -110,13 +114,15 @@ function NA.Create()
     elseif s and (s.kind == "flight" or s.kind == "sethearth") then R.DeclineErrand(s.key)
     elseif s then R.SetIgnored(s.quests[1], true)
     elseif z then R.SetTargetZone(z.map)
-    elseif NA.cur.run then R.StopRun() end
+    elseif NA.cur.run then R.StopRun()
+    elseif NA.cur.classRun then R.StopClassRun() end
   end)
   f.skip:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine(NA.cur.junk and not NA.cur.step and L["Keep it: not suggested again on this character (/bbq junk reset)"]
       or NA.cur.zone and not NA.cur.step and L["Route to this zone until you arrive (stop: /bbq suggest stop)"]
       or NA.cur.run and not NA.cur.step and L["Stop the dungeon run: the route goes back to your area and level band"]
+      or NA.cur.classRun and not NA.cur.step and L["Stop the class quest run: the route goes back to your area and level band"]
       or NA.cur.step and (NA.cur.step.kind == "flight" or NA.cur.step.kind == "sethearth")
         and L["Skip this: not suggested again on this character"]
       or L["Ignore this quest (restore it in the quest window)"], 1, 1, 1, true)
@@ -331,18 +337,29 @@ end
 -- The items of a work step's quests that can be bought on the auction house (tester, 2026-11-29: Nogg's Ring Redo):
 -- their names, nil when none. Only items still short of the count asked for; the client says whether an item can be
 -- sold (Runtime.Sellable), so an item it has not loaded yet is left out until it has (GET_ITEM_INFO_RECEIVED).
+-- With the quest in your log, only items an open line of it names: the data may list more (Beasts of Thunder Ridge,
+-- 96875: Cured Light Hide besides the Rough Lizard Hide the log asks for; tester, 2026-12-02).
+local function logAsks(entry, name)
+  if not (entry and entry.objectives and #entry.objectives > 0) then return true end
+  local lname = name:lower()
+  for _, o in ipairs(entry.objectives) do
+    if not o.finished and type(o.text) == "string" and o.text:lower():find(lname, 1, true) then return true end
+  end
+  return false
+end
 function NA.AuctionItems(step)
   if not (step and step.kind == "work" and R.model and R.Sellable) then return nil end
   local names, seen = {}, {}
   NA.auctionWaiting = nil
   for _, id in ipairs(step.quests or {}) do
     local q = R.model:Quest(id)
+    local entry = R.progress and R.progress:Entry(id)
     for _, item in ipairs(q and q.objectives and q.objectives.i or {}) do
       if not seen[item] then
         seen[item] = true
         local ok, name = R.Sellable(item)
         if ok == nil then NA.auctionWaiting = true end
-        if ok and name then names[#names + 1] = name end
+        if ok and name and logAsks(entry, name) then names[#names + 1] = name end
       end
     end
   end
@@ -828,6 +845,17 @@ function NA.Refresh(route)
     end
     f.why:SetText(table.concat(lines, "\n"))
     NA.cur.linkIds = e.quests
+  elseif not step and R.ClassFocus() then
+    -- a class quest run with nothing placed on the map right now (an objective inside a dungeon, or not in the data)
+    local crun = R.ClassFocus()
+    NA.cur.classRun = crun
+    icon = Wg.STEP_ICON.zone
+    f.skip:SetText(L["Stop run"])
+    f.head:SetText("BB's Tour Guide  " .. muted .. L["class quest run"] .. "|r")
+    local q = R.model:Quest(crun.own[1] or crun.id)
+    f.text:SetText(q and q.name or L["Class quest run"])
+    f.why:SetText(L["Nothing of it is placed on the map right now: check its quest text. Stop the run to go back to the route."])
+    NA.cur.linkIds = crun.own
   elseif not step then
     local waiting = route and route.waitingForRoom or 0
     -- nothing left where the route looks: suggest the next zone (not when the log is just full)
@@ -851,8 +879,9 @@ function NA.Refresh(route)
   else
     icon = Wg.STEP_ICON[step.kind] or icon
     local run = R.RunFocus()
+    local crun = not run and R.ClassFocus()
     f.head:SetText(string.format("BB's Tour Guide  %s%s%s%s|r", muted, L[KIND[step.kind]], step.now and "" or (" " .. L["(after earlier steps)"]),
-      run and ("  -  " .. run.dungeon[1]) or ""))
+      run and ("  -  " .. run.dungeon[1]) or crun and ("  -  " .. L["class quest run"]) or ""))
     f.text:SetText(NA.StepText(step))
     f.why:SetText(NA.WhyText(step))
     NA.cur.linkIds = step.quests

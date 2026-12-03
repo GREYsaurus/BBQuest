@@ -933,6 +933,7 @@ end
 
 -- The suggestion to show now (not snoozed at this level), or nil.
 function R.DungeonOffer()
+  if Store.char and Store.char.classRun or R.ClassOffer() then return nil end -- one popup, one run at a time
   local level = UnitLevel and UnitLevel("player") or 1
   for _, e in ipairs(R.DungeonSuggestions()) do
     local z = R.snoozed[e.name]
@@ -951,6 +952,7 @@ function R.StartRun(name)
       return
     end
   end
+  if Store.char.classRun then R.StopClassRun(true) end
   Store.char.dungeonRun = name
   Store.char.dungeonRunEntered = nil
   Store.char.targetZone = nil
@@ -971,6 +973,80 @@ function R.DeclineDungeon(name)
 end
 function R.SnoozeDungeon(name)
   R.snoozed[name] = UnitLevel and UnitLevel("player") or 1
+  R.Schedule(false)
+end
+
+-- Class quest runs (Core/ClassRun.lua) -------------------------------------------------------------------------------
+-- Store.char.classRun: the class quest whose chain the route is following (its id); Store.char.classDeclined: class
+-- quests this character said "no thanks" to. "Not now" (R.classSnoozed) lasts until the next level or login. One run
+-- at a time: starting a class run stops a dungeon run, and the other way round.
+R.classSnoozed = {}
+
+-- The run's quests: { set = { [id] = true }, own = the chain's open class quests, id }; nil without a class run.
+function R.ClassFocus()
+  local id = Store.char and Store.char.classRun
+  if not id or not R.eval or not R.model then return nil end
+  R.eval.classFocus = R.eval.classFocus or {}
+  local e = R.eval.classFocus[id]
+  if not e then
+    local set, own = BBQ.ClassRun.Focus(R.model, R.eval, id)
+    e = { set = set, own = own, id = id }
+    R.eval.classFocus[id] = e
+  end
+  return e
+end
+
+-- The class quests to offer a run for (ClassRun.Offers); none while a run is going. Cached with the evaluation.
+function R.ClassOffers()
+  if not R.eval or not R.model or not Store.char or Store.char.classRun or Store.char.dungeonRun then return {} end
+  if Store.Settings().classRuns == false then return {} end
+  if not R.eval.classOffers then
+    R.eval.classOffers = BBQ.ClassRun.Offers(R.model, R.eval, { declined = Store.char.classDeclined })
+  end
+  return R.eval.classOffers
+end
+
+-- The class quest to offer now (not snoozed at this level), or nil.
+function R.ClassOffer()
+  local level = UnitLevel and UnitLevel("player") or 1
+  for _, e in ipairs(R.ClassOffers()) do
+    local z = R.classSnoozed[e.id]
+    if not z or level > z then return e end
+  end
+  return nil
+end
+
+local function classQuestName(id)
+  local q = R.model and R.model:Quest(id)
+  return q and q.name or ("quest " .. tostring(id))
+end
+
+function R.StartClassRun(id)
+  if R.eval and R.model and not next((BBQ.ClassRun.Focus(R.model, R.eval, id))) then
+    msg(string.format(L["%s is done: nothing of it is left for you to do now."], classQuestName(id)))
+    return
+  end
+  if Store.char.dungeonRun then R.StopRun(true) end
+  Store.char.classRun = id
+  Store.char.targetZone = nil
+  if R.eval then R.eval.classFocus = nil end
+  msg(string.format(L["Class quest run: %s. The route now follows only this quest (and what it needs first) until it is done. Stop: /bbq class stop"], classQuestName(id)))
+  R.Schedule(false)
+end
+function R.StopClassRun(quiet)
+  if not Store.char.classRun then return end
+  if not quiet then msg(string.format(L["Class quest run stopped: %s."], classQuestName(Store.char.classRun))) end
+  Store.char.classRun = nil
+  R.Schedule(false)
+end
+function R.DeclineClass(id)
+  Store.char.classDeclined = Store.char.classDeclined or {}
+  Store.char.classDeclined[id] = true
+  if R.eval then R.eval.classOffers = nil end
+  R.Schedule(false)
+end
+function R.SnoozeClass(id)
+  R.classSnoozed[id] = UnitLevel and UnitLevel("player") or 1
   R.Schedule(false)
 end
 
@@ -1325,6 +1401,12 @@ function R.Replan(async)
   end
   if ctx.booksOnly then run = nil end -- a dungeon run waits while books only mode is on
   ctx.focus = run and run.set or nil
+  local crun = R.ClassFocus()
+  if crun and not next(crun.set) then
+    msg(string.format(L["Class quest run done: %s."], classQuestName(Store.char.classRun)))
+    Store.char.classRun, crun = nil, nil
+  end
+  if crun and not ctx.booksOnly then ctx.focus = crun.set end
   ctx.holdInside = run and R.HoldInside(run) or nil
   if run then
     ctx.runOwn = {}
@@ -1619,6 +1701,7 @@ function R.SetSize(sc)
     if f then W.SetScaleKeepCorner(f, W.ClampScale(f, sc)); if f.grip then f.grip.Save() end end
   end
   if BBQ.DungeonOffer then BBQ.DungeonOffer.Place() end
+  if BBQ.ClassOffer then BBQ.ClassOffer.Place() end
   msg(string.format(L["Size: %d%%"], math.floor(sc * 100 + 0.5)))
 end
 
@@ -1632,6 +1715,7 @@ local HELP = {
   "/bbq setup - this character's setup (route, area, quest kinds, travel)",
   "/bbq junk - quest items in your bags no quest needs any more;  /bbq junk on|off|reset",
   "/bbq dungeon - dungeons you will soon outlevel;  /bbq dungeon <n> - route its quests;  /bbq dungeon stop",
+  "/bbq class - class quests open for you;  /bbq class <n> - route only that quest until it is done;  /bbq class stop;  /bbq class off|on - the popup",
   "/bbq preset strict|balanced|travel",
   "/bbq scope zone|continent|all",
   "/bbq include <kind> on|off  (dungeon raid group pvp repeatable seasonal event profession reputation)",
@@ -1723,6 +1807,35 @@ function BBQ.Command(cmd)
     for _, e in ipairs(R.leftovers) do
       msg(string.format(L["Throw away %s (%d): %s."], e.name, e.count, R.LeftoverReason(e)))
     end
+  elseif sub == "class" then
+    R.Update()
+    if arg == "off" or arg == "on" then
+      Store.Settings().classRuns = arg == "on"
+      if R.eval then R.eval.classOffers = nil end
+      msg(arg == "on" and L["Class quest runs are offered again when a class quest opens."]
+        or L["Class quest runs are not offered any more (/bbq class on). /bbq class still lists them."])
+      R.Schedule(false)
+      return
+    end
+    if arg == "stop" then
+      if Store.char.classRun then R.StopClassRun() else msg(L["No class quest run going."]) end
+      return
+    end
+    if Store.char.classRun then
+      local run = R.ClassFocus()
+      msg(string.format(L["Class quest run: %s (%d quests to do with the ones it needs first). Stop: /bbq class stop"],
+        classQuestName(Store.char.classRun), run and #U.SortedKeys(run.set) or 0))
+      return
+    end
+    local list = BBQ.ClassRun.Offers(R.model, R.eval, {})
+    local n = tonumber(arg)
+    if n and list[n] then R.StartClassRun(list[n].id) return end
+    if #list == 0 then msg(L["No class quest open for you right now."]) return end
+    for i, e in ipairs(list) do
+      msg(string.format("%d. %s (level %s)%s", i, e.name, tostring(e.level or "?"),
+        e.ready and L[": ready to turn in"] or e.inLog and L[": in your quest log"] or ""))
+    end
+    msg(L["/bbq class <n> routes only that quest until it is done."])
   elseif sub == "dungeon" then
     R.Update()
     if arg == "stop" then

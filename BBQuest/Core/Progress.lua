@@ -183,6 +183,19 @@ function Progress:ObserveNotOffered(id, npcId, via)
   local t = self.store.notOffered or {}
   self.store.notOffered = t
   t[id] = { npc = npcId, via = via or id }
+  if self.store.offered then self.store.offered[id] = nil end
+end
+-- Quests a giver offered when you talked to it, per character: { [id] = creature id }. The game offering a quest says
+-- its prerequisites are done, even where it never reports them as done: Brakk offered Camping 101: Cooking and
+-- Skinning while the guide still waited for The Great Outdoors (tester, 2026-12-02). Forgotten once it is turned in.
+function Progress:ObserveAvailable(id, npcId)
+  local t = self.store.offered or {}
+  self.store.offered = t
+  t[id] = npcId or true
+end
+function Progress:Offered(id)
+  local t = self.store.offered
+  return t and t[id] or nil
 end
 function Progress:ObserveOffered(id)
   local t = self.store.notOffered
@@ -202,6 +215,7 @@ function Progress:ObserveTurnIn(id, when)
   self.store.observed[id] = when or true
   if self.store.abandoned then self.store.abandoned[id] = nil end
   if self.store.talked then self.store.talked[id] = nil end
+  if self.store.offered then self.store.offered[id] = nil end
 end
 function Progress:ObserveAbandon(id, when)
   self.store.abandoned = self.store.abandoned or {}
