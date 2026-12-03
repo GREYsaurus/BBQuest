@@ -107,15 +107,13 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.5
+## What's new in 0.9.6
 
-- **Class quests:** they now get a small head start in the route, since they often give a new ability or a strong reward. When one opens, or is already in your log, a pop-up offers a **class quest run**: the route follows only that quest, and the quests it needs, wherever they are, until it is done, then the next class quest of its chain. `/bbq class` lists them; Not now and No thanks work like the dungeon offer.
-- **Quests a giver offers are routed**, even when the game never marks the quest before them as done. Camping 101: Cooking and Skinning at Brakk were left out before. Camping 101 for a profession you have is routed with profession quests switched off too.
-- **Auto accept takes those quests at the first talk**, and other versions of the same quest for other races no longer hold it back.
-- **Drops are farmed where their creatures gather:** a 20% drop sends you to the camp of thirty, not to six spawns nearby (Hidden Enemies' Lieutenant's Insignia: Skull Rock).
-- **Quests with the same title from one giver:** offering the first one no longer opens the next (Threat from Below).
-- **The auction house line** names only items your quest log still asks for.
-- **Gamepad mode:** the Discord and problem report windows no longer lock the controller (you had to reload).
+We needed to ship this one fast to fix a possible frame drop bug.
+
+- **Possible frame drops fixed:** 0.9.5's new choice of where to farm a drop could take a noticeable moment on every route update, enough for a stutter even on a fast PC. It now does a fraction of the work and remembers the answer for the session.
+- **Play together** no longer lists your own character as a partner who has the quest too.
+- **The auction house line** names only the items of the step you're on: no Iron Bar under "Collect Smoky Iron Ingot" (Brutal Armor).
 
 ## Links and support
 

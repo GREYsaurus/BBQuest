@@ -879,6 +879,23 @@ T("Threat from Below: Orgnil offering the first one by title does not open its f
   model.faction = nil
 end)
 
+T("drop camps are worked out once per objective and fast: Identifying the Brood's 384 spawns", function()
+  -- stutters reported 2026-12-02 (0.9.5): each route update built its objectives anew and compared every spawn with
+  -- every other one, up to 76 ms in one frame
+  local O = BBQ.Objectives
+  local function obj() for _, o in ipairs(O.For(model, model:Quest(1169))) do if o.kind == "item" and #o.points > 300 then return o end end end
+  local a = obj()
+  H.ok(a, "an item objective with hundreds of spawns")
+  local t0 = os.clock()
+  local first = O.CampPoints(model, a)
+  local ms = (os.clock() - t0) * 1000
+  H.ok(#first > 0 and #first <= #a.points, "camps found")
+  H.ok(ms < 25, string.format("first time fast: %.1f ms", ms))
+  local b = obj()
+  H.ok(b.points ~= a.points, "a new route update has its own spawn list")
+  H.ok(O.CampPoints(model, b) == first, "worked out once: the next route update reuses it")
+end)
+
 T("Kharanos turn-ins come before the 950-yard trip to turn in Evershine", function()
   -- problem report 2026-11-30: level 7 Dwarf Hunter south of Kharanos with Evershine (318), The Grizzled Den (313),
   -- Flintfire's Shipment (98321) and Secure the Mountain (98323) ready: the route went 950 yards to Rejold Barleybrew
