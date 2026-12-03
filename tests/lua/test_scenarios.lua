@@ -494,3 +494,31 @@ T("17e a nearly full quest log (35 of 40) favours turn-ins over new pick-ups", f
   H.ok(table.concat(r.steps[1].why, "|"):find("nearly full (35 of 40)", 1, true), table.concat(r.steps[1].why, "|"))
   H.deepEq(r.steps[1].tips, { "Your quest log is nearly full: turn-ins first." })
 end)
+
+T("18 a class quest wins a close call, but not a far trip (user, 2026-12-02)", function()
+  -- two quests at the same level; the warrior-only one a little farther than the ordinary one
+  local function world(classX)
+    local d = H.Data()
+    H.Npc(d, 10, "Near Giver", { [1] = { { 55, 50 } } })
+    H.Npc(d, 11, "Class Trainer", { [1] = { { classX, 50 } } })
+    H.Npc(d, 100, "Boar", { [1] = { { 55, 53 } } })
+    H.Npc(d, 101, "Wolf", { [1] = { { classX, 53 } } })
+    H.KillQuest(d, 1, 10, 100, { name = "Plain Boars", level = 5 })
+    H.KillQuest(d, 2, 11, 101, { name = "Warrior Trial", level = 5, classes = 1 })
+    return H.Model(d)
+  end
+  local pos = { pos = { map = 1, x = 50, y = 50 }, classId = 1 }
+  local m = world(56)
+  local r = H.Plan(m, H.Progress({}), pos)
+  H.eq(r.steps[1].key, "pickup:2", "a little farther: the class quest first (" .. H.Describe(m, r) .. ")")
+  H.ok(table.concat(r.steps[1].why, "|"):find("a class quest", 1, true), table.concat(r.steps[1].why, "|"))
+  -- without the bonus the nearer quest would lead
+  local saved = BBQ.Planner.CLASS_FIRST
+  BBQ.Planner.CLASS_FIRST = 0
+  H.eq(H.Plan(m, H.Progress({}), pos).steps[1].key, "pickup:1", "no bonus: the nearer quest")
+  BBQ.Planner.CLASS_FIRST = saved
+  -- far across the map: the nearby quest still comes first
+  m = world(90)
+  r = H.Plan(m, H.Progress({}), pos)
+  H.eq(r.steps[1].key, "pickup:1", "far away: the nearby quest first (" .. H.Describe(m, r) .. ")")
+end)

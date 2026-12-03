@@ -576,6 +576,80 @@ Done so far (2026-11-22):
   covers it if not).
   Test: ui_smoke "on a flight path the step stays until you land...".
   Seen working in game by the tester (2026-11-29).
+* 0.9.5 (2026-12-02): gamepad mode: the guide's windows no longer lock the controller (tester, 2026-12-02: players on WoW
+  Forever's gamepad mode had to reload after a window popped up). The one-time Discord announcement and the problem
+  report focused their text box for Ctrl+C; a focused text box takes every key and controller button, and a
+  controller has no Escape to let go of it. Widgets.CopyFocus: in gamepad mode (C_GamePad.IsEnabled, else the
+  GamePadEnable setting) the box takes no focus and no clicks (the virtual cursor would focus it); with keyboard and
+  mouse it is selected for Ctrl+C as before. The other pop-ups (class quest, dungeon run, setup) take no focus; their
+  buttons are clicked with the virtual cursor.
+  Test: ui_smoke "gamepad mode: the Discord and report windows do not take the keyboard focus ..." (fails without the
+  fix). Seen working in game by the tester (2026-12-02).
+* 0.9.5 (2026-12-02): a giver's title shared by a chain opens only its first quest (problem report 2026-12-02: Threat from
+  Below 99051 in the log, Naga Spinefin 0/9; the route said to pick up 99052 from Orgnil Soulscar, "Orgnil Soulscar
+  offered it, so what it needs counts as done"). Orgnil gives 99051 and then 99052 under the same title; his window
+  listed the title for 99051, and the title match (Model:OfferedNamed, unreleased) noted both as offered. Now a quest
+  that needs another of the same title from the same giver is left out, and an offered note does not count while a
+  quest it needs is in your log (which also clears the note already saved).
+  Test: realdata "Threat from Below: Orgnil offering the first one by title ..." (fails without the fix).
+  Seen working in game by the tester (2026-12-02).
+* 0.9.5 (2026-12-02): a drop is farmed at a real camp of its creatures (problem report 2026-12-02: a level 11 Orc Hunter at
+  Durotar 41.4, 24.9 was sent to 42.3, 26.7, six Burning Blade spawns, for Hidden Enemies' Lieutenant's Insignia, a
+  20% drop; Skull Rock, about 53, 9, has some thirty). Objectives.CampPoints: for an item only creatures drop, the
+  spot is chosen among the points with at least a third (O.CAMP_SHARE) of the spawns around the busiest point of
+  their map; any point when the drop chance is known to be 50% or more (O.SURE_DROP).
+  Test: realdata "Hidden Enemies: the Lieutenant's Insignia is farmed at Skull Rock ..." (fails without the fix).
+  Seen working in game by the tester (2026-12-02).
+* 0.9.5 (2026-12-02): the auction house line names only items the quest log still asks for (tester, 2026-12-02: "Can be
+  bought on the auction house: Cured Light Hide." under "Collect Rough Lizard Hide 2/5"; WoW Forever's Beasts of
+  Thunder Ridge, 96875, lists Cured Light Hide in the data too, the log asks only for the Rough Lizard Hide, which
+  cannot be bought). NA.AuctionItems keeps an item only when an open line of the quest's log entry names it (as
+  before when the log gives no lines).
+  Test: ui_smoke "Beasts of Thunder Ridge: the auction house line names only items the quest log still asks for"
+  (fails without the fix). Seen working in game by the tester (2026-12-02).
+* 0.9.5 (2026-12-02): auto accept takes a quest at the first talk once the guide sees the giver offers it (tester,
+  2026-12-02: Brakk's Camping 101 quests were taken only at the second talk). In the greeting window, which gives
+  titles only, auto accept now matches a title to the quests of that name this giver starts (AutoQuest.TitleWanted;
+  before, any routed quest of that name from any giver). When noting the offer frees a quest the guide held back, the
+  guide looks at the open window again once the new route is in (QuestGiver: autoAgain). And other versions of the
+  same quest (the same name, one per race: Camping 101: Cooking) no longer count as a branch to choose, so auto
+  accept takes one the route doesn't have yet, like any quest the guide would do.
+  Test: ui_smoke "auto accept: Brakk's Camping 101 quests are taken at the first talk ..." (fails without the fix).
+  Seen working in game by the tester (2026-12-02).
+* 0.9.5 (2026-12-02): Camping 101 quests a giver offers are routed (problem report 2026-12-02: a level 11 Orc Hunter with
+  Skinning 59 in Durotar; Brakk offered Camping 101: Cooking, 96655, and Camping 101: Skinning, 97908, and the route
+  never did). Two causes. Camping 101 for a profession is a profession quest, and profession quests are off by
+  default: Camping 101 for a profession the character has is now routed with them off too (for one it lacks it stays
+  out). And both need The Great Outdoors, which the game does not report as done; Brakk no longer offering it noted it
+  as not offered (0.9.1), so the guide took both for closed. Now every quest a giver offers when you talk to it is
+  noted (Progress:ObserveAvailable, forgotten once turned in), and a quest a giver offered counts its prerequisites as
+  done, whatever the flags say.
+  Tests: realdata "Brakk's Camping 101: Cooking and Skinning are routed ..." (fails without the fix); ui_smoke "a
+  giver's offered quests are noted as open ...".
+  Check: talk to Brakk once more; the route should pick up both. First try (tester, 2026-12-02): not picked up after
+  talking to Brakk twice. Brakk shows the greeting window, which may give quest titles without ids, and only ids were
+  noted. Now titles are matched to the quests of that name the giver starts (Model:OfferedNamed; by its creature id,
+  or by its name for a copy under another id), a quest a giver offers clears an old "not offered" note on it, and
+  `/bbq why` says "<giver> offered it, so what it needs counts as done". Seen working in game by the tester
+  (2026-12-02): after talking to Brakk once, the second talk auto-accepted both.
+* 0.9.5 (2026-12-02): class quest runs, like dungeon runs (user, 2026-12-02: "when a class quest becomes available you get a
+  pop up that routes only the class quest until it's done. and if you've already picked up a class quest the pop up
+  comes up too"). A popup for each class quest open now (to pick up, in the log, or ready to turn in): Route it /
+  Not now / No thanks. A run routes only that quest and what it needs first, on any map, then the next class quest
+  of its chain; it ends when nothing of the chain is open now. /bbq class lists them, /bbq class <n> starts one,
+  /bbq class stop, /bbq class off|on for the popup. One run at a time with dungeon runs. A class quest is one filed
+  under a class, or limited to at most 3 classes (Vile Familiars, every class but the warlock, is not one).
+  Expected for a level 10 orc hunter with Taming the Beast in the log: the popup says it is in your quest log;
+  Route it routes only it, then parts 2 and 3 and Training the Beast in Orgrimmar as each opens.
+  Tests: classrun CR1-CR3; ui_smoke "class quest run: offered for a class quest...".
+  Seen working in game by the tester (2026-12-02).
+* 0.9.5 (2026-12-02): class quests (only some classes may take them; Questie's requiredClasses) get a small priority boost
+  (user, 2026-12-02: "Class quests should have slightly higher priority as they provide power spikes usually or new
+  abilities"). P.CLASS_FIRST = 0.3 off the step's cost: about two levels lower on the balanced preset, or a step
+  roughly 150 yards nearer, so a class quest wins a close call but never pulls you across the map. Its step explains
+  "a class quest: a little ahead of the rest".
+  Test: scenarios "18 a class quest wins a close call, but not a far trip".
+  Seen working in game by the tester (2026-12-02).
 * 0.9.4 (2026-12-02): with Questie installed, "Quests not offered in this game" now switches from the Questie 12.12.0
   snapshot to Questie's own list (tester on Discord, 2026-12-02: "I have installed Questie and QuestieDB, but Tour
   Guide still uses the embedded hidden quests snapshot"). Cause: Questie fills QuestieCorrections.hiddenQuests in a

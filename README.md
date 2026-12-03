@@ -12,7 +12,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB and TomTom.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom draws the arrow. Questie is optional.
 
-**Status: 0.9.4, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.9.5, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.

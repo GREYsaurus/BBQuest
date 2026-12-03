@@ -56,7 +56,8 @@ end
 
 -- A quest to pick at the giver: one the route picks up, or any the guide would do (available in its evaluation: your
 -- settings, level and prerequisites allow it), not only the route's next 30 steps (tester, 2026-11-29: Aid For The
--- Refugees and The Fate of a Loved One were left). A quest that closes another branch only when the route has it.
+-- Refugees and The Fate of a Loved One were left). A quest that closes another branch only when the route has it;
+-- other versions of the same quest (the same name: one per race) close no branch (tester, 2026-12-02).
 function A.Wanted(id, want)
   if not id then return false end
   if want.ids[id] then return true end
@@ -71,7 +72,13 @@ function A.Wanted(id, want)
     local ahead = Store.Settings().ahead or 3
     if q.level > (UnitLevel("player") or 0) + ahead then return false end
   end
-  return q ~= nil and #(q.exclusive or {}) == 0
+  if not q then return false end
+  -- other versions of the same quest (Camping 101: Cooking for each race): no branch to choose
+  for other in pairs(model:ExclusiveOf(id)) do
+    local o = model:Quest(other)
+    if not (o and o.name == q.name) then return false end
+  end
+  return true
 end
 
 local function ignored(id)
@@ -175,6 +182,17 @@ function A.TalkOption(G)
 end
 
 -- The older greeting window (an NPC with several quests): the same, by line number.
+-- A title in the greeting window, which may give no quest id: the quests of that name this giver starts
+-- (Model:OfferedNamed), one the guide would do; not the same title from another giver (Camping 101: Cooking has one
+-- for each race). A giver the data does not know: the route's pick-ups by title.
+function A.TitleWanted(title, want)
+  local name = title and (BBQ.QuestGiver and BBQ.QuestGiver.Clean(title) or title)
+  if not name then return false end
+  local ids = R.model and R.model:OfferedNamed(name, A.NpcId(), A.NpcName()) or {}
+  for _, id in ipairs(ids) do if A.Wanted(id, want) then return true end end
+  return #ids == 0 and want.names[name] == true
+end
+
 function A.Greeting()
   if not A.On() then return nil end
   for i = 1, (GetNumActiveQuests and GetNumActiveQuests() or 0) do
@@ -187,7 +205,7 @@ function A.Greeting()
     local title = GetAvailableTitle and GetAvailableTitle(i)
     local id = GetAvailableQuestInfo and select(5, GetAvailableQuestInfo(i))
     id = tonumber(id)
-    if ((id and A.Wanted(id, want)) or (not id and title and want.names[BBQ.QuestGiver and BBQ.QuestGiver.Clean(title) or title]))
+    if ((id and A.Wanted(id, want)) or (not id and A.TitleWanted(title, want)))
       and not ignored(id) and fresh("available:" .. tostring(id or title)) then
       SelectAvailableQuest(i); return "pickup", id or title
     end

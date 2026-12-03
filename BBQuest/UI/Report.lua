@@ -61,6 +61,5 @@ function UI.ShowReport(id)
   popup.edit:SetText(text)
   popup:SetScale(Wg.ClampScale(popup, UI.WindowScale()))
   popup:Show()
-  popup.edit:SetFocus()
-  popup.edit:HighlightText()
+  Wg.CopyFocus(popup.edit)
 end

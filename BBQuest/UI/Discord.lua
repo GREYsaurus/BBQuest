@@ -108,8 +108,7 @@ function UI.ShowDiscord(announce)
   popup.edit:SetText(ns.DISCORD)
   popup:SetScale(Wg.ClampScale(popup, UI.WindowScale and UI.WindowScale() or 1))
   popup:Show()
-  popup.edit:SetFocus()
-  popup.edit:HighlightText()
+  Wg.CopyFocus(popup.edit)
   return popup
 end
 

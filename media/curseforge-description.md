@@ -50,6 +50,7 @@ If you like it too, please favorite it and leave a comment.
 - **Library books** for Undercity (Horde) or Stormwind (Alliance) are picked up while you quest near them, never a trip just for a book. With 5 books, it takes you to the librarian.
 - **Books only mode** (the Books page): nothing but books, the nearest one next on any map, and the librarian at 10 to 15 books (you choose). A book in a zone far above your level gets a warning.
 - **Dungeons before you outlevel them:** with dungeon quests on, it suggests a dungeon at the right level. **Route it** gathers all of its quests and the quests that lead to them.
+- **Class quests first:** class quests (often a new ability or a strong reward) get a small head start in the route. When one opens, or is already in your log, a pop-up offers a run that routes only that quest, wherever it is, until it is done.
 
 ## Play your way
 
@@ -59,6 +60,7 @@ If you like it too, please favorite it and leave a comment.
 - **Zone progress** on the next-step frame, and a fanfare when you finish a zone.
 - **A trainer reminder** every 4 levels, never in combat.
 - **Bigger frames for a TV:** drag the corner grip, or `/bbq size 1.5`.
+- **Gamepad mode:** the guide's windows never take over your controller.
 - **Smooth play:** route updates are spread over frames, so the game doesn't stutter.
 
 ## Install and get started
@@ -105,10 +107,15 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.4
+## What's new in 0.9.5
 
-- **Questie's list of quests not offered in this game is used again:** with Questie installed, the guide used its built-in snapshot (Questie 12.12.0) instead of Questie's own list, because it read the list before Questie had finished loading. It now switches to Questie's list a few seconds after login, so it follows your Questie version. The Settings page shows which list is in use. Thanks for the report on Discord!
-- **Code tidy-up:** removed unused code and merged a duplicated helper. Nothing changes in game.
+- **Class quests:** they now get a small head start in the route, since they often give a new ability or a strong reward. When one opens, or is already in your log, a pop-up offers a **class quest run**: the route follows only that quest, and the quests it needs, wherever they are, until it is done, then the next class quest of its chain. `/bbq class` lists them; Not now and No thanks work like the dungeon offer.
+- **Quests a giver offers are routed**, even when the game never marks the quest before them as done. Camping 101: Cooking and Skinning at Brakk were left out before. Camping 101 for a profession you have is routed with profession quests switched off too.
+- **Auto accept takes those quests at the first talk**, and other versions of the same quest for other races no longer hold it back.
+- **Drops are farmed where their creatures gather:** a 20% drop sends you to the camp of thirty, not to six spawns nearby (Hidden Enemies' Lieutenant's Insignia: Skull Rock).
+- **Quests with the same title from one giver:** offering the first one no longer opens the next (Threat from Below).
+- **The auction house line** names only items your quest log still asks for.
+- **Gamepad mode:** the Discord and problem report windows no longer lock the controller (you had to reload).
 
 ## Links and support
 

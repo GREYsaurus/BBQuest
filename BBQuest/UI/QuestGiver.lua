@@ -150,11 +150,29 @@ end
 -- You talked to a giver the route sends you to for a pick-up, and it did not offer that quest: noted (Progress:
 -- ObserveNotOffered), with the other versions of it you could do only one of, so the route drops them. A quest it
 -- does offer clears the note. Returns the quest ids noted as not offered.
-function QG.NoteOffers(event, npcId)
+function QG.NoteOffers(event, npcId, npcName)
   local model, progress, route = R.model, R.progress, R.route
-  local offered = npcId and model and progress and QG.Offered(event)
+  local offered = (npcId or npcName) and model and progress and QG.Offered(event)
   if not offered then return nil end
   local out = {}
+  -- everything it offers is open now: noted, so a quest whose prerequisite the game never flags as done is routed
+  -- (Progress:ObserveAvailable)
+  local fresh = false
+  -- (the greeting window may give titles only: Brakk's Camping 101 quests, tester 2026-12-02)
+  local open = {}
+  for id in pairs(offered.ids) do open[id] = true end
+  for name in pairs(offered.names) do
+    for _, id in ipairs(model:OfferedNamed(name, npcId, npcName)) do open[id] = true end
+  end
+  for id in pairs(open) do
+    if model:Quest(id) and (progress:Offered(id) == nil or progress:NotOffered(id)) then
+      progress:ObserveOffered(id)
+      progress:ObserveAvailable(id, npcId)
+      -- re-plan only for a quest the guide held back (waiting for a prerequisite, or taken for closed)
+      local st = R.eval and R.eval.state and R.eval.state[id]
+      if st == "blocked_prereq" or st == "unavailable" then fresh = true end
+    end
+  end
   for _, s in ipairs(route and route.steps or {}) do
     if s.kind == "pickup" then
       for _, id in ipairs(s.quests or {}) do
@@ -175,15 +193,18 @@ function QG.NoteOffers(event, npcId)
       end
     end
   end
-  if #out > 0 then R.dirty = true end
-  return out
+  if #out > 0 or fresh then R.dirty = true end
+  -- a quest it held back is open: once the new route is in, auto quest looks at the window again (tester, 2026-12-02:
+  -- Brakk's Camping 101 quests were taken only at the second talk)
+  if fresh then QG.autoAgain = event end
+  return out, fresh
 end
 
 local function noteOffers(event)
   local A = BBQ.AutoQuest
   local npcId = A and A.NpcId and A.NpcId()
-  local out = QG.NoteOffers(event, npcId)
-  if out and #out > 0 and R.Schedule then R.Schedule(true, "not offered") end
+  local out, fresh = QG.NoteOffers(event, npcId, UnitName and UnitName("npc"))
+  if ((out and #out > 0) or fresh) and R.Schedule then R.Schedule(true, "not offered") end
 end
 
 local function later(event)
@@ -213,4 +234,14 @@ ev:SetScript("OnEvent", function(_, event)
   later(event)
 end)
 -- the route moved on (a quest taken or turned in with the window still open): the highlight follows the new step
-R.OnUpdate(function() if open() then QG.Update() end end)
+R.OnUpdate(function()
+  local again = QG.autoAgain
+  QG.autoAgain = nil
+  if not open() then return end
+  QG.Update()
+  local A = BBQ.AutoQuest
+  if again and A then
+    local fn = (again == "QUEST_GREETING") and A.Greeting or A.Gossip
+    if fn then ns.SafeCall("bbq-autoquest-again", fn) end
+  end
+end)

@@ -54,6 +54,36 @@ end
 W.Color = color
 
 -- "|cffRRGGBB" for a theme colour.
+-- Gamepad mode (WoW Forever's controller support): C_GamePad says whether it is on, else the GamePadEnable setting.
+function W.GamePad()
+  local G = C_GamePad
+  if G and G.IsEnabled then
+    local ok, on = pcall(G.IsEnabled)
+    if ok then return on == true end
+  end
+  if GetCVar then
+    local ok, v = pcall(GetCVar, "GamePadEnable")
+    if ok then return v == "1" end
+  end
+  return false
+end
+
+-- A read-only text box to copy from (the Discord link, a problem report): selected and focused for Ctrl+C. Not in
+-- gamepad mode: a focused text box takes every key and controller button, and a controller has no Escape to let go of
+-- it, so players had to reload (tester, 2026-12-02). There it takes no focus and no clicks (the virtual cursor would
+-- give it focus); the text stays readable.
+function W.CopyFocus(edit)
+  local pad = W.GamePad()
+  edit:EnableMouse(not pad)
+  if pad then
+    if edit.ClearFocus then edit:ClearFocus() end
+    return false
+  end
+  edit:SetFocus()
+  edit:HighlightText()
+  return true
+end
+
 function W.Hex(c) return string.format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
 function W.TextColor(fs, c) fs:SetTextColor(c[1], c[2], c[3]) end
 

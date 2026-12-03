@@ -61,6 +61,9 @@ P.NEARLY_FULL_FREE = 5 -- free quest log slots (of the game's limit) at or below
 P.NEARLY_FULL = 1.0   -- cost bonus for every ready turn-in then: it wins over a new pick-up unless that is much nearer
 P.EVENT_FIRST = 5    -- cost bonus for a step of a world event's quest: before the rest, after timed quests and escorts
 P.TOGETHER = 0.75    -- cost bonus for a step with a quest a group member has in their log too (ctx.together)
+P.CLASS_FIRST = 0.3  -- cost bonus for a step of a class quest (only some classes may take it): class quests often give
+                     -- a new ability or a strong reward, so they win a close call (user, 2026-12-02: "slightly higher
+                     -- priority"). About two levels lower (balanced) or a step 150 yards nearer: never a far trip.
 
 local questLevel = U.QuestLevel
 -- The level the route ranks a quest by. A found quest (a library book) has none: it can be done at any level and is
@@ -925,6 +928,13 @@ function Sim:Score(c, cands, stepIndex)
       if self:IsEvent(id) then c.cost = c.cost - P.EVENT_FIRST; c.event = id break end
     end
   end
+  -- a class quest (ClassRun.IsClass: a class mask or a class QuestSort): a little ahead of the rest
+  if c.kind ~= "flight" and c.kind ~= "sethearth" and BBQ.ClassRun then
+    for _, id in ipairs(c.quests or EMPTY) do
+      local q = model:Quest(id)
+      if BBQ.ClassRun.IsClass(q) then c.cost = c.cost - P.CLASS_FIRST; c.classQuest = id break end
+    end
+  end
   -- playing together: a quest a group member has too goes before the rest, so you do it at the same time
   local tg = ctx.together
   if tg then
@@ -985,6 +995,7 @@ function Sim:Why(c)
   elseif c.timed then out[#out + 1] = "timed quest: finish it before its time runs out" end
   if c.escort then out[#out + 1] = "escort under way: stay with them until the end, or the quest fails" end
   if c.event then out[#out + 1] = "a world event's quest: done first while the event is up" end
+  if c.classQuest then out[#out + 1] = "a class quest: a little ahead of the rest (often a new ability or a strong reward)" end
   if c.level then
     if self.lowest and c.level <= self.lowest then out[#out + 1] = string.format("lowest open level (%d)", c.level)
     else out[#out + 1] = string.format("level %d (lowest open: %s)", c.level, tostring(self.lowest or "?")) end
