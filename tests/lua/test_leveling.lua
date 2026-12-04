@@ -1,0 +1,170 @@
+-- needs: QuestieDB
+-- The Leveling (beta) route preset (Core/Leveling.lua; user, 2026-12-04): experience from QuestieDB's Forever quest
+-- XP table (QuestXP, with the game's reduction for quests below you), pickups of quests far below you skipped, more
+-- experience for the walk first. Real data: an Orc in Durotar and the Barrens. These check properties of the preset,
+-- not that it is the fastest way to level in WoW Forever.
+local BBQ = NS.BBQ
+local LV = BBQ.Leveling
+local data = LiveData()
+LoadAddonFile("Data/Hidden.lua")
+local hidden = {}
+for _, id in ipairs(NS.HIDDEN_QUESTS.ids) do hidden[id] = true end
+local model = BBQ.Model.New(data, { { "forever", BBQ.FOREVER_OVERRIDES } }, { hidden = hidden })
+model.xp = LibQuestieDB.Support.Get("QuestXP").db
+
+local ORC, WARRIOR = 2, 1
+
+local function plan(o)
+  local p = H.Progress(o.done or {})
+  p:SetLog(o.log or {})
+  local ctx = H.Ctx(model, p, { level = o.level, raceId = ORC, classId = WARRIOR, faction = "Horde", pos = o.pos,
+    transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, scope = o.scope, maxSteps = o.maxSteps or 30,
+    preset = o.preset, logMax = 40 })
+  return BBQ.Planner.Plan(model, ctx), ctx
+end
+
+local function pickups(route)
+  local out = {}
+  for _, s in ipairs(route.steps) do
+    if s.kind == "pickup" then for _, id in ipairs(s.quests) do out[#out + 1] = id end end
+  end
+  return out
+end
+
+T("leveling: the game's experience reduction, and real rewards from the Forever XP table", function()
+  H.eq(LV.Mult(0), 1, "your level"); H.eq(LV.Mult(5), 1, "5 below: all of it")
+  H.eq(LV.Mult(6), 0.8, "6 below"); H.eq(LV.Mult(7), 0.6, "7 below"); H.eq(LV.Mult(8), 0.4, "8 below")
+  H.eq(LV.Mult(9), 0.2, "9 below"); H.eq(LV.Mult(10), 0.1, "10 below"); H.eq(LV.Mult(-3), 1, "above you: all of it")
+  local base, ql = LV.Base(model, 790) -- Sarkoth: {level 3, 450} in the table
+  H.ok(base and base > 0 and ql, "Sarkoth has a reward: " .. tostring(base))
+  H.eq(LV.Reward(model, 790, ql), base, "at its level: all of it")
+  H.eq(LV.Reward(model, 790, ql + 8), math.floor(base * 0.4), "8 levels above it: 40%")
+  H.eq(LV.Reward(model, 999999, 10), nil, "not in the table: unknown")
+  local r10, r30 = LV.Ref(model, 10), LV.Ref(model, 30)
+  H.ok(r10 and r30 and r30 > r10, "a typical reward grows with the level: " .. tostring(r10) .. " / " .. tostring(r30))
+  local v = LV.Value(model, 790, ql)
+  H.ok(v and v > 0, "value at its level: " .. tostring(v))
+end)
+
+T("leveling: a level 12 Orc in Durotar skips its low quests; the balanced route takes them", function()
+  local pos = { map = 1411, x = 52.0, y = 43.0 } -- Razor Hill
+  local scope = { [1411] = true }
+  local lv = plan({ level = 12, pos = pos, scope = scope, preset = "leveling" })
+  local bal = plan({ level = 12, pos = pos, scope = scope, preset = "balanced" })
+  local low = 0
+  for _, id in ipairs(pickups(lv)) do
+    local _, ql = LV.Base(model, id)
+    ql = ql or model:Quest(id).level
+    if ql and 12 - ql >= LV.LOW_DIFF and not LV.LeadsOn(model, id, 12) then low = low + 1
+      H.ok(false, "low quest picked up: " .. model:Quest(id).name .. " (" .. ql .. ")") end
+  end
+  H.eq(low, 0, "no pickup 7+ levels below")
+  local balLow = 0
+  for _, id in ipairs(pickups(bal)) do
+    local q = model:Quest(id)
+    if q.level and q.level > 0 and 12 - q.level >= LV.LOW_DIFF then balLow = balLow + 1 end
+  end
+  H.ok(balLow > 0, "the balanced route does pick them up: " .. balLow)
+  H.ok(#lv.steps > 0, "still a route: " .. H.Describe(model, lv))
+  local skipped
+  for id, note in pairs(lv.notes) do if note:find("leveling route", 1, true) then skipped = id break end end
+  H.ok(skipped, "a skipped quest says why")
+end)
+
+T("leveling: Orcs in Durotar and the Barrens; more experience, and more per yard walked, than the balanced route", function()
+  local function xpOf(route, level)
+    local total, yards = 0, 0
+    for _, s in ipairs(route.steps) do
+      yards = yards + (s.yards or 0)
+      if s.kind == "turnin" then for _, id in ipairs(s.quests) do total = total + (LV.Reward(model, id, level) or 0) end end
+    end
+    return total, yards
+  end
+  local CROSSROADS, RAZOR = { map = 1413, x = 51.5, y = 30.3 }, { map = 1411, x = 52.0, y = 43.0 }
+  for _, sc in ipairs({ { 6, RAZOR, 1411 }, { 12, RAZOR, 1411 }, { 14, CROSSROADS, 1413 }, { 18, CROSSROADS, 1413 } }) do
+    local level, pos, scope = sc[1], sc[2], { [sc[3]] = true }
+    local a, ay = xpOf(plan({ level = level, pos = pos, scope = scope, preset = "leveling", maxSteps = 60 }), level)
+    local b, by = xpOf(plan({ level = level, pos = pos, scope = scope, preset = "balanced", maxSteps = 60 }), level)
+    H.note(string.format("level %d, %s, 60 steps: leveling %d xp over %d yards, balanced %d xp over %d yards", level,
+      model:MapName(sc[3]), a, ay, b, by))
+    H.ok(a > b, "more experience in turn-ins at level " .. level)
+    H.ok(a / math.max(ay, 1) > b / math.max(by, 1), "more experience per yard at level " .. level)
+  end
+end)
+
+T("leveling: low quests in the log with nothing done are suggested for abandoning; worked, kept or near ones are not", function()
+  -- the user, 2026-12-04: "the leveling mode should suggest abandoning low level quests if they aren't worked at all"
+  local near
+  for id, x in pairs(model.xp) do
+    if type(x) == "table" and x[1] == 17 and model:Quest(id) then near = id break end
+  end
+  H.ok(near, "a level 17 quest in the data")
+  local p = H.Progress({})
+  p:SetLog({
+    { id = 790, title = "Sarkoth", objectives = { { text = "Sarkoth's Mangled Claw: 0/1", finished = false } } },
+    { id = 5441, title = "Lazy Peons", objectives = { { text = "Peons Awoken: 2/5", finished = false } } },
+    { id = 4402, title = "Galgar's Cactus Apple Surprise", objectives = { { text = "Cactus Apple: 0/10", finished = false, have = 0, need = 10 } } },
+    { id = near, title = "near", objectives = { { text = "Thing: 0/8", finished = false } } },
+  })
+  local list = LV.AbandonList(model, p, 18)
+  local ids = {}
+  for _, e in ipairs(list) do ids[e.id] = e end
+  H.ok(ids[790], "Sarkoth, level 3, nothing done: suggested")
+  H.ok(ids[790] and ids[790].share == 0.1 and ids[790].name == model:Quest(790).name, "10% of its experience, by name")
+  H.ok(ids[4402], "Cactus Apple Surprise, 0/10: suggested")
+  H.no(ids[5441], "Lazy Peons, 2/5 done: worked on, not suggested")
+  H.no(ids[near], "a level 17 quest: not suggested")
+  local at9 = LV.AbandonList(model, p, 9)
+  H.ok(#at9 == 1 and at9[1].id == 4402 and at9[1].share == 0.8, "grey: 6 levels below (80%) is suggested at level 9")
+  H.eq(#LV.AbandonList(model, p, 8), 0, "at level 8 nothing is far enough below")
+  H.no(LV.AbandonList(model, p, 18, { keep = { [790] = true } })[1].id == 790, "kept: not suggested")
+  local runs = LV.AbandonList(model, p, 18, { skip = { [790] = true, [4402] = true } })
+  H.eq(#runs, 0, "part of a run: not suggested")
+  -- complete, or nothing to do but turn in: not suggested
+  p:SetLog({ { id = 790, title = "Sarkoth", complete = true, objectives = { { text = "Sarkoth's Mangled Claw: 1/1", finished = true } } },
+    { id = 4402, title = "x", noObjectives = true, complete = true, objectives = {} } })
+  H.eq(#LV.AbandonList(model, p, 18), 0, "ready to turn in: not suggested")
+end)
+
+T("leveling: a low quest that leads to a dungeon or class quest, or into a new zone, is never suggested for abandoning", function()
+  -- the user, 2026-12-04: "if the quest is part of a chain for a dungeon or class quest, then it doesn't get touched
+  -- because it will be done eventually". The tester's log at 19: The Forgotten Pools (13) leads on to Leaders of the
+  -- Fang (Wailing Caverns).
+  LoadAddonFile("Data/Dungeons.lua")
+  local dungeon = {}
+  for _, d in ipairs(NS.DUNGEON_QUESTS) do for _, id in ipairs(d[4]) do dungeon[id] = true end end
+  local function log(ids)
+    local p = H.Progress({})
+    local t = {}
+    for _, id in ipairs(ids) do t[#t + 1] = { id = id, title = "x", objectives = { { text = "Thing: 0/5", finished = false } } } end
+    p:SetLog(t)
+    return p
+  end
+  local function has(list, id) for _, e in ipairs(list) do if e.id == id then return true end end return false end
+  H.ok(LV.InSpecialChain(model, 870, dungeon), "The Forgotten Pools leads to Leaders of the Fang")
+  H.no(has(LV.AbandonList(model, log({ 870 }), 30, { dungeon = dungeon }), 870), "The Forgotten Pools: kept even at 30")
+  H.no(has(LV.AbandonList(model, log({ 1100 }), 45, { dungeon = dungeon }), 1100), "Lonebrow's Journal (to Razorfen Kraul): kept")
+  H.no(has(LV.AbandonList(model, log({ 1665 }), 30, { dungeon = dungeon }), 1665), "Bartleby's Mug (warrior quests): kept")
+  H.ok(has(LV.AbandonList(model, log({ 1492 }), 17, { dungeon = dungeon }), 1492), "Wharfmaster Dizzywig (11, no such chain) at 17: suggested")
+  -- a chain that goes on to quests worth doing, however far down (the user, 2026-12-04: "also quest chains that lead to
+  -- higher level quests for when/if you come back to a zone"): at 25, The Forgotten Pools (13) and the next four steps
+  -- (16) are grey; the sixth step, Leaders of the Fang (22), is not
+  H.ok(LV.LeadsOn(model, 870, 25, 0, LV.ABANDON_DIFF, LV.CHAIN_DEPTH), "The Forgotten Pools leads on to a level 22 quest, 5 steps down")
+  H.no(has(LV.AbandonList(model, log({ 870 }), 25, {}), 870), "kept for its chain, even with no dungeon list")
+  H.ok(has(LV.AbandonList(model, log({ 870 }), 30, {}), 870), "at 30 the whole chain is grey: suggested (no dungeon list given)")
+  -- leads into a new zone (the user, 2026-12-04: "also breadcrumb quests for moving to a new zone")
+  H.ok(LV.ZoneLead(model, 840), "Conscript of the Horde: Durotar to the Barrens")
+  H.no(has(LV.AbandonList(model, log({ 840 }), 20, { dungeon = dungeon }), 840), "Conscript of the Horde: kept")
+  H.ok(model:Quest(676).breadcrumbFor, "The Hammer May Fall: a breadcrumb in the data")
+  H.no(has(LV.AbandonList(model, log({ 676 }), 45, { dungeon = dungeon }), 676), "The Hammer May Fall: kept")
+  H.no(LV.ZoneLead(model, 1492), "Wharfmaster Dizzywig: given and turned in in the Barrens, no lead")
+end)
+
+T("leveling: a run (class quest, dungeon) still takes every quest of its chain", function()
+  local p = H.Progress({})
+  local ctx = H.Ctx(model, p, { level = 20, raceId = ORC, classId = WARRIOR, faction = "Horde", pos = { map = 1411, x = 52, y = 43 },
+    transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, scope = { [1411] = true }, preset = "leveling", logMax = 40 })
+  ctx.focus = { [790] = true } -- Sarkoth, level 3
+  local r = BBQ.Planner.Plan(model, ctx)
+  H.ok(H.StepIndex(r, "pickup", 790), "picked up in a run: " .. H.Describe(model, r))
+end)

@@ -12,7 +12,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB and TomTom.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom draws the arrow. Questie is optional.
 
-**Status: 0.9.7, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.9.8, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -59,6 +59,13 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 - **Coming up:** quests that open in your next two levels or once you turn in a quest you carry, and the next dungeon.
 - **Ask in chat:** the speech-bubble icon on the next-step frame puts the step's quest link in your chat box, ready for your question.
 
+## Leveling your way
+
+- **Zone by level:** one zone at a time for your level, Durotar then the Barrens and on. When you reach the next zone's level, a pop-up asks to move on; the route then finishes your turn-ins and takes the quests that lead there.
+- **Leveling (beta) route:** experience first, more like a leveling guide. It skips new quests far below you and prefers quests worth more experience for the walk; pairs well with Zone by level. Beta: tuned offline and still changing as we play it.
+- **Clean out your log (Leveling beta):** a grey quest you haven't started gets a prompt to abandon it (the game asks first), or keep it. Never one that leads to a dungeon, a class quest, a new zone or a quest still worth doing. `/bbq abandon` lists them.
+- **The sleeping bag:** from level 16 a pop-up offers to route the Cozy Sleeping Bag chain, for its extra experience.
+
 ## Items
 
 - **Quests that start from an item:** it sends you where the item drops, lies or is sold.
@@ -80,6 +87,7 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 
 - With dungeon quests on, it suggests a dungeon before you outlevel it.
 - **Route it** gathers all of that dungeon's quests and the quests that lead to them, then lists them inside.
+- Dungeon quests you already carry wait for that run, so you do them all in one trip.
 
 ## Playing together
 

@@ -12,6 +12,10 @@
 --     its chain that is open now, with every prerequisite still to do (DungeonRun.Chain: on any map). Empty when the
 --     chain has nothing open now (done, or the next one needs a higher level): the run is over, and that next quest is
 --     offered on its own once it opens.
+--   * ClassRun.CHAINS: quest chains offered the same way, though none of their quests is a class quest (user,
+--     2026-12-04: "a pop up that will route the sleeping bag quest around level 16 for any players that want to rush to
+--     get the sleeping bag item for extra xp"). Offered from the chain's level, or whatever your level once one of its
+--     quests is in your log; a run follows the chain as it follows a class quest's.
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -22,6 +26,16 @@ local CR = {}
 BBQ.ClassRun = CR
 
 local OPEN = { available = true, inprogress = true, ready = true }
+
+-- The Cozy Sleeping Bag (its rested experience bonus: Questie's QuestieXP, "Well-Rested (Sleeping Bag in Forever)"):
+-- the remains in the Barrens (Horde, 79007) or Westfall (Alliance, 79008), then Stonetalon, Loch Modan's dam and
+-- Thoradin's Wall. Its quests need level 14; level 16 to 20 is a sensible time to go.
+CR.CHAINS = {
+  { key = "sleepingbag", name = "Cozy Sleeping Bag", level = 16,
+    ids = { 79007, 79008, 79192, 79980, 79974, 79975, 79976 } },
+}
+CR.chainOf = {}
+for _, c in ipairs(CR.CHAINS) do for _, id in ipairs(c.ids) do CR.chainOf[id] = c end end
 
 CR.MAX_CLASSES = 3 -- a mask allowing more classes is an ordinary quest with an exception, not a class quest
 
@@ -41,8 +55,8 @@ function CR.IsClass(q)
   return mask ~= 0 and classCount(mask) <= CR.MAX_CLASSES
 end
 
--- o = { declined = { [id] = true }, progress (the quest log) }. Returns a list:
---   { id, name, level, inLog = bool, ready = bool }.
+-- o = { declined = { [id] = true }, level (the character's) }. Returns a list:
+--   { id, name, level, inLog = bool, ready = bool, bag = bool (a CHAINS entry), chain }.
 function CR.Offers(model, eval, o)
   o = o or EMPTY
   local declined = o.declined or EMPTY
@@ -53,6 +67,21 @@ function CR.Offers(model, eval, o)
       if CR.IsClass(q) then
         out[#out + 1] = { id = id, name = q.name or ("quest " .. id), level = U.QuestLevel(q),
                           inLog = st ~= "available", ready = st == "ready" }
+      end
+    end
+  end
+  -- the chains (CHAINS): at their first open quest, once you reach their level or have one of them in your log
+  for _, c in ipairs(CR.CHAINS) do
+    local no, first = false, nil
+    for _, id in ipairs(c.ids) do
+      if declined[id] then no = true end
+      if not first and OPEN[eval.state[id]] then first = id end
+    end
+    if first and not no then
+      local st = eval.state[first]
+      local inLog = st ~= "available"
+      if inLog or (o.level or 0) >= c.level then
+        out[#out + 1] = { id = first, name = c.name, inLog = inLog, ready = st == "ready", bag = true, chain = c }
       end
     end
   end
@@ -74,7 +103,7 @@ function CR.Line(model, eval, id)
     seen[x] = true
     if eval.state[x] ~= "completed" then ids[#ids + 1] = x return end
     for _, f in ipairs(model:RequiredBy(x) or EMPTY) do
-      if CR.IsClass(model:Quest(f)) then walk(f, depth + 1) end
+      if CR.IsClass(model:Quest(f)) or CR.chainOf[x] and CR.chainOf[f] == CR.chainOf[x] then walk(f, depth + 1) end
     end
   end
   walk(id, 0)

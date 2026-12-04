@@ -576,6 +576,107 @@ Done so far (2026-11-22):
   covers it if not).
   Test: ui_smoke "on a flight path the step stays until you land...".
   Seen working in game by the tester (2026-11-29).
+* 0.9.8 (2026-12-04): the Ignored page lists the quest items you kept instead of throwing away (the user, 2026-12-04: "add
+  a reset button for ignored item throwaways to the ignored panel"): under "Quest items you kept", each by name (or
+  "item N" while the client does not know it), a click suggests it again; "Suggest every kept item again" resets them
+  all, like /bbq junk reset. Below it, "Quests you kept from abandoning" does the same for the low quests you kept
+  when the Leveling (beta) route asked to abandon them ("Ask about every kept quest again", like /bbq abandon reset).
+  Tests: ui_smoke "ignored page: quest items you kept...", "ignored page: low quests you kept from abandoning...".
+  Seen working in game by the tester (2026-12-04).
+* 0.9.8 (2026-12-04): evaluations after events are spread over frames (tester, 2026-12-04, /bbq perf: "bags: read log 0,
+  evaluate 556, route 409 over 72 frames"). The 556 ms was the first evaluation after logging in: a bag update at
+  login names it "bags", and the first one builds the quest records (offline: 653 ms cold, about 40 ms after; 74 ms
+  in game). An update from an event that must evaluate (the first one, a quest accepted or turned in, a level, a bag
+  item that makes a quest show, ...) now runs in the re-plan's background job: the evaluation pauses every 4 ms, the
+  old one stays in use until the new one is done, then the route follows in the same job. A newer update replaces
+  the job and evaluates again. Slash commands and settings still evaluate at once. /bbq perf shows "evaluate N over M
+  frames".
+  Test: ui_smoke "an event's evaluation runs in slices over several frames too...". Seen working in game by the
+  tester (2026-12-04): "bags: read log 1, evaluate 544 over 29 frames, route 355 over 61 frames", longest single-frame
+  part 7 ms (was 557). 544 ms over 29 frames is about 19 ms a frame, more than the 4 ms aimed at: the clock was read
+  every 50 quests, and on the first evaluation some take long to build. Every 5 changed little (tester: "evaluate 544
+  over 32 frames"): the time was in two one-off builds before the first pause, the quest list (Model:QuestIds,
+  converting every record: 427 ms offline) and its indexes (Model:BuildIndexes, 187 ms). Both now pause every 20
+  quests when called from the background job, and publish their result only once whole (a build that pauses never
+  leaves half an index to another caller). Offline, a cold evaluation now has 1,827 pauses, the longest stretch
+  between two 1 ms. Test: realdata "the first evaluation of a new model pauses through its one-off work too...".
+  Seen working in game by the tester (2026-12-04): "update: read log 0, evaluate 334 over 79 frames, route 463 over 80
+  frames", longest single-frame part 7 ms. The same readout had "bags: read log 0, evaluate -, route - over - frames":
+  an update replaced by a newer one before it finished; /bbq perf now says "replaced by a newer update before it
+  finished" for those (not checked in game).
+* 0.9.8 (2026-12-04): dungeon quests in the log wait for their dungeon's run (tester, 2026-12-04, level 19 Orc Hunter,
+  leveling preset: the route sent them to collect Wailing Essence for Smart Drinks in the Barrens; "This quest should
+  come up when on the dungeon run for wailing caverns"; the user chose: every dungeon quest, every preset). With
+  dungeon quests switched on, a dungeon quest in the log that can be done in front of the entrance (Smart Drinks,
+  Deviate Hides, Serpentbloom: Objectives.OutsideDungeon) gets no work step unless a run of its dungeon is going; its
+  note says "done on a Wailing Caverns run (/bbq dungeon)". Ready to turn in, it is routed as before. With dungeon
+  quests off nothing changes (no run to wait for). This replaces 0.6.0's "routed outside without a run" for quests
+  already in the log; picking them up is routed as before.
+  Test: ui_smoke "dungeon quests in the log wait for their dungeon's run...". Not checked in game.
+* 0.9.8 (2026-12-04): a little stutter running around with Leveling (beta) (tester, 2026-12-04, "unsure if it's from our
+  addon"). Offline, a 30-step plan around the Crossroads at 19 took 259 ms balanced and 389 ms leveling. Each quest's
+  experience value and pickup skip are now kept per level on the model instead of worked out again at every step:
+  317 ms (balanced 219 ms on that run). What is left is mostly the wider level band (8): more pickups looked at per
+  step. Planning is spread over frames. The tester: "The stutter seems to be gone". Their /bbq perf afterwards: routes
+  354-409 ms over 62-72 frames (4 ms each), evaluations 74 ms, and one of 556 ms in one frame on a bag update (an item
+  that makes a quest show came or went; probably the first evaluation after logging in, not confirmed). Seen working
+  in game by the tester (2026-12-04).
+* 0.9.8 (2026-12-04): Leveling (beta) suggests abandoning low quests nobody has worked on (user, 2026-12-04: "the leveling
+  mode should suggest abandoning low level quests if they aren't worked at all"). The tester's log at 19 had no such
+  quest (every low one finished or started; The Forgotten Pools only 6 below), so the user widened it: "include grey
+  quests 6 levels below but if the quest is part of a chain for a dungeon or class quest, then it doesn't get touched",
+  "also breadcrumb quests for moving to a new zone", "also quest chains that lead to higher level quests for when/if
+  you come back to a zone". A grey log quest (6 or more levels below you), with every objective at 0 and none
+  finished, not ready to turn in, not part of a run, with no quest anywhere down its chain (up to 12 steps) within 5
+  levels of you or above you (at 25, The Forgotten Pools is kept for Leaders of the Fang, 5 steps down),
+  not in a chain to a dungeon or class quest (The Forgotten Pools leads to Leaders of the Fang, Wailing Caverns: kept)
+  and no lead into a new zone (a breadcrumb, or turned in only in another zone, cities aside: Conscript of the Horde
+  kept), gets a next-step prompt: Abandon (the game's own question first, then the quest is
+  abandoned by its log line) or Keep (not asked again on this character). `/bbq abandon` lists them, `/bbq abandon
+  reset|on|off`. Only with the Leveling (beta) preset.
+  Tests: leveling "low quests in the log with nothing done are suggested for abandoning...", "a low quest that leads
+  to a dungeon or class quest, or into a new zone..."; ui_smoke "leveling: a low
+  quest in the log with nothing done...".
+  Not checked in game: whether abandoning through the classic log API works in WoW Forever.
+* 0.9.8 (2026-12-04): a new route preset, Leveling (beta) (user, 2026-12-04: "an optimized route. One that is more akin to a
+  leveling guide. For the people that want to use our addon but still efficiently level from 1-60"; listed as beta,
+  tested on a new character with Zone by level). Experience from QuestieDB's Forever QuestXP table with the classic
+  reduction below your level; pickups 7+ levels below you skipped unless a follow-up is worth it; a bonus for each
+  step's experience against a typical quest of your level; travel weighs most. In Settings (Route preset), the setup
+  and /bbq preset leveling. Offline: a level 12 Orc in Durotar skips its low quests (balanced takes them); 60-step
+  routes of an Orc at 6, 12, 14 and 18 bring more turn-in experience than balanced, and more per yard walked. Not
+  modelled: how long a quest takes (kill counts, drop chances), mob experience, Alliance routes.
+  Tests: leveling "...", ui_smoke "leveling preset...".
+  The setup's welcome page points to it ("Want to level faster? Try the Leveling (beta) route on the next page"),
+  and the setup window is 20 pixels taller for the line. The welcome page, the dropdown and the setup choice seen in game by
+  the tester (2026-12-04). The route itself is not played yet:
+  routes not checked in game.
+* 0.9.8 (2026-12-04): the Hall of Thanes dungeon popup warns the Horde that it is inside Ironforge, so they will die to the
+  city guards and corpse run in to reach it (user, 2026-12-04). The Alliance and other dungeons get no warning.
+  Seen working in game by the tester (2026-12-04).
+* 0.9.8 (2026-12-04): a new route scope, Zone by level (user, 2026-12-04: "a mode that routes to zones by level. Like after
+  durotar it routes to barrens ... when you reach the lowest end of the next zone's bracket, a pop up would come up
+  asking if you would like to move on to the next zone. then if players accept it, the guide would route remaining turn
+  ins for their current zone, no pick ups unless needed breadcrumb quests for the next zone"; then "when zones have
+  large brackets, feel free to pop up suggest zones halfway through, then pop up suggest going back to the zone later",
+  "north barrens is lower level than southern barrens so a zone in-between them is usually what people do" and "it's
+  okay to route players into places close by to cleanup/finish quest chains. like durotar has quests that go into
+  orgrimmar"). One zone at a time, with its quest chains into cities on the same continent; a "Next zone" popup at
+  the next zone's level, halfway through a large zone, or when the zone is nearly done; Move on finishes this zone's
+  quests in your log and picks up breadcrumbs only, then goes there. Level ranges: the classic ones and Wowhead's for
+  Forever's new zones. Not checked: Alliance zones, the higher levels, and whether Forever changed
+  any classic zone's range.
+  Tests: realdata "zone by level: ...", ui_smoke "zone by level: stays in Durotar...".
+  Seen working in game by the tester (2026-12-04).
+* 0.9.8 (2026-12-04): a popup offers the Cozy Sleeping Bag chain from level 16 (user, 2026-12-04: "a pop up that will route
+  the sleeping bag quest around level 16 for any players that want to rush to get the sleeping bag item for extra
+  xp"). Same popup and buttons as a class quest run, titled "Sleeping bag": Route it follows the chain from the Barrens
+  remains (Horde) or Westfall (Alliance) to the satchel at Thoradin's Wall. Its quests (rated level 22 to 32, need 14)
+  no longer wait for the difficulty setting, as they are objects to click; offline, a level 16 Orc's normal route still
+  does not reach them in its first 60 steps. Not checked in game: the Alliance start, and whether Stepping Stones'
+  board (the data lists one) is where each faction finds it.
+  Tests: realdata "Cozy Sleeping Bag: offered from level 16...", ui_smoke "sleeping bag popup...".
+  Seen working in game by the tester (2026-12-04).
 * 0.9.7 (2026-12-03): Marla's Last Wish (6395) leads to Marla's Grave once you hold Samuel's Remains (tester, 2026-12-03:
   "this quest never led me back to the grave after i got the remains"). The log's one line, "Samuel's Remains Buried",
   names the item you get first, so the grave looked like an objective the game's quest does not have and was left

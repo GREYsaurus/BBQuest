@@ -27,6 +27,9 @@ If you like it too, please favorite it and leave a comment.
 [*][b]Keep room in your quest log.[/b] From 35 of 40, turn-ins come first; once it is full, the route goes where the most turn-ins are. Easy work on the way comes first, for more to hand in.
 [*][b]Catch world events[/b] while they run, first, so you finish before they end.
 [*][b]Pick up handy errands:[/b] a flight point you walk past, or a new inn to call home when your hearthstone points far away.
+[*][b]Zone by level:[/b] one zone at a time for your level, Durotar then the Barrens and on. When you reach the next zone's level, a pop-up asks to move on; the route then finishes your turn-ins and takes the quests that lead there.
+[*][b]Leveling (beta) route:[/b] experience first, more like a leveling guide. It skips new quests far below you and prefers quests worth more experience for the walk; pairs well with Zone by level. Beta: tuned offline and still changing as we play it.
+[*][b]Clean out your log (Leveling beta):[/b] a grey quest you haven't started gets a prompt to abandon it (the game asks first), or keep it. Never one that leads to a dungeon, a class quest, a new zone or a quest still worth doing.
 [/list]
 
 [size=4][b]Know exactly what to do next[/b][/size]
@@ -54,7 +57,8 @@ If you like it too, please favorite it and leave a comment.
 [*][b]Leftover quest items:[/b] a quest item no quest of yours needs any more gets a step to throw it away and a red X in your bags (the game's bags, Baganator and Bagnon). Keep it if you like; [font=Courier New]/bbq junk[/font] lists them.
 [*][b]Library books[/b] for Undercity (Horde) or Stormwind (Alliance) are picked up while you quest near them, never a trip just for a book. With 5 books, it takes you to the librarian.
 [*][b]Books only mode[/b] (the Books page): nothing but books, the nearest one next on any map, and the librarian at 10 to 15 books (you choose). A book in a zone far above your level gets a warning.
-[*][b]Dungeons before you outlevel them:[/b] with dungeon quests on, it suggests a dungeon at the right level. [b]Route it[/b] gathers all of its quests and the quests that lead to them.
+[*][b]Dungeons before you outlevel them:[/b] with dungeon quests on, it suggests a dungeon at the right level. [b]Route it[/b] gathers all of its quests and the quests that lead to them. Dungeon quests you already carry wait for that run, so you do them all in one trip.
+[*][b]The sleeping bag:[/b] from level 16 a pop-up offers to route the Cozy Sleeping Bag chain, for its extra experience.
 [*][b]Class quests first:[/b] class quests (often a new ability or a strong reward) get a small head start in the route. When one opens, or is already in your log, a pop-up offers a run that routes only that quest, wherever it is, until it is done.
 [/list]
 
@@ -85,7 +89,8 @@ If you like it too, please favorite it and leave a comment.
 [*][font=Courier New]/bbq[/font] opens or closes the quest window; [font=Courier New]/bbq next[/font] prints the next steps.
 [*][font=Courier New]/bbq setup[/font] runs this character's setup again.
 [*][font=Courier New]/bbq why <quest id>[/font] explains why a quest is or isn't in the route.
-[*][font=Courier New]/bbq preset strict|balanced|travel[/font] and [font=Courier New]/bbq scope zone|continent|all[/font] change how and where the route plans.
+[*][font=Courier New]/bbq abandon[/font] (Leveling (beta) route): low quests in your log you haven't started, to abandon.
+[*][font=Courier New]/bbq preset strict|balanced|travel|leveling[/font] and [font=Courier New]/bbq scope zone|level|continent|all[/font] change how and where the route plans.
 [*][font=Courier New]/bbq dungeon[/font] lists dungeons you will soon outlevel; [font=Courier New]/bbq suggest[/font] lists zones worth going to next.
 [*][font=Courier New]/bbq report[/font] writes a problem report; [font=Courier New]/bbq discord[/font] shows the Discord link; [font=Courier New]/bbq perf[/font] shows update timings.
 [*][font=Courier New]/bbq import questwarden[/font] brings over your Questwarden settings.
@@ -121,17 +126,19 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 [b]Will it slow my game down?[/b]
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, [font=Courier New]/bbq perf[/font] shows the timings to include in a report.
 
-[size=4][b]What's new in 0.9.7[/b][/size]
+[size=4][b]What's new in 0.9.8[/b][/size]
 
-Fixes from a day of testing, each seen working in game.
+[b]A big update, and a heads-up:[/b] I'm away this weekend, so I won't be working on the addon for a few days. If something breaks or looks wrong, please report it through any of the ways under Links and support below: a problem report in #bug-reports on the Discord is best ([font=Courier New]/bbq report[/font] writes one for you). I'll go through every report as soon as I'm back. Thank you for playing and testing!
 
 [list]
-[*][b]No stutter after picking up a quest item:[/b] a count going up (2/10 to 3/10) no longer re-checks every quest in one frame.
-[*][b]Auto accept:[/b] Hidden Enemies (from Thrall) is accepted again; it was taken for an escort. Quests a giver offers you, such as As Above, So Below and The One That Got Away, are accepted even when the quest data leaves your race out.
-[*][b]One line for "use the item" quests:[/b] Discipline reads "use Executor's Motivator (Deathguards motivated) 0/5" instead of a Kill line for every Deathguard. Kodo Roundup is one line too.
-[*][b]Marla's Last Wish[/b] leads you back to Marla's Grave once you hold Samuel's Remains. Quests where you use a given item at an object now say so.
-[*][b]Night Web's Hollow[/b] counts Night Web Spiders and Young Night Web Spiders on their own lines.
-[*][b]Bug report and Discord windows[/b] select their text again when gamepad mode is on but you're on mouse and keyboard. The problem report gains a Gamepad line.
+[*][b]Zone by level[/b] (new route scope): one zone at a time for your level. When you reach the next zone's level, a pop-up asks to move on; the route then finishes your turn-ins and takes the quests that lead there. Large zones can suggest a side trip halfway and send you back later.
+[*][b]Leveling (beta)[/b] (new route preset): experience first, more like a leveling guide. It skips new quests far below you and prefers quests worth more experience for the walk, using the quest experience table for WoW Forever. Pairs well with Zone by level. It's beta: tuned offline and still changing as we play it, so tell us where it feels slow.
+[*][b]Clean out your log (Leveling beta):[/b] a grey quest you haven't started gets a prompt to abandon it (the game asks first) or keep it. Never one that leads to a dungeon, a class quest, a new zone or a quest still worth doing. [font=Courier New]/bbq abandon[/font] lists them.
+[*][b]Dungeon quests wait for their run:[/b] with dungeon quests on, the ones in your log (Smart Drinks, Deviate Hides and the like) are no longer sent to the cave in front of the entrance; they come up when you route that dungeon, so you do them all in one trip. Turn-ins are still routed.
+[*][b]The sleeping bag:[/b] from level 16 a pop-up offers to route the Cozy Sleeping Bag chain.
+[*][b]Hall of Thanes:[/b] the dungeon pop-up warns the Horde that it is inside Ironforge, so expect a corpse run.
+[*][b]Ignored page:[/b] quest items you kept from throwing away, and quests you kept from abandoning, can each be suggested again with a click, or all at once.
+[*][b]Smoother:[/b] the check of every quest after logging in, turning in, levelling up and the like is now spread over frames, like the route (the first one after a reload used to freeze the game for about half a second). [font=Courier New]/bbq perf[/font] shows it.
 [/list]
 
 [size=4][b]Links and support[/b][/size]

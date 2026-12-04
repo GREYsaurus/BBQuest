@@ -764,6 +764,7 @@ T("setup wizard: opens once on a new character, choices are this character's, Fi
   H.eq(f.page, 1, "on the first page"); H.eq(f.step._text, "Step 1 of 5", "step shown")
   H.ok(f.pages[1].text._text:find("Thank you", 1, true) and f.pages[1].body._text:find("not a speed-leveling guide", 1, true)
     and f.pages[1].body._text:find("my wife", 1, true), "the welcome page: why it exists, and thanks")
+  H.ok(f.pages[1].body._text:find("Leveling (beta)", 1, true), "and points to the Leveling (beta) route")
   f.next._scripts.OnClick(); H.eq(f.page, 2, "then the settings")
   local c = BBQuestCharDB.completionist
   local before = { preset = c.settings.preset, flights = c.settings.flights, dungeon = c.settings.include.dungeon }
@@ -943,6 +944,97 @@ T("class quest run: offered for a class quest, Route it routes only it, stop end
   R.dirty = true; R.Update()
 end)
 
+T("zone by level: stays in Durotar, offers the Barrens at 10, moving on picks up only breadcrumbs, then the Barrens", function()
+  -- user, 2026-12-04: "a mode that routes to zones by level ... when you reach the lowest end of the next zone's bracket, a
+  -- pop up would come up asking if you would like to move on to the next zone"
+  local level = UnitLevel
+  local LZ = BBQ.LevelZones
+  BBQ.Store.Settings().classRuns = false -- the class quest popup would come first
+  BBQuestCharDB.completionist.levelZone = nil
+  UnitLevel = function() return 10 end
+  slash("scope level")
+  R.dirty = true; R.Update()
+  local lz = BBQuestCharDB.completionist.levelZone
+  H.eq(lz and lz.map, 1411, "begins in Durotar, where you are")
+  H.ok(R.scopeMaps and R.scopeMaps[1411] and not R.scopeMaps[1413], "the route stays in Durotar")
+  H.eq(R.ZoneOffer(), nil, "just begun at level 10: no popup for two levels")
+  lz.since = 1 -- as if you began Durotar at level 1
+  R.dirty = true; R.Update()
+  local f = _G.BBQuestZoneOffer
+  H.ok(f and f:IsShown() and f.entry and f.entry.map == 1413, "level 10: the Barrens offered")
+  H.ok(f.text._text:find("The Barrens", 1, true), f.text._text)
+  H.eq(R.DungeonOffer(), nil, "one popup at a time")
+  f.later._scripts.OnClick()
+  R.dirty = true; R.Update()
+  H.ok(not f:IsShown(), "Not now: not again at this level")
+  R.zoneSnoozed = nil
+  R.dirty = true; R.Update()
+  H.ok(f:IsShown(), "next level (or login): offered again")
+  f.go._scripts.OnClick()
+  H.eq(lz.next, 1413, "moving on to the Barrens")
+  R.dirty = true; R.Update()
+  local wrap = LZ.WrapFocus(R.model, R.eval, 1411, 1413)
+  H.ok(#R.route.steps > 0, "something to do first")
+  for _, st in ipairs(R.route.steps) do
+    for _, q in ipairs(st.quests) do
+      H.ok(wrap[q], "only this zone's quests in your log and breadcrumbs: " .. BBQ.Planner.StepText(R.model, st))
+    end
+  end
+  H.ok(not f:IsShown(), "no popup while moving on")
+  -- the breadcrumbs done: on to the Barrens
+  local was = {}
+  for id in pairs(wrap) do was[id] = flagged[id]; flagged[id] = true end
+  R.dirty = true; R.Update()
+  H.eq(lz.map, 1413, "in the Barrens now")
+  H.eq(lz.next, nil, "no longer moving on")
+  H.ok(R.scopeMaps[1413], "the route covers the Barrens")
+  local said = false
+  for _, m in ipairs(messages) do if m:find("on to The Barrens", 1, true) then said = true end end
+  H.ok(said, "said in chat")
+  for id in pairs(wrap) do flagged[id] = was[id] end
+  slash("scope zone")
+  BBQuestCharDB.completionist.levelZone = nil
+  BBQ.Store.Settings().classRuns = nil
+  UnitLevel = level
+  R.dirty = true; R.Update()
+end)
+
+T("sleeping bag popup: from level 16, Route it follows the Cozy Sleeping Bag chain from the Barrens", function()
+  -- user, 2026-12-04: "a pop up that will route the sleeping bag quest around level 16"
+  local level = UnitLevel
+  local function bagOffer() for _, e in ipairs(R.ClassOffers()) do if e.bag then return e end end end
+  UnitLevel = function() return 15 end
+  R.dirty = true; R.Update()
+  H.no(bagOffer(), "level 15: not offered")
+  UnitLevel = function() return 16 end
+  R.dirty = true; R.Update()
+  H.ok(bagOffer(), "level 16: offered")
+  -- class quests come first: say no thanks to them so the bag's popup shows
+  BBQuestCharDB.completionist.classDeclined = {}
+  for _, e in ipairs(R.ClassOffers()) do if not e.bag then BBQuestCharDB.completionist.classDeclined[e.id] = true end end
+  R.eval.classOffers = nil
+  R.dirty = true; R.Update()
+  local f = _G.BBQuestClassOffer
+  H.ok(f and f:IsShown() and f.entry and f.entry.bag, "the sleeping bag popup")
+  H.eq(f.title._text, "Sleeping bag", "its title")
+  H.ok(f.text._text:find("Cozy Sleeping Bag", 1, true), f.text._text)
+  H.ok(f.why._text:find("3%", 1, true) and f.why._text:find("Loch Modan", 1, true), f.why._text)
+  f.go._scripts.OnClick()
+  H.eq(BBQuestCharDB.completionist.classRun, 79007, "run started at the Barrens note")
+  H.ok(messages[#messages]:find("Cozy Sleeping Bag", 1, true), messages[#messages])
+  R.dirty = true; R.Update()
+  H.eq(R.route.steps[1] and R.route.steps[1].key, "pickup:79007",
+    "routed first: " .. (R.route.steps[1] and BBQ.Planner.StepText(R.model, R.route.steps[1]) or "no step"))
+  slash("class stop")
+  H.ok(messages[#messages]:find("Cozy Sleeping Bag", 1, true), messages[#messages])
+  BBQ.ClassOffer.frame.no._scripts.OnClick()
+  R.dirty = true; R.Update()
+  H.no(bagOffer(), "No thanks: not offered again")
+  BBQuestCharDB.completionist.classDeclined = nil
+  UnitLevel = level
+  R.dirty = true; R.Update()
+end)
+
 T("dungeon run: offered only with dungeons on, Route it follows the chain, stop ends it", function()
   BBQ.Store.Settings().classRuns = false -- the class quest popup would come first
   local level = UnitLevel
@@ -1097,6 +1189,51 @@ T("walking re-plan runs in slices over several frames; a full update replaces it
   H.no(R.job, "a full update cancels the running re-plan")
   d._scripts.OnUpdate(d); H.no(d:IsShown(), "driver stops")
   R.SLICE_MS = slice
+end)
+
+T("an event's evaluation runs in slices over several frames too, then the route (no 556 ms frame)", function()
+  -- tester, 2026-12-04, /bbq perf: "bags: read log 0, evaluate 556, route 409 over 72 frames": the first evaluation
+  -- after logging in (offline: 653 ms cold, 40 ms after) ran in one frame
+  local slice = R.SLICE_MS
+  R.SLICE_MS = 0.2
+  R.dirty = true; R.Update()
+  local before, beforeEval = R.route, R.eval
+  local inLog = beforeEval.state[747]
+  R.Schedule(true, "bags") -- C_Timer.After runs at once here: R.Update(true)
+  local d = R.replanDriver
+  H.ok(d and d:IsShown() and R.job, "evaluating in the background")
+  H.ok(R.eval == beforeEval, "the old evaluation stays until the new one is done")
+  local n = 0
+  while R.job and n < 100000 do d._scripts.OnUpdate(d); n = n + 1 end
+  H.no(R.job, "finished")
+  H.ok(R.eval ~= beforeEval and R.eval.state[747] == inLog, "a new evaluation, same states")
+  H.ok(R.route ~= before and R.route.keys[1] == before.keys[1], "then the route, same first step")
+  local e = R.perf[#R.perf]
+  H.ok(e.why == "bags" and (e.evalFrames or 1) > 1, "evaluation spread over frames: " .. tostring(e.evalFrames))
+  -- a newer update while it runs: not lost
+  R.Schedule(true, "bags")
+  d._scripts.OnUpdate(d)
+  R.Schedule(true, "accepted")
+  n = 0
+  while R.job and n < 100000 do d._scripts.OnUpdate(d); n = n + 1 end
+  H.no(R.dirty, "evaluated by the newer job")
+  H.no(R.job, "finished")
+  local found
+  for _, e in ipairs(R.perf) do if e.why == "bags" and not e.eval and not e.plan then found = true end end
+  H.ok(found, "the replaced update is in /bbq perf")
+  slash("perf")
+  local said
+  for _, m in ipairs(messages) do if m:find("bags: replaced by a newer update before it finished", 1, true) then said = true end end
+  H.ok(said, "/bbq perf says it was replaced, not dashes")
+  -- the first evaluation after logging in (no evaluation yet): sliced too
+  R.eval = nil
+  R.Schedule(true)
+  H.ok(R.job, "the first evaluation runs in the background")
+  n = 0
+  while R.job and n < 100000 do d._scripts.OnUpdate(d); n = n + 1 end
+  H.ok(R.eval and R.eval.state[747] == inLog and (R.perf[#R.perf].evalFrames or 1) > 1, "first evaluation over frames: " .. tostring(R.perf[#R.perf].evalFrames))
+  R.SLICE_MS = slice
+  R.dirty = true; R.Update()
 end)
 
 T("quest log and bag events that change nothing are skipped; /bbq perf lists updates", function()
@@ -2789,4 +2926,202 @@ T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a ste
   flagged[ESSENCE] = nil
   C_Container, GetItemInfoInstant, Baganator, Bagnon, UnitLevel = savedC, savedInstant, savedBaganator, savedBagnon, savedLevel
   R.dirty = true; R.Update()
+end)
+
+T("Hall of Thanes popup: the Horde are told it is inside Ironforge and they will corpse run in; the Alliance are not", function()
+  local Offer = NS.BBQ.DungeonOffer
+  local e = { name = "Hall of Thanes", why = { "1 quest left; dungeon level 11-19" } }
+  local _, why = Offer.Texts(e)
+  H.ok(why:find("Ironforge", 1, true) and why:find("corpse run", 1, true), "Horde warning: " .. why)
+  local saved = UnitFactionGroup
+  UnitFactionGroup = function() return "Alliance" end
+  local _, why2 = Offer.Texts(e)
+  UnitFactionGroup = saved
+  H.no(why2:find("corpse run", 1, true), "no warning for the Alliance: " .. why2)
+  local _, why3 = Offer.Texts({ name = "Ragefire Chasm", why = { "x" } })
+  H.no(why3:find("corpse run", 1, true), "no warning elsewhere")
+end)
+
+T("leveling preset: listed as Leveling (beta) in the dropdown and the setup, /bbq preset leveling, the route still plans", function()
+  local st = BBQ.Store.Settings()
+  local old = st.preset
+  NS.UI.Open(); BBQ.QuestPanel.SetView("settings")
+  local row
+  for _, f in ipairs(frames) do
+    local c, l = rawget(f, "choice"), rawget(f, "left")
+    if c and c._shown and l and l._text == "Route preset" then row = f end
+  end
+  row._scripts.OnClick(row, "LeftButton")
+  local menu = _G.BBQuestMenu
+  local b
+  for _, x in ipairs(menu.buttons) do if x._shown and x.value == "leveling" then b = x end end
+  H.ok(b, "Leveling listed")
+  b._scripts.OnClick(b)
+  H.eq(st.preset, "leveling", "picked")
+  H.eq(BBQ.Score.PRESET_TEXT.leveling, "Leveling (beta)", "named as beta")
+  BBQ.Setup.Show(); BBQ.Setup.Sync()
+  H.ok(BBQ.Setup.frame.pages[2].choices.leveling, "a setup choice")
+  BBQ.Setup.frame:Hide()
+  R.SetSetting("preset", "balanced")
+  slash("preset leveling")
+  H.eq(st.preset, "leveling", "slash command")
+  R.dirty = true; R.Update()
+  H.ok(R.route and R.route.preset == "leveling", "the route plans with it")
+  R.SetSetting("preset", old)
+  BBQ.QuestPanel.SetView("route")
+end)
+
+T("leveling: a low quest in the log with nothing done: the next-step frame asks to abandon it (the game asks first), or keep it", function()
+  -- the user, 2026-12-04: "the leveling mode should suggest abandoning low level quests if they aren't worked at all"
+  local savedLevel, savedLog, oldPreset = UnitLevel, LOG, BBQ.Store.Settings().preset
+  local savedPopups, savedShow = StaticPopupDialogs, StaticPopup_Show
+  local savedSel, savedSet, savedAb = SelectQuestLogEntry, SetAbandonQuest, AbandonQuest
+  UnitLevel = function() return 18 end
+  LOG = { { id = 790, title = "Sarkoth", obj = { { "Sarkoth's Mangled Claw: 0/1", false } } } }
+  local NA = BBQ.NextAction
+  R.SetSetting("preset", "balanced"); R.dirty = true; R.Update()
+  H.eq(#R.Abandons(), 0, "balanced route: never asked")
+  H.no((NA.frame.text._text or ""):find("Abandon ", 1, true), "balanced: a route step")
+  R.SetSetting("preset", "leveling"); R.dirty = true; R.Update()
+  H.eq(#R.Abandons(), 1, "leveling: Sarkoth, level 3, nothing done")
+  H.ok(NA.frame.text._text:find("Abandon Sarkoth", 1, true), "the step: " .. tostring(NA.frame.text._text))
+  H.ok(NA.frame.why._text:find("10%", 1, true), "why: " .. tostring(NA.frame.why._text))
+  H.eq(NA.frame.map._text, "Abandon", "the first button: Abandon")
+  H.eq(NA.frame.skip._text, "Keep", "the second button: Keep")
+  -- Abandon: the game's question first; only Yes abandons it
+  local shown, selected, abandoned
+  StaticPopupDialogs = {}
+  StaticPopup_Show = function(which, a, b, data) shown = { which = which, text = a, data = data } end
+  SelectQuestLogEntry = function(i) selected = i end
+  SetAbandonQuest = function() end
+  AbandonQuest = function() abandoned = selected end
+  NA.frame.map._scripts.OnClick()
+  H.ok(shown and shown.which == "BBQUEST_ABANDON", "asked first")
+  H.eq(abandoned, nil, "nothing abandoned before Yes")
+  StaticPopupDialogs.BBQUEST_ABANDON.OnAccept(nil, shown.data)
+  H.eq(abandoned, 1, "Yes: its log line is abandoned")
+  -- /bbq abandon lists it
+  slash("abandon")
+  H.ok(messages[#messages]:find("Abandon Sarkoth", 1, true), messages[#messages])
+  -- worked on: not asked
+  LOG = { { id = 790, title = "Sarkoth", obj = { { "Sarkoth's Mangled Claw: 1/1", true } } } }
+  R.dirty = true; R.Update()
+  H.eq(#R.Abandons(), 0, "objective done: not asked")
+  LOG = { { id = 790, title = "Sarkoth", obj = { { "Sarkoth's Mangled Claw: 0/1", false } } } }
+  R.dirty = true; R.Update()
+  -- Keep: not asked again on this character; /bbq abandon reset asks again
+  NA.frame.skip._scripts.OnClick(); R.Update()
+  H.eq(#R.Abandons(), 0, "kept")
+  H.no(NA.frame.text._text:find("Abandon ", 1, true), "kept: the route again")
+  slash("abandon reset"); R.Update()
+  H.eq(#R.Abandons(), 1, "reset: asked again")
+  slash("abandon off"); R.Update()
+  H.eq(#R.Abandons(), 0, "/bbq abandon off")
+  slash("abandon on"); R.Update()
+  H.eq(#R.Abandons(), 1, "/bbq abandon on")
+  StaticPopupDialogs, StaticPopup_Show = savedPopups, savedShow
+  SelectQuestLogEntry, SetAbandonQuest, AbandonQuest = savedSel, savedSet, savedAb
+  UnitLevel, LOG = savedLevel, savedLog
+  R.SetSetting("preset", oldPreset); R.dirty = true; R.Update()
+end)
+
+T("dungeon quests in the log wait for their dungeon's run: Smart Drinks is not worked in the cave before a Wailing Caverns run", function()
+  -- the tester, 2026-12-04, level 19 Orc Hunter, leveling preset: "Objectives for Smart Drinks: collect Wailing Essence"
+  -- in the Barrens: "This quest should come up when on the dungeon run for wailing caverns". The user: every dungeon
+  -- quest in the log waits for its dungeon's run (turn-ins stay routed).
+  local SMART = 1491
+  local savedLevel, savedLog = UnitLevel, LOG
+  local include = BBQ.Store.Settings().include.dungeon
+  UnitLevel = function() return 19 end
+  local savedMap, savedPos = C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition
+  C_Map.GetBestMapForUnit = function() return 1413 end -- the Crossroads, as in the report
+  C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.510, 0.319 end } end
+  R.SetInclude("dungeon", true)
+  R.StopRun()
+  LOG = { { id = SMART, title = "Smart Drinks", obj = { { "Wailing Essence: 0/6", false } } } }
+  R.dirty = true; R.Update()
+  H.no(H.StepIndex(R.route, "work", SMART), "no run: not worked in the cave")
+  local note = R.route.notes and R.route.notes[SMART] or ""
+  H.ok(note:find("Wailing Caverns run", 1, true), "its note says why: " .. note)
+  -- on the run it comes up
+  R.StartRun("Wailing Caverns")
+  R.dirty = true; R.Update()
+  H.ok(R.RunFocus() and R.RunFocus().set[SMART], "part of the Wailing Caverns run")
+  H.no((R.route.notes and R.route.notes[SMART] or ""):find("Wailing Caverns run", 1, true), "on the run: not held for it")
+  R.StopRun()
+  -- ready to turn in: the turn-in is routed without a run
+  LOG = { { id = SMART, title = "Smart Drinks", complete = true, obj = { { "Wailing Essence: 6/6", true } } } }
+  R.dirty = true; R.Update()
+  H.no((R.HoldForRun(nil) or {})[SMART], "ready to turn in: not held")
+  H.no((R.route.notes and R.route.notes[SMART] or ""):find("run", 1, true), "ready to turn in: no run note")
+  -- with dungeon quests switched off there is no run to wait for: worked as before
+  R.SetInclude("dungeon", false)
+  LOG = { { id = SMART, title = "Smart Drinks", obj = { { "Wailing Essence: 0/6", false } } } }
+  R.dirty = true; R.Update()
+  H.eq(R.HoldForRun(nil), nil, "dungeon quests off: nothing held")
+  H.no((R.route.notes and R.route.notes[SMART] or ""):find("run", 1, true), "dungeon quests off: no run note")
+  R.SetInclude("dungeon", include)
+  UnitLevel, LOG = savedLevel, savedLog
+  C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition = savedMap, savedPos
+  R.dirty = true; R.Update()
+end)
+
+T("ignored page: quest items you kept from throwing away, each suggested again on a click, or all reset", function()
+  -- the user, 2026-12-04: "add a reset button for ignored item throwaways to the ignored panel"
+  local savedKeep, savedInfo = BBQ.Store.char.keepItems, GetItemInfo
+  BBQ.Store.char.keepItems = { [16784] = true, [5810] = true }
+  GetItemInfo = function(id) if id == 16784 then return "Sapphire of Aku'Mai" end end
+  local function rowOf(label)
+    for _, f in ipairs(frames) do
+      local l = rawget(f, "left")
+      if f._shown and l and l._text == label then return f end
+    end
+  end
+  NS.UI.Open(); BBQ.QuestPanel.SetView("ignored")
+  H.ok(rowOf("Quest items you kept"), "a section for them")
+  local one = rowOf("Sapphire of Aku'Mai")
+  H.ok(one, "listed by name")
+  H.ok(rowOf("item 5810"), "an item the client does not know yet: by id")
+  one._scripts.OnClick(one, "LeftButton")
+  H.no(BBQ.Store.char.keepItems[16784], "click: suggested again")
+  H.ok(BBQ.Store.char.keepItems[5810], "the other still kept")
+  BBQ.QuestPanel.SetView("ignored")
+  local all = rowOf("Suggest every kept item again")
+  H.ok(all, "the reset row")
+  all._scripts.OnClick(all, "LeftButton")
+  H.eq(next(BBQ.Store.char.keepItems or {}), nil, "reset: none kept")
+  BBQ.QuestPanel.SetView("ignored")
+  H.no(rowOf("Suggest every kept item again"), "nothing kept: no reset row")
+  H.ok(rowOf("You have not kept any quest item."), "says so")
+  BBQ.Store.char.keepItems, GetItemInfo = savedKeep, savedInfo
+  BBQ.QuestPanel.SetView("route")
+end)
+
+T("ignored page: low quests you kept from abandoning (Leveling (beta)), each asked about again on a click, or all reset", function()
+  local savedKeep = BBQ.Store.char.keepQuests
+  BBQ.Store.char.keepQuests = { [790] = true, [4402] = true }
+  local function rowOf(label)
+    for _, f in ipairs(frames) do
+      local l = rawget(f, "left")
+      if f._shown and l and l._text == label then return f end
+    end
+  end
+  NS.UI.Open(); BBQ.QuestPanel.SetView("ignored")
+  H.ok(rowOf("Quests you kept from abandoning"), "a section for them")
+  local name = R.model:Quest(790).name
+  local one = rowOf(name .. " (790)")
+  H.ok(one, "listed by name and id")
+  one._scripts.OnClick(one, "LeftButton")
+  H.no(BBQ.Store.char.keepQuests[790], "click: asked again")
+  H.ok(BBQ.Store.char.keepQuests[4402], "the other still kept")
+  BBQ.QuestPanel.SetView("ignored")
+  local all = rowOf("Ask about every kept quest again")
+  H.ok(all, "the reset row")
+  all._scripts.OnClick(all, "LeftButton")
+  H.eq(next(BBQ.Store.char.keepQuests or {}), nil, "reset: none kept")
+  BBQ.QuestPanel.SetView("ignored")
+  H.no(rowOf("Ask about every kept quest again"), "nothing kept: no reset row")
+  H.ok(rowOf("You have not kept any quest from abandoning."), "says so")
+  BBQ.Store.char.keepQuests = savedKeep
+  BBQ.QuestPanel.SetView("route")
 end)

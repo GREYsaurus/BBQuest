@@ -144,6 +144,9 @@ function R.EnsureData()
   -- drop chances from QuestieDB's drop tables (optional: without them no percentages are shown)
   local okDrops, drops = pcall(BBQ.DropRates.FromSupport, lib.Support)
   R.model.dropRates = okDrops and drops or nil
+  -- quest experience from QuestieDB's QuestXP table for WoW Forever, for the Leveling (beta) preset (Core/Leveling.lua)
+  local okXp, xpMod = pcall(function() return lib.Support and lib.Support.Get and lib.Support.Get("QuestXP") end)
+  R.model.xp = okXp and type(xpMod) == "table" and type(xpMod.db) == "table" and xpMod.db or nil
   R.travel = nil
   return true
 end
@@ -638,6 +641,81 @@ function R.KeepItem(id, on)
   R.Schedule("items", "keep item")
 end
 
+-- Leveling (beta): quests in your log far below you with nothing done yet, to abandon (BBQ.Leveling.AbandonList). Only
+-- with the Leveling preset; not quests of a dungeon or class quest run; not quests you chose to keep
+-- (Store.char.keepQuests; /bbq abandon reset asks again). Advisory: the next-step frame asks, the game confirms.
+function R.Abandons()
+  local s = Store.Settings()
+  if s.preset ~= "leveling" or s.abandon == false or not (R.model and R.progress and Store.char) then return {} end
+  local skip = {}
+  for _, f in ipairs({ R.RunFocus(), R.ClassFocus() }) do
+    for id in pairs(f.set or EMPTY) do skip[id] = true end
+    for _, id in ipairs(f.own or EMPTY) do skip[id] = true end
+  end
+  return BBQ.Leveling.AbandonList(R.model, R.progress, UnitLevel and UnitLevel("player") or nil,
+    { keep = Store.char.keepQuests, skip = skip, dungeon = R.DungeonQuestSet() })
+end
+-- Every dungeon and raid quest of Data/Dungeons.lua: { [id] = true } (built once).
+function R.DungeonQuestSet()
+  if R.dungeonSet then return R.dungeonSet end
+  local set = {}
+  for _, d in ipairs(ns.DUNGEON_QUESTS or EMPTY) do
+    for _, id in ipairs(d[4] or EMPTY) do set[id] = true end
+  end
+  R.dungeonSet = set
+  return set
+end
+function R.KeepQuest(id, on)
+  if not (Store.char and id) then return end
+  Store.char.keepQuests = Store.char.keepQuests or {}
+  Store.char.keepQuests[id] = on ~= false or nil
+  R.Schedule(nil, "keep quest")
+end
+-- The game's own question, then the game abandons the quest (its quest log line found again at Yes).
+function R.LogIndex(id)
+  if GetNumQuestLogEntries and GetQuestLogTitle then
+    for i = 1, (GetNumQuestLogEntries()) or 0 do
+      local _, _, _, isHeader, _, _, _, qid = GetQuestLogTitle(i)
+      if not isHeader and qid == id then return i end
+    end
+  end
+  local C = C_QuestLog or EMPTY
+  if C.GetLogIndexForQuestID then return C.GetLogIndexForQuestID(id) end
+  return nil
+end
+function R.AbandonQuest(id)
+  -- the classic log API first, as R.ReadLog reads it; else by quest ID
+  local i = GetQuestLogTitle and R.LogIndex(id)
+  if i and SelectQuestLogEntry and SetAbandonQuest and AbandonQuest then
+    SelectQuestLogEntry(i); SetAbandonQuest(); AbandonQuest()
+    return true
+  end
+  local C = C_QuestLog or EMPTY
+  if C.SetSelectedQuest and C.SetAbandonQuest and C.AbandonQuest then
+    C.SetSelectedQuest(id); C.SetAbandonQuest(); C.AbandonQuest()
+    return true
+  end
+  return false
+end
+function R.AskAbandon(e)
+  if not e then return false end
+  if not (StaticPopupDialogs and StaticPopup_Show) then return false end
+  if not R.LogIndex(e.id) and not (C_QuestLog and C_QuestLog.SetAbandonQuest) then
+    ns.Msg(L["Abandon it in your quest log: its line is under a collapsed header."]) return false
+  end
+  StaticPopupDialogs.BBQUEST_ABANDON = StaticPopupDialogs.BBQUEST_ABANDON or {
+    text = L["Abandon %s?"],
+    button1 = YES or "Yes", button2 = NO or "No",
+    OnAccept = function(_, id)
+      local ok, done = ns.SafeCall("bbq-abandon", R.AbandonQuest, id)
+      if ok and not done then ns.Msg(L["Abandon it in your quest log: its line is under a collapsed header."]) end
+    end,
+    timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
+  }
+  StaticPopup_Show("BBQUEST_ABANDON", e.name, nil, e.id)
+  return true
+end
+
 -- Whether an item can be sold on the auction house, from the client's own item info: not bound when picked up and no
 -- quest item (bind type 0 none, 2 on equip, 3 on use; 1 on pickup and 4 quest cannot be sold; item class 12 is
 -- Quest). nil while the client does not have the item yet: it is asked for, and GET_ITEM_INFO_RECEIVED follows.
@@ -742,7 +820,14 @@ function R.ScopeMaps(pos)
   if target and pos and pos.map == target then Store.char.targetZone, target = nil, nil end
   if s == "all" or not pos or not pos.map then return nil end
   local out
-  if s == "zone" then out = { [pos.map] = true }
+  local lz = s == "level" and R.LevelZone() or nil
+  if lz then
+    out = { [lz.map] = true }
+    -- its quest chains may lead into places nearby (Durotar's into Orgrimmar)
+    R.eval.chainMaps = R.eval.chainMaps or {}
+    R.eval.chainMaps[lz.map] = R.eval.chainMaps[lz.map] or BBQ.LevelZones.ChainMaps(R.model, R.eval, lz.map)
+    for m in pairs(R.eval.chainMaps[lz.map]) do out[m] = true end
+  elseif s == "zone" or s == "level" then out = { [pos.map] = true }
   else
     local m = R.model:Map(pos.map)
     if not m or not m.continent then out = { [pos.map] = true }
@@ -895,6 +980,22 @@ function R.HoldInside(run)
   return out
 end
 
+-- Dungeon quests in your log that wait for their dungeon's run (the user, 2026-12-04: Smart Drinks "should come up
+-- when on the dungeon run for wailing caverns"; every dungeon quest, every preset): the ones you can do outside
+-- (Objectives.OutsideDungeon: Smart Drinks, Deviate Hides, Serpentbloom in the cave in front of Wailing Caverns; the
+-- others have no place outside anyway), not ready to turn in, and not part of the run going now:
+-- { [id] = dungeon name }, or nil. Only with dungeon quests switched on (without them there is no run to wait for).
+function R.HoldForRun(run)
+  if not (dungeonsOn() and R.model and R.progress) then return nil end
+  local out
+  for id, e in pairs(R.progress.log or EMPTY) do
+    local d = R.model.dungeonQuests[id]
+    local q = d and not d.raid and not e.complete and not (run and run.set[id]) and R.model:Quest(id)
+    if q and BBQ.Objectives.OutsideDungeon(R.model, q) then out = out or {}; out[id] = d.name or d[1] or "its dungeon" end
+  end
+  return out
+end
+
 -- Inside a dungeon with quests to do there: { dungeon = its Data/Dungeons.lua entry, items = DungeonRun.Inside(...) },
 -- else nil. The dungeon is the instance the game says you are in (GetInstanceInfo), matched by name; run or not.
 function R.Inside()
@@ -937,7 +1038,7 @@ end
 
 -- The suggestion to show now (not snoozed at this level), or nil.
 function R.DungeonOffer()
-  if Store.char and Store.char.classRun or R.ClassOffer() then return nil end -- one popup, one run at a time
+  if Store.char and Store.char.classRun or R.ClassOffer() or R.ZoneOffer() then return nil end -- one popup, one run at a time
   local level = UnitLevel and UnitLevel("player") or 1
   for _, e in ipairs(R.DungeonSuggestions()) do
     local z = R.snoozed[e.name]
@@ -1005,7 +1106,8 @@ function R.ClassOffers()
   if not R.eval or not R.model or not Store.char or Store.char.classRun or Store.char.dungeonRun then return {} end
   if Store.Settings().classRuns == false then return {} end
   if not R.eval.classOffers then
-    R.eval.classOffers = BBQ.ClassRun.Offers(R.model, R.eval, { declined = Store.char.classDeclined })
+    R.eval.classOffers = BBQ.ClassRun.Offers(R.model, R.eval, { declined = Store.char.classDeclined,
+      level = UnitLevel and UnitLevel("player") or 1 })
   end
   return R.eval.classOffers
 end
@@ -1021,6 +1123,8 @@ function R.ClassOffer()
 end
 
 local function classQuestName(id)
+  local chain = BBQ.ClassRun.chainOf[id]
+  if chain then return chain.name end -- the Cozy Sleeping Bag, not its first quest's name
   local q = R.model and R.model:Quest(id)
   return q and q.name or ("quest " .. tostring(id))
 end
@@ -1052,6 +1156,77 @@ end
 function R.SnoozeClass(id)
   R.classSnoozed[id] = UnitLevel and UnitLevel("player") or 1
   R.Schedule(false)
+end
+
+-- Zone by level (Core/LevelZones.lua; the "level" scope) ---------------------------------------------------------------
+-- Store.char.levelZone = { map = the zone the route stays in, since = the level you began it at, next = the zone you
+-- are moving on to (while this zone's quests in your log are finished), left = { [map] = true } zones left with work }.
+-- "Not now" (R.zoneSnoozed) lasts until the next level or login.
+R.zoneSnoozed = nil
+
+local function playerLevel() return UnitLevel and UnitLevel("player") or 1 end
+
+-- The level zone (picking one the first time), or nil when the mode is off or nothing is known yet.
+function R.LevelZone()
+  if Store.Settings().scope ~= "level" or not Store.char or not R.model or not R.eval then return nil end
+  local lz = Store.char.levelZone
+  if not lz or not lz.map then
+    local map = BBQ.LevelZones.Pick(R.model, R.eval, { level = playerLevel(), pos = R.pos or R.Position(), travel = R.Travel() })
+    if not map then return nil end
+    lz = { map = map, since = playerLevel(), left = lz and lz.left or {} }
+    Store.char.levelZone = lz
+    msg(string.format(L["Zone by level: %s. The route stays there until a popup offers the next zone."], R.model:MapName(map)))
+  end
+  return lz
+end
+
+-- The zone to offer now (LevelZones.Offer), or nil: the mode off, moving on already, a run going, the class quest popup
+-- up, or "Not now" at this level. Cached with the evaluation.
+function R.ZoneOffer()
+  local lz = R.LevelZone()
+  if not lz or lz.next or Store.char.classRun or Store.char.dungeonRun or R.ClassOffer() then return nil end
+  local level = playerLevel()
+  if R.zoneSnoozed and level <= R.zoneSnoozed then return nil end
+  if R.eval.zoneOffer == nil then
+    local e = BBQ.LevelZones.Offer(R.model, R.eval, lz.map, { level = level, pos = R.pos, travel = R.Travel(), since = lz.since })
+    if e then e.from, e.back = lz.map, lz.left and lz.left[e.map] or nil end
+    R.eval.zoneOffer = e or false
+  end
+  return R.eval.zoneOffer or nil
+end
+
+function R.SnoozeZone()
+  R.zoneSnoozed = playerLevel()
+  R.Schedule(false)
+end
+
+-- "Move on": finish this zone's quests in your log, pick up the ones that lead to `map`, then go there.
+function R.MoveOnZone(map)
+  local lz = R.LevelZone()
+  if not lz or not map then return end
+  lz.next = map
+  Store.char.targetZone = nil
+  if R.eval then R.eval.zoneOffer = nil end
+  msg(string.format(L["Moving on to %s: first the %s quests in your log, and quests that lead there."],
+    R.model:MapName(map), R.model:MapName(lz.map)))
+  R.Schedule(false)
+end
+
+-- Moving on: the quests to finish first ({ [id] = true }), or nil. With none left, the next zone becomes the level
+-- zone (the old one is remembered as left with work, if it has some).
+function R.LevelWrap()
+  local lz = R.LevelZone()
+  if not lz or not lz.next then return nil end
+  local set = BBQ.LevelZones.WrapFocus(R.model, R.eval, lz.map, lz.next)
+  if next(set) then return set end
+  local work = BBQ.LevelZones.Work(R.model, R.eval, playerLevel())[lz.map]
+  lz.left = lz.left or {}
+  lz.left[lz.map] = work and work.count >= BBQ.LevelZones.MIN_WORK or nil
+  lz.map, lz.next, lz.since = lz.next, nil, playerLevel()
+  lz.left[lz.map] = nil
+  R.eval.zoneOffer = nil
+  msg(string.format(L["Zone by level: on to %s."], R.model:MapName(lz.map)))
+  return nil
 end
 
 -- Quests that open in the next levels or after a quest in your log (Core/Upcoming.lua), cached with the route.
@@ -1301,8 +1476,24 @@ function R.InFlight()
 end
 R.HELD_IN_FLIGHT = { zone = true, ["quest log"] = true, bags = true, events = true }
 
+-- An event-driven update that must evaluate runs in R.job's coroutine (R.ReplanSoon's driver): the evaluation pauses
+-- every R.SLICE_MS like the route, then the route follows in the same job (tester, 2026-12-04: "evaluate 556" in one
+-- frame after logging in). The flags are cleared only once its evaluation is done, so a newer update that replaces
+-- the job evaluates again.
+local function sliced() return coroutine and debugprofilestop and CreateFrame and (R.SLICE_MS or 0) > 0 end
 function R.Update(async)
   R.pending = false
+  if async and sliced() and Store.char and (R.dirty or R.logCheck or not R.eval) then
+    local job
+    job = coroutine.create(function() if R.job == job then R.UpdateNow(true, true) end end)
+    R.job = job
+    R.StartDriver()
+    return
+  end
+  return R.UpdateNow(async)
+end
+
+function R.UpdateNow(async, inJob)
   if not Store.char or not R.EnsureData() then notify() return end
   local why = R.why or "update"
   R.why = nil
@@ -1326,9 +1517,25 @@ function R.Update(async)
       R.lastLogKey, R.lastLogShape = key, shape
       t0 = clockMs()
       local ctx = R.Context()
-      R.ctx = ctx
-      R.eval = BBQ.Eligibility.New(ctx):Evaluate()
-      perf.eval = clockMs() - t0
+      local yield, spent, frames
+      if inJob then
+        R.sliceStart = debugprofilestop()
+        spent, frames = 0, 1
+        yield = function()
+          local now = debugprofilestop()
+          if now - R.sliceStart >= R.SLICE_MS then
+            spent, frames = spent + now - R.sliceStart, frames + 1
+            coroutine.yield()
+          end
+        end
+      end
+      local eval = BBQ.Eligibility.New(ctx):Evaluate(yield)
+      R.ctx, R.eval = ctx, eval
+      if inJob then
+        perf.eval, perf.evalFrames = spent + debugprofilestop() - R.sliceStart, frames
+      else
+        perf.eval = clockMs() - t0
+      end
       R.dirty = false
       evaluated = true
       R.ZoneCues()
@@ -1360,7 +1567,7 @@ function R.Update(async)
   -- a setting) does not
   if R.route and R.InFlight() and R.HELD_IN_FLIGHT[why] then R.afterFlight = true; perf.skipped = true return end
   R.perfNow = perf
-  if async then R.ReplanSoon() else R.Replan() end
+  if inJob then R.Replan(true) elseif async then R.ReplanSoon() else R.Replan() end
 end
 
 -- Re-plans now (async: inside R.job's coroutine, pausing every R.SLICE_MS; see R.ReplanSoon).
@@ -1386,6 +1593,7 @@ function R.Replan(async)
   ctx.preset = s.preset
   ctx.logMax = R.LogMax()
   ctx.logReserve = s.logReserve
+  local wrap = R.LevelWrap() -- zone by level, moving on: may arrive in the next zone first (before the scope is read)
   ctx.scopeMaps = R.ScopeMaps(pos)
   -- books only mode (the Books page): every map, the nearest book next, to the librarian at s.booksAt books
   ctx.booksOnly = s.booksOnly == true or nil
@@ -1419,7 +1627,9 @@ function R.Replan(async)
     Store.char.classRun, crun = nil, nil
   end
   if crun and not ctx.booksOnly then ctx.focus = crun.set end
+  if wrap and not ctx.focus and not ctx.booksOnly then ctx.focus = wrap end
   ctx.holdInside = run and R.HoldInside(run) or nil
+  ctx.holdForRun = R.HoldForRun(run)
   if run then
     ctx.runOwn = {}
     for _, id in ipairs(run.own) do ctx.runOwn[id] = true end
@@ -1475,8 +1685,7 @@ end
 -- Re-plan while walking: spread over frames (at most R.SLICE_MS per frame), so moving never stalls the game. A newer
 -- request restarts it; any full update in between replaces it. Without coroutines or a frame clock: at once.
 local driver
-function R.ReplanSoon()
-  if not (coroutine and debugprofilestop and CreateFrame) or (R.SLICE_MS or 0) <= 0 then return R.Replan() end
+function R.StartDriver()
   if not driver then
     driver = CreateFrame("Frame")
     R.replanDriver = driver
@@ -1495,10 +1704,14 @@ function R.ReplanSoon()
       if not R.job then self:Hide() end
     end)
   end
+  driver:Show()
+end
+function R.ReplanSoon()
+  if not sliced() then return R.Replan() end
   local job
   job = coroutine.create(function() if R.job == job then R.Replan(true) end end)
   R.job = job
-  driver:Show()
+  R.StartDriver()
 end
 
 -- Coalesces bursts: many events -> one update after R.DEBOUNCE seconds, its re-plan spread over frames.
@@ -1714,6 +1927,7 @@ function R.SetSize(sc)
   end
   if BBQ.DungeonOffer then BBQ.DungeonOffer.Place() end
   if BBQ.ClassOffer then BBQ.ClassOffer.Place() end
+  if BBQ.ZoneOffer then BBQ.ZoneOffer.Place() end
   msg(string.format(L["Size: %d%%"], math.floor(sc * 100 + 0.5)))
 end
 
@@ -1726,10 +1940,11 @@ local HELP = {
   "/bbq discord - the link to our Discord: bug reports, ideas, help and release notes",
   "/bbq setup - this character's setup (route, area, quest kinds, travel)",
   "/bbq junk - quest items in your bags no quest needs any more;  /bbq junk on|off|reset",
+  "/bbq abandon - Leveling (beta): low quests in your log with nothing done;  /bbq abandon on|off|reset",
   "/bbq dungeon - dungeons you will soon outlevel;  /bbq dungeon <n> - route its quests;  /bbq dungeon stop",
   "/bbq class - class quests open for you;  /bbq class <n> - route only that quest until it is done;  /bbq class stop;  /bbq class off|on - the popup",
-  "/bbq preset strict|balanced|travel",
-  "/bbq scope zone|continent|all",
+  "/bbq preset strict|balanced|travel|leveling",
+  "/bbq scope zone|level|continent|all  (level: Zone by level)",
   "/bbq include <kind> on|off  (dungeon raid group pvp repeatable seasonal event profession reputation)",
   "/bbq ignore|restore <id>",
   "/bbq done|notdone|clear <id> - your own completion mark",
@@ -1819,6 +2034,25 @@ function BBQ.Command(cmd)
     for _, e in ipairs(R.leftovers) do
       msg(string.format(L["Throw away %s (%d): %s."], e.name, e.count, R.LeftoverReason(e)))
     end
+  elseif sub == "abandon" then
+    if arg == "on" or arg == "off" then
+      Store.Settings().abandon = arg == "on"
+      R.Schedule(nil, "abandon"); msg(arg == "on" and L["Low quests to abandon: asked."] or L["Low quests to abandon: not asked."])
+      return
+    end
+    if arg == "reset" then
+      if Store.char then Store.char.keepQuests = nil end
+      R.Schedule(nil, "abandon"); msg(L["Quests you kept are suggested again."])
+      return
+    end
+    R.Update()
+    if Store.Settings().preset ~= "leveling" then msg(L["Only the Leveling (beta) route suggests quests to abandon."]) return end
+    local list = R.Abandons()
+    if #list == 0 then msg(L["No low quests to abandon in your log."]) return end
+    for _, e in ipairs(list) do
+      msg(string.format(L["Abandon %s (level %d): nothing done yet, %d%% of its experience at your level."], e.name, e.level,
+        math.floor(e.share * 100 + 0.5)))
+    end
   elseif sub == "class" then
     R.Update()
     if arg == "off" or arg == "on" then
@@ -1877,15 +2111,18 @@ function BBQ.Command(cmd)
     -- recent updates: what started them and how long each part took; a part over ~16 ms is one slow frame
     local function f(v) return v and string.format("%.0f", v) or "-" end
     local worst
-    msg(string.format("Last %d updates (ms). Read log / evaluate run in one frame; the route is spread over frames (%.0f ms each).", #R.perf, R.SLICE_MS or 0))
+    msg(string.format("Last %d updates (ms). Read log runs in one frame; evaluate (after events) and the route are spread over frames (%.0f ms each).", #R.perf, R.SLICE_MS or 0))
     for i = math.max(1, #R.perf - 14), #R.perf do
       local e = R.perf[i]
-      local one = math.max(e.read or 0, (e.eval or 0) + (e.read or 0), e.ui or 0)
+      local one = math.max(e.read or 0, e.evalFrames and 0 or ((e.eval or 0) + (e.read or 0)), e.ui or 0)
       if not worst or one > worst.one then worst = { e = e, one = one } end
       if e.skipped then msg(string.format("%s: nothing changed (read log %s)", e.why, f(e.read)))
+      elseif not e.eval and not e.plan and e ~= R.perfNow then
+        -- a background update that a newer one replaced before it finished (tester, 2026-12-04: "evaluate -, route -")
+        msg(string.format("%s: replaced by a newer update before it finished", e.why))
       else
-        msg(string.format("%s: read log %s, evaluate %s, route %s over %s frames, display %s", e.why, f(e.read), f(e.eval),
-          f(e.plan), tostring(e.frames or "-"), f(e.ui)))
+        msg(string.format("%s: read log %s, evaluate %s%s, route %s over %s frames, display %s", e.why, f(e.read), f(e.eval),
+          e.evalFrames and string.format(" over %d frames", e.evalFrames) or "", f(e.plan), tostring(e.frames or "-"), f(e.ui)))
       end
     end
     if worst then msg(string.format("Longest single-frame part: %.0f ms (%s)", worst.one, worst.e.why)) end
@@ -1944,7 +2181,7 @@ function BBQ.Command(cmd)
     end
   elseif sub == "preset" and BBQ.Score.PRESETS[arg or ""] then
     R.SetSetting("preset", arg); msg(L["Route preset: "] .. BBQ.Score.PRESET_TEXT[arg])
-  elseif sub == "scope" and (arg == "zone" or arg == "continent" or arg == "all") then
+  elseif sub == "scope" and (arg == "zone" or arg == "continent" or arg == "all" or arg == "level") then
     R.SetSetting("scope", arg); msg(L["Route scope: "] .. arg)
   elseif sub == "include" and BBQ.KIND_TEXT[arg or ""] and (arg2 == "on" or arg2 == "off") then
     R.SetInclude(arg, arg2 == "on"); msg(BBQ.KIND_TEXT[arg] .. ": " .. arg2)

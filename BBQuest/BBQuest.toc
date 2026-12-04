@@ -3,7 +3,7 @@
 ## Notes: Lightweight quest-completionist guide for WoW Forever: every quest your character can still do, routed lower levels first and by shared work, with a short next step and the reasons in the Route view. Uses the installed QuestieDB addon for quest data.
 ## Author: BB's Tour Guide contributors; completionist logic adapted from Questwarden by GREYsaurus
 ## X-License: GPL-3.0-only
-## Version: 0.9.7
+## Version: 0.9.8
 ## IconTexture: Interface\AddOns\BBQuest\Media\logo
 ## Dependencies: QuestieDB, TomTom
 ## OptionalDeps: Questie, Questwarden, Baganator, Bagnon
@@ -30,6 +30,8 @@ Core\Suggest.lua
 Core\Upcoming.lua
 Core\DungeonRun.lua
 Core\ClassRun.lua
+Core\LevelZones.lua
+Core\Leveling.lua
 Core\DropRates.lua
 Core\Leftovers.lua
 Data\ForeverOverrides.lua
@@ -56,6 +58,7 @@ UI\Report.lua
 UI\Setup.lua
 UI\DungeonOffer.lua
 UI\ClassOffer.lua
+UI\ZoneOffer.lua
 UI\MapPins.lua
 UI\Window.lua
 UI\MinimapButton.lua

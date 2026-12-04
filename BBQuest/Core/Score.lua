@@ -11,7 +11,9 @@
 --   batch      B = 1 - 1/(1+k), k = other pickups / turn-ins at the same spot       (bonus)
 --   chain      C = min(1, unlocked follow-ups / 2)                                  (bonus)
 --   stability  St = 1 for the action the previous route had here, 0.5 if it was in that route (bonus)
---   cost = wL*L + wT*T + wD*D + UNKNOWN*(route unknown) - wS*S - wB*B - wC*C - wSt*St
+--   experience X = v / 2, clamped; v = the quests' experience against a typical quest of your level (Leveling.lua);
+--                0.5 when not known. Only the Leveling (beta) preset weighs it (wX)                  (bonus)
+--   cost = wL*L + wT*T + wD*D + UNKNOWN*(route unknown) - wS*S - wB*B - wC*C - wSt*St - wX*X
 -- Presets change the weights and the level band (how far above the lowest open level work may be considered).
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
@@ -34,8 +36,14 @@ Score.PRESETS = {
   balanced = { band = 5, wL = 1.5, wT = 1.5, wD = 1.0, wS = 1.0, wB = 0.6, wC = 0.5, wSt = 0.15 },
   -- Travel-efficient within the difficulty limits: wide band, distance dominates.
   travel = { band = 8, wL = 0.6, wT = 2.5, wD = 1.0, wS = 1.2, wB = 0.8, wC = 0.5, wSt = 0.15 },
+  -- Leveling (beta; user, 2026-12-04): experience for the walk. Quests far below you are not picked up (Leveling.lua),
+  -- quests that give more experience win, travel weighs most, level least. Weights picked offline (2026-12-04) from
+  -- the experience per yard of 60-step routes: an Orc at 6 and 12 in Durotar, at 14 and 18 from the Crossroads.
+  leveling = { band = 8, wL = 0.5, wT = 3.5, wD = 1.2, wS = 1.2, wB = 0.8, wC = 0.5, wSt = 0.15, wX = 3.0, leveling = true },
 }
-Score.PRESET_TEXT = { strict = "Strict lower level first", balanced = "Balanced completionist", travel = "Travel-efficient" }
+Score.PRESET_TEXT = { strict = "Strict lower level first", balanced = "Balanced completionist", travel = "Travel-efficient",
+  leveling = "Leveling (beta)" }
+Score.PRESET_ORDER = { "strict", "balanced", "travel", "leveling" }
 
 function Score.Preset(name) return Score.PRESETS[name] or Score.PRESETS.balanced end
 
@@ -56,11 +64,12 @@ end
 function Score.Shared(n) return (n and n > 1) and (1 - 1 / n) or 0 end
 function Score.Batch(k) return (k and k > 0) and (1 - 1 / (1 + k)) or 0 end
 function Score.Chain(k) return U.Clamp((k or 0) / 2, 0, 1) end
+function Score.XP(v) if v == nil then return 0.5 end return U.Clamp(v / 2, 0, 1) end
 
 -- terms = { L, T, D, S, B, C, St, unknown = bool } -> cost (rounded: deterministic comparisons)
 function Score.Combine(terms, w)
   local cost = w.wL * terms.L + w.wT * terms.T + w.wD * terms.D
-    - w.wS * terms.S - w.wB * terms.B - w.wC * terms.C - w.wSt * (terms.St or 0)
+    - w.wS * terms.S - w.wB * terms.B - w.wC * terms.C - w.wSt * (terms.St or 0) - (w.wX or 0) * (terms.X or 0)
   if terms.unknown then cost = cost + Score.UNKNOWN_ROUTE end
   return U.Round(cost, 6)
 end

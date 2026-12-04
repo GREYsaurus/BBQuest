@@ -109,7 +109,10 @@ function Model:Npc(id) return view(self, "npc", id) end
 function Model:Object(id) return view(self, "object", id) end
 function Model:Item(id) return view(self, "item", id) end
 
-function Model:QuestIds()
+-- yield (optional): called every 20 quests, so the first call (it converts every record of a live source: 427 ms
+-- offline, in one frame after logging in; tester, 2026-12-04) can be spread over frames. The list is published only
+-- once it is whole.
+function Model:QuestIds(yield)
   local ids = self.index.questIds
   if ids then return ids end
   local seen = {}
@@ -118,9 +121,11 @@ function Model:QuestIds()
   if self.data.questIds then
     -- only ids that resolve to a usable record (a source may list ids without a name); the rest are counted
     local skipped = 0
-    for _, id in ipairs(self.data.questIds) do
+    for i, id in ipairs(self.data.questIds) do
+      if yield and i % 20 == 0 then yield() end
       if self.data.quests[id] then seen[id] = true; ids[#ids + 1] = id else skipped = skipped + 1 end
     end
+    if self.index.questIds then return self.index.questIds end -- built meanwhile by a call that did not pause
     self.skippedIds = skipped
   else
     for id in pairs(self.data.quests) do seen[id] = true; ids[#ids + 1] = id end
@@ -381,11 +386,14 @@ local function addTo(t, k, v)
   l[#l + 1] = v
 end
 
-function Model:BuildIndexes()
+-- yield (optional): as in QuestIds (187 ms offline on the first call). Built aside and published whole, so a build
+-- that pauses never leaves half an index for another caller.
+function Model:BuildIndexes(yield)
   if self.index.built then return self.index end
-  local ix = self.index
+  local ix = {}
   ix.requiredBy, ix.byHomeMap, ix.exclusiveOf, ix.byName = {}, {}, {}, {}
-  for _, id in ipairs(self:QuestIds()) do
+  for i, id in ipairs(self:QuestIds(yield)) do
+    if yield and i % 20 == 0 then yield() end
     local q = self:Quest(id)
     if q.name then addTo(ix.byName, q.name, id) end
     for _, p in ipairs(q.preAll or EMPTY) do addTo(ix.requiredBy, p, id) end
@@ -398,8 +406,11 @@ function Model:BuildIndexes()
       ix.exclusiveOf[e] = ix.exclusiveOf[e] or {}; ix.exclusiveOf[e][id] = true
     end
   end
-  ix.built = true
-  return ix
+  if self.index.built then return self.index end -- built meanwhile by a call that did not pause
+  local into = self.index
+  into.requiredBy, into.byHomeMap, into.exclusiveOf, into.byName = ix.requiredBy, ix.byHomeMap, ix.exclusiveOf, ix.byName
+  into.built = true
+  return into
 end
 
 function Model:RequiredBy(id) return self:BuildIndexes().requiredBy[id] or EMPTY end

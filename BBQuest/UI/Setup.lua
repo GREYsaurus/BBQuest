@@ -16,16 +16,18 @@ local R, Store = BBQ.Runtime, BBQ.Store
 local Setup = {}
 BBQ.Setup = Setup
 
-local W, H, PAD = 440, 400, 14
+local W, H, PAD = 440, 420, 14
 local PAGES = 5
 
 local PRESET_HELP = {
   strict = "Always the lowest-level quests first, even if that means more walking.",
   balanced = "Lower levels first, but nearby work wins over long trips. A good start.",
   travel = "As little walking as possible, within a wider level range.",
+  leveling = "Beta: experience first, like a leveling guide. Skips quests far below you. Goes well with Zone by level.",
 }
 local SCOPE = {
   { "zone", "This zone", "Only the zone you are in. When it is done, BB's Tour Guide suggests the next zone." },
+  { "level", "Zone by level", "One zone for your level at a time. A popup offers the next zone when you reach its level." },
   { "continent", "This continent", "Every zone on your continent." },
   { "all", "Everywhere", "The whole world, boats and zeppelins included." },
 }
@@ -122,6 +124,7 @@ function Setup.Create()
   p0.body:SetSpacing(3)
   p0.body:SetText(L["I made BB's Tour Guide for my wife, first and foremost. She doesn't care about being efficient or leveling fast. She just wants to do all the things, so I made this to help her with exactly that: it tells her where all the things are."]
     .. "\n\n" .. L["So it is not a speed-leveling guide. It won't find you the fastest way to the level cap; it shows you every quest your character can still do, and a sensible order to do them in."]
+    .. "\n\n" .. L["Want to level faster? Try the Leveling (beta) route on the next page: it puts experience first and skips quests far below you. It is still being tuned."]
     .. "\n\n" .. L["The next pages set up the route for this character. Have fun out there!"])
   f.pages[1] = p0
 
@@ -130,12 +133,12 @@ function Setup.Create()
   p1.heading:SetText(L["How should the route pick quests?"])
   p1.text:SetText(L["You can change all of this later in Settings."])
   p1.choices = {}
-  for _, k in ipairs({ "strict", "balanced", "travel" }) do
+  for _, k in ipairs(BBQ.Score.PRESET_ORDER) do
     p1.choices[k] = choice(p1, BBQ.Score.PRESET_TEXT[k], PRESET_HELP[k], function() R.SetSetting("preset", k); Setup.Sync() end)
   end
-  stack(p1, { p1.choices.strict, p1.choices.balanced, p1.choices.travel }, 6)
+  stack(p1, { p1.choices.strict, p1.choices.balanced, p1.choices.travel, p1.choices.leveling }, 6)
   p1.ahead = Wg.Text(p1, "GameFontHighlight")
-  p1.ahead:SetPoint("TOPLEFT", p1.choices.travel, "BOTTOMLEFT", 2, -16)
+  p1.ahead:SetPoint("TOPLEFT", p1.choices.leveling, "BOTTOMLEFT", 2, -16)
   p1.minus = UI.makeButton(p1, "-", 24, 20)
   p1.plus = UI.makeButton(p1, "+", 24, 20)
   p1.plus:SetPoint("RIGHT", p1, "RIGHT", 0, 0); p1.plus:SetPoint("TOP", p1.ahead, "TOP", 0, 3)

@@ -75,6 +75,22 @@ function Offer.Place()
   if Offer.frame and Offer.frame:IsShown() then place(Offer.frame) end
 end
 
+-- Dungeons inside the other faction's city: a warning for that faction (user, 2026-12-04). The Hall of Thanes is in
+-- Ironforge, so the Horde die to its guards on the way and corpse run in.
+Offer.ENEMY_CITY = {
+  ["Hall of Thanes"] = { faction = "Horde", text = "The Hall of Thanes is inside Ironforge: as Horde, expect to die to the city guards and corpse run in to reach it." },
+}
+
+-- The popup's text for an offer: { text, why }.
+function Offer.Texts(e)
+  local text = string.format(L["%s: you will soon outlevel it. Do its quests now?"], e.name)
+  local why = {}
+  for _, w in ipairs(e.why or {}) do why[#why + 1] = w end
+  local enemy = Offer.ENEMY_CITY[e.name]
+  if enemy and UnitFactionGroup and UnitFactionGroup("player") == enemy.faction then why[#why + 1] = L[enemy.text] end
+  return text, table.concat(why, "\n")
+end
+
 function Offer.Refresh()
   local e = R.DungeonOffer()
   local f = Offer.frame
@@ -83,8 +99,9 @@ function Offer.Refresh()
   f = Offer.Create()
   local was = f:IsShown() and f.entry and f.entry.name
   f.entry = e
-  f.text:SetText(string.format(L["%s: you will soon outlevel it. Do its quests now?"], e.name))
-  f.why:SetText(table.concat(e.why, "\n"))
+  local text, why = Offer.Texts(e)
+  f.text:SetText(text)
+  f.why:SetText(why)
   local h = Wg.TITLE_H + 8 + (f.text:GetStringHeight() or 14) + 4 + (f.why:GetStringHeight() or 30) + PAD + 20 + PAD + 6
   f:SetHeight(math.max(110, math.min(260, h)))
   if was ~= e.name then place(f); f:Show(); Wg.FadeIn(f, 0.25) end
