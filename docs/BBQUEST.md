@@ -4,7 +4,7 @@ BB's Tour Guide is a lightweight quest-completionist guide for **WoW Forever** (
 is a standalone addon. Its completionist logic is adapted from **Questwarden** (commit `0fa8ef0`), and its quest data
 comes from **QuestieDB**: the user's installed QuestieDB addon (required), read live.
 
-Status: **0.9.7, out of beta.** The logic is tested offline. In game
+Status: **0.9.8, out of beta.** The logic is tested offline. In game
 (2026-11-22) on a level-34 Skyborne druid, a level-1 human paladin and a level-8 Skyborne warrior: completion flags,
 quest events, saved data and performance (no stutters) work, as do item-started quests, the new look and the
 "quests not offered" fix. 0.3.0 makes QuestieDB required and drops
@@ -51,6 +51,7 @@ BBQuest/
     Together.lua       play together: the group's quest-log messages and the quests you share
     Cues.lua           when to play a sound or flash: objectives finished, quests ready, step done, zone finished
     Score.lua          normalized scoring and presets
+    Leveling.lua       quest experience (QuestieDB's Forever XP table) for the Leveling (beta) preset
     Planner.lua        action-level route simulation
     Summary.lua        zone totals with explicit denominators, missing list, prerequisite chains
     Suggest.lua        next-zone suggestions, ranked with the route preset
@@ -78,6 +79,7 @@ BBQuest/
   UI/Setup.lua       the setup wizard, once per character
   UI/DungeonOffer.lua  the "dungeon before you outlevel it" popup
   UI/ClassOffer.lua    the "class quest" popup (Core/ClassRun.lua: which quests, what a run routes)
+  UI/ZoneOffer.lua     the "next zone" popup of the Zone by level scope (Core/LevelZones.lua: which zone, when)
   UI/MapPins.lua     numbered route markers, the "show on map" target, the TomTom waypoint (zone by zone via Travel:NextHop)
   UI/Window.lua      the main window and ns.ShowOnMap
   UI/MinimapButton.lua
@@ -182,6 +184,34 @@ until its turn-ins are done, so the route goes there and makes room before worki
 | Strict lower level first | 2 | Level dominates. |
 | Balanced completionist (default) | 5 | Lower levels first; nearby work inside the band beats long trips. |
 | Travel-efficient | 8 | Distance dominates, within the difficulty limit. |
+| Leveling (beta) | 8 | Experience for the walk: low quests skipped, quests worth more experience win, travel weighs most. |
+
+**Leveling (beta)** (user, 2026-12-04: "an optimized route ... more akin to a leveling guide"), for players who want to
+level efficiently from 1 to 60; best with the Zone by level scope. Beta, because it is tuned offline and changes as the
+tester plays it:
+
+* **Experience** comes from the installed QuestieDB's QuestXP table for WoW Forever (classic rewards, updated from
+  players' traces), read at runtime and never bundled. A quest below you gives less, as in the classic game: all of it
+  up to 5 levels below, then 80, 60, 40, 20%, and 10% from 10 levels below.
+* **Skipped:** pickups of quests 7 or more levels below you (60% of their experience or less), unless a follow-up is
+  worth doing. The quest's note says so. A run (class quest, dungeon, a zone move) still takes its whole chain; quests
+  already in your log are still finished.
+* **Abandon:** a grey quest in your log (6 or more levels below you, 80% of its experience or less) with nothing of
+  it done yet (every objective at 0, none finished; not one that is ready to turn in, a talk-to or delivery quest, or
+  part of a run), no quest anywhere down its chain (up to 12 steps) 5 levels below you or closer, higher ones included
+  ("for when/if you come back to a zone"), not in a chain to a dungeon or class quest ("it will be
+  done eventually") and no lead into a new zone (a breadcrumb, or turned in only in another zone, cities aside), gets a
+  next-step prompt to abandon it (user, 2026-12-04: "suggest abandoning low level quests if they aren't
+  worked at all"). Abandon asks the game's question first; Keep stops asking about that quest on this character.
+  `/bbq abandon` lists them; `/bbq abandon reset` (or the Ignored page's "Quests you kept from abandoning") asks
+  about kept ones again; `/bbq abandon off` stops asking. Until
+  you answer, the route still routes the quest.
+* **Scored:** each step gets a bonus for its quests' experience against a typical quest of your level (the median
+  reward of the table's quests of that level), weighed against travel, which weighs more than in the other presets.
+* **Not modelled:** how long a quest takes (kill counts, drop chances), experience from mobs on the way, rested
+  experience. Weights picked offline from 60-step routes of an Orc at 6 and 12 in Durotar, 14 and 18 from the
+  Crossroads: in each, more turn-in experience than the balanced route, and more per yard walked (Durotar at 12:
+  nearly twice both).
 
 The band counts up from the **lowest open level**: the lowest level among quests in your log and quests you can pick
 up in the route's area (a giver there, or the item that starts the quest found there). Quests open in zones outside the
@@ -270,6 +300,40 @@ of the screen (`UICues.ShowStamp`). The zone's progress is the stamp in the next
 Then sooner first, then nearer. Candidates are ranked by straight line; the travel cost is worked out only for the 8
 shown. They never enter the route until they open.
 
+### Zone by level
+
+The scope "Zone by level" (`/bbq scope level`; the Settings dropdown and the setup) keeps the route in one zone for your
+level at a time, and a popup offers the next one (`LevelZones.lua`, `UI/ZoneOffer.lua`; user, 2026-12-04).
+
+* **Level ranges:** `LevelZones.RANGES`, the classic ranges, plus Wowhead's Forever zones guide for the new zones
+  (Zephras Isle 1-12, Riverglades 35-45, Mount Hyjal 55-60). Shen'dralas has no published range: 40-45, from its quests'
+  levels. Not checked: whether Forever changed any classic zone's range.
+* **A zone's work:** quests given there that are open to you now or later (available, waiting for a level or an
+  earlier quest), at most 5 levels below you (not grey), at most 10 above, not class quests. A zone with fewer than 5
+  is not offered, so each faction's zones pick themselves. Its start is the higher of its range's low end and its
+  third-lowest work quest's level: a zone you left half done starts at the quests you left there.
+* **Where the route goes:** the level zone, plus cities on its continent where a chain from it carries on or where a
+  quest given there is turned in (Durotar's chains into Orgrimmar; user: "it's okay to route players into places close
+  by to cleanup/finish quest chains"). Quests in your log are routed wherever they are, as always.
+* **The popup** (never within 2 levels of arriving, unless the zone is done):
+  * a zone of a higher range whose low end you reached (Durotar at 10: the Barrens);
+  * a zone with a large range (10 levels or more), at its middle level, if you came in below it: any zone for your
+    level, a zone in between or one you left half done (the northern Barrens, then Stonetalon or Ashenvale at 17, then
+    back to the southern Barrens; user: "north barrens is lower level than southern barrens so a zone in-between them
+    is usually what people do");
+  * the zone has fewer than 5 quests left: any zone for your level.
+
+  Zones are ranked by their start plus their distance (5 levels for each 2,000 yd), so the nearby zone wins a tie and a
+  zone on the other continent does not. It waits for the class quest popup; the dungeon popup waits for it.
+  * Move on: the route follows only this zone's quests in your log (given or turned in here) and quests given here that
+    are turned in in the next zone (breadcrumbs, `LevelZones.WrapFocus`), as a run does. With none left, the next zone
+    becomes the level zone, and the old one is remembered as left with work (the popup then says "head back").
+  * Not now (or the X): asks again after your next level-up or login.
+* **Where it shows:** the Route view's "Zone by level" line (the zone, its range, and the zone you are moving on to).
+* **Offline results on real data:** an Orc gets Durotar, the Barrens at 10, Stonetalon or Ashenvale at 17 with the
+  northern Barrens done, and the Barrens again at that zone's middle level; a Tauren goes from Mulgore to the Barrens,
+  an Undead from Tirisfal to Silverpine. A level 20 who switches it on in Orgrimmar gets a zone whose range holds 20.
+
 ### Next zone
 
 The route covers only the maps of the scope setting: your zone by default. When nothing is left there, `Suggest.lua`
@@ -348,6 +412,14 @@ the librarian offers the quest and takes it at once. The route follows that:
   or the next quest needs a higher level: that one is offered on its own once it opens), with `/bbq class stop`, or
   "Stop run" on the next-step frame.
 * **One run at a time:** starting a class run stops a dungeon run, and the other way round.
+* **The Cozy Sleeping Bag** (`ClassRun.CHAINS`; user, 2026-12-04): its chain is offered in the same popup (titled
+  "Sleeping bag") from level 16, or at any level once one of its quests is in your log; after the class quests.
+  Horde starts at the Barrens remains (79007), Alliance in Westfall (79008), then Stepping Stones, Scramble, Wet Job,
+  Eagle's Fist and This Must Be The Place (the bag). A run follows the whole chain, though none of it is a class quest.
+  Its quests are rated level 22 to 32 but are objects to click, so only their required level (14) counts, not the
+  difficulty setting (like library books). The popup says what the bag gives (up to 3% more experience for two hours,
+  from Wowhead's Forever guide) and warns of higher-level zones and, for the Horde, Alliance guards near Loch Modan.
+  The optional campfire quest Rekindle (80001) is not part of the run: the data does not link it to the chain.
 * Outside a run, class quests still get a small route bonus (`P.CLASS_FIRST`).
 
 ### Dungeon runs
@@ -395,7 +467,8 @@ the librarian offers the quest and takes it at once. The route follows that:
   needs it. Items no quest in the data uses are never flagged. First case: Sapphire of Aku'Mai after The Essence of
   Aku'Mai (tester, 2026-12-01).
 * The next-step frame shows "Throw away <item> (<count>)" before the route's step, with the reason; **Keep** stops
-  asking about that item on this character (`/bbq junk reset` asks again). `/bbq junk` lists them all; `/bbq junk
+  asking about that item on this character (`/bbq junk reset`, or the Ignored page's "Quest items you kept", asks
+  again). `/bbq junk` lists them all; `/bbq junk
   off|on` switches it.
 * In the bags: a red tint and a red X on the slot, in the game's bags, in **Baganator** (an icon corner widget,
   "BB's Tour Guide: throw away", placed top right; move or remove it in Baganator's Icons settings) and in **Bagnon**
@@ -470,6 +543,7 @@ reset` sets both frames.
 
 * `next`, `suggest`, `suggest <n>`, `suggest stop`, `why <id>`, `report [id]`, `discord`, `log`
 * `junk`, `junk on|off|reset`
+* `abandon`, `abandon on|off|reset` (Leveling (beta) only)
 * `setup`, `dungeon [n|name|stop]`, `preset`, `scope`, `include <kind> on|off`
 * `ignore|restore <id>`, `done|notdone|clear <id>`
 * `frame on|off`, `minimap on|off`, `size <0.6-2>|reset`

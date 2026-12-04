@@ -266,8 +266,10 @@ function E:classify(id)
   end
   local level = ctx.level or 1
   if q.reqLevel and q.reqLevel > level then info.opensAt = q.reqLevel; info.reason = "required level"; return "blocked_level", info end
-  -- a found quest (a library book) is no fight: only its required level counts, not the difficulty setting
-  if q.level and q.level > 0 and q.level > level + self.ahead and not model:FoundAt(q) then
+  -- a found quest (a library book) is no fight: only its required level counts, not the difficulty setting. Likewise
+  -- the Cozy Sleeping Bag chain (ClassRun.CHAINS): objects to click, rated level 22 to 32, needing level 14
+  local chain = BBQ.ClassRun and BBQ.ClassRun.chainOf[id]
+  if q.level and q.level > 0 and q.level > level + self.ahead and not model:FoundAt(q) and not chain then
     info.opensAt = q.level - self.ahead; info.reason = "difficulty"; return "blocked_level", info
   end
   local d = flags.dungeon
@@ -282,9 +284,14 @@ function E:classify(id)
 end
 
 -- Every quest's state: { state = {[id] = s}, info = {[id] = info}, byState = {s = {ids}}, counts = {s = n} }
-function E:Evaluate()
+-- yield: called every 5 quests (Runtime spreads an evaluation over frames with it; the first one after logging in
+-- builds the quest records: 556 ms in one frame for the tester, 2026-12-04).
+function E:Evaluate(yield)
   local out = { state = {}, info = {}, byState = {}, counts = {} }
-  for _, id in ipairs(self.ctx.model:QuestIds()) do
+  -- the model's one-off work first, pausing too (the quest list and its indexes: most of the first evaluation)
+  if yield then self.ctx.model:BuildIndexes(yield) end
+  for i, id in ipairs(self.ctx.model:QuestIds()) do
+    if yield and i % 5 == 0 then yield() end
     local s, info = self:Classify(id)
     out.state[id], out.info[id] = s, info
     out.counts[s] = (out.counts[s] or 0) + 1

@@ -32,7 +32,7 @@ function Offer.Create()
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  Wg.TitleBar(f, L["Class quest"], "Interface\\Icons\\INV_Misc_Book_11")
+  f.title = Wg.TitleBar(f, L["Class quest"], "Interface\\Icons\\INV_Misc_Book_11")
   Wg.CloseButton(f, function() if f.entry then R.SnoozeClass(f.entry.id) end f:Hide() end)
   f.text = Wg.Font(Wg.Text(f, "GameFontHighlight"), "head", 14)
   f.text:SetPoint("TOPLEFT", PAD, -(Wg.TITLE_H + 8)); f.text:SetPoint("RIGHT", -PAD, 0)
@@ -73,8 +73,19 @@ function Offer.Place()
   if Offer.frame and Offer.frame:IsShown() then place(Offer.frame) end
 end
 
--- The popup's text for an offer: { text, why }.
+-- The popup's text for an offer: { text, why }. The Cozy Sleeping Bag chain (ClassRun.CHAINS; user, 2026-12-04) has
+-- its own words: what the bag gives (Wowhead's Forever guide: 1% more experience a minute resting in it, up to 3%, for
+-- two hours) and the danger on the way (its comments: Alliance guards near Loch Modan, about level 30, for the Horde).
 function Offer.Texts(e)
+  if e.bag then
+    local text
+    if e.inLog then text = string.format(L["The %s chain is in your quest log. Route only it until you have the bag?"], e.name)
+    else text = string.format(L["Rush the %s? Route only its quest chain, across several zones, until you have it?"], e.name) end
+    return text, table.concat({
+      L["Resting in it gives up to 3% more experience for two hours. The chain also gives 5 Student Fodder."],
+      L["It crosses higher-level zones and, for the Horde, Alliance land with guards near Loch Modan: expect some deaths."],
+    }, "\n")
+  end
   local text
   if e.ready then text = string.format(L["%s is ready to turn in. Route only it until it is done?"], e.name)
   elseif e.inLog then text = string.format(L["%s is in your quest log. Route only it until it is done?"], e.name)
@@ -93,6 +104,7 @@ function Offer.Refresh()
   local was = f:IsShown() and f.entry and f.entry.id
   f.entry = e
   local text, why = Offer.Texts(e)
+  if f.title then f.title:SetText(e.bag and L["Sleeping bag"] or L["Class quest"]) end
   f.text:SetText(text)
   f.why:SetText(why)
   local h = Wg.TITLE_H + 8 + (f.text:GetStringHeight() or 14) + 4 + (f.why:GetStringHeight() or 30) + PAD + 20 + PAD + 6

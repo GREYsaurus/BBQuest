@@ -196,6 +196,7 @@ function Sim:StarterSource(itemId, q)
 end
 
 -- ctx.holdInside = { [questID] = dungeon name }: quests in the log whose work waits for the dungeon (Sim:Tasks).
+-- ctx.holdForRun = { [questID] = dungeon name }: dungeon quests in the log whose work waits for that dungeon's run.
 -- ctx.runOwn = { [questID] = true }: the run's dungeon's own quests, worked only once the gathering is done (Candidates).
 -- During a dungeon run (ctx.focus = { [questID] = true }, DungeonRun.Chain) only the run's quests count, on any map;
 -- otherwise the route's maps (ctx.scopeMaps; nil = everywhere).
@@ -452,6 +453,12 @@ function Sim:Tasks(notes)
         any = true
         if notes then notes[id] = "done inside " .. held .. " first; what is left after it is routed outside" end
       end
+      local waits = not held and self.ctx.holdForRun and self.ctx.holdForRun[id]
+      if waits then
+        -- a dungeon quest in the log, no run of its dungeon going: its work waits for the run (user, 2026-12-04)
+        held, any = waits, true
+        if notes then notes[id] = "done on a " .. waits .. " run (/bbq dungeon)" end
+      end
       -- items to get first (Traditions of the Bluff's four): the rest of the quest waits until they are all got
       local buying = false
       for _, o in ipairs((q and not held) and self:Objs(id) or EMPTY) do
@@ -567,6 +574,16 @@ function Sim:Candidates(notes)
         local q = model:Quest(id)
         local lvl = routeLevel(model, q)
         local inRange = (not ctx.levelMin or not lvl or lvl >= ctx.levelMin) and (not ctx.levelMax or not lvl or lvl <= ctx.levelMax)
+        -- Leveling (beta): not a quest far below you that leads to nothing better (Leveling.lua); a run takes its chain
+        if inRange and self.w.leveling and ctx.level and not ctx.focus and BBQ.Leveling then
+          local share = BBQ.Leveling.Skip(model, id, ctx.level)
+          if share then
+            inRange = false
+            if notes then
+              notes[id] = string.format("the leveling route skips it: %d%% of its experience at your level", math.floor(share * 100 + 0.5))
+            end
+          end
+        end
         if inRange then
           open[#open + 1] = { id = id, q = q, info = info, lvl = lvl }
           -- the lowest open level counts only quests picked up in the route's area: a level-1 quest in a zone far away
@@ -897,6 +914,16 @@ function Sim:Score(c, cands, stepIndex)
   local prev = ctx.prev
   if prev and prev.keys then
     if prev.keys[stepIndex] == c.key then t.St = 1 elseif prev.set and prev.set[c.key] then t.St = 0.5 end
+  end
+  -- Leveling (beta): the experience the action's quests bring (Leveling.lua), against a typical quest of your level
+  if self.w.wX and BBQ.Leveling then
+    local v
+    for _, id in ipairs(c.quests) do
+      local x = BBQ.Leveling.Value(model, id, ctx.level or 1)
+      if x then v = (v or 0) + x end
+    end
+    t.X = Score.XP(v)
+    c.xp = v
   end
   c.level, c.terms, c.found = lvl, t, found and not lvl
   c.cost = Score.Combine(t, self.w)

@@ -1089,3 +1089,161 @@ T("leftover quest items: kept while a quest that uses them can still need them",
   H.eq(#LO.Find(model, H.Progress({}), { [999999] = 1 }, { state = function() return "completed" end, isQuestItem = quest }), 0,
     "an item no quest uses: never")
 end)
+
+T("Cozy Sleeping Bag: offered from level 16, and a run follows its chain across the zones to the bag", function()
+  -- user, 2026-12-04: "a pop up that will route the sleeping bag quest around level 16 for any players that want to rush
+  -- to get the sleeping bag item for extra xp". Horde: ... and that note you found (79007, the Barrens) -> Stepping
+  -- Stones (79192) -> Scramble (79980) -> Wet Job (79974) -> Eagle's Fist (79975) -> This Must Be The Place (79976).
+  local CR = BBQ.ClassRun
+  local function evalAt(level, done)
+    local p = H.Progress(done or {})
+    local ctx = H.Ctx(model, p, { level = level, raceId = ORC, classId = WARRIOR, faction = "Horde", pos = START,
+      transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, maxSteps = 10 })
+    return BBQ.Eligibility.New(ctx):Evaluate(), ctx
+  end
+  local function bag(list) for _, e in ipairs(list) do if e.bag then return e end end end
+  local eval = evalAt(15)
+  H.no(bag(CR.Offers(model, eval, { level = 15 })), "level 15: not yet")
+  local ctx
+  eval, ctx = evalAt(16)
+  local e = bag(CR.Offers(model, eval, { level = 16 }))
+  H.ok(e, "level 16: offered")
+  H.eq(e and e.id, 79007, "from the Horde start in the Barrens")
+  H.eq(e and e.name, "Cozy Sleeping Bag", "named for the bag")
+  H.no(bag(CR.Offers(model, eval, { level = 16, declined = { [79007] = true } })), "No thanks: not again")
+  local set, own = CR.Focus(model, eval, 79007)
+  H.deepEq(own, { 79007 }, "the run starts at the Barrens note")
+  ctx.focus = set
+  local route = BBQ.Planner.Plan(model, ctx)
+  H.eq(route.steps[1] and route.steps[1].key, "pickup:79007", "routed first, far from Durotar: " .. H.Describe(model, route))
+  -- the run follows the chain, though none of it is a class quest
+  eval = evalAt(16, { [79007] = true })
+  set, own = CR.Focus(model, eval, 79007)
+  H.deepEq(own, { 79192 }, "then Stepping Stones")
+  eval = evalAt(16, { [79007] = true, [79192] = true, [79980] = true, [79974] = true, [79975] = true })
+  set, own = CR.Focus(model, eval, 79007)
+  H.deepEq(own, { 79976 }, "the last one: the satchel with the bag")
+  eval = evalAt(16, { [79007] = true, [79192] = true, [79980] = true, [79974] = true, [79975] = true, [79976] = true })
+  H.eq(next((CR.Focus(model, eval, 79007))), nil, "all done: the run is over")
+  H.no(bag(CR.Offers(model, eval, { level = 16 })), "and no longer offered")
+  -- one of its quests already in your log: offered whatever your level
+  local p = H.Progress({ [79007] = true })
+  p:SetLog({ H.Log(79192, false) })
+  eval = BBQ.Eligibility.New(H.Ctx(model, p, { level = 15, raceId = ORC, classId = WARRIOR, faction = "Horde", pos = START })):Evaluate()
+  e = bag(CR.Offers(model, eval, { level = 15 }))
+  H.eq(e and e.id, 79192, "in your log: offered at that quest")
+  H.ok(e and e.inLog, "marked as in your log")
+end)
+
+T("zone by level: Durotar, the northern Barrens, a zone in between, back to the Barrens; other start zones lead on", function()
+  -- user, 2026-12-04: "a mode that routes to zones by level. Like after durotar it routes to barrens then after barrens it
+  -- routes to whatever close by zone that is the next level bracket"; "when zones have large brackets, feel free to pop
+  -- up suggest zones halfway through, then pop up suggest going back to the zone later"; "north barrens is lower level
+  -- than southern barrens so a zone in-between them is usually what people do"
+  local LZ = BBQ.LevelZones
+  local TAUREN, UNDEAD = 6, 5
+  local function evalAt(level, race, done, log)
+    local p = H.Progress(done or {})
+    if log then p:SetLog(log) end
+    local ctx = H.Ctx(model, p, { level = level, raceId = race or ORC, classId = WARRIOR, faction = "Horde", pos = START })
+    return BBQ.Eligibility.New(ctx):Evaluate()
+  end
+  local travel = BBQ.Geo.Travel.New(model, NS.ZONE_TRANSITIONS, data.travel.transports, "Horde")
+  local BARRENS = { map = 1413, x = 51.5, y = 30.3 }
+  local function o(level, pos, since) return { level = level, pos = pos or START, travel = travel, since = since or 1 } end
+  local function name(e) return e and model:MapName(e.map) or "none" end
+  local eval = evalAt(1)
+  H.eq(LZ.Pick(model, eval, o(1)), 1411, "level 1 in Durotar: Durotar")
+  H.no(LZ.Offer(model, eval, 1411, o(1)), "level 1: stay")
+  eval = evalAt(10)
+  local e = LZ.Offer(model, eval, 1411, o(10))
+  H.eq(e and e.map, 1413, "level 10 in Durotar: on to the Barrens, not " .. name(e))
+  -- the Barrens (10-25) is a large range: at 15 you stay, at its halfway level (17) a zone in between
+  H.no(LZ.Offer(model, evalAt(15), 1413, o(15, BARRENS, 10)), "level 15: the Barrens still")
+  -- Durotar done, and the Barrens' quests up to level 16 (the northern Barrens)
+  local barrensLow = {}
+  for _, id in ipairs(model:QuestIds()) do
+    local q = model:Quest(id)
+    local p = model:StartPoints(q)[1]
+    if p and (p.map == 1411 or p.map == 1413 and q.level and q.level <= 16) then barrensLow[id] = true end
+  end
+  e = LZ.Offer(model, evalAt(17, ORC, barrensLow), 1413, o(17, BARRENS, 10))
+  H.ok(e and (e.map == 1442 or e.map == 1440), "level 17, the northern Barrens done: Stonetalon or Ashenvale, not " .. name(e))
+  H.eq(e and e.reason, "halfway", "because the Barrens is half done")
+  -- in that zone at its own halfway level: back to the Barrens' higher quests
+  local mid = e and e.map or 1442
+  local r = LZ.Range(mid)
+  local half = math.floor((r.min + r.max) / 2)
+  e = LZ.Offer(model, evalAt(half, ORC, barrensLow), mid, o(half, { map = mid, x = 50, y = 50 }, 17))
+  H.eq(e and e.map, 1413, "level " .. half .. " in " .. model:MapName(mid) .. ": back to the Barrens, not " .. name(e))
+  -- just arrived: no offer for two levels (unless the zone runs out)
+  H.no(LZ.Offer(model, evalAt(18, ORC, barrensLow), mid, o(18, { map = mid, x = 50, y = 50 }, 17)), "arrived at 17: stay at 18")
+  e = LZ.Offer(model, evalAt(10, TAUREN), 1412, o(10, { map = 1412, x = 46.5, y = 60 }))
+  H.eq(e and e.map, 1413, "Tauren after Mulgore: the Barrens, not " .. name(e))
+  e = LZ.Offer(model, evalAt(10, UNDEAD), 1420, o(10, { map = 1420, x = 61, y = 52 }))
+  H.eq(e and e.map, 1421, "Undead after Tirisfal: Silverpine Forest, not " .. name(e))
+  -- a level 20 who turns the mode on in Orgrimmar: a zone for that level, not Durotar
+  local pick = LZ.Pick(model, evalAt(20), o(20, { map = 1454, x = 50, y = 50 }))
+  r = LZ.Range(pick)
+  H.ok(r and r.min <= 20 and r.max >= 20, "level 20: a zone for level 20 (" .. tostring(pick and model:MapName(pick)) .. ")")
+  -- moving on: this zone's quests in your log, and breadcrumbs to the next zone; no other pickups
+  eval = evalAt(10, ORC, nil, { H.Log(4402, false) }) -- Galgar's Cactus Apple Surprise, given in the Valley of Trials
+  local set = LZ.WrapFocus(model, eval, 1411, 1413)
+  H.ok(set[4402], "a Durotar quest in your log is finished")
+  local crumbs = {}
+  for id in pairs(set) do
+    if eval.state[id] == "available" then
+      crumbs[#crumbs + 1] = id
+      local ends = false
+      for _, p in ipairs(model:EndPoints(model:Quest(id))) do if p.map == 1413 then ends = true end end
+      H.ok(ends, "a pickup only when it is turned in in the Barrens: " .. tostring(model:Quest(id).name))
+    end
+  end
+  H.ok(#crumbs > 0, "breadcrumbs to the Barrens: " .. #crumbs)
+end)
+
+T("zone by level: Durotar's quest chains may lead the route into Orgrimmar", function()
+  -- user, 2026-12-04: "it's okay to route players into places close by to cleanup/finish quest chains. like durotar has
+  -- quests that go into orgrimmar"
+  local done = { [806] = true, [828] = true, [827] = true } -- Durotar's quests up to level 10, the Burning Blade's start
+  for _, id in ipairs(model:QuestIds()) do
+    local q = model:Quest(id)
+    local sp = model:StartPoints(q)[1]
+    if sp and sp.map == 1411 and q.level and q.level <= 10 then done[id] = true end
+  end
+  local p = H.Progress(done)
+  local eval = BBQ.Eligibility.New(H.Ctx(model, p, { level = 10, raceId = ORC, classId = WARRIOR, faction = "Horde", pos = START })):Evaluate()
+  local maps = BBQ.LevelZones.ChainMaps(model, eval, 1411)
+  H.ok(maps[1454], "Orgrimmar: Neeru Fireblade (829) is turned in there, and Ak'Zeloth given there")
+  H.no(maps[1413], "not the Barrens: that waits for moving on")
+  for m in pairs(maps) do H.eq(model:Map(m).continent, model:Map(1411).continent, "on Kalimdor: " .. model:MapName(m)) end
+end)
+
+T("the first evaluation of a new model pauses through its one-off work too (quest list, indexes); same result", function()
+  -- tester, 2026-12-04, /bbq perf after a reload: "evaluate 544 over 32 frames": about 17 ms a frame, because the
+  -- quest list (427 ms offline) and the indexes (187 ms) were built in one call before the evaluation's first pause
+  local fresh = BBQ.Model.New(LiveData(), { { "forever", BBQ.FOREVER_OVERRIDES } }, {})
+  local p = H.Progress({}); p:SetLog({})
+  local ctx = H.Ctx(fresh, p, { level = 19, raceId = 2, classId = 3, faction = "Horde" })
+  local pauses, longest, last = 0, 0, os.clock()
+  local co = coroutine.create(function()
+    return BBQ.Eligibility.New(ctx):Evaluate(function()
+      local now = os.clock()
+      longest = math.max(longest, (now - last) * 1000)
+      pauses = pauses + 1
+      coroutine.yield()
+      last = os.clock()
+    end)
+  end)
+  local ok, eval = coroutine.resume(co)
+  local beforeList = pauses
+  while coroutine.status(co) ~= "dead" do ok, eval = coroutine.resume(co); H.ok(ok, tostring(eval)) end
+  local n = #fresh:QuestIds()
+  H.ok(pauses > n / 5 + n / 20, string.format("paused in the quest list and indexes too: %d pauses for %d quests", pauses, n))
+  H.note(string.format("cold evaluation: %d pauses, longest stretch between two %.1f ms", pauses, longest))
+  local again = BBQ.Eligibility.New(ctx):Evaluate()
+  local diff = 0
+  for id, st in pairs(again.state) do if eval.state[id] ~= st then diff = diff + 1 end end
+  H.eq(diff, 0, "the same states as an evaluation at once")
+  H.ok(fresh.index.built and #fresh:RequiredBy(870) > 0, "the indexes published whole")
+end)

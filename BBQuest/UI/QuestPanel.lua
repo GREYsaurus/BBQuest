@@ -23,10 +23,10 @@ local STATE_COLOR = {
   unavailable = { 0.45, 0.45, 0.45 }, ineligible = { 0.4, 0.4, 0.4 }, unknown = { 0.8, 0.5, 0.8 }, missing = { 0.9, 0.3, 0.3 },
 }
 local KIND_LABEL = BBQ.STEP_KIND_TEXT
-local PRESETS = { "strict", "balanced", "travel" }
-local SCOPES = { "zone", "continent", "all" }
+local PRESETS = BBQ.Score.PRESET_ORDER
+local SCOPES = { "zone", "level", "continent", "all" }
 local CHOICE_W = 190 -- the dropdown box on a settings row
-local SCOPE_TEXT = { zone = "Your zone", continent = "This continent", all = "Everywhere" }
+local SCOPE_TEXT = { zone = "Your zone", level = "Zone by level", continent = "This continent", all = "Everywhere" }
 
 -- The point nearest to you among a quest's givers / turn-ins (a quest may be given in several cities): your map first,
 -- then the shortest straight line on your continent, else the first listed.
@@ -367,6 +367,15 @@ local function createPanel(frame)
     end
     if route and route.logAssumed then add(L["Quest log size not reported by the client: 40 assumed."], nil, TH.muted) end
     -- other zones worth going to (Core/Suggest.lua); click: route there until you arrive, right-click: map
+    local lz = Store.Settings().scope == "level" and Store.char.levelZone
+    if lz and lz.map then
+      local rg = BBQ.LevelZones.Range(lz.map)
+      section(L["Zone by level"])
+      add(R.model:MapName(lz.map) .. (rg and string.format(" (%d-%d)", rg.min, rg.max) or ""),
+        lz.next and string.format(L["moving on to %s"], R.model:MapName(lz.next)) or nil, TH.text, nil,
+        { L["Zone by level"], L["The route stays in this zone. A popup offers the next zone when you reach its level, or halfway through a zone with a large level range."] },
+        { icon = Wg.STEP_ICON.zone })
+    end
     local target = Store.char.targetZone
     if target then
       section(L["Heading for"])
@@ -468,6 +477,37 @@ local function createPanel(frame)
       local q = R.model:Quest(id)
       add((q and q.name or ("quest " .. id)) .. " (" .. id .. ")", L["click: restore"], nil, function() R.SetIgnored(id, false) end)
     end
+    -- quest items you chose to keep instead of throwing away (the user, 2026-12-04: "add a reset button for ignored
+    -- item throwaways to the ignored panel"); the same as /bbq junk reset, one at a time or all
+    section(L["Quest items you kept"])
+    local kept = BBQ.Util.SortedKeys(Store.char.keepItems or EMPTY)
+    if #kept == 0 then add(L["You have not kept any quest item."]) end
+    local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    for _, item in ipairs(kept) do
+      local name = info and (info(item)) or nil
+      add(name or string.format(L["item %d"], item), L["click: suggest again"], nil, function()
+        R.KeepItem(item, false); panel:Refresh()
+      end, { name or tostring(item), L["The guide asks again whether to throw it away, if no quest of yours needs it."] })
+    end
+    if #kept > 0 then
+      add(L["Suggest every kept item again"], L["click: reset"], TH.accent, function()
+        Store.char.keepItems = nil; R.Schedule("items", "junk"); panel:Refresh()
+      end, { L["Suggest every kept item again"], L["Same as /bbq junk reset."] })
+    end
+    -- low quests you chose to keep when the Leveling (beta) route asked to abandon them (the user, 2026-12-04); the
+    -- same as /bbq abandon reset, one at a time or all
+    section(L["Quests you kept from abandoning"])
+    local keptQ = BBQ.Util.SortedKeys(Store.char.keepQuests or EMPTY)
+    if #keptQ == 0 then add(L["You have not kept any quest from abandoning."]) return end
+    for _, id in ipairs(keptQ) do
+      local q = R.model:Quest(id)
+      add((q and q.name or ("quest " .. id)) .. " (" .. id .. ")", L["click: ask again"], nil, function()
+        R.KeepQuest(id, false); panel:Refresh()
+      end, { q and q.name or tostring(id), L["The Leveling (beta) route asks again whether to abandon it, while it is far below you with nothing done."] })
+    end
+    add(L["Ask about every kept quest again"], L["click: reset"], TH.accent, function()
+      Store.char.keepQuests = nil; R.Schedule(nil, "abandon"); panel:Refresh()
+    end, { L["Ask about every kept quest again"], L["Same as /bbq abandon reset."] })
   end
 
   -- Books: books only mode, when to hand them in, and the books this character can still get (tester, 2026-11-30)
@@ -508,13 +548,16 @@ local function createPanel(frame)
     -- route preset and scope: dropdowns (tester, 2026-11-30)
     local presetTip = { strict = L["Lowest levels first, narrow level band."],
       balanced = L["Lower levels first; nearby work within the band wins over long trips."],
-      travel = L["Wider level band; distance weighs most."] }
+      travel = L["Wider level band; distance weighs most."],
+      leveling = L["Experience first: skips quests far below you and favours quests worth more experience for the walk. Beta: tuned offline and still changing."] }
     local presets = {}
     for i, v in ipairs(PRESETS) do presets[i] = { value = v, text = L[BBQ.Score.PRESET_TEXT[v]], tip = presetTip[v] } end
     add(L["Route preset"], nil, nil, function(_, box)
       Wg.Menu(box, presets, s.preset, function(v) R.SetSetting("preset", v) end)
     end, { L["Route preset"], L["How the route weighs quest level against travel."] }, { choice = L[BBQ.Score.PRESET_TEXT[s.preset]] })
-    local scopeTip = { zone = L["Only the zone you are in."], continent = L["Every zone on this continent."],
+    local scopeTip = { zone = L["Only the zone you are in."],
+      level = L["One zone for your level at a time; a popup offers the next zone when you reach its level."],
+      continent = L["Every zone on this continent."],
       all = L["Everywhere; to another continent only by the boats and zeppelins it knows."] }
     local scopes = {}
     for i, v in ipairs(SCOPES) do scopes[i] = { value = v, text = L[SCOPE_TEXT[v]], tip = scopeTip[v] } end
