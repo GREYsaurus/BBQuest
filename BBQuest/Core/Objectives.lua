@@ -358,7 +358,24 @@ function O.For(model, q)
     e.lineName = BBQ.Model.OBJECTIVE_LINES[id]
     add(e)
   end
-  for _, id in ipairs(obj.k or EMPTY) do
+  -- kill credit from friendly creatures for the item the giver hands you: one objective, the item used on any of them,
+  -- counted by the log's own line (Discipline: the Executor's Motivator on five of 23 Deathguards, "Deathguards
+  -- motivated: 0/5"; tester, 2026-12-03: the step said "Kill" for each Deathguard). A hostile or elite one: killed.
+  local useOn = given and given.name and #(obj.k or EMPTY) > 1
+  for _, id in ipairs(useOn and obj.k or EMPTY) do
+    local n = model:Npc(id)
+    if not (n and type(n.friendly) == "string" and n.friendly ~= "" and (n.rank or 0) == 0) then useOn = false break end
+  end
+  if useOn then
+    local targets, points = {}, {}
+    for _, id in ipairs(obj.k) do
+      targets["npc:" .. id] = true
+      for _, pt in ipairs(model:NpcPoints(id) or EMPTY) do points[#points + 1] = pt end
+    end
+    add({ kind = "kill", id = obj.k[1], credit = true, targets = targets, points = points, verb = "use",
+          useItem = q.sourceItem, useName = given.name, marker = true })
+  end
+  for _, id in ipairs(not useOn and obj.k or EMPTY) do
     local n = model:Npc(id)
     local word = BBQ.Model.CREATURE_VERBS[id]
       or O.TextVerb(q, n and n.name, n and n.friendly ~= "" and n.friendly or nil) -- The Wounds of Betrayal's druids
@@ -383,6 +400,8 @@ function O.For(model, q)
   local src = q.sourceItem and model:Item(q.sourceItem)
   local useId, use = src and q.sourceItem, src
   if not use and made then useId, use = made.id, made end
+  -- the one item to get first, brought to the quest's object (Marla's Last Wish: Samuel's Remains to Marla's Grave)
+  if not use and #sources == 1 and not made then useId, use = sources[1].id, model:Item(sources[1].id) end
   for _, id in ipairs(obj.o or EMPTY) do
     local o = model:Object(id)
     add({ kind = "object", id = id, name = o and o.name, targets = { ["object:" .. id] = true }, points = model:ObjectPoints(id),
@@ -433,7 +452,11 @@ function O.Unlisted(progress, questId, objs)
     and text:lower():find(name:lower(), 1, true) ~= nil end
   for _, l in ipairs(lines) do
     local matched = false
-    for _, o in ipairs(objs) do if has(l.text, o.name) or has(l.text, o.useName) then matched = true break end end
+    -- an item to get first has no line of its own: a line naming it is another objective's (Marla's Last Wish:
+    -- "Samuel's Remains Buried" is the grave's; tester, 2026-12-03, the grave was left out once the remains were held)
+    for _, o in ipairs(objs) do
+      if not o.source and (has(l.text, o.name) or has(l.text, o.useName)) then matched = true break end
+    end
     if not matched then return nil end
   end
   local out, any = {}, false

@@ -57,9 +57,16 @@ function Progress:Entry(id) return self.log[id] end
 local function line(e, name)
   if type(name) ~= "string" or name == "" then return nil end
   local lname = name:lower()
+  -- every line with the name: the one with the least else in it, without its count (Night Web's Hollow: "Night Web
+  -- Spider" is also in "Young Night Web Spider slain"; tester, 2026-12-03, the young ones' 3/10 shown for both)
+  local found, least
   for _, o in ipairs(e.objectives or EMPTY) do
-    if type(o.text) == "string" and o.text:lower():find(lname, 1, true) then return o end
+    if type(o.text) == "string" and o.text:lower():find(lname, 1, true) then
+      local rest = #(o.text:gsub("%d+%s*/%s*%d+", ""))
+      if not least or rest < least then found, least = o, rest end
+    end
   end
+  if found then return found end
   -- worded differently in the log (A Last Request: "Bloody Note" is "Collect and read the note", "Raani's Lucky
   -- Feather" is "Raani's Favorite Feather"; tester, 2026-11-29): the one line sharing the most of its words (4 letters
   -- or more), when exactly one line shares the most

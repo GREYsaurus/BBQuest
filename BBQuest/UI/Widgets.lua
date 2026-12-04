@@ -54,8 +54,11 @@ end
 W.Color = color
 
 -- "|cffRRGGBB" for a theme colour.
--- Gamepad mode (WoW Forever's controller support): C_GamePad says whether it is on, else the GamePadEnable setting.
-function W.GamePad()
+-- The controller in use: gamepad mode on (C_GamePad, else the GamePadEnable setting) and the controller the active
+-- input. The game says which input is active (GAME_PAD_ACTIVE_CHANGED); before it has, the virtual cursor counts.
+-- Gamepad mode on with mouse and keyboard in use is not enough (tester, 2026-12-03: the report text was not selected).
+W.padActive = nil
+local function padEnabled()
   local G = C_GamePad
   if G and G.IsEnabled then
     local ok, on = pcall(G.IsEnabled)
@@ -66,6 +69,34 @@ function W.GamePad()
     if ok then return v == "1" end
   end
   return false
+end
+function W.GamePad()
+  if not padEnabled() then return false end
+  if W.padActive ~= nil then return W.padActive end
+  -- no controller input since the reload: only the controller's virtual cursor says it is in use. A connected device
+  -- is not enough (tester, 2026-12-03: gamepad mode on, device 5, mouse and keyboard in use, the text not selected)
+  if IsGamePadCursorControlEnabled then
+    local ok, on = pcall(IsGamePadCursorControlEnabled)
+    if ok then return on == true end
+  end
+  return false
+end
+-- What the game says about the controller, for the problem report (tester, 2026-12-03: the report text was still not
+-- selected with the Gamepad UI setting off): gamepad mode, the GamePadEnable setting, the active device and the last
+-- GAME_PAD_ACTIVE_CHANGED.
+function W.PadState()
+  local G = C_GamePad
+  local function call(f) if not f then return "none" end local ok, v = pcall(f) return ok and tostring(v) or "error" end
+  local cvar = "none"
+  if GetCVar then local ok, v = pcall(GetCVar, "GamePadEnable"); cvar = ok and tostring(v) or "error" end
+  return string.format("controller in use %s (IsEnabled %s, GamePadEnable %s, active device %s, active event %s, cursor %s)",
+    W.GamePad() and "yes" or "no", call(G and G.IsEnabled), cvar, call(G and G.GetActiveDeviceID), tostring(W.padActive),
+    call(IsGamePadCursorControlEnabled))
+end
+if CreateFrame then
+  local pad = CreateFrame("Frame")
+  pcall(pad.RegisterEvent, pad, "GAME_PAD_ACTIVE_CHANGED")
+  pad:SetScript("OnEvent", function(_, _, active) W.padActive = active and true or false end)
 end
 
 -- A read-only text box to copy from (the Discord link, a problem report): selected and focused for Ctrl+C. Not in
