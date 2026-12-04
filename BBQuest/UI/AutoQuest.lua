@@ -220,7 +220,9 @@ function A.Kept(id)
   local q = id and model and model:Quest(id)
   if not q then return nil end
   local _, flags = model:Special(q, R.Faction and R.Faction() or nil)
-  return flags.escort and "escort" or flags.timed and "timed" or model:FlagsPvp(q) and "pvp" or nil
+  -- an escort by its objective's words (Model:IsEscort), not the game's "party accept" flag, which also marks scripted
+  -- events: Hidden Enemies (5727, speak to Neeru Fireblade) was left to you (tester, 2026-12-03)
+  return model:IsEscort(q) and "escort" or flags.timed and "timed" or model:FlagsPvp(q) and "pvp" or nil
 end
 
 -- A quest's details window: accept it, unless it is ignored in the guide, or an escort or a timed quest.

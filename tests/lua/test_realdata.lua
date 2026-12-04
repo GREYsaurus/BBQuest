@@ -434,6 +434,31 @@ T("Valuable Vantages (98095): place the Apothecary Vials at the three marked spo
   H.eq(BBQ.Objectives.For(model, model:Quest(92753))[1].verb, "use", "Destruction in Deadmines")
 end)
 
+T("Discipline (99134): use the Executor's Motivator on Deathguards, one line, not a kill line for each of 23", function()
+  -- tester, 2026-12-03: "It says Kill on all the deathguards, we just have to use this item on five of them". Kill
+  -- credit from any of 23 friendly Deathguards for one log line, "Deathguards motivated: 0/5"
+  local q = model:Quest(99134)
+  local objs = BBQ.Objectives.For(model, q)
+  H.eq(#objs, 1, "one objective")
+  local o = objs[1]
+  H.eq(o.verb, "use"); H.ok(o.marker, "the log's line"); H.eq(o.useItem, q.sourceItem)
+  H.ok(o.targets["npc:1496"] and o.targets["npc:275103"], "any of the Deathguards")
+  H.ok(#o.points >= 23, "everywhere they stand: " .. #o.points)
+  local p = H.Progress({})
+  p:SetLog({ H.Log(99134, false, { { text = "Deathguards motivated: 0/5", finished = false } }) })
+  local r = H.Plan(model, p, { level = 14, pos = { map = 1420, x = 57.8, y = 51.2 }, scope = { [1420] = true }, maxSteps = 300 })
+  local i = H.StepIndex(r, "work", 99134)
+  H.ok(i, "a work step: " .. H.Describe(model, r))
+  local said = {}
+  for _, t in ipairs(BBQ.Planner.WorkTargets(r.steps[i], model)) do said[#said + 1] = t.label end
+  local s = table.concat(said, "; ")
+  H.ok(s:find("use Executor's Motivator (Deathguards motivated)", 1, true), s)
+  H.no(s:find("kill Deathguard", 1, true), s)
+  -- Lazy Peons (5441) stays as it was: one creature, the Blackjack used on it
+  local lp = BBQ.Objectives.For(model, model:Quest(5441))
+  H.eq(#lp, 1); H.eq(lp[1].verb, "use"); H.no(lp[1].marker)
+end)
+
 T("Crystal in the Mountains (635) starts from the Pendant of Myzrael, a rare drop held back", function()
   H.ok(model:RareStarter(model:StarterItem(model:Quest(635))), "its item is a rare starter")
 end)
@@ -523,7 +548,7 @@ end)
 T("quest text wording: talk to, inspect, free, use on; kill quests stay kill", function()
   local function verbs(qid)
     local out = {}
-    for _, o in ipairs(BBQ.Objectives.For(model, model:Quest(qid))) do out[o.name] = o.verbText or o.verb end
+    for _, o in ipairs(BBQ.Objectives.For(model, model:Quest(qid))) do out[o.name or o.useName] = o.verbText or o.verb end
     return out
   end
   H.eq(verbs(93065)["Valennia Stormfist"], "talk to", "Prepare for Battle")
@@ -533,7 +558,9 @@ T("quest text wording: talk to, inspect, free, use on; kill quests stay kill", f
   H.eq(verbs(503)["Gol'dir"], "free", "Gol'dir")
   H.eq(verbs(91770)["Fraxinus"], "use it on", "Bark Bite: apply the poultice")
   H.eq(verbs(1560)["Torta"], "bring Tooga to", "Tooga's Quest")
-  H.eq(verbs(5561)["Aged Kodo"], "use the Kombobulator on", "Kodo Roundup")
+  -- Kodo Roundup: the Kombobulator on any of three kodos, one log line ("Kodos Rounded up: 0/5"): one objective
+  H.eq(verbs(5561)["Kodo Kombobulator"], "use", "Kodo Roundup")
+  H.eq(#BBQ.Objectives.For(model, model:Quest(5561)), 1, "one line, not one per kodo")
   -- a hostile target the text says to find and destroy is still a kill
   local kills, n = 0, 0
   for _, qid in ipairs(model:QuestIds()) do
@@ -842,6 +869,62 @@ T("Brakk's Camping 101: Cooking and Skinning are routed for a skinner once Brakk
   H.no(H.StepIndex(r, "pickup", SKIN), "not a skinner: not routed")
   H.ok(H.StepIndex(r, "pickup", COOK), "Cooking still is")
   model.faction = nil
+end)
+
+T("As Above, So Below and The One That Got Away: offered to an Orc by their givers, so taken whatever the race mask", function()
+  -- tester, 2026-12-03: a level 15 Orc Hunter in Tirisfal; Hilda the Breaker and Ephram Barbaro offered them, the
+  -- data's race mask leaves Orcs out, auto accept left them
+  model.faction = "Horde"
+  for _, id in ipairs({ 99152, 99153 }) do
+    local q = model:Quest(id)
+    local function state(offered)
+      local p = H.Progress({})
+      if offered then p:ObserveAvailable(id, q.startNpcs[1]) end
+      return BBQ.Eligibility.New(H.Ctx(model, p, { level = 15, raceId = ORC, classId = 3, faction = "Horde" })):Classify(id)
+    end
+    H.eq(state(false), "ineligible", q.name .. ": not for an Orc by the data")
+    H.eq(state(true), "available", q.name .. ": offered to this Orc")
+  end
+  -- a quest with a version for each race under one name (Camping 101: Cooking): the offer by its title is this
+  -- race's version, so the others stay closed
+  local COOK = 96655
+  local p = H.Progress({})
+  for _, id in ipairs(model:QuestsNamed(model:Quest(COOK).name)) do p:ObserveAvailable(id, 1) end
+  local ev = BBQ.Eligibility.New(H.Ctx(model, p, { level = 11, raceId = ORC, classId = 3, faction = "Horde" }))
+  local others = 0
+  for _, id in ipairs(model:QuestsNamed(model:Quest(COOK).name)) do
+    local mask = model:Quest(id).races or 0
+    if id ~= COOK and mask ~= 0 and not BBQ.Util.HasBit(mask, BBQ.Eligibility.RaceBit(ORC)) then
+      local st = ev:Classify(id)
+      H.ok(st ~= "available", id .. " another race's version: " .. tostring(st)); others = others + 1
+    end
+  end
+  H.ok(others > 0, "other races' versions checked")
+  model.faction = nil
+end)
+
+T("Marla's Last Wish (6395): with Samuel's Remains, the route goes to Marla's Grave to bury them", function()
+  -- tester, 2026-12-03: "this quest never led me back to the grave after i got the remains". The log's one line,
+  -- "Samuel's Remains Buried: 0/1", names the item to get first, so the grave looked like no objective of the game's
+  local id = 6395
+  local function plan(text, done, holding)
+    local p = H.Progress({})
+    p:SetLog({ H.Log(id, false, { { text = text, finished = done } }) })
+    return H.Plan(model, p, { level = 15, raceId = ORC, classId = 3, faction = "Horde", pos = { map = 1420, x = 55, y = 50 },
+      scope = { [1420] = true }, maxSteps = 60, hasItem = function(i) return holding and i == 16333 end,
+      itemCount = function(i) return (holding and i == 16333) and 1 or 0 end })
+  end
+  local r = plan("Samuel's Remains Buried: 0/1", false, true)
+  local i = H.StepIndex(r, "work", id)
+  H.ok(i, "the grave is routed: " .. H.Describe(model, r))
+  local said = {}
+  for _, t in ipairs(BBQ.Planner.WorkTargets(r.steps[i], model)) do said[#said + 1] = t.label end
+  local s = table.concat(said, "; ")
+  H.ok(s:find("use Samuel's Remains at Marla's Grave", 1, true), s)
+  H.no(s:find("collect Samuel's Remains", 1, true), "the remains are held: " .. s)
+  -- buried: nothing left but the turn-in
+  r = plan("Samuel's Remains Buried: 1/1", true, false)
+  H.no(H.StepIndex(r, "work", id), "buried: no work step")
 end)
 
 T("Hidden Enemies: the Lieutenant's Insignia is farmed at Skull Rock, not at the six Burning Blade on Thunder Ridge", function()

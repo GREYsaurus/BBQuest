@@ -120,6 +120,21 @@ function E:Classify(id)
   return state, info
 end
 
+-- A giver offered the quest to this character although the data's race mask leaves its race out: the game decides
+-- (As Above, So Below and The One That Got Away offered to an Orc in Tirisfal; tester, 2026-12-03). Not when another
+-- quest of that name is for this race: an offer noted by title alone (the greeting window) is that one, not every
+-- race's version (Camping 101: Cooking).
+function E:OfferedAnyway(id, q)
+  local ctx, model = self.ctx, self.ctx.model
+  if not (ctx.progress.Offered and ctx.progress:Offered(id)) then return false end
+  local bit = E.RaceBit(ctx.raceId)
+  for _, other in ipairs(model.QuestsNamed and model:QuestsNamed(q.name) or EMPTY) do
+    local o = other ~= id and model:Quest(other)
+    if o and restricted(o.races, bit) == false then return false end
+  end
+  return true
+end
+
 function E:classify(id)
   local ctx, model = self.ctx, self.ctx.model
   local q = model:Quest(id)
@@ -130,7 +145,7 @@ function E:classify(id)
     local side = sideOf(q.races)
     if side and ctx.faction and side ~= ctx.faction then return "ineligible", { reason = "faction" } end
     if not side or not ctx.faction then return "unknown", { reason = "race restriction, your race is not known" } end
-  elseif r then
+  elseif r and not self:OfferedAnyway(id, q) then
     return "ineligible", { reason = "race" }
   end
   r = restricted(q.classes, ctx.classId)

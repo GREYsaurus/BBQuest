@@ -463,7 +463,27 @@ T("gamepad mode: the Discord and report windows do not take the keyboard focus, 
   local focused, mouse = opened(function() UI.ShowDiscord() end, w.edit)
   H.ok(focused, "keyboard and mouse: the link is selected for Ctrl+C"); H.ok(mouse ~= false, "and can be clicked")
   w:Hide()
-  C_GamePad = { IsEnabled = function() return true end }
+  -- gamepad mode on, but no controller connected: mouse and keyboard, so selected for Ctrl+C (tester, 2026-12-03: the
+  -- report text was not selected with gamepad mode on)
+  C_GamePad = { IsEnabled = function() return true end, GetActiveDeviceID = function() return nil end }
+  focused = opened(function() UI.ShowDiscord() end, w.edit)
+  H.ok(focused, "gamepad mode on, no controller: selected"); w:Hide()
+  -- a device connected but no controller input since the reload (the tester's report: device 5, no event): selected
+  C_GamePad.GetActiveDeviceID = function() return 5 end
+  focused = opened(function() UI.ShowDiscord() end, w.edit)
+  H.ok(focused, "a device but no controller input: selected"); w:Hide()
+  -- the controller's virtual cursor on: in use
+  local savedCursor = IsGamePadCursorControlEnabled
+  IsGamePadCursorControlEnabled = function() return true end
+  focused = opened(function() UI.ShowDiscord() end, w.edit)
+  H.no(focused, "the virtual cursor on: no focus"); w:Hide()
+  IsGamePadCursorControlEnabled = savedCursor
+  -- a controller connected, then the mouse used: the game says the controller is not the active input
+  C_GamePad.GetActiveDeviceID = function() return 1 end
+  fire("GAME_PAD_ACTIVE_CHANGED", false)
+  focused = opened(function() UI.ShowDiscord() end, w.edit)
+  H.ok(focused, "controller connected but the mouse in use: selected"); w:Hide()
+  fire("GAME_PAD_ACTIVE_CHANGED", true)
   focused, mouse = opened(function() UI.ShowDiscord() end, w.edit)
   H.no(focused, "gamepad: no focus"); H.eq(mouse, false, "and the virtual cursor cannot give it one")
   w:Hide()
@@ -471,6 +491,10 @@ T("gamepad mode: the Discord and report windows do not take the keyboard focus, 
   focused, mouse = opened(function() UI.ShowReport() end, r.edit)
   H.no(focused, "the report window too"); H.eq(mouse, false)
   r:Hide()
+  -- the report says what the game told us, so a wrong guess can be seen in the next report
+  local text = R.ReportText(R.route.steps[1] and R.route.steps[1].quests[1] or 1)
+  H.ok(text:find("Gamepad: controller in use yes (IsEnabled true, GamePadEnable", 1, true), text)
+  H.ok(text:find("active device 1, active event true, cursor ", 1, true), text)
   C_GamePad = savedPad
 end)
 
@@ -1088,6 +1112,21 @@ T("quest log and bag events that change nothing are skipped; /bbq perf lists upd
   H.ok(R.route ~= route and not R.perf[#R.perf].skipped, "a zone change still re-plans")
   fire("QUEST_ACCEPTED")
   H.ok(R.eval ~= eval and R.perf[#R.perf].eval, "an accepted quest evaluates again")
+  -- an objective count goes up (a quest item looted): the route follows, but no quest's state can change, so no new
+  -- evaluation of every quest in one frame (tester, 2026-12-03: a stutter after every quest item picked up)
+  LOG[#LOG + 1] = { id = 4641, title = "Your Place In The World", obj = { { "Item looted: 1/3", false } } }
+  R.dirty = true; R.Update()
+  eval, route = R.eval, R.route
+  LOG[#LOG].obj[1] = { "Item looted: 2/3", false }
+  fire("QUEST_LOG_UPDATE")
+  H.ok(R.eval == eval, "a count changed: no new evaluation"); H.no(R.perf[#R.perf].skipped, "but not skipped")
+  H.ok(R.route ~= route, "the route follows")
+  H.eq(R.Progress():OnlyCount(4641), 2, "the log is read again")
+  LOG[#LOG].complete, LOG[#LOG].obj[1] = true, { "Item looted: 3/3", true }
+  fire("QUEST_LOG_UPDATE")
+  H.ok(R.eval ~= eval, "the quest complete: evaluated again")
+  LOG[#LOG] = nil
+  R.dirty = true; R.Update()
   slash("perf")
 end)
 
@@ -2222,6 +2261,12 @@ T("auto accept and turn in: off by default; turns in, picks the route's quests, 
   Store.char.ignored[4641] = nil
   -- an escort (The Defias Brotherhood, 155) and a timed quest (A Meal Served Cold, 212): accepted by hand
   local before = #messages
+  -- Hidden Enemies (5727): the game's "party accept" flag, but no escort (speak to Neeru Fireblade); tester, 2026-12-03
+  H.no(R.model:IsEscort(R.model:Quest(5727)), "5727 is no escort")
+  local nCalls = #calls
+  questId = 5727; fire("QUEST_DETAIL")
+  H.eq(#calls, nCalls + 1, "Hidden Enemies is accepted"); H.eq(calls[#calls][1], "AcceptQuest")
+  if #calls > nCalls then table.remove(calls) end
   questId = 155; fire("QUEST_DETAIL"); H.eq(#calls, 3, "an escort quest is not accepted")
   H.ok(messages[#messages]:find("escort", 1, true), tostring(messages[#messages]))
   questId = 212; fire("QUEST_DETAIL"); H.eq(#calls, 3, "a timed quest is not accepted")

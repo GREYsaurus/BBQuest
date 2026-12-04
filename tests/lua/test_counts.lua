@@ -49,6 +49,22 @@ T("C4 progress reading: have/need, text, nothing", function()
   H.eq(p:ObjectiveCount(9, "Mottled Boar"), nil, "not in the log")
 end)
 
+T("C4b a name inside another's line: the line that is about it (Night Web's Hollow, tester 2026-12-03)", function()
+  -- "Night Web Spider" is also in "Young Night Web Spider slain": the young spiders' 3/10 was shown for both
+  local p = H.Progress({})
+  p:SetLog({ H.Log(380, false, { { text = "Young Night Web Spider slain: 3/10", finished = false },
+    { text = "Night Web Spider slain: 0/8", finished = false } }) })
+  local h, n = p:ObjectiveCount(380, "Night Web Spider")
+  H.eq(h, 0); H.eq(n, 8, "the grown spiders' own line")
+  h, n = p:ObjectiveCount(380, "Young Night Web Spider")
+  H.eq(h, 3); H.eq(n, 10, "the young ones'")
+  -- the other order in the log too
+  p:SetLog({ H.Log(380, false, { { text = "Night Web Spider slain: 1/8", finished = false },
+    { text = "Young Night Web Spider slain: 10/10", finished = true } }) })
+  H.eq(select(2, p:ObjectiveCount(380, "Night Web Spider")), 8)
+  H.eq(p:ObjectiveFinished(380, "Night Web Spider"), false, "not finished: the young ones are")
+end)
+
 T("C5 the targets one by one, for the next-step frame", function()
   local _, s = workText({ H.Log(1, false, { { text = "Mottled Boar slain: 3/8" } }), H.Log(2, false, { { text = "Boar Tusk: 1/5" } }),
                           H.Log(3, false, { { text = "Mottled Boar slain: 0/4" } }) })

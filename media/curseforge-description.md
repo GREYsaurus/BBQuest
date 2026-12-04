@@ -107,13 +107,16 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.6
+## What's new in 0.9.7
 
-We needed to ship this one fast to fix a possible frame drop bug.
+Fixes from a day of testing, each seen working in game.
 
-- **Possible frame drops fixed:** 0.9.5's new choice of where to farm a drop could take a noticeable moment on every route update, enough for a stutter even on a fast PC. It now does a fraction of the work and remembers the answer for the session.
-- **Play together** no longer lists your own character as a partner who has the quest too.
-- **The auction house line** names only the items of the step you're on: no Iron Bar under "Collect Smoky Iron Ingot" (Brutal Armor).
+- **No stutter after picking up a quest item:** a count going up (2/10 to 3/10) no longer re-checks every quest in one frame.
+- **Auto accept:** Hidden Enemies (from Thrall) is accepted again; it was taken for an escort. Quests a giver offers you, such as As Above, So Below and The One That Got Away, are accepted even when the quest data leaves your race out.
+- **One line for "use the item" quests:** Discipline reads "use Executor's Motivator (Deathguards motivated) 0/5" instead of a Kill line for every Deathguard. Kodo Roundup is one line too.
+- **Marla's Last Wish** leads you back to Marla's Grave once you hold Samuel's Remains. Quests where you use a given item at an object now say so.
+- **Night Web's Hollow** counts Night Web Spiders and Young Night Web Spiders on their own lines.
+- **Bug report and Discord windows** select their text again when gamepad mode is on but you're on mouse and keyboard. The problem report gains a Gamepad line.
 
 ## Links and support
 

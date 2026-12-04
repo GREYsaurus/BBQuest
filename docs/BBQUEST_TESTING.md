@@ -576,6 +576,48 @@ Done so far (2026-11-22):
   covers it if not).
   Test: ui_smoke "on a flight path the step stays until you land...".
   Seen working in game by the tester (2026-11-29).
+* 0.9.7 (2026-12-03): Marla's Last Wish (6395) leads to Marla's Grave once you hold Samuel's Remains (tester, 2026-12-03:
+  "this quest never led me back to the grave after i got the remains"). The log's one line, "Samuel's Remains Buried",
+  names the item you get first, so the grave looked like an objective the game's quest does not have and was left
+  out. An item to get first no longer claims a log line, and the one such item is used at the quest's object: "use
+  Samuel's Remains at Marla's Grave" (likewise Trial of the Lake, The Angry Scytheclaws, The Demon Seed, Saving
+  Sharpbeak). Seen working in game by the tester (2026-12-03).
+* 0.9.7 (2026-12-03): As Above, So Below (99152, Hilda the Breaker) and The One That Got Away (99153, Ephram Barbaro) are
+  accepted when offered (tester, 2026-12-03: a level 15 Orc Hunter in Tirisfal, "these quests did not auto accept").
+  The data's race mask leaves Orcs out, so the guide took them as not for this character, before it looked at the
+  offer. A quest a giver offered you now counts as open whatever its race mask, unless another quest of that name is
+  for your race (an offer seen by title only is that one: Camping 101: Cooking has a version for each race). Talking
+  to the giver re-plans and auto accept looks again, as for a quest held back by a prerequisite. Seen working in game
+  by the tester (2026-12-03).
+* 0.9.7 (2026-12-03): Night Web's Hollow (380) counts each spider on its own line (tester, 2026-12-03: "kill Night Web
+  Spider 3/10" showed the young spiders' count, "these are two separate things"). An objective's log line was the
+  first line containing its name, and "Night Web Spider" is also in "Young Night Web Spider slain". Now the line with
+  the least else in it (counts left out) is taken. Seen working in game by the tester (2026-12-03).
+* 0.9.7 (2026-12-03): Discipline (99134) reads "use Executor's Motivator (Deathguards motivated) 0/5", not a "Kill" line
+  for each of 23 Deathguards (tester, 2026-12-03: "It says Kill on all the deathguards, we just have to use this item
+  on five of them"). Kill credit from friendly creatures, for a quest whose giver hands you an item, is now one
+  objective: the item used on any of them, counted by the log's own line, at all their places. Only one other quest
+  changes: Kodo Roundup (5561), the Kombobulator on any of three kodos. Seen working in game by the tester
+  (2026-12-03).
+* 0.9.7 (2026-12-03): no stutter after picking up a quest item (tester, 2026-12-03: "a little bit of stutter every time i
+  pick up a quest objective item"). Every objective count that went up (2/10 to 3/10) evaluated every quest again in
+  one frame: about 40 ms on the real data offline (Lua 5.1, a level 13 Orc Hunter in Orgrimmar). The evaluation reads
+  only which quests are in the log and whether each is complete or failed, so a count alone now gives the planner the
+  new log and re-plans spread over frames, as moving does. A quest becoming complete still evaluates again. Seen working
+  in game by the tester (2026-12-03).
+* 0.9.7 (2026-12-03): Hidden Enemies (5727, from Thrall) is accepted on its own again (tester, 2026-12-03: "not auto picking
+  up this quest"). Auto accept left it to you as an escort because the quest carries the game's "party accept" flag,
+  which also marks scripted events. An escort is now told by its objective's words (Model:IsEscort), as elsewhere in the
+  guide; The Defias Brotherhood (155) is still left to you. Seen working in game by the tester (2026-12-03).
+* 0.9.7 (2026-12-03): the bug report and Discord windows select their text again when gamepad mode is on but the mouse and
+  keyboard are in use (tester, 2026-12-03: "the bug report button isn't selecting the text to copy"). The windows now
+  skip the selection only while a controller is the active input (GAME_PAD_ACTIVE_CHANGED, else a connected
+  controller). Not fixed in game yet: the tester (2026-12-03, Gamepad UI setting off) still saw the text unselected
+  after a reload. The problem report now has a Gamepad line with what the game says (gamepad mode, the GamePadEnable
+  setting, the active device, the last GAME_PAD_ACTIVE_CHANGED). The tester's report showed gamepad mode on, device 5
+  and no controller input since the reload: the connected device was taken for a controller in use. Now only the game's
+  GAME_PAD_ACTIVE_CHANGED or the controller's virtual cursor (IsGamePadCursorControlEnabled) count. Seen working in
+  game by the tester (2026-12-03).
 * 0.9.6 (2026-12-02): drop camps no longer cost a slow frame on every route update (stutters reported on a player's PC,
   2026-12-02, Ryzen 7 5800X / GTX 1660 Super / 16 GB). Objectives.CampPoints (0.9.5) compared every spawn of a drop
   with every other one, and each route update builds its objectives anew, so it ran again for every drop objective

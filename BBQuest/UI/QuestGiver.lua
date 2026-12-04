@@ -168,9 +168,10 @@ function QG.NoteOffers(event, npcId, npcName)
     if model:Quest(id) and (progress:Offered(id) == nil or progress:NotOffered(id)) then
       progress:ObserveOffered(id)
       progress:ObserveAvailable(id, npcId)
-      -- re-plan only for a quest the guide held back (waiting for a prerequisite, or taken for closed)
+      -- re-plan only for a quest the guide held back (waiting for a prerequisite, taken for closed, or not for your
+      -- race by the data: Eligibility.OfferedAnyway)
       local st = R.eval and R.eval.state and R.eval.state[id]
-      if st == "blocked_prereq" or st == "unavailable" then fresh = true end
+      if st == "blocked_prereq" or st == "unavailable" or st == "ineligible" then fresh = true end
     end
   end
   for _, s in ipairs(route and route.steps or {}) do

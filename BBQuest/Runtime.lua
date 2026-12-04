@@ -711,14 +711,18 @@ end
 
 -- A short text of what the planner reads from the quest log, to skip updates that change nothing (QUEST_LOG_UPDATE
 -- fires far more often than the log changes).
+-- The second text is the part the evaluation reads (which quests, complete or failed): when only an objective's count
+-- changed (a quest item looted), no quest's state can change, so the route follows without evaluating every quest
+-- again in one frame (tester, 2026-12-03: a stutter after every quest item picked up).
 local function logKey(entries)
-  local parts = {}
+  local parts, shape = {}, {}
   for _, e in ipairs(entries) do
-    parts[#parts + 1] = e.id .. (e.complete and "c" or "") .. (e.failed and "f" or "")
+    local k = e.id .. (e.complete and "c" or "") .. (e.failed and "f" or "")
+    parts[#parts + 1], shape[#shape + 1] = k, k
     for _, o in ipairs(e.objectives or EMPTY) do parts[#parts + 1] = e.id .. ":" .. tostring(o.text) .. (o.finished and "+" or "") end
   end
-  table.sort(parts)
-  return table.concat(parts, "|")
+  table.sort(parts); table.sort(shape)
+  return table.concat(parts, "|"), table.concat(shape, "|")
 end
 
 function R.Progress()
@@ -1112,6 +1116,8 @@ function R.ReportText(id)
   table.sort(profs)
   add("Professions: " .. (skills and (#profs > 0 and table.concat(profs, ", ") or "none") or ("not known (" .. tostring(R.skillsNote) .. ")"))
     .. " [" .. tostring(R.skillsApi) .. "]")
+  local W = ns.UI and ns.UI.W
+  if W and W.PadState then add("Gamepad: " .. W.PadState()) end
   add("What looks wrong: ")
   return table.concat(lines, "\n")
 end
@@ -1306,12 +1312,18 @@ function R.Update(async)
   if R.dirty or R.logCheck or not R.eval then
     local t0 = clockMs()
     local log = R.ReadLog()
-    local key = logKey(log)
+    local key, shape = logKey(log)
     perf.read = clockMs() - t0
-    if R.dirty or key ~= R.lastLogKey or not R.eval then
+    if not R.dirty and key ~= R.lastLogKey and shape == R.lastLogShape and R.eval then
+      -- only objectives moved: the new log for the planner and the cues, then a re-plan spread over frames
       progress:SetLog(log)
       R.LogCues(log, key)
       R.lastLogKey = key
+      R.replanNeeded = true
+    elseif R.dirty or key ~= R.lastLogKey or not R.eval then
+      progress:SetLog(log)
+      R.LogCues(log, key)
+      R.lastLogKey, R.lastLogShape = key, shape
       t0 = clockMs()
       local ctx = R.Context()
       R.ctx = ctx
