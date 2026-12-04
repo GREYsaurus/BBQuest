@@ -25,6 +25,21 @@ I made BB's Tour Guide for my wife, first and foremost. She doesn't care about b
 
 If you like it too, please favorite it on CurseForge and leave a comment.
 
+## What's new in 0.9.8
+
+**A big update, and a heads-up:** I'm away this weekend, so I won't be working on the addon for a few days. If something breaks or looks wrong, please report it through any of the ways under [Help and feedback](#help-and-feedback): a problem report in #bug-reports on the Discord is best (`/bbq report` writes one for you). I'll go through every report as soon as I'm back. Thank you for playing and testing!
+
+- **Zone by level** (new route scope): one zone at a time for your level. When you reach the next zone's level, a pop-up asks to move on; the route then finishes your turn-ins and takes the quests that lead there. Large zones can suggest a side trip halfway and send you back later.
+- **Leveling (beta)** (new route preset): experience first, more like a leveling guide. It skips new quests far below you and prefers quests worth more experience for the walk, using the quest experience table for WoW Forever. Pairs well with Zone by level. It's beta: tuned offline and still changing as we play it, so tell us where it feels slow.
+- **Clean out your log (Leveling beta):** a grey quest you haven't started gets a prompt to abandon it (the game asks first) or keep it. Never one that leads to a dungeon, a class quest, a new zone or a quest still worth doing. `/bbq abandon` lists them.
+- **Dungeon quests wait for their run:** with dungeon quests on, the ones in your log (Smart Drinks, Deviate Hides and the like) are no longer sent to the cave in front of the entrance; they come up when you route that dungeon, so you do them all in one trip. Turn-ins are still routed.
+- **The sleeping bag:** from level 16 a pop-up offers to route the Cozy Sleeping Bag chain.
+- **Hall of Thanes:** the dungeon pop-up warns the Horde that it is inside Ironforge, so expect a corpse run.
+- **Ignored page:** quest items you kept from throwing away, and quests you kept from abandoning, can each be suggested again with a click, or all at once.
+- **Smoother:** the check of every quest after logging in, turning in, levelling up and the like is now spread over frames, like the route (the first one after a reload used to freeze the game for about half a second). `/bbq perf` shows it.
+
+Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases).
+
 ## Install
 
 1. Install **QuestieDB** (CurseForge or Wago). It is required: it is where the quest data comes from, and the game does
@@ -47,6 +62,8 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 - **Full quest log?** From 35 of 40, turn-ins come first. Once it is full, the route goes where the most turn-ins are. Easy work on the way comes first, for more to hand in.
 - **World events** are routed only while they run, and first, so you finish before they end.
 - **Errands:** a flight point you walk past, or a new inn to call home when your hearthstone points far away.
+- **Class quests first:** class quests (often a new ability or a strong reward) get a small head start in the route. When one opens, or is already in your log, a pop-up offers a run that routes only that quest, wherever it is, until it is done.
+- **Settings your way:** route preset and scope are dropdowns in the window, or `/bbq preset` and `/bbq scope`.
 
 ## The next step
 
@@ -74,6 +91,7 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 - **Your bank counts.** A banked item isn't collected again; the step says to take it out.
 - **Rare drops that start a quest** wait until you loot one, or until nothing else is left.
 - **Leftover quest items:** a quest item no quest of yours needs any more gets a step to throw it away and a red X in your bags (the game's bags, Baganator and Bagnon). Keep it if you like; `/bbq junk` lists them.
+- **Changed your mind?** The Ignored page lists the items you kept and the quests you kept from abandoning; each can be suggested again with a click, or all at once.
 
 ## Library books
 
@@ -88,6 +106,7 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 - With dungeon quests on, it suggests a dungeon before you outlevel it.
 - **Route it** gathers all of that dungeon's quests and the quests that lead to them, then lists them inside.
 - Dungeon quests you already carry wait for that run, so you do them all in one trip.
+- **Hall of Thanes:** the pop-up warns the Horde that it is inside Ironforge, so expect a corpse run.
 
 ## Playing together
 
@@ -100,6 +119,7 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 - **Zone progress** on the next-step frame, and a fanfare when you finish a zone.
 - **A trainer reminder** every 4 levels, never in combat.
 - **Bigger frames for a TV:** drag the corner grip, or `/bbq size 1.5`.
+- **Gamepad mode:** the guide's windows never take over your controller.
 - **Smooth play:** route updates are spread over frames, so the game doesn't stutter.
 
 ## Help and feedback
@@ -111,17 +131,42 @@ If you like it too, please favorite it on CurseForge and leave a comment.
 
 ## Commands
 
-- `/bbq` opens the window: Route, Zones, Missing here, Ignored, Books and Settings.
+- `/bbq` opens the window: Route, Zones, Missing here, Ignored, Books and Settings. `/bbq next` prints the next steps.
 - `/bbq setup` runs this character's setup again.
-- `/bbq dungeon` lists dungeons you will soon outlevel.
+- `/bbq why <quest id>` explains why a quest is or isn't in the route.
+- `/bbq abandon` (Leveling (beta) route): low quests in your log you haven't started, to abandon.
+- `/bbq preset strict|balanced|travel|leveling` and `/bbq scope zone|level|continent|all` change how and where the route plans.
+- `/bbq dungeon` lists dungeons you will soon outlevel; `/bbq suggest` lists zones worth going to next.
 - `/bbq report` writes a problem report; `/bbq discord` shows the Discord link; `/bbq perf` shows update timings.
+- `/bbq import questwarden` brings over your Questwarden settings.
 - `/bbq help` lists the rest.
 
-## Good to know
+## Compatibility
 
+- **Game:** WoW Forever, game version 1.60.1 (the Forever flavor on CurseForge). It is made for WoW Forever only.
+- **Required:** QuestieDB (quest data) and TomTom (the arrow).
+- **Optional:** Questie (its current list of quests the game does not offer) and Questwarden (to import its settings).
+- **Conflicts:** none known so far. If you find one, please report it.
 - **Advisory only.** BB's Tour Guide never moves your character or fights for you.
 - Quests the game doesn't offer are left out (Questie's list when it is installed, otherwise a built-in one).
 - Positions come from QuestieDB and may be off in places on WoW Forever.
+
+## FAQ
+
+**Do I need Questie?**
+No. BB's Tour Guide needs QuestieDB (the quest data) and TomTom (the arrow). Questie is optional.
+
+**Why isn't a quest in my route?**
+Open the window's **Missing here** view, or type `/bbq why <quest id>`. Both give the reason, such as your level, an earlier quest you haven't done, or a quest kind you switched off in Settings.
+
+**Does it play for me?**
+No. It only tells you where to go and what to do. It never moves your character, targets or fights.
+
+**Does it work in groups?**
+Yes. Members who also run it share their quest logs (quest ids only), and the route puts the quests you share first.
+
+**Will it slow my game down?**
+Route updates and the quest checks are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
 ## More
 
