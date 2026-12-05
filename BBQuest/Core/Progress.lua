@@ -211,6 +211,11 @@ function Progress:ObserveOffered(id)
     if k == id or (type(v) == "table" and v.via == id) then t[k] = nil end
   end
 end
+-- A note that turned out wrong (made while the quest still waited for a prerequisite): forgotten, with the versions
+-- noted through it.
+function Progress:ForgetNotOffered(id)
+  self:ObserveOffered(id)
+end
 function Progress:NotOffered(id)
   local t = self.store.notOffered
   return t and t[id] or nil

@@ -181,9 +181,13 @@ function QG.NoteOffers(event, npcId, npcName)
         local fromHere = false
         for _, n in ipairs(q and q.startNpcs or {}) do if n == npcId then fromHere = true end end
         if fromHere and not progress:InLog(id) then
+          -- only a quest open now: a later pick-up of the route waits for its prerequisites, and the giver can't
+          -- offer it yet (tester, 2026-12-05: Apothecary Renferrel gives A Recipe For Death 447 now, 451 after 450;
+          -- 451 was taken for closed, and the Ruins of Lordaeron run left out The New Plague)
+          local openNow = R.eval and R.eval.state and R.eval.state[id] == "available"
           if offered.ids[id] or (q.name and offered.names[q.name]) then
             progress:ObserveOffered(id)
-          elseif progress:Completed(id) ~= true and not progress:NotOffered(id) then
+          elseif openNow and progress:Completed(id) ~= true and not progress:NotOffered(id) then
             progress:ObserveNotOffered(id, npcId)
             out[#out + 1] = id
             for other in pairs(model:ExclusiveOf(id)) do
