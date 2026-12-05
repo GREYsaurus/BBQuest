@@ -1191,6 +1191,57 @@ T("walking re-plan runs in slices over several frames; a full update replaces it
   R.SLICE_MS = slice
 end)
 
+T("/bbq perf names the longest route stretch without a pause and where it was", function()
+  -- tester, 2026-12-05: "route 194 over 11 frames" in game while offline no stretch was over 4 ms
+  local slice, plan = R.SLICE_MS, BBQ.Planner.Plan
+  R.SLICE_MS = 0.2
+  R.dirty = true; R.Update()
+  BBQ.Planner.Plan = function(model, ctx)
+    ctx.yield()
+    local t = os.clock() + 0.003
+    while os.clock() < t do end -- a 3 ms stretch with no pause
+    ctx.yield()
+    return plan(model, ctx)
+  end
+  R.ReplanSoon()
+  local d, n = R.replanDriver, 0
+  while R.job and n < 10000 do d._scripts.OnUpdate(d); n = n + 1 end
+  BBQ.Planner.Plan = plan
+  local e = R.perf[#R.perf]
+  H.ok(e.gap and e.gap >= 2.5, "the stretch is measured: " .. tostring(e.gap))
+  H.ok(e.gapAt and e.gapAt:find("test_ui_smoke.lua"), "and where it ended: " .. tostring(e.gapAt))
+  H.ok(e.prep and e.prep >= 0, "getting ready is timed: " .. tostring(e.prep))
+  local from = #messages + 1
+  slash("perf")
+  local all = table.concat(messages, "\n", from)
+  H.ok(all:find("Longest route stretch without a pause: %d+ ms %(walking%) at test_ui_smoke.lua:%d+"), all)
+  H.ok(all:find("Getting the route ready"), "getting ready shown")
+  H.ok(all:find("Last route: %d+ steps, .- maps in scope.-, %d+ quests available, %d+ in your log, %d+ pauses"), "route size shown")
+  R.SLICE_MS = slice
+end)
+
+T("getting the first route ready pauses too: the list of world-event quests is built over frames", function()
+  -- tester, 2026-12-05, /bbq perf after logging in: "Getting the route ready (before its first pause): up to 133 ms";
+  -- offline the event quest list (every quest in the data) took 47 ms of it
+  local Store = BBQ.Store
+  local slice, ids, scope = R.SLICE_MS, R.model.index.eventIds, Store.Settings().scope
+  R.SLICE_MS = 0.2
+  Store.Settings().scope = "zone"
+  R.dirty = true; R.Update()
+  R.model.index.eventIds = nil -- cold, as after logging in
+  R.ReplanSoon()
+  local d, n = R.replanDriver, 0
+  d._scripts.OnUpdate(d)
+  H.ok(R.job and not R.model.index.eventIds, "the first frame paused while building the list")
+  while R.job and n < 100000 do d._scripts.OnUpdate(d); n = n + 1 end
+  local e = R.perf[#R.perf]
+  H.ok(R.model.index.eventIds and #R.model.index.eventIds == #ids, "the list is built, the same: " .. #(R.model.index.eventIds or {}))
+  H.ok(e.prep and e.prep < 10, "no long frame getting ready: " .. tostring(e.prep))
+  Store.Settings().scope = scope
+  R.model.index.eventIds = ids
+  R.SLICE_MS = slice
+end)
+
 T("an event's evaluation runs in slices over several frames too, then the route (no 556 ms frame)", function()
   -- tester, 2026-12-04, /bbq perf: "bags: read log 0, evaluate 556, route 409 over 72 frames": the first evaluation
   -- after logging in (offline: 653 ms cold, 40 ms after) ran in one frame
@@ -1233,6 +1284,62 @@ T("an event's evaluation runs in slices over several frames too, then the route 
   while R.job and n < 100000 do d._scripts.OnUpdate(d); n = n + 1 end
   H.ok(R.eval and R.eval.state[747] == inLog and (R.perf[#R.perf].evalFrames or 1) > 1, "first evaluation over frames: " .. tostring(R.perf[#R.perf].evalFrames))
   R.SLICE_MS = slice
+  R.dirty = true; R.Update()
+end)
+
+T("a quest accepted while an evaluation runs is not lost (walking, or the accept landing mid-evaluation)", function()
+  -- tester, 2026-12-05, Wet Job (79974): "I have accepted Wet Job already and the step isn't progressing": the route
+  -- still said to pick it up, the guide had it as Available
+  local slice, after = R.SLICE_MS, C_Timer.After
+  R.SLICE_MS = 0.2
+  R.dirty = true; R.Update()
+  local id
+  for qid, st in pairs(R.eval.state) do
+    if st == "available" and (not id or qid < id) and R.model:Quest(qid) and R.model:Quest(qid).name then id = qid end
+  end
+  H.ok(id, "an available quest to accept")
+  local d = R.replanDriver or (R.StartDriver() or R.replanDriver)
+  local function run()
+    local n = 0
+    while R.job and n < 100000 do d._scripts.OnUpdate(d); n = n + 1 end
+  end
+  -- 1. accepted, and you walk on while its evaluation runs: the walking re-plan must not throw the evaluation away
+  LOG[#LOG + 1] = { id = id, title = "Accepted", obj = { { "Thing: 0/1", false } } }
+  R.Schedule(true, "accepted")
+  H.ok(R.job, "evaluating in the background")
+  d._scripts.OnUpdate(d)
+  R.ReplanSoon() -- walking
+  run()
+  H.eq(R.eval.state[id], "inprogress", "accepted quest seen after walking during its evaluation")
+  -- the next quest-log event finds it too, even when the evaluation was thrown away by a full re-plan
+  LOG[#LOG] = nil
+  R.dirty = true; R.Update()
+  H.eq(R.eval.state[id], "available", "dropped again")
+  LOG[#LOG + 1] = { id = id, title = "Accepted", obj = { { "Thing: 0/1", false } } }
+  R.Schedule(true, "accepted")
+  d._scripts.OnUpdate(d)
+  R.Replan() -- a setting changed: a full re-plan at once
+  run()
+  H.eq(R.eval.state[id], "inprogress", "accepted quest seen after a full re-plan during its evaluation")
+  LOG[#LOG] = nil
+  R.dirty = true; R.Update()
+  -- 2. accepted while another evaluation runs, the update waiting out its debounce (C_Timer.After not at once)
+  local timers = {}
+  C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
+  R.pending = false
+  R.Schedule(true, "bags")
+  local fn = table.remove(timers, 1); fn() -- the bags update starts its evaluation
+  H.ok(R.job, "bags evaluation running")
+  d._scripts.OnUpdate(d)
+  LOG[#LOG + 1] = { id = id, title = "Accepted", obj = { { "Thing: 0/1", false } } }
+  R.Schedule(true, "accepted") -- waits for its debounce
+  run() -- the bags evaluation finishes first (it read the log before the accept)
+  while #timers > 0 do table.remove(timers, 1)() run() end
+  H.eq(R.eval.state[id], "inprogress", "accepted quest seen after its update waited for a running evaluation")
+  C_Timer.After = after
+  LOG[#LOG] = nil
+  R.SLICE_MS = slice
+  R.pending = false
   R.dirty = true; R.Update()
 end)
 
@@ -2312,7 +2419,16 @@ T("a running world event's quests (Darkmoon Faire in Mulgore) join the route's m
   local savedEval = R.eval
   R.eval = { state = { [7899] = "available" } } -- Small Furry Paws, Yebb Neblegear at the Faire
   H.ok(R.EventMaps()[1412], "Mulgore")
-  H.ok(R.ScopeMaps({ map = 1416, x = 50, y = 50 })[1412], "in the route's maps from Alterac")
+  local maps, events = R.ScopeMaps({ map = 1416, x = 50, y = 50 })
+  H.ok(events and events.maps[1412] and events.quests[7899], "its map and quest join the route from Alterac")
+  -- only the event's own quests: not every quest in Mulgore (tester, 2026-12-05: a walking re-plan went from about
+  -- 75 to 270 ms when the Faire started)
+  H.no(maps[1412], "Mulgore is not the route's area for every quest")
+  local sim = setmetatable({ ctx = { scopeMaps = maps, eventScope = events } }, { __index = BBQ.Planner._Sim })
+  sim.Timed = function() return false end
+  H.ok(sim:InScope(1412, 7899), "the Faire quest is in scope on Mulgore")
+  H.no(sim:InScope(1412, 749), "another Mulgore quest (The Ravaged Caravan) is not")
+  H.ok(sim:InScope(1416, 749), "the usual area stays, for any quest")
   R.eval = { state = { [7899] = "excluded" } }
   H.no(R.EventMaps()[1412], "events off (excluded): not")
   R.eval = savedEval
@@ -2468,6 +2584,21 @@ T("auto accept: picks any quest the guide would do at the giver, not only the ro
   H.no(A.Wanted(93172, want), "but not above the levels you take quests at")
   UnitLevel = savedLevel
   R.eval = savedEval
+end)
+
+T("auto accept: on the way to the next zone (or on a run), only the route's own pick-ups", function()
+  -- tester, 2026-12-05, zone by level, Leveling (beta): said yes to Stonetalon; the route finished the Barrens quests in
+  -- the log, auto accept took the follow-ups offered at each turn-in, and they kept the route in the Barrens
+  local A = BBQ.AutoQuest
+  local savedEval, savedFocus = R.eval, R.routeFocus
+  local want = { ids = { [94484] = true }, names = {} }
+  R.eval = { state = { [94896] = "available", [94484] = "available" } }
+  R.routeFocus = { [94484] = true }
+  H.no(A.Wanted(94896, want), "a quest the guide would do, not on the focused route: left")
+  H.ok(A.Wanted(94484, want), "the route's pick-up: picked")
+  R.routeFocus = nil
+  H.ok(A.Wanted(94896, want), "no focus: any quest the guide would do, as before")
+  R.eval, R.routeFocus = savedEval, savedFocus
 end)
 
 T("auto accept: the dialogue option for a talk objective in your log (The Strange Hermit, 93159)", function()

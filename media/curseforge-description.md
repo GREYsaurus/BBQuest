@@ -112,18 +112,14 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.8
+## What's new in 0.9.9
 
-**A big update, and a heads-up:** I'm away this weekend, so I won't be working on the addon for a few days. If something breaks or looks wrong, please report it through any of the ways under Links and support below: a problem report in #bug-reports on the Discord is best (`/bbq report` writes one for you). I'll go through every report as soon as I'm back. Thank you for playing and testing!
+Mostly under-the-hood fixes, plus a little work on how auto accept works with Zone by level and Leveling (beta).
 
-- **Zone by level** (new route scope): one zone at a time for your level. When you reach the next zone's level, a pop-up asks to move on; the route then finishes your turn-ins and takes the quests that lead there. Large zones can suggest a side trip halfway and send you back later.
-- **Leveling (beta)** (new route preset): experience first, more like a leveling guide. It skips new quests far below you and prefers quests worth more experience for the walk, using the quest experience table for WoW Forever. Pairs well with Zone by level. It's beta: tuned offline and still changing as we play it, so tell us where it feels slow.
-- **Clean out your log (Leveling beta):** a grey quest you haven't started gets a prompt to abandon it (the game asks first) or keep it. Never one that leads to a dungeon, a class quest, a new zone or a quest still worth doing. `/bbq abandon` lists them.
-- **Dungeon quests wait for their run:** with dungeon quests on, the ones in your log (Smart Drinks, Deviate Hides and the like) are no longer sent to the cave in front of the entrance; they come up when you route that dungeon, so you do them all in one trip. Turn-ins are still routed.
-- **The sleeping bag:** from level 16 a pop-up offers to route the Cozy Sleeping Bag chain.
-- **Hall of Thanes:** the dungeon pop-up warns the Horde that it is inside Ironforge, so expect a corpse run.
-- **Ignored page:** quest items you kept from throwing away, and quests you kept from abandoning, can each be suggested again with a click, or all at once.
-- **Smoother:** the check of every quest after logging in, turning in, levelling up and the like is now spread over frames, like the route (the first one after a reload used to freeze the game for about half a second). `/bbq perf` shows it.
+- **Auto accept on the way to the next zone:** after you say yes to the next zone with Zone by level (or start a dungeon or class quest run), auto accept takes only the quests the route picks up. Follow-ups offered as you turn in no longer pile up and keep you in the old zone.
+- **Smoother while walking:** route updates keep to about 4 ms a frame again, and do far less work on the way to the next zone and while a world event like the Darkmoon Faire runs. The first route after logging in no longer stalls the game for a moment.
+- **Quests taken while the guide is busy:** a quest you accepted while the guide was still checking every quest could stay at "pick up". It now counts as taken.
+- **`/bbq perf`:** now also names the slowest part of a route update and the route's size, for problem reports.
 
 ## Links and support
 

@@ -668,6 +668,62 @@ Done so far (2026-11-22):
   any classic zone's range.
   Tests: realdata "zone by level: ...", ui_smoke "zone by level: stays in Durotar...".
   Seen working in game by the tester (2026-12-04).
+* 0.9.9 (2026-12-05): a focused route weighs only its own quests (tester, 2026-12-05, /bbq perf after saying
+  yes to Stonetalon: "route 324 over 80 frames", "8542 pauses", up from about 75 ms; the Faire was not it, no world
+  event maps were in scope). With a focus (the next zone, a dungeon run, a class quest run) the level band is off, and
+  every available quest (154) was still placed on the map at each step, then left out as not in the focus. Now they
+  are left out first. Offline, a three-quest focus: 2083 pauses, was 8027; routes unchanged. Seen working in game by
+  the tester (2026-12-05): walking re-plans 41 to 51 ms ("4231 pauses"), the first after logging in 102 ms (was 587).
+* 0.9.9 (2026-12-05): auto accept keeps to the route while it is focused (tester, 2026-12-05, zone by level,
+  Leveling (beta): said yes to Stonetalon; the route finished the Barrens quests in the log first, auto accept took
+  the follow-ups offered at the turn-ins, and each joined what was left in the Barrens, so the route never left).
+  While the route keeps to a set of quests (on the way to the next zone, a dungeon run, a class quest run), auto
+  accept takes only the route's own pick-ups; otherwise any quest the guide would do, as before. Quests already
+  taken still count until done, ignored or abandoned. Seen working in game by the tester (2026-12-05).
+* 0.9.9 (2026-12-05): a running world event brings in only its own quests (tester, 2026-12-05, laptop: walking
+  re-plans went from about 75 to 270 ms in the same place when the Darkmoon Faire started). The event's maps (Mulgore
+  for the Faire) joined the route's area whole, so every quest on them was weighed at each re-plan, and a low quest
+  there could set the lowest open level. Now those maps count only for the event's quests. /bbq perf also gives the
+  last route's size: steps, maps in scope (and how many for world events), quests available, quests in your log,
+  pauses. Seen in game by the tester (2026-12-05): with the Faire on, walking re-plans are 41 to 51 ms. Not checked
+  in game: that the Faire quests are still routed.
+* 0.9.9 (2026-12-05): getting the first route ready after logging in pauses too (tester, 2026-12-05, laptop,
+  /bbq perf: "Getting the route ready (before its first pause): up to 133 ms"). The list of world-event quests, which
+  goes through every quest in the data once a session (47 ms offline), was built in one frame; it is now built over
+  frames like the route. /bbq perf now says "Getting the route ready: up to N ms in one frame". Left as it is: the
+  first distance after logging in can take one stretch of about 15 ms in game ("at Objectives.lua:680 <
+  Planner.lua:549"), when the walking paths between zone borders are first worked out; they are kept for the session.
+  Seen in game by the tester (2026-12-05): up to 16 ms in one frame after logging in (was 133).
+* 0.9.9 (2026-12-05): the first route after logging in pauses while it works out distances (tester, 2026-12-05,
+  on a laptop, /bbq perf: walking now about 4 to 5 ms a frame, "route 63 over 14 frames", but "Longest route stretch
+  without a pause: 26 ms (Questie's quest list) at Planner.lua:634"). With nothing cached yet, the nearest start point,
+  turn-in or drop spawn of one quest (hundreds of spawns for some) was worked out in one stretch; it can now pause at
+  each point, and between the quests in your log. Offline the longest stretch stays at 1 to 3 ms. Seen in game by the
+  tester (2026-12-05): the longest stretch after logging in is 16 ms (was 26), the zone border paths left as they are.
+* 0.9.9 (2026-12-05): /bbq perf shows the longest stretch of the route without a pause and where in the code it
+  ended ("Longest route stretch without a pause: 14 ms (walking) at Planner.lua:812 < ..."), and how long getting the
+  route ready takes before its first pause (tester, 2026-12-05, after the fix below: "route 194 over 11 frames", still
+  about 17 ms a frame, while offline no stretch is over 4 ms). Seen working in game by the tester (2026-12-05): the
+  places it named led to the fixes above.
+* 0.9.9 (2026-12-05): walking re-plans keep to their slice (tester, 2026-12-05, /bbq perf while walking: "route
+  157 over 11 frames", about 14 ms a frame against the 4 ms slice). The planner could only pause every 100 quests in
+  its pick-up search and every 10 in their placing (offline: 20 to 30 ms between two pauses), and the drop camps of
+  quest-starting items (up to 400 x 400 distances, 20 ms for one item) were worked out again at every re-plan. Now it
+  can pause at every quest, the drop camps are kept for the session and pause while first worked out, and so does the
+  zone level table. Offline, level 21 Orc Hunter in Stonetalon, Balanced and Leveling, one zone and everywhere: the
+  longest stretch between two pauses is 1 to 4 ms (was 20 to 30). Seen working in game by the tester (2026-12-05):
+  about 4 ms a frame while walking ("route 45 over 12 frames").
+  Tests: realdata "a walking re-plan pauses often enough...".
+* 0.9.9 (2026-12-05): a quest accepted while the check of every quest runs is no longer lost (tester, 2026-12-05,
+  Wet Job, 79974: "I have accepted Wet Job already and the step isn't progressing"; the route still said to pick it
+  up, the guide had it as Available). Since 0.9.8 that check is spread over frames, and two things could throw the
+  accept away: walking on while it ran (the walking re-plan replaced it, and nothing asked for another), or the accept
+  landing while another check ran (that check cleared the "log changed" flag the accept had just set). Now a walking
+  re-plan waits for a running check, a full re-plan that ends one asks for a new update, the flags are cleared only when
+  nothing new came in meanwhile, and the log is marked as seen only once its check is done. Seen working in game by
+  the tester (2026-12-05).
+  Tests: ui_smoke "a quest accepted while an evaluation runs is not lost...".
+  Workaround on 0.9.8: `/reload`, or any quest event (an objective, another accept), reads the log again.
 * 0.9.8 (2026-12-04): a popup offers the Cozy Sleeping Bag chain from level 16 (user, 2026-12-04: "a pop up that will route
   the sleeping bag quest around level 16 for any players that want to rush to get the sleeping bag item for extra
   xp"). Same popup and buttons as a class quest run, titled "Sleeping bag": Route it follows the chain from the Barrens

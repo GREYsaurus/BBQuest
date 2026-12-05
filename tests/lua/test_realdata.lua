@@ -1247,3 +1247,99 @@ T("the first evaluation of a new model pauses through its one-off work too (ques
   H.eq(diff, 0, "the same states as an evaluation at once")
   H.ok(fresh.index.built and #fresh:RequiredBy(870) > 0, "the indexes published whole")
 end)
+
+T("a walking re-plan pauses often enough: no stretch between two pauses over 10 ms (level 21 Orc Hunter, Stonetalon)", function()
+  -- tester, 2026-12-05, /bbq perf while walking: "route 157 over 11 frames", about 14 ms a frame against a 4 ms slice,
+  -- because the pick-up search paused only every 100 quests (offline: 30 ms) and its placing every 10 (24 ms)
+  local done = {}
+  for _, id in ipairs(model:QuestIds()) do
+    local q = model:Quest(id)
+    local sp = model:StartPoints(q)[1]
+    if sp and q.level and q.level <= 17 and (sp.map == 1411 or sp.map == 1413 or sp.map == 1454) then done[id] = true end
+  end
+  local p = H.Progress(done); p:SetLog({})
+  local base = H.Ctx(model, p, { level = 21, raceId = ORC, classId = 3, faction = "Horde", pos = { map = 1442, x = 39.6, y = 49.9 },
+    transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, maxSteps = 30 })
+  local log = {}
+  for _, id in ipairs(BBQ.Eligibility.New(base):Evaluate().byState.available) do
+    local q = model:Quest(id)
+    local sp = model:StartPoints(q)[1]
+    if sp and sp.map == 1442 and #log < 12 then log[#log + 1] = { id = id, title = q.name, objectives = {} } end
+  end
+  p:SetLog(log)
+  base.actual = BBQ.Eligibility.New(base):Evaluate()
+  local xp = model.xp
+  model.xp = LibQuestieDB.Support.Get("QuestXP").db
+  for _, preset in ipairs({ "balanced", "leveling" }) do
+    for _, scope in ipairs({ "zone", "all" }) do
+      local ctx = {}
+      for k, v in pairs(base) do ctx[k] = v end
+      ctx.preset, ctx.scopeMaps = preset, scope == "zone" and { [1442] = true } or nil
+      local longest, pauses, last = 0, 0, os.clock()
+      ctx.yield = function()
+        longest = math.max(longest, (os.clock() - last) * 1000)
+        pauses = pauses + 1
+        coroutine.yield()
+        last = os.clock()
+      end
+      local co = coroutine.create(function() return BBQ.Planner.Plan(model, ctx) end)
+      local ok, r
+      repeat ok, r = coroutine.resume(co); H.ok(ok, tostring(r)) until coroutine.status(co) == "dead"
+      H.ok(#r.steps > 5, preset .. "/" .. scope .. ": a route")
+      H.ok(longest <= 10, string.format("%s/%s: longest stretch between two pauses %.0f ms (%d pauses)", preset, scope, longest, pauses))
+      H.note(string.format("%s/%s: %d steps, %d pauses, longest stretch %.0f ms", preset, scope, #r.steps, pauses, longest))
+    end
+  end
+  model.xp = xp
+end)
+
+T("the distance to each start point and spawn can pause (the first route after logging in, nothing cached yet)", function()
+  -- tester, 2026-12-05, /bbq perf: "Longest route stretch without a pause: 26 ms (Questie's quest list) at
+  -- Planner.lua:634": one quest's nearest start point or drop spawn, worked out cold, in one stretch
+  local O = BBQ.Objectives
+  local n = 0
+  local function yield() n = n + 1 end
+  local pts = { { map = 1411, x = 40, y = 60 }, { map = 1411, x = 41, y = 61 }, { map = 1411, x = 42, y = 62 } }
+  O.Nearest({}, pts, nil, yield)
+  H.ok(n >= 3, "nearest start point: a pause at each point: " .. n)
+  local o = { kind = "item", id = 4890, quest = 790, idx = 1, droppers = { 3102 }, points = {} }
+  for i = 1, 30 do o.points[i] = { map = 1411, x = 40 + i % 5, y = 60 + i % 7 } end
+  n = 0
+  local spot = O.Spot(model, {}, o, nil, yield)
+  H.ok(spot and n >= 30, "drop spawns: a pause at each spawn: " .. n)
+end)
+
+T("a focused route (on the way to the next zone, a run) weighs only its own quests: no work on the rest", function()
+  -- tester, 2026-12-05, zone by level, after saying yes to Stonetalon: a walking re-plan went from about 75 to 320 ms
+  -- (8542 pauses): with a focus the level band is off, so every available quest was placed on the map, then left out
+  local done = {}
+  for _, id in ipairs(model:QuestIds()) do
+    local q = model:Quest(id)
+    local sp = model:StartPoints(q)[1]
+    if sp and q.level and q.level <= 17 and (sp.map == 1411 or sp.map == 1413 or sp.map == 1454) then done[id] = true end
+  end
+  local p = H.Progress(done); p:SetLog({})
+  local base = H.Ctx(model, p, { level = 21, raceId = ORC, classId = 3, faction = "Horde", pos = { map = 1413, x = 51.5, y = 30.3 },
+    transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, maxSteps = 30 })
+  base.actual = BBQ.Eligibility.New(base):Evaluate()
+  local focus, n = {}, 0
+  for _, id in ipairs(base.actual.byState.available) do
+    local sp = model:StartPoints(model:Quest(id))[1]
+    if sp and sp.map == 1413 and n < 3 then focus[id] = true; n = n + 1 end
+  end
+  local function run(f)
+    local ctx = {}
+    for k, v in pairs(base) do ctx[k] = v end
+    ctx.focus, ctx.scopeMaps = f, { [1413] = true }
+    local pauses = 0
+    ctx.yield = function() pauses = pauses + 1 end
+    return BBQ.Planner.Plan(model, ctx), pauses
+  end
+  local free, freePauses = run(nil)
+  local r, pauses = run(focus)
+  H.ok(#r.steps > 0, "a focused route")
+  for _, s in ipairs(r.steps) do
+    for _, id in ipairs(s.quests or {}) do H.ok(focus[id], "only the focus: " .. tostring(s.key)) end
+  end
+  H.ok(pauses < 4000, string.format("little work for three quests: %d pauses (the zone's route: %d over %d steps)", pauses, freePauses, #free.steps))
+end)
