@@ -668,6 +668,15 @@ Done so far (2026-11-22):
   any classic zone's range.
   Tests: realdata "zone by level: ...", ui_smoke "zone by level: stays in Durotar...".
   Seen working in game by the tester (2026-12-04).
+* 0.9.10 (2026-12-05): a giver not offering a quest the route takes only later is no longer noted as closed
+  (tester, 2026-12-05, Leveling (beta), Zone by level, a Ruins of Lordaeron run: The New Plague, 95216, was missing;
+  "/bbq why 451": "Apothecary Renferrel did not offer it when you talked to them"). Talking to a giver checked every
+  pick-up of the route from that giver, also one planned after its prerequisites (A Recipe For Death 451 comes after
+  450), and noted it as closed; the chain and The New Plague were then left out. Now only a quest open now is noted,
+  and a note made before a quest's prerequisites were done is dropped (so the tester's 451 comes back). Tests:
+  ui_smoke "a giver not offering a quest the route takes later..." (fails without the fix); the Camping 101 tests
+  updated to match. Seen working in game by the tester (2026-12-05): the run now routes A Recipe For Death
+  ("Objectives for A Recipe For Death: Collect Skittering Blood 0/6", 12/40 in Silverpine).
 * 0.9.9 (2026-12-05): a focused route weighs only its own quests (tester, 2026-12-05, /bbq perf after saying
   yes to Stonetalon: "route 324 over 80 frames", "8542 pauses", up from about 75 ms; the Faire was not it, no world
   event maps were in scope). With a focus (the next zone, a dungeon run, a class quest run) the level band is off, and

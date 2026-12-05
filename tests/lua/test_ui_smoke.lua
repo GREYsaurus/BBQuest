@@ -2824,15 +2824,27 @@ T("Camping 101: Blacksmithing done in Tirisfal: Brakk in Durotar doesn't offer 9
   local QG, model, progress = BBQ.QuestGiver, R.model, R.progress
   local brakk = model:Quest(97900).startNpcs[1]
   local savedG, savedRoute = C_GossipInfo, R.route
+  -- what the Camping 101 quests need is done, as it was for the tester (a note says nothing before that)
+  local pre, wasFlagged = {}, {}
+  for _, id in ipairs({ 97900, 97952, 97928 }) do
+    local q = model:Quest(id)
+    for _, p in ipairs(q.preAll or {}) do pre[p] = true end
+    for _, p in ipairs(q.preAny or {}) do pre[p] = true end
+  end
+  for p in pairs(pre) do wasFlagged[p] = flagged[p]; flagged[p] = true end
   local offered = { { questID = 12345, title = "Something Else" } }
   C_GossipInfo = { GetAvailableQuests = function() return offered end, GetActiveQuests = function() return {} end }
   R.route = { steps = { { kind = "pickup", quests = { 97900 } } } }
+  -- open now in the guide's look, as it was for the tester (only a quest open now can be noted)
+  local savedState = R.eval.state
+  R.eval.state = setmetatable({ [97900] = "available" }, { __index = savedState })
   H.eq(#QG.NoteOffers("GOSSIP_SHOW", 999999), 0, "another NPC: nothing noted")
   local out = QG.NoteOffers("GOSSIP_SHOW", brakk)
   H.eq(out and out[1], 97900, "Brakk didn't offer it: noted")
   H.ok(progress:NotOffered(97900), "97900 not offered")
   H.eq(progress:NotOffered(97952).via, 97900, "the Tirisfal version too, through 97900")
   H.ok(progress:NotOffered(97928), "and the Mulgore one")
+  R.eval.state = savedState
   R.route = savedRoute
   R.dirty = true; R.Update()
   for _, step in ipairs(R.route.steps) do H.no(H.contains(step.quests or {}, 97900) or H.contains(step.quests or {}, 97928), "not routed") end
@@ -2844,11 +2856,39 @@ T("Camping 101: Blacksmithing done in Tirisfal: Brakk in Durotar doesn't offer 9
   H.ok(text:find("another version of it", 1, true), text)
   -- the giver offers it after all: forgotten, with the versions noted through it
   R.route = { steps = { { kind = "pickup", quests = { 97900 } } } }
+  R.eval.state = setmetatable({ [97900] = "available" }, { __index = R.eval.state })
   offered = { { questID = 97900, title = "Camping 101: Blacksmithing" } }
   QG.NoteOffers("GOSSIP_SHOW", brakk)
   H.no(progress:NotOffered(97900), "offered: cleared")
   H.no(progress:NotOffered(97952), "and its other versions")
+  for p in pairs(pre) do flagged[p] = wasFlagged[p] end
   C_GossipInfo, R.route = savedG, savedRoute
+  R.dirty = true; R.Update()
+end)
+
+T("a giver not offering a quest the route takes later (after its prerequisites) is no note: A Recipe For Death", function()
+  -- tester, 2026-12-05, Ruins of Lordaeron run: "/bbq why 451": "Apothecary Renferrel did not offer it when you
+  -- talked to them" - he gives 447 now and 451 only after 450; the run then left out The New Plague (95216)
+  local QG, model, progress = BBQ.QuestGiver, R.model, R.progress
+  local renferrel = model:Quest(451).startNpcs[1]
+  H.eq(model:Quest(447).startNpcs[1], renferrel, "he gives the first part too")
+  local savedG, savedRoute, savedState = C_GossipInfo, R.route, R.eval.state
+  -- 447 already taken: he offers something else (the same title would count as offered)
+  C_GossipInfo = { GetAvailableQuests = function() return { { questID = 12345, title = "Something Else" } } end,
+    GetActiveQuests = function() return {} end }
+  R.eval.state = setmetatable({ [447] = "available", [451] = "blocked_prereq" }, { __index = savedState })
+  R.route = { steps = { { kind = "turnin", quests = { 447 } }, { kind = "pickup", quests = { 451 } } } }
+  local out = QG.NoteOffers("GOSSIP_SHOW", renferrel)
+  H.eq(#out, 0, "451 waits for 450: not noted")
+  H.no(progress:NotOffered(451), "no note on 451")
+  R.eval.state = savedState
+  -- a note made that way by an earlier version: dropped while 450 is not done, so the chain is routed again
+  progress:ObserveNotOffered(451, renferrel)
+  R.route = savedRoute
+  R.dirty = true; R.Update()
+  H.no(R.eval.state[451] == "unavailable" and (R.eval.info[451] or {}).reason == "not offered", "451 not taken for closed: " .. tostring(R.eval.state[451]))
+  H.no(progress:NotOffered(451), "the note is dropped")
+  C_GossipInfo = savedG
   R.dirty = true; R.Update()
 end)
 
@@ -2923,14 +2963,14 @@ T("auto accept: Brakk's Camping 101 quests are taken at the first talk, once the
   H.eq(BBQ.AutoQuest.Greeting(), "pickup", "taken: Brakk offers it, so what it needs is done")
   H.eq(picked[1], 1, "Camping 101: Cooking"); picked = {}
   BBQ.AutoQuest.picked = {}
-  -- taken for closed (Brakk did not offer The Great Outdoors: noted, so what needs it looked closed too)
+  -- a "not offered" note from 0.9.9 or earlier, made while The Great Outdoors was not flagged done: a giver can't
+  -- offer a quest before its prerequisites, so the note is dropped (tester, 2026-12-05: A Recipe For Death)
   progress:ObserveNotOffered(96655, brakk)
   R.dirty = true; R.Update()
-  H.eq(R.eval.state[96655], "unavailable", "Cooking taken for closed")
-  -- the window opens: auto accept has nothing it wants yet (the route's Camping 101: Cooking is another race's, from
-  -- another giver)
-  H.eq(BBQ.AutoQuest.Greeting(), nil, "nothing taken before the guide sees the offer")
+  H.eq(R.eval.state[96655], "blocked_prereq", "Cooking not taken for closed")
+  H.no(progress:NotOffered(96655), "the note is dropped")
   -- the guide notes the offer, re-plans, and auto accept looks again while the window is open
+  BBQ.AutoQuest.picked = {}
   local _, fresh = QG.NoteOffers("QUEST_GREETING", brakk)
   H.ok(fresh, "held back: re-plan")
   R.dirty = true; R.Update()

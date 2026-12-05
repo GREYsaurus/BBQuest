@@ -126,15 +126,12 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 [b]Will it slow my game down?[/b]
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, [font=Courier New]/bbq perf[/font] shows the timings to include in a report.
 
-[size=4][b]What's new in 0.9.9[/b][/size]
+[size=4][b]What's new in 0.9.10[/b][/size]
 
-Mostly under-the-hood fixes, plus a little work on how auto accept works with Zone by level and Leveling (beta).
+A small fix for quest chains that a quest giver hands out one after another.
 
 [list]
-[*][b]Auto accept on the way to the next zone:[/b] after you say yes to the next zone with Zone by level (or start a dungeon or class quest run), auto accept takes only the quests the route picks up. Follow-ups offered as you turn in no longer pile up and keep you in the old zone.
-[*][b]Smoother while walking:[/b] route updates keep to about 4 ms a frame again, and do far less work on the way to the next zone and while a world event like the Darkmoon Faire runs. The first route after logging in no longer stalls the game for a moment.
-[*][b]Quests taken while the guide is busy:[/b] a quest you accepted while the guide was still checking every quest could stay at "pick up". It now counts as taken.
-[*][b][font=Courier New]/bbq perf[/font]:[/b] now also names the slowest part of a route update and the route's size, for problem reports.
+[*][b]Quest chains left out after talking to a giver:[/b] talking to a quest giver could mark a quest the route takes later in a chain (after its earlier steps) as closed, because the giver didn't offer it yet. The rest of the chain was then left out, for example the quests that lead into a Ruins of Lordaeron run. Now only quests open right now are checked, and an old note like that is dropped once you can take the quest.
 [/list]
 
 [size=4][b]Links and support[/b][/size]

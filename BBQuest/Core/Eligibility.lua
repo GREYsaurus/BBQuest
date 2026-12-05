@@ -135,6 +135,15 @@ function E:OfferedAnyway(id, q)
   return true
 end
 
+-- Are this quest's prerequisites done (every one of preAll, one of preAny)?
+function E:PrereqsDone(q)
+  for _, p in ipairs(q.preAll or EMPTY) do if self:Done(p) ~= true then return false end end
+  local any = q.preAny or EMPTY
+  if #any == 0 then return true end
+  for _, p in ipairs(any) do if self:Done(p) == true then return true end end
+  return false
+end
+
 function E:classify(id)
   local ctx, model = self.ctx, self.ctx.model
   local q = model:Quest(id)
@@ -190,6 +199,12 @@ function E:classify(id)
     end
   end
   local no = ctx.progress.NotOffered and ctx.progress:NotOffered(id)
+  -- a giver can't offer a quest before its prerequisites are done: a note made then (by 0.9.9 and earlier) says
+  -- nothing, and is dropped (tester, 2026-12-05: A Recipe For Death 451, noted before 450 was done)
+  if no and not self:PrereqsDone(q) then
+    if ctx.progress.ForgetNotOffered then ctx.progress:ForgetNotOffered(no.via or id) end
+    no = nil
+  end
   if no then return "unavailable", { reason = "not offered", npc = no.npc, other = no.via ~= id and no.via or nil } end
   if q.breadcrumbFor and (self:Done(q.breadcrumbFor) == true or self:InLog(q.breadcrumbFor)) then
     return "unavailable", { reason = "breadcrumb", other = q.breadcrumbFor }
