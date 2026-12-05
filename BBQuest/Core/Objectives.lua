@@ -494,15 +494,17 @@ end
 -- map. One place, not a tour of every spawn. Returns { map, x, y, n = points used, yards, label } or nil (read-only:
 -- cached on the travel graph per spawn list and CACHE_GRID cell of `from`, like the travel costs it is made of).
 local spotFor
-function O.Spot(model, travel, o, from)
-  if not (travel and o.points) then return spotFor(model, travel, o, from) end
+-- yield (optional): called at each spawn point, so a planner in a coroutine can pause there (the first route after
+-- logging in works out the distance to hundreds of spawns with nothing cached; tester, 2026-12-05: 26 ms in one frame).
+function O.Spot(model, travel, o, from, yield)
+  if not (travel and o.points) then return spotFor(model, travel, o, from, yield) end
   local byPoints = travel.spotCache
   if not byPoints then byPoints = setmetatable({}, { __mode = "k" }); travel.spotCache = byPoints end
   local row = byPoints[o.points]
   if not row then row = {}; byPoints[o.points] = row end
   local key = from and from.map and BBQ.Geo.Cell(from) or 0
   local c = row[key]
-  if c == nil then c = spotFor(model, travel, o, from) or false; row[key] = c end
+  if c == nil then c = spotFor(model, travel, o, from, yield) or false; row[key] = c end
   return c or nil
 end
 
@@ -513,7 +515,7 @@ end
 -- for anything else. Cached on the objective.
 O.CAMP_SHARE = 1 / 3
 O.SURE_DROP = 50 -- percent
-function O.CampPoints(model, o)
+function O.CampPoints(model, o, yield)
   if o.campPoints then return o.campPoints end
   local pts = o.points or EMPTY
   local farm = o.kind == "item" and #(o.droppers or EMPTY) > 0 and #(o.objects or EMPTY) == 0
@@ -533,6 +535,7 @@ function O.CampPoints(model, o)
   local R2, cell = O.SPOT_RADIUS * O.SPOT_RADIUS, O.SPOT_RADIUS
   local wx, wy, grid = {}, {}, {}
   for i, p in ipairs(pts) do
+    if yield then yield() end
     local c, x, y = BBQ.Geo.World(model, p.map, p.x, p.y)
     if c then
       wx[i], wy[i] = x, y
@@ -544,6 +547,7 @@ function O.CampPoints(model, o)
   end
   local counts, most = {}, {}
   for i, p in ipairs(pts) do
+    if yield then yield() end
     local n = 1
     local x, y = wx[i], wy[i]
     if x then
@@ -568,9 +572,10 @@ function O.CampPoints(model, o)
   return out
 end
 
-function spotFor(model, travel, o, from)
+function spotFor(model, travel, o, from, yield)
   local best, bestCost, bestLabel
-  for _, p in ipairs(O.CampPoints(model, o)) do
+  for _, p in ipairs(O.CampPoints(model, o, yield)) do
+    if yield then yield() end
     local c, label
     if from then c, label = travel:Cost(from, p) end
     -- without a position, prefer the first map in id order and its first point (deterministic)
@@ -593,10 +598,11 @@ end
 -- Mystery's Singed Note: one Syndicate Wizard listed near Sofera's Naze, none seen there by the tester, 2026-11-29;
 -- twenty in Strahnbrad). Otherwise the points as they are.
 O.FARM_CAMP = 3
-function O.FarmPoints(model, points)
+function O.FarmPoints(model, points, yield)
   if #points < O.FARM_CAMP or #points > 400 then return points end
   local counts, most = {}, 0
   for i, p in ipairs(points) do
+    if yield then yield() end -- up to 400 x 400 distances (a planner in a coroutine pauses here)
     local n = 0
     for _, q in ipairs(points) do
       if q.map == p.map then
@@ -668,9 +674,10 @@ function O.OutsideElite(model, q, faction)
   return false
 end
 
-function O.Nearest(travel, points, from)
+function O.Nearest(travel, points, from, yield)
   local best, bc, bl
   for _, p in ipairs(points or EMPTY) do
+    if yield then yield() end -- optional, as in O.Spot
     local c, l
     if from then c, l = travel:Cost(from, p) end
     local cmp = c or math.huge

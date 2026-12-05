@@ -76,6 +76,7 @@ end
 -- Planning context ------------------------------------------------------------------------------------------------
 
 local Sim = {}
+P._Sim = Sim -- for the tests
 Sim.__index = Sim
 
 P.HEARTH_OVERHEAD = 300 -- yards-equivalent for using the hearthstone: the cast and the loading screen (ranking only)
@@ -173,14 +174,22 @@ function Sim:EndPoints(id)
   return p
 end
 
--- Where the item that starts a quest comes from (Objectives.ItemSource), or nil and why not.
+-- Where the item that starts a quest comes from (Objectives.ItemSource), or nil and why not. Kept on the model too
+-- (model._starterSources; it does not depend on where you are): its drop camps took 20 ms at every walking re-plan
+-- (tester, 2026-12-05, /bbq perf: about 14 ms a frame against a 4 ms slice).
 function Sim:StarterSource(itemId, q)
   local cache = self.itemSources
   local e = cache[itemId]
   if e == nil then
-    local src = O.ItemSource(self.model, itemId, questLevel(q), true)
+    local level = questLevel(q)
+    local kept = self.model._starterSources
+    if not kept then kept = {}; self.model._starterSources = kept end
+    local mkey = itemId .. ":" .. tostring(level)
+    e = kept[mkey]
+    if e then cache[itemId] = e; return e.src, e.why end
+    local src = O.ItemSource(self.model, itemId, level, true)
     -- a drop: farmed where its creatures stand together, not at a lone spawn
-    if #src.droppers > 0 and #src.objects == 0 and #src.vendors == 0 then src.points = O.FarmPoints(self.model, src.points) end
+    if #src.droppers > 0 and #src.objects == 0 and #src.vendors == 0 then src.points = O.FarmPoints(self.model, src.points, self.ctx.yield) end
     local why
     if O.RandomDrop(src) then why = "starts from an item that drops at random from many creatures"
     elseif #src.points == 0 and #src.rewards > 0 then
@@ -190,7 +199,7 @@ function Sim:StarterSource(itemId, q)
     elseif #src.droppers == 0 and #src.objects == 0 and #src.vendors == 0 then why = "starts from an item you do not have yet; where it drops is not in the data"
     elseif #src.points == 0 then why = "starts from an item; where its source is found is not in the data" end
     e = why and { why = why } or { src = src }
-    cache[itemId] = e
+    cache[itemId], kept[mkey] = e, e
   end
   return e.src, e.why
 end
@@ -206,7 +215,12 @@ function Sim:InScope(map, id)
   local f = self.ctx.focus
   if f then return map ~= nil and id ~= nil and f[id] == true end
   local s = self.ctx.scopeMaps
-  return s == nil or (map ~= nil and s[map] == true)
+  if s == nil then return true end
+  if map == nil then return false end
+  if s[map] then return true end
+  -- a running world event's own quests, on its maps (ctx.eventScope = { maps, quests }; Runtime's R.ScopeMaps)
+  local e = self.ctx.eventScope
+  return e ~= nil and id ~= nil and e.quests[id] == true and e.maps[map] == true
 end
 
 -- Can the quest be picked up in the route's area (a giver there, or the item that starts it found there)?
@@ -486,7 +500,7 @@ function Sim:Tasks(notes)
           end
         elseif self:ObjectiveOpen(id, o) then
           any = true
-          local spot = O.Spot(self.model, self.travel, o, self.pos)
+          local spot = O.Spot(self.model, self.travel, o, self.pos, self.ctx.yield)
           if o.combine and self.pos and self.pos.map then
             spot = { map = self.pos.map, x = self.pos.x, y = self.pos.y, n = 1, yards = 0 }
           end
@@ -538,7 +552,7 @@ function Sim:Candidates(notes)
   -- turn-ins
   for _, id in ipairs(self.logIds) do
     if self:InLog(id) and self:Complete(id) and (not self.booksOnly or self:BookQuest(id)) then
-      local p, y, label = O.Nearest(self.travel, self:EndPoints(id), self.pos)
+      local p, y, label = O.Nearest(self.travel, self:EndPoints(id), self.pos, ctx.yield)
       if p and self:InScope(p.map, id) then
         cands[#cands + 1] = { kind = "turnin", key = "turnin:" .. id, quests = { id }, loc = p, who = p.who, yards = y, label = label }
       elseif notes then
@@ -556,7 +570,9 @@ function Sim:Candidates(notes)
     tasks = kept
   end
   self.tasks = tasks
+  local pause = ctx.yield
   for _, cl in ipairs(C.Build(model, tasks)) do
+    if pause then pause() end
     local loc = { map = cl.map, x = cl.x, y = cl.y }
     local y, label = self:Cost(loc)
     cands[#cands + 1] = { kind = "work", key = cl.key, quests = cl.quests, loc = loc, cluster = cl, yards = y, label = label }
@@ -565,10 +581,13 @@ function Sim:Candidates(notes)
   local open = {}
   local elig = self:Elig()
   local lowest, lowestId
-  local pause = ctx.yield
   for i, id in ipairs(self.pool) do
-    if pause and i % 100 == 0 then pause() end
-    if not self:InLog(id) and not self.projected[id] and (not self.booksOnly or self:BookQuest(id)) then
+    if pause then pause() end -- it yields only once the slice is spent (tester, 2026-12-05: every 100 was 30 ms)
+    -- a focused route (the next zone, a run) picks up only its own quests (Sim:InScope): the rest are not weighed or
+    -- placed (tester, 2026-12-05: with the level band off for a focus, every available quest was, 8542 pauses)
+    if ctx.focus and not ctx.focus[id] then
+      -- left out
+    elseif not self:InLog(id) and not self.projected[id] and (not self.booksOnly or self:BookQuest(id)) then
       local st, info = elig:Classify(id)
       if st == "available" then
         local q = model:Quest(id)
@@ -594,6 +613,7 @@ function Sim:Candidates(notes)
     end
   end
   for _, id in ipairs(self.logIds) do
+    if pause then pause() end
     -- a quest in the log counts only when what is left of it is in the route's area: a level-10 turn-in in another
     -- zone would otherwise hide every quest of this zone above 10 + band (and the next-zone suggestion, which has no
     -- band, would send you back and forth between two zones)
@@ -613,6 +633,7 @@ function Sim:Candidates(notes)
   if self.booksHeld == nil or self.booksOnly then
     local n = 0
     for _, e in ipairs(open) do
+      if pause then pause() end
       local found, fitem = model:FoundAt(e.q)
       if found and (self.booksOnly and self:HasItem(fitem) or (ctx.hasItem and ctx.hasItem(fitem))) then n = n + 1 end
     end
@@ -621,7 +642,7 @@ function Sim:Candidates(notes)
   end
   local waitBooks = false -- books only: a hand-in waits while there are books to get (see below)
   for i, e in ipairs(open) do
-    if pause and i % 10 == 0 then pause() end
+    if pause then pause() end
     if ctx.focus or not e.lvl or not lowest or e.lvl <= lowest + band then -- a run takes its whole chain
       local starter = e.info and e.info.starter
       local found, fitem = model:FoundAt(e.q)
@@ -637,13 +658,13 @@ function Sim:Candidates(notes)
             if self.booksOnly or (self.pos and fp.map == self.pos.map) then here[#here + 1] = fp else elsewhere = elsewhere or fp end
           end
           local p, y, label
-          if #here > 0 and not ctx.focus then p, y, label = O.Nearest(self.travel, here, self.pos) end
+          if #here > 0 and not ctx.focus then p, y, label = O.Nearest(self.travel, here, self.pos, pause) end
           if not p and notes and elsewhere then
             notes[e.id] = string.format("the book lies in %s: picked up while you do quests there",
               model:MapName(elsewhere.map) or "?")
           end
           -- not in a zone far above you (tester, 2026-11-29: Undead Potatoes sent a level 36 to Western Plaguelands)
-          local zl = p and ctx.level and model:ZoneLevel(p.map)
+          local zl = p and ctx.level and model:ZoneLevel(p.map, pause)
           local high = zl and zl > ctx.level + P.BOOK_LEVEL_GAP or nil
           if high and not self.booksOnly then
             if notes then
@@ -667,7 +688,7 @@ function Sim:Candidates(notes)
               highZone = high and { level = zl, map = p.map, name = model:MapName(p.map) } or nil }
           end
         else
-          local p, y, label = O.Nearest(self.travel, self:StartPoints(e.id), self.pos)
+          local p, y, label = O.Nearest(self.travel, self:StartPoints(e.id), self.pos, pause)
           -- with P.BOOK_RUN books or more, to the librarian wherever he is
           local reach = p and (self.bookRun and not ctx.focus or self:InScope(p.map, e.id))
           -- books only: at the librarian once you carry enough books, when you are in his city, or when no book is
@@ -688,7 +709,7 @@ function Sim:Candidates(notes)
       elseif starter and not self:HasItem(starter) then
         -- go where the item drops or lies; the step ends with the quest started from the item
         local src, why = self:StarterSource(starter, e.q)
-        local spot = src and O.Spot(model, self.travel, src, self.pos)
+        local spot = src and O.Spot(model, self.travel, src, self.pos, pause)
         if spot and self:InScope(spot.map, e.id) and room then
           cands[#cands + 1] = { kind = "getitem", key = "getitem:" .. e.id, quests = { e.id }, starter = starter,
             loc = { map = spot.map, x = spot.x, y = spot.y }, yards = spot.yards, label = spot.label,
@@ -706,7 +727,7 @@ function Sim:Candidates(notes)
         self.waitingForRoom = self.waitingForRoom + 1
       else
         local p, y, label
-        if starter then p, y, label = self.pos, 0, "use the item in your bags" else p, y, label = O.Nearest(self.travel, self:StartPoints(e.id), self.pos) end
+        if starter then p, y, label = self.pos, 0, "use the item in your bags" else p, y, label = O.Nearest(self.travel, self:StartPoints(e.id), self.pos, pause) end
         if p and self:InScope(p.map, e.id) then
           cands[#cands + 1] = { kind = "pickup", key = "pickup:" .. e.id, quests = { e.id }, loc = p, who = p.who, yards = y, label = label, starter = starter }
         end
@@ -1354,7 +1375,7 @@ function P.Plan(model, ctx)
     pause()
     for i, c in ipairs(cands) do
       sim:Score(c, cands, stepIndex)
-      if i % 20 == 0 then pause() end
+      pause()
     end
     sim:FullLog(cands)
     table.sort(cands, Score.Before)

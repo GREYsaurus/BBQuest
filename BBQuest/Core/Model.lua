@@ -270,11 +270,14 @@ end
 -- About which level a zone is for (uiMap): the lower quartile of the levels of the quests given there (found quests
 -- left out), so a few low quests do not make a high zone look safe. nil for a capital, or a zone with fewer than 10
 -- quests. Western Plaguelands: 55; Swamp of Sorrows: 38; Tirisfal Glades: 6.
-function Model:ZoneLevel(map)
+-- yield (optional): called while it is first worked out (every quest's start), so a planner in a coroutine can pause;
+-- it is published whole at the end.
+function Model:ZoneLevel(map, yield)
   local ix = self.index
   if not ix.zoneLevel then
     local by = {}
-    for _, id in ipairs(self:QuestIds()) do
+    for i, id in ipairs(self:QuestIds()) do
+      if yield and i % 20 == 0 then yield() end
       local q = self:Quest(id)
       local lv = q and q.level
       if lv and lv > 0 and not self:FoundAt(q) then

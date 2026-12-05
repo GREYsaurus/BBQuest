@@ -814,7 +814,8 @@ end
 
 -- Maps the route may use, for the scope setting, plus the zone the player chose to head for (a suggestion).
 -- Arriving in that zone ends the detour: from then on the normal scope covers it.
-function R.ScopeMaps(pos)
+-- The route's maps (nil: everywhere), and the world events' (see below). pause (optional): see R.EventMaps.
+function R.ScopeMaps(pos, pause)
   local s = Store.Settings().scope
   local target = Store.char and Store.char.targetZone
   if target and pos and pos.map == target then Store.char.targetZone, target = nil, nil end
@@ -839,20 +840,28 @@ function R.ScopeMaps(pos)
   if target then out[target] = true end
   -- a running world event's quests you can do (Seasonal / Events on): their maps join the route wherever they are,
   -- so you do them before the event ends (the Darkmoon Faire; the tester, 2026-11-29). The planner puts them first.
-  for map in pairs(R.EventMaps()) do out[map] = true end
-  return out
+  -- Only for the event's own quests: with the whole of Mulgore in the route's area for the Faire, every quest there
+  -- was weighed at each re-plan (tester, 2026-12-05: a walking re-plan went from about 75 to 270 ms when the Faire
+  -- started), and a low one there could set the lowest open level.
+  local maps, quests = R.EventMaps(pause)
+  local extra = 0
+  for map in pairs(maps) do if not out[map] then extra = extra + 1 end end
+  R.eventMapCount = extra -- for /bbq perf
+  return out, extra > 0 and { maps = maps, quests = quests } or nil
 end
 
 -- The maps of the world-event quests the last evaluation routes (available, in your log or ready): where they are
--- picked up and turned in. Empty when none (or the seasonal / event settings are off: those quests are then
--- excluded, not available).
-function R.EventMaps()
-  local out, ev, model = {}, R.eval, R.model
-  if not (ev and model) then return out end
+-- picked up and turned in; and those quests ({ [id] = true }). Empty when none (or the seasonal / event settings are off: those quests are then
+-- excluded, not available). pause (optional): called at each quest while the list of event quests is first built
+-- (every quest in the data: 47 ms offline, 133 ms in one frame in game; tester, 2026-12-05); kept for the session.
+function R.EventMaps(pause)
+  local out, quests, ev, model = {}, {}, R.eval, R.model
+  if not (ev and model) then return out, quests end
   local ids = model.index.eventIds
   if not ids then
     ids = {}
     for _, id in ipairs(model:QuestIds()) do
+      if pause then pause() end
       local kind = model:Special(model:Quest(id))
       if kind == "event" or kind == "seasonal" then ids[#ids + 1] = id end
     end
@@ -862,6 +871,7 @@ function R.EventMaps()
   for _, id in ipairs(ids) do
     local st = ev.state[id]
     if (st == "available" or st == "inprogress" or st == "ready") and not ignored[id] then
+      quests[id] = true
       local q = model:Quest(id)
       -- where it is picked up and turned in (the event's own place); not its objectives, which may drop in many
       -- zones (the Faire's turn-ins): those stay in your usual area
@@ -869,7 +879,7 @@ function R.EventMaps()
       for _, p in ipairs(model:EndPoints(q)) do out[p.map] = true end
     end
   end
-  return out
+  return out, quests
 end
 
 -- Next-zone suggestions (Core/Suggest.lua) for the current route: zones outside the route's maps with work waiting,
@@ -1453,7 +1463,23 @@ end
 -- Timings of recent updates for /bbq perf: { why, read, eval, plan, frames, ui, skipped } in ms, newest last.
 R.perf = {}
 R.PERF_KEEP = 30
+local function countKeys(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
 local function clockMs() return debugprofilestop and debugprofilestop() or 0 end
+-- Where the code that called into Runtime is, as "Planner.lua:812 < Planner.lua:1400" (three calls deep; the
+-- Runtime.lua calls on top are skipped).
+function R.Where(level)
+  local s
+  if debugstack then
+    s = debugstack(level, 6, 0)
+  elseif debug and debug.traceback then
+    s = debug.traceback("", level)
+  end
+  local out = {}
+  for file, line in tostring(s or ""):gmatch("([%w_]+%.lua)%]?:(%d+)") do
+    if #out < 3 and not (#out == 0 and file == "Runtime.lua") then out[#out + 1] = file .. ":" .. line end
+  end
+  return #out > 0 and table.concat(out, " < ") or "?"
+end
 local function perfStart(why)
   local e = { why = why or "?", at = GetTime and GetTime() or 0 }
   R.perf[#R.perf + 1] = e
@@ -1480,17 +1506,31 @@ R.HELD_IN_FLIGHT = { zone = true, ["quest log"] = true, bags = true, events = tr
 -- every R.SLICE_MS like the route, then the route follows in the same job (tester, 2026-12-04: "evaluate 556" in one
 -- frame after logging in). The flags are cleared only once its evaluation is done, so a newer update that replaces
 -- the job evaluates again.
+-- A quest accepted while an evaluation runs is never lost (tester, 2026-12-05, Wet Job: accepted, the route still said
+-- to pick it up): R.flagGen counts the requests to evaluate, and a finished evaluation clears the flags only when no
+-- newer request came in while it ran; the log key is kept only once its evaluation is done; a walking re-plan waits
+-- for a running evaluation (its route follows anyway), and a full re-plan that ends one asks for a new update.
 local function sliced() return coroutine and debugprofilestop and CreateFrame and (R.SLICE_MS or 0) > 0 end
 function R.Update(async)
   R.pending = false
   if async and sliced() and Store.char and (R.dirty or R.logCheck or not R.eval) then
     local job
     job = coroutine.create(function() if R.job == job then R.UpdateNow(true, true) end end)
-    R.job = job
+    R.job, R.updateJob = job, job
     R.StartDriver()
     return
   end
   return R.UpdateNow(async)
+end
+
+-- Is the running job an update still evaluating?
+function R.Evaluating() return R.job ~= nil and R.job == R.updateJob and R.updateEvaluating == R.job end
+
+-- A running evaluation was thrown away: update again (the flags it would have cleared are still set).
+local function evaluationLost()
+  R.updateEvaluating = nil
+  R.pending = false
+  R.Schedule("log", R.why)
 end
 
 function R.UpdateNow(async, inJob)
@@ -1501,6 +1541,7 @@ function R.UpdateNow(async, inJob)
   local perf = perfStart(why)
   local evaluated = false
   if R.dirty or R.logCheck or not R.eval then
+    local gen = R.flagGen or 0
     local t0 = clockMs()
     local log = R.ReadLog()
     local key, shape = logKey(log)
@@ -1514,10 +1555,14 @@ function R.UpdateNow(async, inJob)
     elseif R.dirty or key ~= R.lastLogKey or not R.eval then
       progress:SetLog(log)
       R.LogCues(log, key)
-      R.lastLogKey, R.lastLogShape = key, shape
       t0 = clockMs()
       local ctx = R.Context()
       local yield, spent, frames
+      if inJob then
+        R.updateEvaluating = R.job
+      else
+        R.updateEvaluating = nil -- this evaluation stands for any running one
+      end
       if inJob then
         R.sliceStart = debugprofilestop()
         spent, frames = 0, 1
@@ -1536,11 +1581,13 @@ function R.UpdateNow(async, inJob)
       else
         perf.eval = clockMs() - t0
       end
-      R.dirty = false
+      if inJob then R.updateEvaluating = nil end
+      R.lastLogKey, R.lastLogShape = key, shape
+      if (R.flagGen or 0) == gen then R.dirty = false end
       evaluated = true
       R.ZoneCues()
     end
-    R.logCheck = false
+    if (R.flagGen or 0) == gen then R.logCheck = false end
   end
   local itemCheck = R.itemCheck
   R.itemCheck = false
@@ -1573,7 +1620,22 @@ end
 -- Re-plans now (async: inside R.job's coroutine, pausing every R.SLICE_MS; see R.ReplanSoon).
 function R.Replan(async)
   if not R.eval then return end
-  if not async then R.job = nil end -- a newer route replaces a re-plan still running
+  if not async then -- a newer route replaces a re-plan still running
+    local lost = R.Evaluating()
+    R.job = nil
+    if lost then evaluationLost() end
+  end
+  -- getting ready (position, travel, inns, the scope...): its longest stretch in one frame, for /bbq perf
+  local p0 = clockMs()
+  local prepFrom, prepLong = p0, 0
+  local prepPause = async and function()
+    local now = debugprofilestop()
+    if now - R.sliceStart >= R.SLICE_MS then
+      prepLong = math.max(prepLong, now - prepFrom)
+      coroutine.yield()
+      prepFrom = debugprofilestop()
+    end
+  end or nil
   local s = Store.Settings()
   local pos = R.Position()
   local ctx = {}
@@ -1594,11 +1656,11 @@ function R.Replan(async)
   ctx.logMax = R.LogMax()
   ctx.logReserve = s.logReserve
   local wrap = R.LevelWrap() -- zone by level, moving on: may arrive in the next zone first (before the scope is read)
-  ctx.scopeMaps = R.ScopeMaps(pos)
+  ctx.scopeMaps, ctx.eventScope = R.ScopeMaps(pos, prepPause)
   -- books only mode (the Books page): every map, the nearest book next, to the librarian at s.booksAt books
   ctx.booksOnly = s.booksOnly == true or nil
   if ctx.booksOnly then
-    ctx.scopeMaps = nil
+    ctx.scopeMaps, ctx.eventScope = nil, nil
     ctx.bookRunAt = math.max(10, math.min(15, tonumber(s.booksAt) or 10))
   end
   ctx.hasItem = hasItem
@@ -1636,17 +1698,30 @@ function R.Replan(async)
   end
   local clock = debugprofilestop
   local spent, frames = 0, 1
+  -- the longest stretch between two pauses and where it ended, for /bbq perf (tester, 2026-12-05: the route still
+  -- took ~17 ms a frame in game while offline no stretch was over 4 ms)
+  local last, gap, gapAt
+  local calls = 0
   if async then
     ctx.yield = function()
       local now = clock()
+      local g = last and now - last or now - R.sliceStart
+      last = now
+      calls = calls + 1
+      if g > (gap or 0) then
+        gap = g
+        if g >= R.SLICE_MS then gapAt = R.Where(2) end
+      end
       if now - R.sliceStart >= R.SLICE_MS then
         spent = spent + now - R.sliceStart
         frames = frames + 1
         coroutine.yield()
+        last = clock()
       end
     end
   end
   local t0 = clock and clock()
+  local prep = t0 and math.max(prepLong, t0 - prepFrom)
   if async then R.sliceStart = t0 end
   local asked = {}
   local hi = ctx.hasItem
@@ -1654,8 +1729,16 @@ function R.Replan(async)
   local counted, ic = {}, ctx.itemCount
   if ic then ctx.itemCount = function(id) local n = ic(id); counted[id] = n; return n end end
   local route = BBQ.Planner.Plan(R.model, ctx)
-  if async then spent = spent + clock() - R.sliceStart else spent = t0 and (clock() - t0) or nil end
+  if async then
+    local now = clock()
+    spent = spent + now - R.sliceStart
+    local g = now - (last or R.sliceStart)
+    if g > (gap or 0) then gap, gapAt = g, g >= R.SLICE_MS and "after the last pause" or gapAt end
+  else
+    spent = t0 and (clock() - t0) or nil
+  end
   R.pos, R.scopeMaps, R.route = pos, ctx.scopeMaps, route
+  R.routeFocus = ctx.focus -- the set the route keeps to, if any (auto accept: AutoQuest's A.Wanted)
   R.itemsAsked, R.countsAsked = asked, counted
   -- a rare quest-starting drop (the Pendant of Myzrael) is the last thing here: while another zone has quests, that
   -- zone is the next step, not the hunt (the route takes the drop only when nothing else is left, so everything
@@ -1675,7 +1758,13 @@ function R.Replan(async)
   end
   local perf = R.perfNow or perfStart(async and "walking" or "re-plan")
   R.perfNow = nil
-  perf.plan, perf.frames = spent, frames
+  perf.plan, perf.frames, perf.gap, perf.gapAt, perf.prep = spent, frames, gap, gapAt, prep
+  -- how big the route was, for /bbq perf: a route that suddenly costs more tells why (tester, 2026-12-05)
+  local nMaps = 0
+  for _ in pairs(ctx.scopeMaps or EMPTY) do nMaps = nMaps + 1 end
+  perf.size = { steps = #route.steps, maps = ctx.scopeMaps and nMaps or nil, eventMaps = ctx.scopeMaps and R.eventMapCount or nil,
+    pool = #(R.eval.byState.available or EMPTY), log = ctx.progress and ctx.progress.log and countKeys(ctx.progress.log) or nil,
+    pauses = async and calls or nil }
   local u0 = clockMs()
   notify()
   R.FlushCue()
@@ -1708,6 +1797,7 @@ function R.StartDriver()
 end
 function R.ReplanSoon()
   if not sliced() then return R.Replan() end
+  if R.Evaluating() then return end -- its own route follows, from where you are then
   local job
   job = coroutine.create(function() if R.job == job then R.Replan(true) end end)
   R.job = job
@@ -1722,6 +1812,7 @@ function R.Schedule(dirty, why)
   elseif dirty == "items" then R.itemCheck = true
   elseif dirty then R.dirty = true
   else R.replanNeeded = true end
+  if dirty and dirty ~= "items" then R.flagGen = (R.flagGen or 0) + 1 end
   if why and (not R.why or dirty == true) then R.why = why end
   if R.pending then return end
   R.pending = true
@@ -2126,6 +2217,26 @@ function BBQ.Command(cmd)
       end
     end
     if worst then msg(string.format("Longest single-frame part: %.0f ms (%s)", worst.one, worst.e.why)) end
+    -- inside the route: the longest stretch without a pause, and where it ended (one frame can't be shorter)
+    local long, prep
+    for i = math.max(1, #R.perf - 14), #R.perf do
+      local e = R.perf[i]
+      if e.gap and (not long or e.gap > long.gap) then long = e end
+      if e.prep and (not prep or e.prep > prep) then prep = e.prep end
+    end
+    if long then
+      msg(string.format("Longest route stretch without a pause: %.0f ms (%s)%s", long.gap, long.why,
+        long.gapAt and (" at " .. long.gapAt) or ""))
+    end
+    if prep then msg(string.format("Getting the route ready: up to %.0f ms in one frame", prep)) end
+    local last = R.perf[#R.perf]
+    for i = #R.perf, 1, -1 do if R.perf[i].size then last = R.perf[i] break end end
+    local z = last and last.size
+    if z then
+      msg(string.format("Last route: %d steps, %s maps in scope%s, %d quests available, %s in your log, %s pauses",
+        z.steps, z.maps and tostring(z.maps) or "all", (z.eventMaps or 0) > 0 and string.format(" (%d for world events)", z.eventMaps) or "",
+        z.pool, tostring(z.log or "?"), tostring(z.pauses or "-")))
+    end
   elseif sub == "log" then
     -- what BB Quest reads from the quest log, and through which API (for problem reports)
     local C = C_QuestLog or EMPTY

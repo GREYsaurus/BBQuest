@@ -61,6 +61,10 @@ end
 function A.Wanted(id, want)
   if not id then return false end
   if want.ids[id] then return true end
+  -- the route keeps to a set of quests (on the way to the next zone, a dungeon or class quest run): only its own
+  -- pick-ups, or each follow-up taken at a turn-in would join what is left to do here (tester, 2026-12-05: said yes
+  -- to Stonetalon, and auto accept kept the route in the Barrens)
+  if R.routeFocus then return false end
   local ev, model = R.eval, R.model
   -- waiting on a prerequisite in the guide's last look: the giver offering it says it is met (a follow-up offered as
   -- you turn in: The Strange Hermit -> The Forest's Bounty, Free the Hollows; tester, 2026-11-29)
