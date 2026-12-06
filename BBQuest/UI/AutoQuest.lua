@@ -243,6 +243,15 @@ function A.Detail()
     end
     return false
   end
+  -- the route keeps to a set of quests (a dungeon or class quest run, on the way to the next zone): only its own,
+  -- also a follow-up offered the moment you turn in (tester, 2026-12-05: a Wailing Caverns run took another quest)
+  local focus = R.routeFocus
+  if focus and id and id > 0 and not focus[id] and not A.RoutePickups().ids[id] then
+    if ns.Msg then
+      ns.Msg(L["Not part of the route you are on (a run or the way to the next zone): accept it yourself if you want it."])
+    end
+    return false
+  end
   if QuestGetAutoAccept and QuestGetAutoAccept() then
     -- the game already took it: this only closes the window
     if AcknowledgeAutoAcceptQuest then AcknowledgeAutoAcceptQuest() end

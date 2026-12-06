@@ -112,11 +112,11 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.10
+## What's new in 0.9.11
 
-A small fix for quest chains that a quest giver hands out one after another.
+A small fix for auto accept during a dungeon run, a class quest run or the move to the next zone.
 
-- **Quest chains left out after talking to a giver:** talking to a quest giver could mark a quest the route takes later in a chain (after its earlier steps) as closed, because the giver didn't offer it yet. The rest of the chain was then left out, for example the quests that lead into a Ruins of Lordaeron run. Now only quests open right now are checked, and an old note like that is dropped once you can take the quest.
+- **Quests offered at a turn-in:** while the route keeps to a run or the way to the next zone, auto accept took any follow-up a quest giver offered the moment you turned in. It now takes only the quests of that run or move, and says in chat when it leaves one for you to accept yourself.
 
 ## Links and support
 
