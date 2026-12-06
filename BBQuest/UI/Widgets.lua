@@ -351,6 +351,41 @@ function W.Button(parent, text, w, h, onClick)
   return b
 end
 
+-- A yes/no question in BB's Tour Guide's own window (W.confirm, made once): `text`, and `onYes` on Yes. Not the game's
+-- StaticPopup: shown from addon code, its shared frames taint the gamepad interface until /reload (tester,
+-- 2026-12-06: "taint (activeBar)" after a throw-away question). Returns the window.
+function W.Confirm(text, onYes)
+  local f = W.confirm
+  if not f then
+    f = W.Panel("BBQuestConfirm", UIParent, 320, 112)
+    f:SetPoint("TOP", UIParent, "TOP", 0, -160)
+    f:SetFrameStrata("DIALOG")
+    if f.SetToplevel then f:SetToplevel(true) end
+    if f.SetClampedToScreen then f:SetClampedToScreen(true) end
+    f:EnableMouse(true)
+    f.text = W.Font(W.Text(f, "GameFontHighlight", "CENTER"), "note", 13)
+    f.text:SetPoint("TOPLEFT", 16, -18)
+    f.text:SetPoint("TOPRIGHT", -16, -18)
+    if f.text.SetWordWrap then f.text:SetWordWrap(true) end
+    W.TextColor(f.text, T.text)
+    f.yes = W.Button(f, YES or "Yes", 110, 24, function()
+      local fn = f.onYes
+      f.onYes = nil
+      f:Hide()
+      if fn then fn() end
+    end)
+    f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -6, 14)
+    f.no = W.Button(f, NO or "No", 110, 24, function() f.onYes = nil; f:Hide() end)
+    f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 6, 14)
+    W.confirm = f
+  end
+  f.text:SetText(text or "")
+  f.onYes = onYes
+  f:Show()
+  if f.Raise then f:Raise() end
+  return f
+end
+
 -- Small square button showing a stock texture, with a tooltip.
 function W.IconButton(parent, texture, size, tooltip, onClick)
   local b = CreateFrame("Button", nil, parent)

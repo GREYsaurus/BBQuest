@@ -123,8 +123,22 @@ function LV.Skip(model, id, level)
   if v ~= nil then return v or nil end
   local ql = questLevel(model, id)
   if ql and level - ql >= LV.LOW_DIFF and not LV.LeadsOn(model, id, level) then v = LV.Mult(level - ql) end
+  -- nor one it would then ask you to abandon (LV.Drop: grey and leading to nothing; tester, 2026-12-06: Boulderslide
+  -- Ravine at 26, picked up and asked to abandon over and over, its follow-up 6 levels below)
+  if not v and ql and LV.Drop(model, id, level, LV.DungeonSet()) then v = LV.Mult(level - ql) end
   c[id] = v or false
   return v
+end
+
+-- Every dungeon and raid quest of Data/Dungeons.lua: { [id] = true } (built once).
+function LV.DungeonSet()
+  if LV.dungeonSet then return LV.dungeonSet end
+  local set = {}
+  for _, d in ipairs(ns.DUNGEON_QUESTS or {}) do
+    for _, id in ipairs(d[4] or {}) do set[id] = true end
+  end
+  LV.dungeonSet = set
+  return set
 end
 
 -- Has nothing of this log quest been done yet? Every objective line unfinished with no count started; a quest with no
@@ -176,6 +190,17 @@ function LV.ZoneLead(model, id)
   return elsewhere
 end
 
+-- Not worth having at `level`: ABANDON_DIFF or more levels below you (grey), with no follow-up down its chain that is
+-- not grey (to CHAIN_DEPTH), not in a chain to a dungeon or class quest, and no lead into a new zone. The abandon
+-- suggestion (AbandonList) and the pickup skip (Skip) both use it, so the route never picks up what it then asks you
+-- to abandon.
+function LV.Drop(model, id, level, dungeon)
+  local ql = questLevel(model, id)
+  return ql ~= nil and level - ql >= LV.ABANDON_DIFF
+    and not LV.LeadsOn(model, id, level, 0, LV.ABANDON_DIFF, LV.CHAIN_DEPTH)
+    and not LV.InSpecialChain(model, id, dungeon) and not LV.ZoneLead(model, id)
+end
+
 -- Quests in your log the leveling route suggests abandoning (the user, 2026-12-04: "suggest abandoning low level
 -- quests if they aren't worked at all"): ABANDON_DIFF or more levels below you (grey), nothing of them done yet, no
 -- follow-up anywhere down its chain that is not grey (LeadsOn to CHAIN_DEPTH; "quest chains that lead to higher level
@@ -189,9 +214,8 @@ function LV.AbandonList(model, progress, level, opts)
   if not level then return out end
   for id, e in pairs(progress.log or {}) do
     local ql = questLevel(model, id)
-    if ql and level - ql >= LV.ABANDON_DIFF and not (opts.keep and opts.keep[id]) and not (opts.skip and opts.skip[id])
-      and LV.Untouched(progress, id) and not LV.LeadsOn(model, id, level, 0, LV.ABANDON_DIFF, LV.CHAIN_DEPTH)
-      and not LV.InSpecialChain(model, id, opts.dungeon) and not LV.ZoneLead(model, id) then
+    if ql and not (opts.keep and opts.keep[id]) and not (opts.skip and opts.skip[id])
+      and LV.Untouched(progress, id) and LV.Drop(model, id, level, opts.dungeon) then
       local q = model:Quest(id)
       out[#out + 1] = { id = id, name = (q and q.name) or e.title or ("#" .. id), level = ql, share = LV.Mult(level - ql) }
     end
