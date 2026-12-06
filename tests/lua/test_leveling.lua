@@ -126,6 +126,32 @@ T("leveling: low quests in the log with nothing done are suggested for abandonin
   H.eq(#LV.AbandonList(model, p, 18), 0, "ready to turn in: not suggested")
 end)
 
+T("leveling: the route never picks up a quest it would then ask you to abandon (Boulderslide Ravine at 26)", function()
+  -- tester, 2026-12-06, level 26 in Stonetalon: "stuck in a loop accepting and abandoning" Boulderslide Ravine (6421,
+  -- level 18). Its follow-up Earthen Arise (6481, level 20) is 6 below: the pickup rule (7 below) took it, the
+  -- abandon rule (grey, 6 below) asked to drop it.
+  local function untouched(id) return { id = id, title = "#" .. id, objectives = { { text = "x: 0/1", finished = false } } } end
+  local p = H.Progress({})
+  p:SetLog({ untouched(6421) })
+  local dungeon = LV.DungeonSet()
+  H.eq(#LV.AbandonList(model, p, 26, { dungeon = dungeon }), 1, "6421 at 26: suggested for abandoning")
+  H.ok(LV.Skip(model, 6421, 26), "so the route does not pick it up")
+  -- every quest of levels 8 to 22 in the log at 26 (and 3 to 14 at 18): each one suggested is one the route skips
+  for _, at in ipairs({ { 26, 8, 22 }, { 18, 3, 14 } }) do
+    local log = {}
+    for _, id in ipairs(model:QuestIds()) do
+      local q = model:Quest(id)
+      if q and q.level and q.level >= at[2] and q.level <= at[3] then log[#log + 1] = untouched(id) end
+    end
+    p:SetLog(log)
+    local bad = {}
+    for _, e in ipairs(LV.AbandonList(model, p, at[1], { dungeon = dungeon })) do
+      if not LV.Skip(model, e.id, at[1]) then bad[#bad + 1] = e.id end
+    end
+    H.eq(#bad, 0, string.format("at %d, suggested for abandoning but picked up: %s", at[1], table.concat(bad, ", ")))
+  end
+end)
+
 T("leveling: a low quest that leads to a dungeon or class quest, or into a new zone, is never suggested for abandoning", function()
   -- the user, 2026-12-04: "if the quest is part of a chain for a dungeon or class quest, then it doesn't get touched
   -- because it will be done eventually". The tester's log at 19: The Forgotten Pools (13) leads on to Leaders of the

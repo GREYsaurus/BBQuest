@@ -652,18 +652,14 @@ function R.Abandons()
     for id in pairs(f.set or EMPTY) do skip[id] = true end
     for _, id in ipairs(f.own or EMPTY) do skip[id] = true end
   end
+  -- the set the route keeps to (on the way to the next zone too): its quests are the route's
+  for id in pairs(R.routeFocus or EMPTY) do skip[id] = true end
   return BBQ.Leveling.AbandonList(R.model, R.progress, UnitLevel and UnitLevel("player") or nil,
     { keep = Store.char.keepQuests, skip = skip, dungeon = R.DungeonQuestSet() })
 end
 -- Every dungeon and raid quest of Data/Dungeons.lua: { [id] = true } (built once).
 function R.DungeonQuestSet()
-  if R.dungeonSet then return R.dungeonSet end
-  local set = {}
-  for _, d in ipairs(ns.DUNGEON_QUESTS or EMPTY) do
-    for _, id in ipairs(d[4] or EMPTY) do set[id] = true end
-  end
-  R.dungeonSet = set
-  return set
+  return BBQ.Leveling.DungeonSet()
 end
 function R.KeepQuest(id, on)
   if not (Store.char and id) then return end
@@ -699,20 +695,17 @@ function R.AbandonQuest(id)
 end
 function R.AskAbandon(e)
   if not e then return false end
-  if not (StaticPopupDialogs and StaticPopup_Show) then return false end
+  local W = ns.UI and ns.UI.W
+  if not (W and W.Confirm) then return false end
   if not R.LogIndex(e.id) and not (C_QuestLog and C_QuestLog.SetAbandonQuest) then
     ns.Msg(L["Abandon it in your quest log: its line is under a collapsed header."]) return false
   end
-  StaticPopupDialogs.BBQUEST_ABANDON = StaticPopupDialogs.BBQUEST_ABANDON or {
-    text = L["Abandon %s?"],
-    button1 = YES or "Yes", button2 = NO or "No",
-    OnAccept = function(_, id)
-      local ok, done = ns.SafeCall("bbq-abandon", R.AbandonQuest, id)
-      if ok and not done then ns.Msg(L["Abandon it in your quest log: its line is under a collapsed header."]) end
-    end,
-    timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
-  }
-  StaticPopup_Show("BBQUEST_ABANDON", e.name, nil, e.id)
+  -- its own window, not the game's StaticPopup (taints the gamepad interface: W.Confirm)
+  local id = e.id
+  W.Confirm(string.format(L["Abandon %s?"], e.name), function()
+    local ok, done = ns.SafeCall("bbq-abandon", R.AbandonQuest, id)
+    if ok and not done then ns.Msg(L["Abandon it in your quest log: its line is under a collapsed header."]) end
+  end)
   return true
 end
 

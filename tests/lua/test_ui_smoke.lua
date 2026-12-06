@@ -3092,14 +3092,19 @@ T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a ste
   DeleteCursorItem = function() deleted = cursor; bags[0][1] = nil; cursor = nil end
   ClearCursor = function() cursor = nil end
   NA.frame.map._scripts.OnClick()
-  H.ok(shown and shown.which == "BBQUEST_THROW_AWAY", "the game's question first")
-  H.eq(shown.text, "Sapphire of Aku'Mai (3)", "names the stack: " .. tostring(shown.text))
+  -- BB's Tour Guide's own question, not the game's shared pop-ups: shown from addon code they taint the gamepad
+  -- interface until /reload (tester, 2026-12-06: "taint (activeBar)" after a throw-away pop-up)
+  H.eq(shown, nil, "not the game's pop-up")
+  local ask = NS.UI.W.confirm
+  H.ok(ask and ask._shown, "asked first, in its own window")
+  H.ok(ask.text._text:find("Sapphire of Aku'Mai (3)", 1, true), "names the stack: " .. tostring(ask.text._text))
   H.eq(deleted, nil, "nothing deleted before Yes")
   cursor = 6948
   H.no(BBQ.LeftoverUI.Delete(SAPPHIRE), "holding something else: nothing deleted")
   cursor = nil
-  StaticPopupDialogs.BBQUEST_THROW_AWAY.OnAccept(nil, shown.data)
+  ask.yes._scripts.OnClick()
   H.eq(deleted, SAPPHIRE, "Yes: the sapphires are deleted")
+  H.no(ask._shown, "the question closes")
   H.no(BBQ.LeftoverUI.FindSlot(SAPPHIRE), "gone from the bags")
   R.Schedule("items", "bags"); R.Update()
   H.eq(#R.leftovers, 0, "nothing left to throw away")
@@ -3192,9 +3197,15 @@ T("leveling: a low quest in the log with nothing done: the next-step frame asks 
   SetAbandonQuest = function() end
   AbandonQuest = function() abandoned = selected end
   NA.frame.map._scripts.OnClick()
-  H.ok(shown and shown.which == "BBQUEST_ABANDON", "asked first")
+  H.eq(shown, nil, "not the game's pop-up (it taints the gamepad interface)")
+  local ask = NS.UI.W.confirm
+  H.ok(ask and ask._shown and ask.text._text:find("Sarkoth", 1, true), "asked first, in its own window")
   H.eq(abandoned, nil, "nothing abandoned before Yes")
-  StaticPopupDialogs.BBQUEST_ABANDON.OnAccept(nil, shown.data)
+  ask.no._scripts.OnClick()
+  H.no(ask._shown, "No: closed")
+  H.eq(abandoned, nil, "No: nothing abandoned")
+  NA.frame.map._scripts.OnClick()
+  ask.yes._scripts.OnClick()
   H.eq(abandoned, 1, "Yes: its log line is abandoned")
   -- /bbq abandon lists it
   slash("abandon")
@@ -3211,6 +3222,12 @@ T("leveling: a low quest in the log with nothing done: the next-step frame asks 
   H.no(NA.frame.text._text:find("Abandon ", 1, true), "kept: the route again")
   slash("abandon reset"); R.Update()
   H.eq(#R.Abandons(), 1, "reset: asked again")
+  -- a quest the route keeps to (on the way to the next zone, a run): not asked (tester, 2026-12-06: Boulderslide
+  -- Ravine was picked up and asked to abandon over and over)
+  local savedFocus = R.routeFocus
+  R.routeFocus = { [790] = true }
+  H.eq(#R.Abandons(), 0, "part of the route's focus: not asked")
+  R.routeFocus = savedFocus
   slash("abandon off"); R.Update()
   H.eq(#R.Abandons(), 0, "/bbq abandon off")
   slash("abandon on"); R.Update()

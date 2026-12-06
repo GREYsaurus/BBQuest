@@ -126,12 +126,13 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 [b]Will it slow my game down?[/b]
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, [font=Courier New]/bbq perf[/font] shows the timings to include in a report.
 
-[size=4][b]What's new in 0.9.11[/b][/size]
+[size=4][b]What's new in 0.9.12[/b][/size]
 
-A small fix for auto accept during a dungeon run, a class quest run or the move to the next zone.
+Two small fixes: a Leveling (beta) loop, and a problem with controllers.
 
 [list]
-[*][b]Quests offered at a turn-in:[/b] while the route keeps to a run or the way to the next zone, auto accept took any follow-up a quest giver offered the moment you turned in. It now takes only the quests of that run or move, and says in chat when it leaves one for you to accept yourself.
+[*][b]Leveling (beta): no more pick up, then abandon:[/b] the route could pick up a low quest and then ask you to abandon it, over and over (a quest whose follow-up is 6 levels below you). The route now skips any quest it would ask you to abandon, and it no longer asks about the quests of a move to the next zone.
+[*][b]Controllers:[/b] the questions to throw away an item or abandon a quest used the game's own pop-up, which could stop the game's controller actions from working until a /reload. They now open in BB's Tour Guide's own small window (Yes or No).
 [/list]
 
 [size=4][b]Links and support[/b][/size]

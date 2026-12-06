@@ -668,6 +668,26 @@ Done so far (2026-11-22):
   any classic zone's range.
   Tests: realdata "zone by level: ...", ui_smoke "zone by level: stays in Durotar...".
   Seen working in game by the tester (2026-12-04).
+* 0.9.12 (2026-12-06): the throw-away and abandon questions use BB's Tour Guide's own window (tester,
+  2026-12-06, a player on a controller: after answering a throw-away pop-up, another addon reported "taint
+  (activeBar): the game's gamepad interface was changed from BBQuest's code", and the game could refuse its own
+  controller actions until /reload, which fixed it). Both questions were the game's StaticPopup, whose shared frames
+  the gamepad interface also drives; shown from addon code, they taint it. Now a small window of the addon's own asks
+  (Yes / No), and nothing of the game's pop-ups is used. Not confirmed from the other addon's saved details (not on
+  this PC): the cause is inferred from the pop-up the tester answered. Tests: ui_smoke "leftover quest items..." and
+  "leveling: a low quest in the log..." (no game pop-up; Yes and No; fail without the fix). Seen working in
+  game by the tester (2026-12-06).
+* 0.9.12 (2026-12-06): Leveling (beta) never picks up a quest it then asks you to abandon (tester, 2026-12-06,
+  level 26 Orc Hunter in Stonetalon, Zone by level: "stuck in a loop accepting and abandoning" Boulderslide Ravine,
+  6421, level 18). The pickup skip took quests 7 or more levels below you leading to nothing within 7 levels; the
+  abandon suggestion asks about quests 6 or more below (grey) leading to nothing within 6. Earthen Arise (6481, level
+  20), its follow-up, is 6 below at 26: picked up, then asked to abandon. Both now share one rule (Leveling.Drop): a
+  pickup the abandon suggestion would ask about is skipped. Also, a quest the route keeps to (on the way to the next
+  zone, besides dungeon and class quest runs) is not asked about. Tests: leveling "the route never picks up a quest it
+  would then ask you to abandon..." (every quest of levels 8 to 22 at 26, 3 to 14 at 18; fails without the fix);
+  ui_smoke "leveling: a low quest in the log..." (the focus). Also: the realdata test for As Above, So Below no longer
+  expects the old race mask (QuestieDB as installed on 2026-12-06 has Orcs in it and a prerequisite). Seen working
+  in game by the tester (2026-12-06): the loop is gone.
 * 0.9.11 (2026-12-05): auto accept keeps to the focus also for a quest offered at a turn-in (tester,
   2026-12-05: turning in quests for a Wailing Caverns run, auto accept took another quest offered at the turn-in).
   0.9.9 kept the gossip and greeting picks to the route while it keeps to a set of quests (a dungeon or class quest

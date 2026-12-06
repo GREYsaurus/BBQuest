@@ -210,16 +210,13 @@ function LU.ThrowAway(item)
   if InCombatLockdown and InCombatLockdown() then ns.Msg(L["Not in combat: throw it away afterwards."]) return false end
   local bag, slot = LU.FindSlot(item)
   if not bag then return false end
-  if not (StaticPopupDialogs and StaticPopup_Show) then return false end
-  StaticPopupDialogs.BBQUEST_THROW_AWAY = StaticPopupDialogs.BBQUEST_THROW_AWAY or {
-    text = L["Throw away %s? You can't undo this."],
-    button1 = YES or "Yes", button2 = NO or "No",
-    OnAccept = function(_, data) ns.SafeCall("bbq-throw-away", LU.Delete, data) end,
-    timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
-  }
+  local W = ns.UI and ns.UI.W
+  if not (W and W.Confirm) then return false end
   local n = stackIn(bag, slot)
   local label = n > 1 and string.format("%s (%d)", e.name, n) or e.name
-  StaticPopup_Show("BBQUEST_THROW_AWAY", label, nil, item)
+  -- its own window, not the game's StaticPopup (taints the gamepad interface: W.Confirm)
+  W.Confirm(string.format(L["Throw away %s? You can't undo this."], label),
+    function() ns.SafeCall("bbq-throw-away", LU.Delete, item) end)
   return true
 end
 

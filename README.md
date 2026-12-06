@@ -12,7 +12,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB and TomTom.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom draws the arrow. Questie is optional.
 
-**Status: 0.9.11, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.9.12, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -25,11 +25,12 @@ I made BB's Tour Guide for my wife, first and foremost. She doesn't care about b
 
 If you like it too, please favorite it on CurseForge and leave a comment.
 
-## What's new in 0.9.11
+## What's new in 0.9.12
 
-A small fix for auto accept during a dungeon run, a class quest run or the move to the next zone.
+Two small fixes: a Leveling (beta) loop, and a problem with controllers.
 
-- **Quests offered at a turn-in:** while the route keeps to a run or the way to the next zone, auto accept took any follow-up a quest giver offered the moment you turned in. It now takes only the quests of that run or move, and says in chat when it leaves one for you to accept yourself.
+- **Leveling (beta): no more pick up, then abandon:** the route could pick up a low quest and then ask you to abandon it, over and over (a quest whose follow-up is 6 levels below you). The route now skips any quest it would ask you to abandon, and it no longer asks about the quests of a move to the next zone.
+- **Controllers:** the questions to throw away an item or abandon a quest used the game's own pop-up, which could stop the game's controller actions from working until a /reload. They now open in BB's Tour Guide's own small window (Yes or No).
 
 Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases).
 

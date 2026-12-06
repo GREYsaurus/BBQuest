@@ -882,7 +882,10 @@ T("As Above, So Below and The One That Got Away: offered to an Orc by their give
       if offered then p:ObserveAvailable(id, q.startNpcs[1]) end
       return BBQ.Eligibility.New(H.Ctx(model, p, { level = 15, raceId = ORC, classId = 3, faction = "Horde" })):Classify(id)
     end
-    H.eq(state(false), "ineligible", q.name .. ": not for an Orc by the data")
+    -- not open before the giver offers it: the older data's race mask left Orcs out ("ineligible"); QuestieDB as
+    -- installed on 2026-12-06 has Orcs in it and a prerequisite instead ("blocked_prereq")
+    local before = state(false)
+    H.ok(before == "ineligible" or before == "blocked_prereq", q.name .. ": not open by the data alone, got " .. tostring(before))
     H.eq(state(true), "available", q.name .. ": offered to this Orc")
   end
   -- a quest with a version for each race under one name (Camping 101: Cooking): the offer by its title is this
