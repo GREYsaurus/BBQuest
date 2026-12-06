@@ -668,6 +668,13 @@ Done so far (2026-11-22):
   any classic zone's range.
   Tests: realdata "zone by level: ...", ui_smoke "zone by level: stays in Durotar...".
   Seen working in game by the tester (2026-12-04).
+* 0.9.11 (2026-12-05): auto accept keeps to the focus also for a quest offered at a turn-in (tester,
+  2026-12-05: turning in quests for a Wailing Caverns run, auto accept took another quest offered at the turn-in).
+  0.9.9 kept the gossip and greeting picks to the route while it keeps to a set of quests (a dungeon or class quest
+  run, on the way to the next zone), but the quest details window (a follow-up offered the moment you turn in, or a
+  quest you click) still accepted any quest. Now it accepts only the focus's quests and the route's pick-ups, and
+  says why it left one. A quest the game itself takes on opening the window is still taken. Tests: ui_smoke "auto
+  accept: a quest offered at a turn-in during a run..." (fails without the fix). Seen working in game by the tester (2026-12-05).
 * 0.9.10 (2026-12-05): a giver not offering a quest the route takes only later is no longer noted as closed
   (tester, 2026-12-05, Leveling (beta), Zone by level, a Ruins of Lordaeron run: The New Plague, 95216, was missing;
   "/bbq why 451": "Apothecary Renferrel did not offer it when you talked to them"). Talking to a giver checked every

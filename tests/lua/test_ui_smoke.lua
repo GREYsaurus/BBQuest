@@ -2601,6 +2601,31 @@ T("auto accept: on the way to the next zone (or on a run), only the route's own 
   R.eval, R.routeFocus = savedEval, savedFocus
 end)
 
+T("auto accept: a quest offered at a turn-in during a run is left unless the run has it (Wailing Caverns)", function()
+  -- tester, 2026-12-05: turning in quests for a Wailing Caverns run, auto accept took another quest offered at the
+  -- turn-in. The details window (a follow-up offered at once) accepted any quest, focus or not.
+  local A = BBQ.AutoQuest
+  local n, qid = 0, 94896
+  local saved = { AcceptQuest, GetQuestID, IsShiftKeyDown, R.routeFocus, R.route, C_Timer }
+  AcceptQuest = function() n = n + 1 end
+  GetQuestID = function() return qid end
+  IsShiftKeyDown = function() return false end
+  C_Timer = nil
+  R.route = { steps = {} }
+  R.SetSetting("autoQuest", true)
+  R.routeFocus = { [94484] = true }
+  local before = #messages
+  H.no(A.Detail(), "not in the run: not accepted"); H.eq(n, 0)
+  H.ok(#messages > before, "says why")
+  qid = 94484
+  H.ok(A.Detail(), "in the run: accepted"); H.eq(n, 1)
+  R.routeFocus, qid = nil, 94896
+  H.ok(A.Detail(), "no focus: accepted as before"); H.eq(n, 2)
+  R.SetSetting("autoQuest", false)
+  AcceptQuest, GetQuestID, IsShiftKeyDown, R.routeFocus, R.route, C_Timer =
+    saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
+end)
+
 T("auto accept: the dialogue option for a talk objective in your log (The Strange Hermit, 93159)", function()
   local A = BBQ.AutoQuest
   local savedLog, savedGuid, savedLevel = LOG, UnitGUID, UnitLevel
