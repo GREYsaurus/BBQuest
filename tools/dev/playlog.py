@@ -44,7 +44,52 @@ def world(maps, m, x, y):
     return maps[m].get("continent"), r[2] - y / 100 * (r[2] - r[0]), r[3] - x / 100 * (r[3] - r[1])
 
 
-def summarize(name, entries, maps, mapname):
+def show_settings(entries, saved):
+    """The settings lines (G): the first in full, then only what changed. Recordings from before G lines: this
+    character's own settings as saved now (preset, scope and the others it keeps for itself)."""
+    gs = [e for e in entries if e[1] == "G" and e[2]]
+    if not gs:
+        if saved:
+            print("settings (saved now; recorded before settings lines): "
+                  + "; ".join(f"{k}={v}" for k, v in sorted(saved.items()) if not isinstance(v, (dict, list))))
+        return
+    def parse(t):
+        return dict(p.split("=", 1) for p in t.split(";") if "=" in p)
+    prev = parse(gs[0][2])
+    print("settings: " + "; ".join(f"{k}={v}" for k, v in prev.items()))
+    t0 = entries[0][0]
+    for e in gs[1:]:
+        cur = parse(e[2])
+        diff = [f"{k} {prev.get(k)} -> {cur.get(k)}" for k in sorted(set(prev) | set(cur)) if prev.get(k) != cur.get(k)]
+        if diff:
+            print(f"  changed at +{(e[0] - t0) / 60:.0f} min: " + ", ".join(diff))
+        prev = cur
+
+
+def saved_settings(lua, sv, db):
+    """The settings this character runs with as saved now: the account's (BBQuestDB.completionist.settings, in the
+    account's SavedVariables folder) with the character's own (BBQuestCharDB.completionist.settings) on top."""
+    out = {}
+    account = sv.parents[3] / "SavedVariables" / "BBQuest.lua"  # Account/<account>/<realm>/<character>/SavedVariables
+    if account.exists():
+        g = lua.globals()
+        g.BBQuestDB = None
+        lua.execute(account.read_text(encoding="utf-8", errors="replace"))
+        a = g.BBQuestDB and g.BBQuestDB["completionist"]
+        if a and a["settings"]:
+            out.update(to_py(a["settings"]) or {})
+    c = db["completionist"]
+    if c and c["settings"]:
+        own = to_py(c["settings"]) or {}
+        inc = {**(out.get("include") or {}), **(own.pop("include", None) or {})}
+        out.update(own)
+        out["include"] = inc
+    if isinstance(out.get("include"), dict):
+        out["include"] = ",".join(sorted(k for k, v in out["include"].items() if v))
+    return out or None
+
+
+def summarize(name, entries, maps, mapname, saved=None):
     print(f"\n=== {name}: {len(entries)} lines")
     if not entries:
         return
@@ -59,6 +104,7 @@ def summarize(name, entries, maps, mapname):
     first, lastS = starts[0] if starts else None, starts[-1] if starts else None
     if first:
         print(f"version {first[2]} -> {lastS[2]}; level {first[3]}; preset {first[6]}, scope {first[7]}; race {first[8]} class {first[9]} {first[10]}")
+    show_settings(entries, saved)
     levels = [e for e in entries if e[1] == "L"]
     print(f"played (active) {active / 3600:.2f} h over {len(starts)} sessions; levels gained {len(levels)}"
           + (f" (to {levels[-1][2]})" if levels else ""))
@@ -209,7 +255,7 @@ def main():
         if not pl:
             continue
         found += 1
-        summarize(char, to_py(pl["entries"]) or [], maps, mapname)
+        summarize(char, to_py(pl["entries"]) or [], maps, mapname, saved_settings(lua, sv, db))
     if not found:
         print("No recording found. In game: /bbq record on (development copy, tools/dev/sync_dev.py).")
 

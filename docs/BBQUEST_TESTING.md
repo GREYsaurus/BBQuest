@@ -705,6 +705,11 @@ Done so far (2026-11-22):
   those apart and treats older recordings the same way (an accept within 15 seconds of a turn-in). In the first
   recording to level 9, all 6 "off-route" accepts were such follow-ups. Test: ui_smoke "play recorder..." (fails
   without the change). Not checked in game.
+* Development only, never released (2026-12-07): the play recorder saves every setting the character runs with (G:
+  the account's settings with the character's own on top, and the quest kinds turned on) at each session start and
+  whenever one changes. playlog.py shows them per character, the first in full and then only what changed; for
+  recordings made before this, the settings as saved now (account and character files). Test: ui_smoke "play
+  recorder..." (fails without the change). Not checked in game.
 * After 0.9.12 (2026-12-07): Leveling (beta) pathing tuned for the walk (the user, 2026-12-07: "an optimization pass
   on the leveling beta pathing"). Measured offline over 28 zones, levels 6 to 59, both factions, single-zone routes
   of 60 steps, at those levels and 3 levels higher: the yards and steps the route takes to earn the same quest
