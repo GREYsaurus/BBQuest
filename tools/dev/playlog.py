@@ -86,14 +86,27 @@ def summarize(name, entries, maps, mapname):
         last, lastT = w, e[0]
     print(f"walked (straight lines between places, flights left out) {walked:.0f} yd, {walked / (active / 60 or 1):.0f} yd per active minute")
     # route adherence
-    acc = Counter(e[3] for e in entries if e[1] == "A")
+    # recordings made before the recorder marked follow-ups (3): an accept within 15 s of a turn-in counts as one
+    lastT = None
+    accepts = []
+    for e in entries:
+        if e[1] == "T":
+            lastT = e[0]
+        elif e[1] == "A":
+            where = e[3]
+            if where == 0 and lastT is not None and e[0] - lastT <= 15:
+                where = 3
+            accepts.append((e[2], where))
+    acc = Counter(w for _, w in accepts)
     tin = Counter(e[5] for e in entries if e[1] == "T")
     def share(c):
         n = sum(c.values()) or 1
-        return f"{c.get(1, 0)} step 1, {c.get(2, 0)} later in the route, {c.get(0, 0)} not in it ({100 * c.get(0, 0) / n:.0f}% off-route)"
+        follow = f", {c[3]} follow-ups at a turn-in" if c.get(3) else ""
+        return (f"{c.get(1, 0)} step 1, {c.get(2, 0)} later in the route{follow}, {c.get(0, 0)} not in it "
+                f"({100 * c.get(0, 0) / n:.0f}% off-route)")
     print(f"accepted: {share(acc)}")
     print(f"turned in: {share(tin)}")
-    off = [e[2] for e in entries if e[1] == "A" and e[3] == 0]
+    off = [i for i, w in accepts if w == 0]
     if off:
         print(f"  off-route accepts: {', '.join(str(i) for i in off[:40])}")
     ab = [e[2] for e in entries if e[1] == "X"]

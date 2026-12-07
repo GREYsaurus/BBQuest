@@ -10,7 +10,8 @@
 --   S  session start  version, level, xp, xpMax, preset, scope, race, class, faction, rested xp
 --   E  logout         level, xp
 --   R  route step 1   kind, "id,id", yards, map, x, y, steps, preset, scope   (when step 1 changes)
---   A  accepted       id, onRoute (1 step 1, 2 later in the route, 0 not), level, npc, map, x, y
+--   A  accepted       id, onRoute (1 step 1, 2 later in the route, 3 a follow-up offered at a turn-in, 0 not),
+--                     level, npc, map, x, y
 --   T  turned in      id, xpReward, money, onRoute, npc, map, x, y
 --   Q  offered        id, npc, onRoute, map, x, y   (the quest details window: offered, accepted or not)
 --   X  abandoned      id
@@ -251,11 +252,31 @@ end
 local ev = CreateFrame("Frame")
 PL.frame = ev
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_XP_UPDATE",
-                     "PLAYER_LEVEL_UP", "PLAYER_DEAD", "QUEST_DETAIL", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+                     "PLAYER_LEVEL_UP", "PLAYER_DEAD", "QUEST_DETAIL", "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_PROGRESS", "QUEST_COMPLETE", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
                      "UNIT_SPELLCAST_SUCCEEDED", "CHAT_MSG_COMBAT_XP_GAIN" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
 local turnedIn = {}
+-- The NPC of the last quest window (gossip, greeting, details, progress, reward): by the time the game reports an
+-- accept or a turn-in, the window is closed and "npc" is gone.
+local lastNpc, lastNpcAt
+local function giver()
+  local n = npcOf("npc")
+  if n then return n end
+  if lastNpc and now() - (lastNpcAt or 0) <= 30 then return lastNpc end
+  return nil
+end
+-- The last turn-in: a quest accepted right after it, from the same NPC or a follow-up of it, was offered at the
+-- turn-in (the route can only plan it once the turn-in is done).
+local lastTurnIn, lastTurnInAt, lastTurnInNpc
+local function followUp(id)
+  if not lastTurnIn or now() - (lastTurnInAt or 0) > 60 then return false end
+  local q = R.model and R.model:Quest(id)
+  for _, list in ipairs({ q and q.preAll or {}, q and q.preAny or {} }) do
+    for _, p in ipairs(list) do if p == lastTurnIn then return true end end
+  end
+  return now() - lastTurnInAt <= 10 and lastTurnInNpc ~= nil and giver() == lastTurnInNpc
+end
 ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
   if event == "PLAYER_LOGIN" then
     -- always on in the development copy: every login turns it on; /bbq record off pauses it until the next login
@@ -279,11 +300,15 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
     PL.Add("E", UnitLevel("player"), xp)
   elseif event == "QUEST_ACCEPTED" then
     local id = (type(a2) == "number" and a2) or a1
-    PL.Add("A", id, onRoute(id, "pickup"), UnitLevel("player"), npcOf("npc"), here())
+    local where = onRoute(id, "pickup")
+    if where == 0 and followUp(id) then where = 3 end
+    PL.Add("A", id, where, UnitLevel("player"), giver(), here())
   elseif event == "QUEST_TURNED_IN" then
     turnedIn[a1 or 0] = true
     questXp = questXp + (a2 or 0)
-    PL.Add("T", a1, a2 or 0, a3 or 0, onRoute(a1, "turnin"), npcOf("npc"), here())
+    local npc = giver()
+    lastTurnIn, lastTurnInAt, lastTurnInNpc = a1, now(), npc
+    PL.Add("T", a1, a2 or 0, a3 or 0, onRoute(a1, "turnin"), npc, here())
   elseif event == "QUEST_REMOVED" then
     if a1 and not turnedIn[a1] then PL.Add("X", a1) end
     turnedIn[a1 or 0] = nil
@@ -291,7 +316,12 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
     onXp()
   elseif event == "PLAYER_LEVEL_UP" then
     PL.Add("L", a1, GetXPExhaustion and GetXPExhaustion() or 0)
+  elseif event == "GOSSIP_SHOW" or event == "QUEST_GREETING" or event == "QUEST_PROGRESS" or event == "QUEST_COMPLETE" then
+    local n = npcOf("npc")
+    if n then lastNpc, lastNpcAt = n, now() end
   elseif event == "QUEST_DETAIL" then
+    local n = npcOf("npc")
+    if n then lastNpc, lastNpcAt = n, now() end
     local id = GetQuestID and GetQuestID()
     if id and id > 0 then PL.Add("Q", id, npcOf("npc"), onRoute(id, "pickup"), here()) end
   elseif event == "PLAYER_REGEN_DISABLED" then

@@ -698,6 +698,13 @@ Done so far (2026-11-22):
   handed in and from which NPC, quests offered and left, where objective counts went up, kills by creature, time in
   combat, mount and speed, hearthstone uses, rested experience. Test: ui_smoke "play recorder..." (not in the add-on's TOC; on at login in the development copy).
   Not checked in game.
+* Development only, never released (2026-12-07): the play recorder keeps the NPC of the last quest window (gossip,
+  greeting, details, progress, reward) for 30 seconds, so accepts and turn-ins name their NPC (the window is closed by
+  the time the game reports them). A quest accepted within a minute of a turn-in that it follows, or within 10 seconds
+  from the same NPC, is marked a follow-up offered at the turn-in (3) instead of off the route; playlog.py counts
+  those apart and treats older recordings the same way (an accept within 15 seconds of a turn-in). In the first
+  recording to level 9, all 6 "off-route" accepts were such follow-ups. Test: ui_smoke "play recorder..." (fails
+  without the change). Not checked in game.
 * After 0.9.12 (2026-12-07): Leveling (beta) pathing tuned for the walk (the user, 2026-12-07: "an optimization pass
   on the leveling beta pathing"). Measured offline over 28 zones, levels 6 to 59, both factions, single-zone routes
   of 60 steps, at those levels and 3 levels higher: the yards and steps the route takes to earn the same quest
