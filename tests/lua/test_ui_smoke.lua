@@ -3381,7 +3381,7 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   fire("PLAYER_DEAD")
   H.ok(last("D"), "a death")
   -- more for improving the guide: givers, offers, objectives, kills, combat, hearth, mount and speed, real map sizes
-  local g = { UnitGUID = UnitGUID, GetQuestID = GetQuestID, CLEU = CombatLogGetCurrentEventInfo, info = C_Map.GetMapInfo,
+  local g = { UnitGUID = UnitGUID, GetQuestID = GetQuestID, info = C_Map.GetMapInfo,
     wpos = C_Map.GetWorldPosFromMapPos, V = CreateVector2D, mounted = IsMounted, speed = GetUnitSpeed }
   UnitGUID = function(u)
     if u == "npc" then return "Creature-0-1-2-3-3143-0000AB" end
@@ -3392,12 +3392,20 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   GetQuestID = function() return 788 end
   fire("QUEST_DETAIL")
   H.eq(last("Q")[3], 788, "a quest offered"); H.eq(last("Q")[4], 3143, "by whom")
-  CombatLogGetCurrentEventInfo = function() return 0, "PARTY_KILL", false, "Player-1-00000001", "", 0, 0, "Creature-0-1-2-3-3098-00000C" end
-  fire("COMBAT_LOG_EVENT_UNFILTERED")
-  H.eq(last("k")[3], 3098, "a kill, with the creature's id")
-  CombatLogGetCurrentEventInfo = function() return 0, "PARTY_KILL", false, "Player-1-00000002", "", 0, 0, "Creature-0-1-2-3-3099-00000C" end
-  fire("COMBAT_LOG_EVENT_UNFILTERED")
-  H.eq(last("k")[3], 3098, "someone else's kill is not yours")
+  H.no(PL.frame._events.COMBAT_LOG_EVENT_UNFILTERED, "never the combat log event (protected for add-ons in this client)")
+  fire("CHAT_MSG_COMBAT_XP_GAIN", "Scorpid Worker dies, you gain 45 experience.")
+  H.eq(last("k")[3], "Scorpid Worker", "a kill, from the experience message"); H.eq(last("k")[4], 45, "and its experience")
+  local savedName, savedDead = UnitName, UnitIsDead
+  UnitName = function(u) return u == "target" and "Vile Familiar" or savedName(u) end
+  UnitIsDead = function(u) return u == "target" end
+  UnitGUID = function(u) if u == "target" then return "Creature-0-1-2-3-3101-00000C" end end
+  fire("CHAT_MSG_COMBAT_XP_GAIN", "Vile Familiar dies, you gain 60 experience. (+30 exp Rested bonus)")
+  H.eq(last("k")[3], "Vile Familiar", "with a rested bonus"); H.eq(last("k")[4], 60, "the kill's own experience")
+  H.eq(last("k")[5], 3101, "the creature's id when it is your dead target")
+  UnitName, UnitIsDead = savedName, savedDead
+  local n1 = #log.entries
+  fire("CHAT_MSG_COMBAT_XP_GAIN", "You gain 20 experience.")
+  H.eq(#log.entries, n1, "other experience messages are not kills")
   fire("PLAYER_REGEN_DISABLED"); H.eq(last("C")[3], 1, "combat")
   fire("PLAYER_REGEN_ENABLED"); H.eq(last("C")[3], 0, "out of combat")
   fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 8690)
@@ -3421,7 +3429,7 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   local o = last("O")
   H.ok(o and o[3] == 4641 and o[5] == 3 and o[7] == 1411, "an objective count went up, and where")
   R.progress = savedProgress
-  UnitGUID, GetQuestID, CombatLogGetCurrentEventInfo, C_Map.GetMapInfo = g.UnitGUID, g.GetQuestID, g.CLEU, g.info
+  UnitGUID, GetQuestID, C_Map.GetMapInfo = g.UnitGUID, g.GetQuestID, g.info
   C_Map.GetWorldPosFromMapPos, CreateVector2D, IsMounted, GetUnitSpeed = g.wpos, g.V, g.mounted, g.speed
   slash("record off")
   local n = #log.entries

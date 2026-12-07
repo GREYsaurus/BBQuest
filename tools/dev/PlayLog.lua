@@ -15,7 +15,8 @@
 --   Q  offered        id, npc, onRoute, map, x, y   (the quest details window: offered, accepted or not)
 --   X  abandoned      id
 --   O  objective      id, line, count now, finished (1/0), map, x, y   (a count went up)
---   k  kill           npc, map, x, y   (by you or your pet)
+--   k  kill           name, xp, npc (when the dead creature is your target), map, x, y   (from the experience
+--                     message: the combat log event is protected for add-ons in this client)
 --   C  combat         1 in, 0 out
 --   H  hearthstone    map, x, y (where it was used)
 --   K  other xp       amount since the last K (kills, exploring, rested bonus included), xp updates
@@ -221,11 +222,26 @@ local function onXp()
   xpLast, xpMaxLast = xp, mx
 end
 
+-- "Kobold Vermin dies, you gain 45 experience." (also with a rested bonus after it): the creature and the experience.
+-- The pattern comes from the client's own format string, so other languages work too.
+local killPattern
+function PL.KillFrom(text)
+  if type(text) ~= "string" then return nil end
+  if not killPattern then
+    local f = type(COMBATLOG_XPGAIN_FIRSTPERSON) == "string" and COMBATLOG_XPGAIN_FIRSTPERSON or "%s dies, you gain %d experience."
+    f = f:gsub("([%(%)%.%[%]%*%+%-%?%^%$])", "%%%1"):gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
+    killPattern = "^" .. f
+  end
+  local name, xp = text:match(killPattern)
+  if not name then return nil end
+  return name, tonumber(xp)
+end
+
 local ev = CreateFrame("Frame")
 PL.frame = ev
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_XP_UPDATE",
                      "PLAYER_LEVEL_UP", "PLAYER_DEAD", "QUEST_DETAIL", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
-                     "UNIT_SPELLCAST_SUCCEEDED", "COMBAT_LOG_EVENT_UNFILTERED" }) do
+                     "UNIT_SPELLCAST_SUCCEEDED", "CHAT_MSG_COMBAT_XP_GAIN" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
 local turnedIn = {}
@@ -273,13 +289,13 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
     PL.Add("C", 0)
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
     if a1 == "player" and a3 == 8690 then PL.Add("H", here()) end
-  elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
-    if not CombatLogGetCurrentEventInfo then return end
-    local _, sub, _, src, _, _, _, dst = CombatLogGetCurrentEventInfo()
-    if sub ~= "PARTY_KILL" then return end
-    if src ~= (UnitGUID and UnitGUID("player")) and src ~= (UnitGUID and UnitGUID("pet")) then return end
-    local kind, nid = tostring(dst):match("^(%a+)%-[^-]*%-[^-]*%-[^-]*%-[^-]*%-(%d+)")
-    if kind == "Creature" then PL.Add("k", tonumber(nid), here()) end
+  elseif event == "CHAT_MSG_COMBAT_XP_GAIN" then
+    local name, xp = PL.KillFrom(a1)
+    if name then
+      local npc
+      if UnitName and UnitName("target") == name and UnitIsDead and UnitIsDead("target") then npc = npcOf("target") end
+      PL.Add("k", name, xp, npc, here())
+    end
   elseif event == "PLAYER_DEAD" then
     local p = R.Position and R.Position() or {}
     PL.Add("D", p.map, r1(p.x), r1(p.y))

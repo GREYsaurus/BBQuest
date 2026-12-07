@@ -123,11 +123,12 @@ def summarize(name, entries, maps, mapname):
             if e[0] - since <= IDLE:
                 fight += e[0] - since
             since = None
-    print(f"kills: {len(kills)} ({len(kills) / hours:.0f} an hour), {oxp / max(len(kills), 1):.0f} other xp a kill; "
+    kxp = sum((e[3] or 0) for e in kills if len(e) > 3 and isinstance(e[3], (int, float)))
+    print(f"kills: {len(kills)} ({len(kills) / hours:.0f} an hour), {kxp / max(len(kills), 1):.0f} xp a kill, {kxp / hours:.0f} kill xp/h; "
           f"in combat {fight / 60:.0f} min ({100 * fight / (active or 1):.0f}% of active time)")
     top = Counter(e[2] for e in kills).most_common(8)
     if top:
-        print("  most killed (npc id x count): " + ", ".join(f"{k} x{v}" for k, v in top))
+        print("  most killed: " + ", ".join(f"{k} x{v}" for k, v in top))
     pl = [e for e in entries if e[1] == "P" and len(e) > 6]
     if pl:
         mounted = sum(1 for e in pl if e[6] == 1)
