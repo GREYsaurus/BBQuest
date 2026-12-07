@@ -63,6 +63,8 @@ function Model.New(data, layers, opts)
   for _, layer in ipairs(layers or EMPTY) do compile(layer[1], layer[2], m.ov, m.problems) end
   m.dungeonQuests = (opts and opts.dungeonQuests) or {}
   m.hidden = (opts and opts.hidden) or {}
+  -- quests the data has but Forever never offers, kept by hand (Data/ForeverOverrides.lua): { [id] = { reason, source } }
+  m.notOffered = (opts and opts.notOffered) or BBQ.FOREVER_NOT_OFFERED or {}
   m.hiddenSource = opts and opts.hiddenSource or nil
   m.cache = { quest = {}, npc = {}, object = {}, item = {} }
   m.index = {}
@@ -72,7 +74,7 @@ end
 function Model:Meta() return self.data.meta end
 
 -- True when the quest is on the "not offered in this game" list (promotions, removed or duplicate quests).
-function Model:IsHidden(id) return self.hidden[id] == true end
+function Model:IsHidden(id) return self.hidden[id] == true or self.notOffered[id] ~= nil end
 
 -- Raw record of a kind after record-level overrides (a layer may add a whole record), or nil.
 local function rawRecord(self, kind, id)

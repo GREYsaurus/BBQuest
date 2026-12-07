@@ -47,3 +47,16 @@ ns.BBQ.NEEDS_CARRIED = {
   -- level 1 quest and was routed first, next to a far stronger guard.
   [93161] = { item = 280612, source = "Icy Veins, \"A Torch, an Ancient Sword, and a Secret WoW Forever Players Can't Solve\" (2026-11-11); seen in game 2026-11-27" },
 }
+
+-- Quests in the data that no one can take on Forever, though Questie's list does not hide them. Each one checked, with
+-- where: [questID] = { reason = shown with the quest, source = where it was checked }.
+ns.BBQ.FOREVER_NOT_OFFERED = {
+  -- A Taste of Darkness: a quest with no objectives, given and taken by Ada Gelhardt at the Darkened Bank. On Forever,
+  -- as in Season of Discovery, Ada is a rune encounter: she fights a Paladin who has found the Charred Note, and
+  -- defeating her gives the Rune of Divine Light. Talking to her offers nothing.
+  [95771] = {
+    reason = "not a quest to take: Ada Gelhardt fights Paladins who have found the Charred Note (a rune encounter)",
+    source = "warcraft.wiki.gg Ada Gelhardt (Season of Discovery and Forever); in game 2026-12-07, a level 7 Human "
+      .. "Paladin: she offered nothing",
+  },
+}

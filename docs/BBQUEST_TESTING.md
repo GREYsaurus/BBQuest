@@ -668,6 +668,15 @@ Done so far (2026-11-22):
   any classic zone's range.
   Tests: realdata "zone by level: ...", ui_smoke "zone by level: stays in Durotar...".
   Seen working in game by the tester (2026-12-04).
+* After 0.9.12 (2026-12-07): A Taste of Darkness (95771) is no longer routed or offered as a class quest run. A level 7
+  Human Paladin was offered a run for it, walked from Elwynn to Ada Gelhardt at the Darkened Bank in Duskwood, and she
+  offered nothing; the run then said "done". The quest has no objectives and starts and ends at Ada, who on Forever (as
+  in Season of Discovery) is a rune encounter: she fights Paladins who have found the Charred Note, and defeating her
+  gives the Rune of Divine Light (warcraft.wiki.gg). Questie's list does not hide it, so it is now on a hand-kept list
+  of quests Forever never offers (Data/ForeverOverrides.lua, FOREVER_NOT_OFFERED; /bbq why gives the reason). Also, a
+  class run that empties because its giver did not offer the quest now says so, with the giver and /bbq why, instead of
+  "done". Tests: realdata "A Taste of Darkness (95771)..." and ui_smoke "class quest run: when its giver did not offer
+  the quest..." (both fail without the fix). Not checked in game.
 * Development only, never released (2026-12-07): a play recorder for the developer's own copy (the user: "I don't
   want any kind of tracking or recording on for anyone else that uses the addon"; "only for us to use to improve the
   addon"). tools/dev/PlayLog.lua is outside the BBQuest folder that releases zip up; tools/dev/sync_dev.py mirrors

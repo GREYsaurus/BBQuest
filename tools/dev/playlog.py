@@ -29,8 +29,9 @@ def lua_state():
 def to_py(v):
     if lupa.lua_type(v) == "table":
         keys = list(v.keys())
-        if keys and all(isinstance(k, int) for k in keys) and sorted(keys) == list(range(1, len(keys) + 1)):
-            return [to_py(v[i]) for i in range(1, max(keys) + 1)]
+        # a recorded line is a list that may have blanks (nil fields); a table keyed by map ids is not
+        if keys and all(isinstance(k, int) for k in keys) and min(keys) >= 1 and max(keys) <= 2 * len(keys) + 16:
+            return [to_py(v[i]) if i in keys else None for i in range(1, max(keys) + 1)]
         return {k: to_py(v[k]) for k in keys}
     return v
 

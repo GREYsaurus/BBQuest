@@ -3464,3 +3464,27 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   slash("record off"); slash("record clear")
   UnitXP, UnitXPMax = savedXP, savedMax
 end)
+
+T("class quest run: when its giver did not offer the quest, the run stops and says so (not 'done')", function()
+  local level = UnitLevel
+  UnitLevel = function() return 10 end
+  R.dirty = true; R.Update()
+  local offers = R.ClassOffers()
+  H.ok(#offers > 0, "a class quest to offer")
+  local id = offers[1].id
+  R.StartClassRun(id)
+  R.dirty = true; R.Update()
+  H.eq(BBQuestCharDB.completionist.classRun, id, "run started")
+  R.Progress():ObserveNotOffered(id, 3143)
+  R.dirty = true; R.Update()
+  H.eq(BBQuestCharDB.completionist.classRun, nil, "the run ended")
+  local said = messages[#messages] or ""
+  H.ok(said:find("not offered", 1, true) and said:find(tostring(id), 1, true), "says the giver did not offer it: " .. said)
+  H.no(said:find("done", 1, true), "not 'done'")
+  R.Progress():ForgetNotOffered(id)
+  BBQuestCharDB.completionist.classDeclined = { [id] = true }
+  R.dirty = true; R.Update()
+  BBQuestCharDB.completionist.classDeclined = nil
+  UnitLevel = level
+  R.dirty = true; R.Update()
+end)

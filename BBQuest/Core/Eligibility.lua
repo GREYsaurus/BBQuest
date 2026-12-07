@@ -183,6 +183,8 @@ function E:classify(id)
   -- seasonal / event settings. ctx.eventState(id) is Questie's live answer ("active" / "inactive", nil when Questie
   -- does not know the quest or is not loaded); without it, Questie's hidden list stands (it hides an event's quests
   -- while the event is not running).
+  local never = model.notOffered and model.notOffered[id]
+  if never then return "unavailable", { reason = never.reason, source = never.source } end
   local hidden = model:IsHidden(id)
   local ev = ctx.eventState and ctx.eventState(id)
   if ev == "inactive" then return "unavailable", { reason = "event not running", source = "Questie's event dates" } end
