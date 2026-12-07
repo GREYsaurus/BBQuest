@@ -668,6 +668,14 @@ Done so far (2026-11-22):
   any classic zone's range.
   Tests: realdata "zone by level: ...", ui_smoke "zone by level: stays in Durotar...".
   Seen working in game by the tester (2026-12-04).
+* After 0.9.12 (2026-12-07): An Apple Treat (91738) is routed only while you carry a Thunder Applejack. A level 8
+  Human Paladin was sent to Sergeant De Vries at Westbrook (step 1, 18 yards away) and the quest was not available.
+  It asks for a Thunder Applejack, which only the Applejack Still gives (91736, a repeatable at the still at Elwynn
+  Forest 24.5, 58.0, for a Shiny Red Apple from a general goods vendor); the data names no prerequisite. Now on a
+  hand-kept list of quests offered only while you carry an item (Data/ForeverOverrides.lua, FOREVER_NEEDS_ITEM, the
+  same handling as the librarians' book quests), with a note on what to bring and where. Not known: whether De Vries
+  waits for the item or for the still being used once; carrying the item covers both. The route does not yet send
+  you to the still by itself. Test: realdata "An Apple Treat (91738)..." (fails without the fix). Not checked in game.
 * After 0.9.12 (2026-12-07): A Taste of Darkness (95771) is no longer routed or offered as a class quest run. A level 7
   Human Paladin was offered a run for it, walked from Elwynn to Ada Gelhardt at the Darkened Bank in Duskwood, and she
   offered nothing; the run then said "done". The quest has no objectives and starts and ends at Ada, who on Forever (as

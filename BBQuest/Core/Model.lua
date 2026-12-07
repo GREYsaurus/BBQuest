@@ -200,8 +200,15 @@ end
 -- offer book quests only while you carry a book).
 Model.NEEDS_A_BOOK = { [78150] = true, [79536] = true, [82208] = true }
 
--- The items of the found quests (library books) the quest's givers take, for a NEEDS_A_BOOK quest; nil for others.
+-- The items of the found quests (library books) the quest's givers take, for a NEEDS_A_BOOK quest; for a quest of
+-- FOREVER_NEEDS_ITEM (Data/ForeverOverrides.lua), the items it waits for; nil for others.
 function Model:BooksFor(q)
+  local need = q and BBQ.FOREVER_NEEDS_ITEM and BBQ.FOREVER_NEEDS_ITEM[q.id]
+  if need then
+    local set = {}
+    for _, item in ipairs(need.items or EMPTY) do set[item] = true end
+    return set
+  end
   if not (q and Model.NEEDS_A_BOOK[q.id]) then return nil end
   local ix = self.index
   if not ix.booksByGiver then
