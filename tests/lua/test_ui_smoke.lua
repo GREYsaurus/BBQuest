@@ -3353,6 +3353,18 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   local log = BBQuestCharDB.playLog
   H.ok(log and log.on and #log.entries >= 1, "on at login in the development copy, saved per character")
   H.eq(log.entries[1][2], "S", "a session line first")
+  local function lastG() for i = #log.entries, 1, -1 do if log.entries[i][2] == "G" then return log.entries[i] end end end
+  local g0 = lastG()
+  H.ok(g0 and g0[3]:find("preset=", 1, true) and g0[3]:find("scope=", 1, true) and g0[3]:find("autoQuest=", 1, true),
+    "every setting at the session start: " .. tostring(g0 and g0[3]))
+  local nG = #log.entries
+  PL.Tick()
+  H.eq(lastG(), g0, "unchanged settings: no new line")
+  local savedPreset = BBQ.Store.Settings().preset
+  BBQ.Store.Set("preset", savedPreset == "leveling" and "balanced" or "leveling")
+  PL.Tick()
+  H.ok(lastG() ~= g0 and #log.entries > nG, "a changed setting: a new line")
+  BBQ.Store.Set("preset", savedPreset)
   local function last(code)
     for i = #log.entries, 1, -1 do if log.entries[i][2] == code then return log.entries[i] end end
   end

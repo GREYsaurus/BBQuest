@@ -8,6 +8,8 @@
 --
 -- Lines: { time, code, ... }   (npc: the NPC's id, "o<id>" for an object; places are map, x, y in percent)
 --   S  session start  version, level, xp, xpMax, preset, scope, race, class, faction, rested xp
+--   G  settings       "key=value;..." (every setting this character uses, sorted; include=the quest kinds turned
+--                     on), at the session start and whenever one changes
 --   E  logout         level, xp
 --   R  route step 1   kind, "id,id", yards, map, x, y, steps, preset, scope   (when step 1 changes)
 --   A  accepted       id, onRoute (1 step 1, 2 later in the route, 3 a follow-up offered at a turn-in, 0 not),
@@ -101,6 +103,35 @@ local function onRoute(id, kind)
   return 0
 end
 
+-- Every setting this character runs with, as one sorted "key=value;..." string (the account's settings with this
+-- character's own on top, as Store.Settings gives them).
+function PL.SettingsText()
+  local Store = BBQ.Store
+  if not (Store and Store.Settings and Store.DEFAULTS) then return nil end
+  local s = Store.Settings()
+  local parts = {}
+  for k in pairs(Store.DEFAULTS) do
+    local v = s[k]
+    if type(v) == "boolean" then v = v and 1 or 0 end
+    if v ~= nil and type(v) ~= "table" then parts[#parts + 1] = k .. "=" .. tostring(v) end
+  end
+  local kinds = {}
+  for k in pairs(Store.DEFAULT_INCLUDE or {}) do if s.include and s.include[k] then kinds[#kinds + 1] = k end end
+  table.sort(kinds)
+  parts[#parts + 1] = "include=" .. table.concat(kinds, ",")
+  table.sort(parts)
+  return table.concat(parts, ";")
+end
+
+local lastSettings
+local function settingsCheck()
+  local ok, text = pcall(PL.SettingsText)
+  if ok and text and text ~= lastSettings then
+    lastSettings = text
+    PL.Add("G", text)
+  end
+end
+
 local xpLast, xpMaxLast, questXp, otherXp, otherN = nil, nil, 0, 0, 0
 local function readXp() return UnitXP and UnitXP("player") or 0, UnitXPMax and UnitXPMax("player") or 0 end
 
@@ -113,6 +144,8 @@ local function session()
   PL.Add("S", meta and meta("BBQuest", "Version") or "?", UnitLevel("player"), xp, mx, preset, scope, race, class,
     UnitFactionGroup and UnitFactionGroup("player") or "?", GetXPExhaustion and GetXPExhaustion() or 0)
   xpLast, xpMaxLast = xp, mx
+  lastSettings = nil
+  settingsCheck()
 end
 
 local lastStep, lastPos, lastErr, lastPerf
@@ -179,6 +212,7 @@ end
 function PL.Tick()
   if not on() then return end
   flushXp()
+  settingsCheck()
   local p = R.Position and R.Position()
   if p and p.map then
     PL.Map(p.map)
