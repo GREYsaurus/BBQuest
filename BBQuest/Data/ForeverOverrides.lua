@@ -25,18 +25,18 @@ ns.BBQ.FOREVER_OVERRIDES = {
   { kind = "quest", id = 1198, field = "races", value = 4294967373,
     source = "QuestieDB Forever data: the chain's other quests (1199, 1200) carry this Alliance mask; giver in Darnassus",
     reason = "race mask missing (0): offered to the Horde",
-    verified = "2026-11-27 tester report, level 29 Undead Paladin (Horde) was routed to Darnassus for it" },
+    verified = "2026-11-27 seen in game: a level 29 Undead Paladin (Horde) was routed to Darnassus for it" },
   -- Zephras Isle's Horde side (the Windshapers): QuestieDB's Forever data gives these two the Tauren-only mask (32),
   -- so no other Horde race was offered them. Take the mask of the zone's other Horde quests (Horde races plus the
   -- Windshaper Skyborne's bit). Confront Lorthuna's Alliance twin is 93835 (High Order).
   { kind = "quest", id = 92646, field = "races", value = 8589934770,
-    source = "Wowhead WoW Forever quest=92646 (Horde), given by the tester; in game at Valennia Stormfist",
+    source = "Wowhead WoW Forever quest=92646 (Horde); in game at Valennia Stormfist",
     reason = "race mask Tauren only (32): not offered to other Horde races",
-    verified = "2026-11-29 tester report, level 35 Undead Paladin (Horde) was offered it, the guide moved on" },
+    verified = "2026-11-29 seen in game: a level 35 Undead Paladin (Horde) was offered it, the guide moved on" },
   { kind = "quest", id = 92700, field = "races", value = 8589934770,
-    source = "in game: offered to the tester's Undead at Valennia Stormfist (ends at Ayessa Dawnsinger, Windshapers)",
+    source = "in game: offered to an Undead at Valennia Stormfist (ends at Ayessa Dawnsinger, Windshapers)",
     reason = "race mask Tauren only (32): not offered to other Horde races",
-    verified = "2026-11-29 tester report, level 35 Undead Paladin (Horde) took it by hand" },
+    verified = "2026-11-29 seen in game: a level 35 Undead Paladin (Horde) took it by hand" },
 }
 
 -- Quests that only show while you carry an item (the data has no field for it): the route leaves them out until the
@@ -45,5 +45,5 @@ ns.BBQ.NEEDS_CARRIED = {
   -- The Ancient Hilt, a secret chain on Zephras Isle (then Eluvi'ana, 97029): the Ancient Hilt at the Ruins of
   -- Ban'aethal only shows with the Night Watchman's Torch (from Duskwood) out. Without it the quest looked like any
   -- level 1 quest and was routed first, next to a far stronger guard.
-  [93161] = { item = 280612, source = "Icy Veins, \"A Torch, an Ancient Sword, and a Secret WoW Forever Players Can't Solve\" (2026-11-11); tester report 2026-11-27" },
+  [93161] = { item = 280612, source = "Icy Veins, \"A Torch, an Ancient Sword, and a Secret WoW Forever Players Can't Solve\" (2026-11-11); seen in game 2026-11-27" },
 }

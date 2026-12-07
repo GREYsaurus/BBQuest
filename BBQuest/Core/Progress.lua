@@ -58,7 +58,7 @@ local function line(e, name)
   if type(name) ~= "string" or name == "" then return nil end
   local lname = name:lower()
   -- every line with the name: the one with the least else in it, without its count (Night Web's Hollow: "Night Web
-  -- Spider" is also in "Young Night Web Spider slain"; tester, 2026-12-03, the young ones' 3/10 shown for both)
+  -- Spider" is also in "Young Night Web Spider slain"; the young ones' 3/10 was shown for both)
   local found, least
   for _, o in ipairs(e.objectives or EMPTY) do
     if type(o.text) == "string" and o.text:lower():find(lname, 1, true) then
@@ -68,8 +68,8 @@ local function line(e, name)
   end
   if found then return found end
   -- worded differently in the log (A Last Request: "Bloody Note" is "Collect and read the note", "Raani's Lucky
-  -- Feather" is "Raani's Favorite Feather"; tester, 2026-11-29): the one line sharing the most of its words (4 letters
-  -- or more), when exactly one line shares the most
+  -- Feather" is "Raani's Favorite Feather"): the one line sharing the most of its words (4 letters or more), when
+  -- exactly one line shares the most
   local words = {}
   for w in lname:gmatch("[%a']+") do if #w >= 4 then words[w] = true end end
   if not next(words) then return nil end
@@ -185,7 +185,7 @@ end
 -- Quests a giver did not offer when you talked to it, per character: { npc = creature id, via = the quest the giver
 -- was asked for (itself, or another version of it: a branch you can do only one of) }. The game keeps a quest away
 -- from its giver once you did it, even where it never reports it as done: Camping 101: Blacksmithing done in Tirisfal,
--- neither version flagged, Brakk in Durotar did not offer 97900 (tester, 2026-11-30). Cleared when a giver offers it.
+-- neither version flagged, Brakk in Durotar did not offer 97900. Cleared when a giver offers it.
 function Progress:ObserveNotOffered(id, npcId, via)
   local t = self.store.notOffered or {}
   self.store.notOffered = t
@@ -194,7 +194,7 @@ function Progress:ObserveNotOffered(id, npcId, via)
 end
 -- Quests a giver offered when you talked to it, per character: { [id] = creature id }. The game offering a quest says
 -- its prerequisites are done, even where it never reports them as done: Brakk offered Camping 101: Cooking and
--- Skinning while the guide still waited for The Great Outdoors (tester, 2026-12-02). Forgotten once it is turned in.
+-- Skinning while the guide still waited for The Great Outdoors. Forgotten once it is turned in.
 function Progress:ObserveAvailable(id, npcId)
   local t = self.store.offered or {}
   self.store.offered = t

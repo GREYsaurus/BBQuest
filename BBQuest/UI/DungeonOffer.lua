@@ -75,7 +75,7 @@ function Offer.Place()
   if Offer.frame and Offer.frame:IsShown() then place(Offer.frame) end
 end
 
--- Dungeons inside the other faction's city: a warning for that faction (user, 2026-12-04). The Hall of Thanes is in
+-- Dungeons inside the other faction's city: a warning for that faction. The Hall of Thanes is in
 -- Ironforge, so the Horde die to its guards on the way and corpse run in.
 Offer.ENEMY_CITY = {
   ["Hall of Thanes"] = { faction = "Horde", text = "The Hall of Thanes is inside Ironforge: as Horde, expect to die to the city guards and corpse run in to reach it." },

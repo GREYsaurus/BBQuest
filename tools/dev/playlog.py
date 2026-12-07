@@ -1,0 +1,203 @@
+"""Read the play recorder's lines (tools/dev/PlayLog.lua) from your WoW saved variables and summarize them.
+
+DEVELOPMENT ONLY, offline. Reads WTF/Account/**/SavedVariables/BBQuest.lua of each character that has recorded.
+
+  python tools/dev/playlog.py                 every character with a recording
+  python tools/dev/playlog.py <name>          only characters whose folder contains <name>
+  python tools/dev/playlog.py --wtf <folder>  another WTF folder
+
+Requires: pip install lupa
+"""
+import math
+import sys
+from collections import Counter
+from pathlib import Path
+
+import lupa.lua51 as lupa
+
+ROOT = Path(__file__).resolve().parents[2]
+WTF = Path(r"E:\Blizzard Games\World of Warcraft\_forever_\WTF")
+IDLE = 300  # seconds: a longer gap between two lines is time away, not play
+
+
+def lua_state():
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True, encoding="utf-8")
+    lua.execute((ROOT / "BBQuest" / "Data" / "Maps.lua").read_text(encoding="utf-8"))
+    return lua
+
+
+def to_py(v):
+    if lupa.lua_type(v) == "table":
+        keys = list(v.keys())
+        if keys and all(isinstance(k, int) for k in keys) and sorted(keys) == list(range(1, len(keys) + 1)):
+            return [to_py(v[i]) for i in range(1, max(keys) + 1)]
+        return {k: to_py(v[k]) for k in keys}
+    return v
+
+
+def world(maps, m, x, y):
+    r = (maps.get(m) or {}).get("rect")
+    if not r or x is None or y is None:
+        return None
+    r = list(r)
+    return maps[m].get("continent"), r[2] - y / 100 * (r[2] - r[0]), r[3] - x / 100 * (r[3] - r[1])
+
+
+def summarize(name, entries, maps, mapname):
+    print(f"\n=== {name}: {len(entries)} lines")
+    if not entries:
+        return
+    # active time: gaps over IDLE do not count
+    active = 0
+    for a, b in zip(entries, entries[1:]):
+        g = b[0] - a[0]
+        if 0 < g <= IDLE:
+            active += g
+    hours = active / 3600 or 1e-9
+    starts = [e for e in entries if e[1] == "S"]
+    first, lastS = starts[0] if starts else None, starts[-1] if starts else None
+    if first:
+        print(f"version {first[2]} -> {lastS[2]}; level {first[3]}; preset {first[6]}, scope {first[7]}; race {first[8]} class {first[9]} {first[10]}")
+    levels = [e for e in entries if e[1] == "L"]
+    print(f"played (active) {active / 3600:.2f} h over {len(starts)} sessions; levels gained {len(levels)}"
+          + (f" (to {levels[-1][2]})" if levels else ""))
+    qxp = sum((e[3] or 0) for e in entries if e[1] == "T")
+    oxp = sum((e[2] or 0) for e in entries if e[1] == "K")
+    tot = qxp + oxp or 1
+    print(f"experience: quests {qxp} ({100 * qxp / tot:.0f}%), other (kills, exploring, rested) {oxp} ({100 * oxp / tot:.0f}%); "
+          f"{(qxp + oxp) / hours:.0f} xp/h, quests alone {qxp / hours:.0f} xp/h")
+    # level times
+    prev = entries[0][0]
+    for e in levels:
+        print(f"  level {e[2]} after {(e[0] - prev) / 60:.0f} min (wall clock)")
+        prev = e[0]
+    # walking
+    walked, flown = 0.0, 0
+    last = None
+    for e in entries:
+        if e[1] != "P":
+            continue
+        w = world(maps, e[2], e[3], e[4])
+        if last and w and last[0] == w[0] and e[5] != 1 and e[0] - lastT <= IDLE:
+            walked += math.hypot(w[1] - last[1], w[2] - last[2])
+        if e[5] == 1:
+            flown += 1
+        last, lastT = w, e[0]
+    print(f"walked (straight lines between places, flights left out) {walked:.0f} yd, {walked / (active / 60 or 1):.0f} yd per active minute")
+    # route adherence
+    acc = Counter(e[3] for e in entries if e[1] == "A")
+    tin = Counter(e[5] for e in entries if e[1] == "T")
+    def share(c):
+        n = sum(c.values()) or 1
+        return f"{c.get(1, 0)} step 1, {c.get(2, 0)} later in the route, {c.get(0, 0)} not in it ({100 * c.get(0, 0) / n:.0f}% off-route)"
+    print(f"accepted: {share(acc)}")
+    print(f"turned in: {share(tin)}")
+    off = [e[2] for e in entries if e[1] == "A" and e[3] == 0]
+    if off:
+        print(f"  off-route accepts: {', '.join(str(i) for i in off[:40])}")
+    ab = [e[2] for e in entries if e[1] == "X"]
+    print(f"abandoned: {len(ab)}" + (f" ({', '.join(str(i) for i in ab[:30])})" if ab else ""))
+    deaths = [e for e in entries if e[1] == "D"]
+    print(f"deaths: {len(deaths)}" + (": " + "; ".join(f"{mapname(e[2])} {e[3]},{e[4]}" for e in deaths[:15]) if deaths else ""))
+    # steps: time on each first step until it changed
+    steps = []
+    rs = [i for i, e in enumerate(entries) if e[1] == "R"]
+    for a, b in zip(rs, rs[1:] + [len(entries) - 1]):
+        e, t = entries[a], entries[b][0] - entries[a][0]
+        if 0 < t <= 3 * 3600:
+            steps.append((t, e))
+    kinds = Counter()
+    for t, e in steps:
+        kinds[e[2]] += t
+    print("time on step 1 by kind: " + ", ".join(f"{k} {v / 60:.0f} min" for k, v in kinds.most_common()))
+    print("longest steps (minutes, kind, quests, estimated yards, place):")
+    for t, e in sorted(steps, key=lambda s: -s[0])[:12]:
+        print(f"  {t / 60:5.1f}  {e[2]:8} {e[3]:24} {e[4]:>6} yd  {mapname(e[5]) if e[5] else ''} {e[6] or ''},{e[7] or ''}")
+    # fighting
+    kills = [e for e in entries if e[1] == "k"]
+    fight, since = 0, None
+    for e in entries:
+        if e[1] == "C" and e[2] == 1:
+            since = e[0]
+        elif e[1] == "C" and e[2] == 0 and since is not None:
+            if e[0] - since <= IDLE:
+                fight += e[0] - since
+            since = None
+    print(f"kills: {len(kills)} ({len(kills) / hours:.0f} an hour), {oxp / max(len(kills), 1):.0f} other xp a kill; "
+          f"in combat {fight / 60:.0f} min ({100 * fight / (active or 1):.0f}% of active time)")
+    top = Counter(e[2] for e in kills).most_common(8)
+    if top:
+        print("  most killed (npc id x count): " + ", ".join(f"{k} x{v}" for k, v in top))
+    pl = [e for e in entries if e[1] == "P" and len(e) > 6]
+    if pl:
+        mounted = sum(1 for e in pl if e[6] == 1)
+        speeds = [e[7] for e in pl if len(e) > 7 and e[7] and e[5] != 1]
+        print(f"places: {len(pl)}, mounted in {100 * mounted / len(pl):.0f}%"
+              + (f", moving speed {sorted(speeds)[len(speeds) // 2]} yd/s (median)" if speeds else ""))
+    hs = [e for e in entries if e[1] == "H"]
+    if hs:
+        print(f"hearthstone used {len(hs)} times: " + "; ".join(f"{mapname(e[2])} {e[3]},{e[4]}" for e in hs[:10]))
+    offered = {e[2] for e in entries if e[1] == "Q"}
+    taken = {e[2] for e in entries if e[1] == "A"}
+    left = sorted(offered - taken)
+    if offered:
+        print(f"quests offered {len(offered)}, left without accepting {len(left)}" + (f": {', '.join(map(str, left[:30]))}" if left else ""))
+    objs = [e for e in entries if e[1] == "O"]
+    if objs:
+        print(f"objective progress: {len(objs)} counts up over {len({e[2] for e in objs})} quests")
+    # real map sizes against Data/Maps.lua (world yards of the corners)
+    for e in entries:
+        if e[1] != "M" or len(e) < 11 or e[7] is None:
+            continue
+        r = (maps.get(e[2]) or {}).get("rect")
+        real = (e[7], e[8], e[9], e[10])
+        if not r:
+            print(f"map {e[2]} {e[3]}: no rect in Data/Maps.lua; real corners {real}")
+            continue
+        r = list(r)
+        ours = (r[2], r[3], r[0], r[1])  # top left (map 0,0) then bottom right (100,100), as Geo.World reads them
+        diff = max(abs(a - b) for a, b in zip(ours, real))
+        if diff > 2:
+            print(f"map {e[2]} {e[3]}: Data/Maps.lua corners {ours} differ from the game's {real} by up to {diff:.0f} yd")
+    slow = [e for e in entries if e[1] == "W"]
+    if slow:
+        print(f"slow updates (>= 20 ms in one stretch): {len(slow)}, worst {max(e[3] for e in slow)} ms ({Counter(e[2] for e in slow).most_common(3)})")
+    errs = [e for e in entries if e[1] == "!"]
+    if errs:
+        print(f"errors: {len(errs)}")
+        for e in errs[:10]:
+            print(f"  [{e[2]}] {e[3]}")
+
+
+def main():
+    args = sys.argv[1:]
+    wtf = WTF
+    if "--wtf" in args:
+        i = args.index("--wtf")
+        wtf = Path(args[i + 1])
+        del args[i:i + 2]
+    want = args[0].lower() if args else None
+    lua = lua_state()
+    maps = to_py(lua.globals().BBQuestQuestData.maps)
+    def mapname(m):
+        return (maps.get(m) or {}).get("name", f"map {m}")
+    found = 0
+    for sv in sorted(wtf.glob("Account/**/SavedVariables/BBQuest.lua")):
+        char = sv.parent.parent.name
+        if sv.parent.parent.parent.name == "Account" or (want and want not in char.lower()):
+            continue
+        g = lua.globals()
+        g.BBQuestCharDB = None
+        lua.execute(sv.read_text(encoding="utf-8", errors="replace"))
+        db = g.BBQuestCharDB
+        pl = db and db["playLog"]
+        if not pl:
+            continue
+        found += 1
+        summarize(char, to_py(pl["entries"]) or [], maps, mapname)
+    if not found:
+        print("No recording found. In game: /bbq record on (development copy, tools/dev/sync_dev.py).")
+
+
+if __name__ == "__main__":
+    main()

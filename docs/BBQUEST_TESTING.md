@@ -668,6 +668,31 @@ Done so far (2026-11-22):
   any classic zone's range.
   Tests: realdata "zone by level: ...", ui_smoke "zone by level: stays in Durotar...".
   Seen working in game by the tester (2026-12-04).
+* Development only, never released (2026-12-07): a play recorder for the developer's own copy (the user: "I don't
+  want any kind of tracking or recording on for anyone else that uses the addon"; "only for us to use to improve the
+  addon"). tools/dev/PlayLog.lua is outside the BBQuest folder that releases zip up; tools/dev/sync_dev.py mirrors
+  BBQuest to the game folder and adds the file to that copy's TOC only. On at every login there (the user,
+  2026-12-07: "make it so the recorder is always on for me"; /bbq record off pauses it until the next); saved in that
+  character's BBQuestCharDB.playLog on this PC; nothing is sent. tools/dev/playlog.py summarizes it offline (play
+  time, quest against other experience, walking, accepts and turn-ins on or off the route, abandons, deaths, the
+  longest steps, slow updates, errors). Also kept (the user: "feel free to make the recorder gather more info, like
+  actual map sizes"): each map's real corners in world yards (C_Map.GetWorldPosFromMapPos, compared with
+  Data/Maps.lua; which corner is which is still to be confirmed from a real recording), where quests were taken and
+  handed in and from which NPC, quests offered and left, where objective counts went up, kills by creature, time in
+  combat, mount and speed, hearthstone uses, rested experience. Test: ui_smoke "play recorder..." (not in the add-on's TOC; on at login in the development copy).
+  Not checked in game.
+* After 0.9.12 (2026-12-07): Leveling (beta) pathing tuned for the walk (the user, 2026-12-07: "an optimization pass
+  on the leveling beta pathing"). Measured offline over 28 zones, levels 6 to 59, both factions, single-zone routes
+  of 60 steps, at those levels and 3 levels higher: the yards and steps the route takes to earn the same quest
+  experience. Two changes: the travel cost keeps growing with distance (half 1000 yards instead of 500, weight 5
+  instead of 3.5; before, a 5,000-yard trip to Thunder Bluff for one 800-experience delivery cost hardly more than a
+  2,000-yard one), and a pickup's experience counts the walk its quest takes, giver to objectives to turn-in in a
+  straight line (Leveling.Footprint, Efficiency). Result: 7 to 10% fewer yards and 0 to 3% fewer steps for the same
+  experience; most zones gain, a few lose (level 6 in Durotar walks more). Tried and dropped: other weights alone
+  (no gain), skipping long-walk quests outright (less experience, no better per yard). Not modelled: kill time, drop
+  chances, mob experience, rested experience; a better route by this measure is not shown to level faster in game.
+  Tests: leveling "a pickup counts the walk its quest takes..." and "the same quest experience for fewer yards than
+  the 0.9.12 weights..." (both fail without the change). Not checked in game.
 * 0.9.12 (2026-12-06): the throw-away and abandon questions use BB's Tour Guide's own window (tester,
   2026-12-06, a player on a controller: after answering a throw-away pop-up, another addon reported "taint
   (activeBar): the game's gamepad interface was changed from BBQuest's code", and the game could refuse its own

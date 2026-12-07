@@ -2,8 +2,8 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 --
 -- A small popup when a class quest is open for you: one you can pick up now, or one already in your quest log
--- (Core/ClassRun.lua; user, 2026-12-02). Same place and buttons as the dungeon offer (UI/DungeonOffer.lua), which waits
--- while this one is up:
+-- (Core/ClassRun.lua). Same place and buttons as the dungeon offer (UI/DungeonOffer.lua), which waits while this one
+-- is up:
 --   Route it   - the route follows only this quest (and what it needs first), on any map, until it is done; once it is
 --                turned in, the next class quest of its chain that is open now (R.StartClassRun);
 --   Not now    - asks again after your next level-up or login;
@@ -73,7 +73,7 @@ function Offer.Place()
   if Offer.frame and Offer.frame:IsShown() then place(Offer.frame) end
 end
 
--- The popup's text for an offer: { text, why }. The Cozy Sleeping Bag chain (ClassRun.CHAINS; user, 2026-12-04) has
+-- The popup's text for an offer: { text, why }. The Cozy Sleeping Bag chain (ClassRun.CHAINS) has
 -- its own words: what the bag gives (Wowhead's Forever guide: 1% more experience a minute resting in it, up to 3%, for
 -- two hours) and the danger on the way (its comments: Alliance guards near Loch Modan, about level 30, for the Horde).
 function Offer.Texts(e)

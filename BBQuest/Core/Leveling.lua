@@ -1,9 +1,8 @@
 -- BB Quest: quest experience, for the Leveling (beta) route preset
 -- SPDX-License-Identifier: GPL-3.0-only
 --
--- The user, 2026-12-04: "an optimized route. One that is more akin to a leveling guide. For the people that want to use
--- our addon but still efficiently level from 1-60", listed as beta: tuned offline, and the tester runs it on a new
--- character with the Zone by level scope.
+-- An optimized route, closer to a leveling guide, for players who want to use the addon and still level efficiently
+-- from 1 to 60. Listed as beta: tuned offline, and being tried on a new character with the Zone by level scope.
 --
 -- Pure functions (no WoW API). Rewards come from the installed QuestieDB's QuestXP support table for WoW Forever
 -- (`model.xp`, [quest] = { quest level, experience }: classic values updated from players' traces, read at runtime like
@@ -23,7 +22,7 @@ BBQ.Leveling = LV
 LV.LOW_DIFF = 7 -- pickups this many levels below you or more are skipped (60% of their experience or less)
 LV.MULT = { [6] = 0.8, [7] = 0.6, [8] = 0.4, [9] = 0.2 }
 -- quests in your log this many levels below you or more, with nothing done, are suggested for abandoning: the game's
--- grey (the user, 2026-12-04: "include grey quests 6 levels below"; a level 19's log shows 13 and below grey)
+-- grey (6 levels below: a level 19's log shows 13 and below grey)
 LV.ABANDON_DIFF = 6
 
 -- Share of a quest's experience at `diff` = your level - the quest's level.
@@ -78,8 +77,8 @@ function LV.Ref(model, level)
   return nil
 end
 
--- Per-level answers kept on the model (the planner asks the same ones at every step of every plan; the tester,
--- 2026-12-04, a little stutter running around with the preset): { value = {}, skip = {} }, false for "nil".
+-- Per-level answers kept on the model (the planner asks the same ones at every step of every plan; without
+-- the cache, a little stutter running around with the preset): { value = {}, skip = {} }, false for "nil".
 local function cache(model, level)
   local c = model._lvCache
   if not c then c = {}; model._lvCache = c end
@@ -98,6 +97,57 @@ function LV.Value(model, id, level)
   v = (ref and ref > 0) and r / ref or nil
   c[id] = v or false
   return v
+end
+
+-- How far a quest makes you walk: straight-line yards from its giver to the nearest place of each objective in turn,
+-- then to its turn-in (same continent; nil when a part has no place). An estimate of the work a pickup commits you to,
+-- kept on the model (it does not depend on where you are).
+function LV.Footprint(model, id)
+  local cache = model._lvFoot
+  if not cache then cache = {}; model._lvFoot = cache end
+  local v = cache[id]
+  if v ~= nil then return v or nil end
+  local q = model:Quest(id)
+  local Geo, O = BBQ.Geo, BBQ.Objectives
+  local starts = q and model:StartPoints(q)
+  local at = starts and starts[1]
+  local total = at and 0 or nil
+  local function nearest(points)
+    local best, bd
+    for _, p in ipairs(points or {}) do
+      local d = Geo.Straight(model, at, p)
+      if d and (not bd or d < bd) then best, bd = p, d end
+    end
+    return best, bd
+  end
+  if total and O then
+    for _, o in ipairs(O.For(model, q) or {}) do
+      local pts = o.points and O.CampPoints(model, o) or nil
+      if pts and #pts > 0 then
+        local p, d = nearest(pts)
+        if not p then total = nil break end
+        total, at = total + d, p
+      end
+    end
+  end
+  if total then
+    local p, d = nearest(model:EndPoints(q))
+    total = p and total + d or nil
+  end
+  cache[id] = total or false
+  return total
+end
+
+-- A pickup's worth for the walk it commits you to: 1 for a quest of FOOT_REF yards, more for a shorter one, less for a
+-- longer one (EFF_MIN..EFF_MAX); 1 when the walk is unknown. The planner weighs a pickup's experience with it (not a
+-- turn-in's or a work area's: that walk is under way). Tuned offline with the travel curve of the preset.
+LV.FOOT_REF = 800
+LV.EFF_MIN, LV.EFF_MAX = 0.5, 1.5
+function LV.Efficiency(model, id)
+  local f = LV.FOOT_REF and LV.Footprint(model, id)
+  if not f then return 1 end
+  local e = 2 * LV.FOOT_REF / (f + LV.FOOT_REF)
+  return math.max(LV.EFF_MIN, math.min(LV.EFF_MAX, e))
 end
 
 -- Does a follow-up of this quest (directly, or one more step on) give a fair share of its experience at `level`?
@@ -123,8 +173,8 @@ function LV.Skip(model, id, level)
   if v ~= nil then return v or nil end
   local ql = questLevel(model, id)
   if ql and level - ql >= LV.LOW_DIFF and not LV.LeadsOn(model, id, level) then v = LV.Mult(level - ql) end
-  -- nor one it would then ask you to abandon (LV.Drop: grey and leading to nothing; tester, 2026-12-06: Boulderslide
-  -- Ravine at 26, picked up and asked to abandon over and over, its follow-up 6 levels below)
+  -- nor one it would then ask you to abandon (LV.Drop: grey and leading to nothing: Boulderslide
+  -- Ravine at 26 was picked up, then suggested for abandoning, over and over: its follow-up is 6 levels below)
   if not v and ql and LV.Drop(model, id, level, LV.DungeonSet()) then v = LV.Mult(level - ql) end
   c[id] = v or false
   return v
@@ -170,9 +220,9 @@ function LV.InSpecialChain(model, id, dungeon, depth, seen)
   return false
 end
 
--- A lead into a new zone (the user, 2026-12-04: "also breadcrumb quests for moving to a new zone on the zone by level
--- scope"): a breadcrumb in the data, or a quest turned in only in other zones than where it is given (cities aside:
--- Durotar's quests turned in in Orgrimmar are no move).
+-- A lead into a new zone (kept for moving to a new zone in the Zone by level scope): a breadcrumb in the data, or a
+-- quest turned in only in other zones than where it is given (cities aside: Durotar's quests turned in in Orgrimmar
+-- are no move).
 function LV.ZoneLead(model, id)
   local q = model:Quest(id)
   if not q then return false end
@@ -201,13 +251,12 @@ function LV.Drop(model, id, level, dungeon)
     and not LV.InSpecialChain(model, id, dungeon) and not LV.ZoneLead(model, id)
 end
 
--- Quests in your log the leveling route suggests abandoning (the user, 2026-12-04: "suggest abandoning low level
--- quests if they aren't worked at all"): ABANDON_DIFF or more levels below you (grey), nothing of them done yet, no
--- follow-up anywhere down its chain that is not grey (LeadsOn to CHAIN_DEPTH; "quest chains that lead to higher level
--- quests for when/if you come back to a zone"), not kept (opts.keep: { [id] = true }), not part of a run (opts.skip), and not in a
--- chain to a dungeon or class quest (opts.dungeon: { [id] = true }; "it will be done eventually"), and not a lead into
--- a new zone (ZoneLead). Advisory: the
--- guide never abandons a quest by itself. Returns { { id, name, level, share } }, the least worth first.
+-- Quests in your log the leveling route suggests abandoning: low-level quests not worked at all. ABANDON_DIFF or more
+-- levels below you (grey), nothing of them done yet, no follow-up anywhere down its chain that is not grey (LeadsOn to
+-- CHAIN_DEPTH: a chain that leads to higher-level quests is kept for when you come back to the zone), not kept
+-- (opts.keep: { [id] = true }), not part of a run (opts.skip), and not in a chain to a dungeon or class quest
+-- (opts.dungeon: { [id] = true }; it will be done eventually), and not a lead into a new zone (ZoneLead). Advisory:
+-- the guide never abandons a quest by itself. Returns { { id, name, level, share } }, the least worth first.
 function LV.AbandonList(model, progress, level, opts)
   opts = opts or {}
   local out = {}

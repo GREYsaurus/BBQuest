@@ -171,6 +171,7 @@ Route updates and the quest checks are spread over several frames so the game do
   * [Upstream sources](docs/BBQUEST_UPSTREAM.md)
 * Banner: `python tools/make_banner.py`. Journal textures: `python tools/make_journal_media.py`.
 * Tests: run `pip install lupa`, then `python tests/run.py --compile`.
+* Developer tools for our own testing, never part of a release: [tools/dev](tools/dev/README.md).
 
 ## Credits and license
 
