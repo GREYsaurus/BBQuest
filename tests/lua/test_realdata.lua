@@ -1365,3 +1365,33 @@ T("A Taste of Darkness (95771) is no quest to take on Forever: a level 7 Human P
     for _, q in ipairs(s.quests or {}) do H.ok(q ~= 95771, "no route step for it") end
   end
 end)
+
+T("An Apple Treat (91738) is routed only while you carry a Thunder Applejack (Applejack Still, a Shiny Red Apple)", function()
+  local HUMAN, PALADIN = 1, 2
+  local WESTBROOK = { map = 1429, x = 24.5, y = 72.8 }
+  -- as in game: the quests up to level 6 done, so the route's lowest open level is about 6
+  local done = {}
+  for _, id in ipairs(model:QuestIds()) do
+    local q = model:Quest(id)
+    if q and q.level and q.level > 0 and q.level <= 6 then done[id] = true end
+  end
+  local function route(carry)
+    local p = H.Progress(done)
+    p:SetLog({})
+    local ctx = H.Ctx(model, p, { level = 8, raceId = HUMAN, classId = PALADIN, faction = "Alliance", pos = WESTBROOK,
+      transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, maxSteps = 30, preset = "leveling",
+      scope = { [1429] = true }, hasItem = function(item) return carry and item == 247824 end })
+    return BBQ.Planner.Plan(model, ctx)
+  end
+  local function picks(r)
+    for _, s in ipairs(r.steps) do
+      if s.kind == "pickup" then for _, q in ipairs(s.quests) do if q == 91738 then return true end end end
+    end
+    return false
+  end
+  local without = route(false)
+  H.no(picks(without), "without the Applejack: no pickup at Sergeant De Vries")
+  local note = without.notes[91738] or ""
+  H.ok(note:find("Thunder Applejack", 1, true), "the note says what to bring: " .. note)
+  H.ok(picks(route(true)), "with one in your bags: picked up")
+end)

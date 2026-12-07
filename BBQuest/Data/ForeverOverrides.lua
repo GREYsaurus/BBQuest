@@ -60,3 +60,19 @@ ns.BBQ.FOREVER_NOT_OFFERED = {
       .. "Paladin: she offered nothing",
   },
 }
+
+-- Quests a giver offers only while you carry an item (like the librarians' book quests, Model.NEEDS_A_BOOK):
+-- [questID] = { items = { item ids, any one }, note = what to bring and where it comes from, source = where checked }.
+ns.BBQ.FOREVER_NEEDS_ITEM = {
+  -- An Apple Treat asks for a Thunder Applejack, which only the Applejack Still (91736, a repeatable at the still at
+  -- Elwynn Forest 24.5, 58.0) gives, for a Shiny Red Apple from a general goods vendor. Sergeant De Vries did not
+  -- offer it to a level 8 Human Paladin without one. Carrying one also means the still was used, so this holds
+  -- whether he waits for the item or for the still.
+  [91738] = {
+    items = { 247824 },
+    note = "offered only while you carry a Thunder Applejack: bring a Shiny Red Apple to the Applejack Still "
+      .. "(Elwynn Forest 24.5, 58.0) first",
+    source = "QuestieDB Forever data (objective Thunder Applejack 247824, rewarded only by Applejack Still 91736); "
+      .. "in game 2026-12-07, a level 8 Human Paladin: not offered without it",
+  },
+}

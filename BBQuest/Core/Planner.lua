@@ -721,8 +721,12 @@ function Sim:Candidates(notes)
             or "starts from an item; where it drops is not in the data"
         end
       elseif not self:HasBookFor(e.q) then
-        -- Friend of the Library: the librarian offers it only while you carry one of his books
-        if notes then notes[e.id] = "offered only while you carry a library book; bring one first" end
+        -- Friend of the Library: the librarian offers it only while you carry one of his books (and the quests of
+        -- FOREVER_NEEDS_ITEM, their item)
+        if notes then
+          local need = BBQ.FOREVER_NEEDS_ITEM and BBQ.FOREVER_NEEDS_ITEM[e.id]
+          notes[e.id] = need and need.note or "offered only while you carry a library book; bring one first"
+        end
       elseif not room then
         self.waitingForRoom = self.waitingForRoom + 1
       else
