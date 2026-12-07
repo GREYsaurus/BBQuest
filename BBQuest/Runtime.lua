@@ -1677,7 +1677,16 @@ function R.Replan(async)
   ctx.focus = run and run.set or nil
   local crun = R.ClassFocus()
   if crun and not next(crun.set) then
-    msg(string.format(L["Class quest run done: %s."], classQuestName(Store.char.classRun)))
+    -- emptied because its giver did not offer it (a note made at the giver), not because it was done
+    local id = Store.char.classRun
+    local note = R.progress and R.progress:NotOffered(id)
+    if note then
+      local npc = note.npc and R.model and R.model:Npc(note.npc)
+      msg(string.format(L["Class quest run stopped: %s was not offered by %s when you talked to them. /bbq why %d"],
+        classQuestName(id), npc and npc.name or L["its giver"], id))
+    else
+      msg(string.format(L["Class quest run done: %s."], classQuestName(id)))
+    end
     Store.char.classRun, crun = nil, nil
   end
   if crun and not ctx.booksOnly then ctx.focus = crun.set end

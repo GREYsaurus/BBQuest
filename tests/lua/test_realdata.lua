@@ -1344,3 +1344,24 @@ T("a focused route (on the way to the next zone, a run) weighs only its own ques
   end
   H.ok(pauses < 4000, string.format("little work for three quests: %d pauses (the zone's route: %d over %d steps)", pauses, freePauses, #free.steps))
 end)
+
+T("A Taste of Darkness (95771) is no quest to take on Forever: a level 7 Human Paladin gets no class run or route step for it", function()
+  local HUMAN, PALADIN = 1, 2
+  local GOLDSHIRE = { map = 1429, x = 42.1, y = 65.9 }
+  local p = H.Progress({})
+  p:SetLog({})
+  local ctx = H.Ctx(model, p, { level = 7, raceId = HUMAN, classId = PALADIN, faction = "Alliance", pos = GOLDSHIRE,
+    transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, maxSteps = 30 })
+  local eval = BBQ.Eligibility.New(ctx):Evaluate()
+  local st, info = BBQ.Eligibility.New(ctx):Classify(95771)
+  H.eq(st, "unavailable", "not offered: " .. tostring(st))
+  H.ok(info and info.reason and info.reason:find("Charred Note", 1, true), "says why: " .. tostring(info and info.reason))
+  for _, e in ipairs(BBQ.ClassRun.Offers(model, eval, { level = 7 })) do
+    H.ok(e.id ~= 95771, "no class run for it")
+  end
+  ctx.preset = "leveling"
+  local route = BBQ.Planner.Plan(model, ctx)
+  for _, s in ipairs(route.steps) do
+    for _, q in ipairs(s.quests or {}) do H.ok(q ~= 95771, "no route step for it") end
+  end
+end)
