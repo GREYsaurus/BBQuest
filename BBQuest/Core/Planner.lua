@@ -32,17 +32,17 @@ P.HUB = 60            -- yards: pickups / turn-ins this close are one stop ("bat
 P.KEEP_FARTHER = 200  -- yards: the previous first step is not kept when it is this much farther than the better one
 P.BATCH_NEAR = 150    -- yards: for a turn-in, the pickups / turn-ins this close count for its batch bonus: the quest
                       -- givers of a village (Kharanos) are one stop, so its turn-ins are not passed over for a far one
-                      -- with two givers side by side (tester, 2026-11-30: Evershine, 950 yards, before four in Kharanos)
+                      -- with two givers side by side (Evershine, 950 yards off, went before four in Kharanos)
 P.DETOUR_ABS = 150    -- yards: a pickup on the way may add at most max(this, DETOUR_FRAC * trip)
 P.DETOUR_FRAC = 0.5
 P.LOG_RESERVE = 1     -- free quest-log slots kept (looted quest items, follow-ups handed out at a turn-in)
 P.FOUND_HERE = 1      -- cost bonus for a found item (library book) within HUB yards: taken before anything else
 P.BOOK_LEVEL_GAP = 5  -- a library book waits while its zone (Model:ZoneLevel) is more than this many levels above you
 P.BOOK_NEAR = 150     -- yards: a library book this close to where the route is (questing near it) is picked up; one
-                      -- farther away waits until nothing else is left in its zone (tester, 2026-11-29)
+                      -- farther away waits until nothing else is left in its zone
 P.BOOK_RUN = 5        -- library books carried (bags and bank) from which the route takes them to the librarian first
 P.BOOK_RUN_FIRST = 8  -- cost bonus for handing them in then: before everything but timed quests and escorts
--- Books only mode (ctx.booksOnly; tester, 2026-11-30): the route has nothing but the library books, Friend of the
+-- Books only mode (ctx.booksOnly): the route has nothing but the library books, Friend of the
 -- Library and errands. It goes to the nearest book anywhere (no zone or "near your quests" limits; the other
 -- faction's towns still only once nothing else is left), and to the librarian once you carry ctx.bookRunAt books
 -- (10 to 15, the Books page), when you are in his city, or when there is no book left to get. A book in a zone far
@@ -62,8 +62,8 @@ P.NEARLY_FULL = 1.0   -- cost bonus for every ready turn-in then: it wins over a
 P.EVENT_FIRST = 5    -- cost bonus for a step of a world event's quest: before the rest, after timed quests and escorts
 P.TOGETHER = 0.75    -- cost bonus for a step with a quest a group member has in their log too (ctx.together)
 P.CLASS_FIRST = 0.3  -- cost bonus for a step of a class quest (only some classes may take it): class quests often give
-                     -- a new ability or a strong reward, so they win a close call (user, 2026-12-02: "slightly higher
-                     -- priority"). About two levels lower (balanced) or a step 150 yards nearer: never a far trip.
+                     -- a new ability or a strong reward, so they get a slightly higher priority and win a close
+                     -- call. About two levels lower (balanced) or a step 150 yards nearer: never a far trip.
 
 local questLevel = U.QuestLevel
 -- The level the route ranks a quest by. A found quest (a library book) has none: it can be done at any level and is
@@ -176,7 +176,7 @@ end
 
 -- Where the item that starts a quest comes from (Objectives.ItemSource), or nil and why not. Kept on the model too
 -- (model._starterSources; it does not depend on where you are): its drop camps took 20 ms at every walking re-plan
--- (tester, 2026-12-05, /bbq perf: about 14 ms a frame against a 4 ms slice).
+-- (/bbq perf: about 14 ms a frame against a 4 ms slice).
 function Sim:StarterSource(itemId, q)
   local cache = self.itemSources
   local e = cache[itemId]
@@ -260,7 +260,7 @@ end
 -- Can the route do anything for this quest in the log: hand it in (complete, with a known turn-in), or reach one of
 -- its open objectives? This Is Spinal Axe (96874, level 10) with only Rough Grinding Stone left (crafted, no place in
 -- the data) has no step; it set the lowest open level to 10 all the same, so every quest of 20 and up scored as
--- equally high and a level-30 turn-in nearby beat the level-23 quests (tester, 2026-12-01).
+-- equally high and a level-30 turn-in nearby beat the level-23 quests.
 function Sim:LogRoutable(id)
   if self:Complete(id) then return #self:EndPoints(id) > 0 end
   for _, o in ipairs(self:Objs(id) or EMPTY) do
@@ -469,7 +469,7 @@ function Sim:Tasks(notes)
       end
       local waits = not held and self.ctx.holdForRun and self.ctx.holdForRun[id]
       if waits then
-        -- a dungeon quest in the log, no run of its dungeon going: its work waits for the run (user, 2026-12-04)
+        -- a dungeon quest in the log, no run of its dungeon going: its work waits for the run
         held, any = waits, true
         if notes then notes[id] = "done on a " .. waits .. " run (/bbq dungeon)" end
       end
@@ -582,9 +582,9 @@ function Sim:Candidates(notes)
   local elig = self:Elig()
   local lowest, lowestId
   for i, id in ipairs(self.pool) do
-    if pause then pause() end -- it yields only once the slice is spent (tester, 2026-12-05: every 100 was 30 ms)
+    if pause then pause() end -- it yields only once the slice is spent (every 100 quests was 30 ms)
     -- a focused route (the next zone, a run) picks up only its own quests (Sim:InScope): the rest are not weighed or
-    -- placed (tester, 2026-12-05: with the level band off for a focus, every available quest was, 8542 pauses)
+    -- placed (with the level band off for a focus, every available quest was: 8542 pauses)
     if ctx.focus and not ctx.focus[id] then
       -- left out
     elseif not self:InLog(id) and not self.projected[id] and (not self.booksOnly or self:BookQuest(id)) then
@@ -628,7 +628,7 @@ function Sim:Candidates(notes)
   local room = self.logCount < self.cap
   self.waitingForRoom = 0
   -- library books you carry now (bags or bank): from P.BOOK_RUN on, the route takes them all to the librarian first,
-  -- whatever the route's area (the tester, 2026-11-29). Counted once, at the start of the plan.
+  -- whatever the route's area. Counted once, at the start of the plan.
   -- In books only mode they are counted at every step, books the plan picks up included, from ctx.bookRunAt on.
   if self.booksHeld == nil or self.booksOnly then
     local n = 0
@@ -650,8 +650,8 @@ function Sim:Candidates(notes)
         -- a library book: first get it where it lies (no quest yet, no log slot), then bring it to the giver, who
         -- gives the quest and takes it at once
         if not self:HasItem(fitem) then
-          -- only in the zone you are doing quests in, whatever the route's area: never a trip for a book (the
-          -- tester, 2026-11-29). Not during a dungeon run.
+          -- only in the zone you are doing quests in, whatever the route's area: never a trip for a book. Not
+          -- during a dungeon run.
           local here, elsewhere = {}, nil
           for _, fp in ipairs(model:FoundPoints(e.q)) do
             -- books only: wherever it lies, the nearest copy by travel
@@ -663,7 +663,7 @@ function Sim:Candidates(notes)
             notes[e.id] = string.format("the book lies in %s: picked up while you do quests there",
               model:MapName(elsewhere.map) or "?")
           end
-          -- not in a zone far above you (tester, 2026-11-29: Undead Potatoes sent a level 36 to Western Plaguelands)
+          -- not in a zone far above you (Undead Potatoes once sent a level 36 to Western Plaguelands)
           local zl = p and ctx.level and model:ZoneLevel(p.map, pause)
           local high = zl and zl > ctx.level + P.BOOK_LEVEL_GAP or nil
           if high and not self.booksOnly then
@@ -673,11 +673,11 @@ function Sim:Candidates(notes)
             end
           elseif p then
             -- in the other faction's town (Ironforge or Sentinel Hill for the Horde, Orgrimmar for the Alliance): only
-            -- when nothing else is left, like a rare drop (tester, 2026-11-29)
+            -- when nothing else is left, like a rare drop
             local enemy = model:EnemyTown(p, ctx.faction) and true or nil
             -- only while you quest near it (P.BOOK_NEAR from where the route is at that point); one across the zone
             -- waits until nothing else is left in the zone, and is then picked up before the route leaves it
-            -- (zoneLast; tester, 2026-11-29)
+            -- (zoneLast)
             local far = not self.booksOnly and not (y and y <= P.BOOK_NEAR) or nil
             if far and notes and not enemy then
               notes[e.id] = "the book is not near your quests: picked up when the route passes it, or before you leave the zone"
@@ -744,8 +744,8 @@ function Sim:Candidates(notes)
     end
   end
   -- a dungeon run gathers first (ctx.runOwn = { [id] = true }, the dungeon's own quests): their work waits while the
-  -- route still picks up a quest or does a quest of a chain that leads to one (the tester: pick up all of Wailing
-  -- Caverns' quests before working any of them). Their turn-ins and chain work stay.
+  -- route still picks up a quest or does a quest of a chain that leads to one (all of Wailing Caverns' quests are
+  -- picked up before any of them is worked). Their turn-ins and chain work stay.
   local own = ctx.runOwn
   if own then
     local gathering = false
@@ -894,7 +894,7 @@ function Sim:Score(c, cands, stepIndex)
   local model, ctx = self.model, self.ctx
   if c.kind == "flight" or c.kind == "sethearth" then
     -- an errand on the way: the walk there, minus the same bonus a book on the way gets
-    c.terms = { L = 0, T = Score.Travel(c.yards), D = 0, S = 0, B = 0, C = 0, St = 0 }
+    c.terms = { L = 0, T = Score.Travel(c.yards, self.w.half), D = 0, S = 0, B = 0, C = 0, St = 0 }
     c.cost = Score.Combine(c.terms, self.w) - P.FOUND_HERE
     return
   end
@@ -907,7 +907,7 @@ function Sim:Score(c, cands, stepIndex)
     local _, flags = model:Special(q, ctx.faction)
     if flags.elite then elite = true end
   end
-  local t = { L = (found and not lvl) and 0 or Score.Level(lvl, self.lowest), T = Score.Travel(c.yards), D = Score.Difficulty(lvl, ctx.level, elite),
+  local t = { L = (found and not lvl) and 0 or Score.Level(lvl, self.lowest), T = Score.Travel(c.yards, self.w.half), D = Score.Difficulty(lvl, ctx.level, elite),
               S = 0, B = 0, C = 0, St = 0, unknown = c.yards == nil and self.pos ~= nil }
   if c.kind == "work" then
     t.S = Score.Shared(#c.quests)
@@ -936,11 +936,13 @@ function Sim:Score(c, cands, stepIndex)
   if prev and prev.keys then
     if prev.keys[stepIndex] == c.key then t.St = 1 elseif prev.set and prev.set[c.key] then t.St = 0.5 end
   end
-  -- Leveling (beta): the experience the action's quests bring (Leveling.lua), against a typical quest of your level
+  -- Leveling (beta): the experience the action's quests bring (Leveling.lua), against a typical quest of your level; a
+  -- pickup's for the walk it commits you to (Leveling.Efficiency)
   if self.w.wX and BBQ.Leveling then
     local v
     for _, id in ipairs(c.quests) do
       local x = BBQ.Leveling.Value(model, id, ctx.level or 1)
+      if x and (c.kind == "pickup" or c.kind == "getitem") then x = x * BBQ.Leveling.Efficiency(model, id) end
       if x then v = (v or 0) + x end
     end
     t.X = Score.XP(v)
@@ -970,7 +972,7 @@ function Sim:Score(c, cands, stepIndex)
   -- Friend of the Library before the book it needs is handed in (the librarian takes the book at once)
   if c.kind == "pickup" and self.model:BooksFor(model:Quest(c.quests[1])) then c.cost = c.cost - P.FOUND_HERE end
   -- a world event's quest (seasonal or event, routed only while the event runs and its setting is on): before the
-  -- rest, while it is up (the tester, 2026-11-29); timed quests and escorts still come first
+  -- rest, while it is up; timed quests and escorts still come first
   if c.kind ~= "flight" and c.kind ~= "sethearth" then
     for _, id in ipairs(c.quests or EMPTY) do
       if self:IsEvent(id) then c.cost = c.cost - P.EVENT_FIRST; c.event = id break end
@@ -1203,9 +1205,8 @@ function Sim:FullLog(cands)
 end
 
 -- Log nearly full or full: easy work of quests in your log on the way to the favoured turn-in (or nearer than it) gets
--- the same bonus, so you arrive with more quests to hand in (tester, 2026-11-30). Easy: not above your level and no
--- elite (difficulty term 0). On the way: no farther than the turn-in, or a detour within P.DETOUR_ABS /
--- P.DETOUR_FRAC of the trip.
+-- the same bonus, so you arrive with more quests to hand in. Easy: not above your level and no elite (difficulty
+-- term 0). On the way: no farther than the turn-in, or a detour within P.DETOUR_ABS / P.DETOUR_FRAC of the trip.
 function Sim:OnTheWay(cands)
   local target, bonus
   for _, c in ipairs(cands) do
@@ -1256,7 +1257,7 @@ end
 
 -- Turn-in before pick-up at the same stop: a ready turn-in within P.HUB yards of the chosen pick-up goes first (the
 -- quest giver may offer the next quest only after it, and it frees a log slot). The Adventurer is turned in to Eric
--- Brighthammer, who gives The Great Outdoors (tester, 2026-11-30: the route picked up first). Nearest one first.
+-- Brighthammer, who then offers The Great Outdoors, so the turn-in goes first. Nearest one first.
 function Sim:TurnInHere(best, cands)
   if not (best.loc and best.loc.map) then return nil end
   local pick, pickD
@@ -1356,8 +1357,8 @@ function P.Plan(model, ctx)
   sim.pool, sim.inPool = {}, {}
   for _, id in ipairs(actual.byState.available or EMPTY) do sim.pool[#sim.pool + 1] = id; sim.inPool[id] = true end
   sim.logIds = {}
-  -- a quest in your log that you ignored is not worked or turned in (the Ignore button on its step, tester 2026-11-29:
-  -- Strahnbrad Mystery stayed); it still takes its log slot (logCount)
+  -- a quest in your log that you ignored is not worked or turned in (the Ignore button on its step; Strahnbrad
+  -- Mystery stayed on the route otherwise); it still takes its log slot (logCount)
   local ignored = ctx.ignored or EMPTY
   for id in pairs(ctx.progress.log or EMPTY) do
     if model:Quest(id) and not ignored[id] then sim.logIds[#sim.logIds + 1] = id end
@@ -1381,7 +1382,7 @@ function P.Plan(model, ctx)
     table.sort(cands, Score.Before)
     local best = cands[1]
     -- the bonus for the previous route's step (St) does not keep a trip much farther than the step that wins without
-    -- it (tester, 2026-11-30: Evershine, 950 yards off, kept over Kharanos's turn-ins after a re-plan)
+    -- it (Evershine, 950 yards off, was kept over Kharanos's turn-ins after a re-plan)
     local st = best.terms and best.terms.St or 0
     if st > 0 and best.yards then
       for i = 2, #cands do
@@ -1396,7 +1397,7 @@ function P.Plan(model, ctx)
       best = pinned
     elseif stepIndex == 1 and ctx.prev and ctx.prev.keys and ctx.prev.keys[1] and best.key ~= ctx.prev.keys[1] then
       for _, c in ipairs(cands) do
-        -- (not a trip much farther than the better step: tester, 2026-11-30, Evershine kept 950 yards off)
+        -- (not a trip much farther than the better step: Evershine was kept 950 yards off)
         local farther = c.yards and best.yards and c.yards - best.yards > P.KEEP_FARTHER
         if c.key == ctx.prev.keys[1] and c.cost - best.cost <= Score.STABILITY_MARGIN and not farther then
           best = c; best.kept = true
@@ -1519,7 +1520,7 @@ function P.WorkTargets(s, model)
     -- mysterious ore"), else just the name
     local label = t.obj.verb == "giver" and (t.logText or t.obj.name or "?")
     -- a place to reach: the log's own line; when the data and the log only name it after the quest (Confront
-    -- Lorthuna read "Explore Confront Lorthuna", then "Confront Lorthuna"; tester, 2026-11-29), the start of the
+    -- Lorthuna read "Explore Confront Lorthuna", then "Confront Lorthuna"), the start of the
     -- quest's objective text ("Take the portal to the Rohashi Spires overhead"), else "go to the marked spot"
     if not label and t.obj.kind == "explore" and not (model and model:IsEscort(model:Quest(t.quest) or EMPTY)) then
       local q = model and model:Quest(t.quest)

@@ -5,7 +5,7 @@
 -- Every term is normalized to 0..1 before weighting, so weights compare like with like (yards and levels never
 -- meet raw):
 --   level      L = (action level - lowest open level) / LEVEL_SPAN, clamped        (lower-level first)
---   travel     T = yards / (yards + TRAVEL_HALF); 1 when the route is unknown       (nearby first)
+--   travel     T = yards / (yards + TRAVEL_HALF, or the preset's half); 1 when the route is unknown   (nearby first)
 --   difficulty D = (level above the character) / DIFF_SPAN + 0.5 for elite targets, clamped
 --   shared     S = 1 - 1/n, n = quests this action advances together               (bonus)
 --   batch      B = 1 - 1/(1+k), k = other pickups / turn-ins at the same spot       (bonus)
@@ -36,10 +36,14 @@ Score.PRESETS = {
   balanced = { band = 5, wL = 1.5, wT = 1.5, wD = 1.0, wS = 1.0, wB = 0.6, wC = 0.5, wSt = 0.15 },
   -- Travel-efficient within the difficulty limits: wide band, distance dominates.
   travel = { band = 8, wL = 0.6, wT = 2.5, wD = 1.0, wS = 1.2, wB = 0.8, wC = 0.5, wSt = 0.15 },
-  -- Leveling (beta; user, 2026-12-04): experience for the walk. Quests far below you are not picked up (Leveling.lua),
-  -- quests that give more experience win, travel weighs most, level least. Weights picked offline (2026-12-04) from
-  -- the experience per yard of 60-step routes: an Orc at 6 and 12 in Durotar, at 14 and 18 from the Crossroads.
-  leveling = { band = 8, wL = 0.5, wT = 3.5, wD = 1.2, wS = 1.2, wB = 0.8, wC = 0.5, wSt = 0.15, wX = 3.0, leveling = true },
+  -- Leveling (beta): experience for the walk. Quests far below you are not picked up (Leveling.lua), quests that give
+  -- more experience win, travel weighs most, level least. Weights first picked offline from the experience per yard
+  -- of 60-step routes: an Orc at 6 and 12 in Durotar, at 14 and 18 from the Crossroads. Since retuned
+  -- over 28 zones from 6 to 59, both factions: the walk to earn the same quest experience. Travel keeps growing with
+  -- the distance (half 1000 yards, not 500: a 5,000-yard trip to Thunder Bluff for one delivery cost hardly more than
+  -- a 2,000-yard one) and a pickup counts the walk its quest takes (Leveling.Efficiency).
+  leveling = { band = 8, wL = 0.5, wT = 5.0, half = 1000, wD = 1.2, wS = 1.2, wB = 0.8, wC = 0.5, wSt = 0.15, wX = 3.0,
+    leveling = true },
 }
 Score.PRESET_TEXT = { strict = "Strict lower level first", balanced = "Balanced completionist", travel = "Travel-efficient",
   leveling = "Leveling (beta)" }
@@ -51,9 +55,10 @@ function Score.Level(level, lowest)
   if not level or not lowest then return 0.5 end -- unknown level: middle, not "easiest"
   return U.Clamp((level - lowest) / Score.LEVEL_SPAN, 0, 1)
 end
-function Score.Travel(yards)
+function Score.Travel(yards, half)
   if yards == nil then return 1 end
-  return yards / (yards + Score.TRAVEL_HALF)
+  half = half or Score.TRAVEL_HALF
+  return yards / (yards + half)
 end
 function Score.Difficulty(level, charLevel, elite)
   local d = 0

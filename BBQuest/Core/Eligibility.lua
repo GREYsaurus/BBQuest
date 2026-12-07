@@ -91,7 +91,7 @@ end
 
 -- The other faction's town every giver of the quest stands in (Model:EnemyTown), or nil. Important Heirlooms (96403):
 -- QuestieDB 1.1.8 gives it to both factions and Thom Filch is friendly to both, but he stands in Ironforge (a level
--- 36 undead paladin was sent there; tester, 2026-12-01).
+-- 36 undead paladin was sent there).
 local function enemyTownOnly(model, q, faction)
   if not faction or #(q.startObjects or EMPTY) > 0 or #(q.startItems or EMPTY) > 0 then return nil end
   local npcs = model:StartNpcs(q)
@@ -121,7 +121,7 @@ function E:Classify(id)
 end
 
 -- A giver offered the quest to this character although the data's race mask leaves its race out: the game decides
--- (As Above, So Below and The One That Got Away offered to an Orc in Tirisfal; tester, 2026-12-03). Not when another
+-- (As Above, So Below and The One That Got Away offered to an Orc in Tirisfal). Not when another
 -- quest of that name is for this race: an offer noted by title alone (the greeting window) is that one, not every
 -- race's version (Camping 101: Cooking).
 function E:OfferedAnyway(id, q)
@@ -162,7 +162,7 @@ function E:classify(id)
   elseif r then return "ineligible", { reason = "class" } end
   -- a class quest: its QuestSort names the class. It decides when the record has no class mask, or a mask with
   -- that class and others too: The Way of the Hunter (92482, Hunter) has Paladin, Priest and Warlock in its mask
-  -- (an undead paladin was sent for it; tester, 2026-12-01). A mask without the sort's class stands.
+  -- (an undead paladin was sent for it). A mask without the sort's class stands.
   local sortClass = BBQ.Schema.SORT_CLASS[q.sort or 0]
   if sortClass and ctx.classId and sortClass ~= ctx.classId
     and ((q.classes or 0) == 0 or U.HasBit(q.classes, sortClass)) then
@@ -200,7 +200,7 @@ function E:classify(id)
   end
   local no = ctx.progress.NotOffered and ctx.progress:NotOffered(id)
   -- a giver can't offer a quest before its prerequisites are done: a note made then (by 0.9.9 and earlier) says
-  -- nothing, and is dropped (tester, 2026-12-05: A Recipe For Death 451, noted before 450 was done)
+  -- nothing, and is dropped (A Recipe For Death 451, noted before 450 was done)
   if no and not self:PrereqsDone(q) then
     if ctx.progress.ForgetNotOffered then ctx.progress:ForgetNotOffered(no.via or id) end
     no = nil
@@ -254,7 +254,7 @@ function E:classify(id)
   end
   if self.ignored[id] then info.reason = "ignored by you"; return "excluded", info end
   -- Camping 101 for a profession this character has: part of the camping start every race gets (talk to its
-  -- trainer), routed with profession quests off too (tester, 2026-12-02: Camping 101: Skinning, a skinner)
+  -- trainer), routed with profession quests off too (Camping 101: Skinning, for a skinner)
   local camp = kind == "profession" and ctx.skills and model:CampingSkill(q)
   if kind and not self.include[kind] and not flags.outside and not (camp and ctx.skills[camp]) then
     info.reason = "kind"; return "excluded", info
@@ -300,7 +300,7 @@ end
 
 -- Every quest's state: { state = {[id] = s}, info = {[id] = info}, byState = {s = {ids}}, counts = {s = n} }
 -- yield: called every 5 quests (Runtime spreads an evaluation over frames with it; the first one after logging in
--- builds the quest records: 556 ms in one frame for the tester, 2026-12-04).
+-- builds the quest records: 556 ms in one frame).
 function E:Evaluate(yield)
   local out = { state = {}, info = {}, byState = {}, counts = {} }
   -- the model's one-off work first, pausing too (the quest list and its indexes: most of the first evaluation)

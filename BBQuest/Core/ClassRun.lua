@@ -1,9 +1,8 @@
 -- BB Quest: class quest runs - "a class quest for you: route only it until it's done"
 -- SPDX-License-Identifier: GPL-3.0-only
 --
--- User, 2026-12-02: "could we make class quests kind of like dungeon runs? when a class quest becomes available you get
--- a pop up that routes only the class quest until it's done. and if you've already picked up a class quest the pop up
--- comes up too". Pure functions (no WoW API):
+-- Class quest runs work like dungeon runs: when a class quest becomes available, or is already in the log, a popup
+-- offers to route only that quest until it is done. Pure functions (no WoW API):
 --   * ClassRun.IsClass: a class quest (a class QuestSort: Schema.SORT_CLASS, or a requiredClasses mask of at most
 --     MAX_CLASSES classes).
 --   * ClassRun.Offers: the class quests to offer a run for: open for this character now (available, in the log or
@@ -12,9 +11,9 @@
 --     its chain that is open now, with every prerequisite still to do (DungeonRun.Chain: on any map). Empty when the
 --     chain has nothing open now (done, or the next one needs a higher level): the run is over, and that next quest is
 --     offered on its own once it opens.
---   * ClassRun.CHAINS: quest chains offered the same way, though none of their quests is a class quest (user,
---     2026-12-04: "a pop up that will route the sleeping bag quest around level 16 for any players that want to rush to
---     get the sleeping bag item for extra xp"). Offered from the chain's level, or whatever your level once one of its
+--   * ClassRun.CHAINS: quest chains offered the same way, though none of their quests is a class quest (the
+--     sleeping bag chain, offered around level 16 to players who want the sleeping bag early for its extra
+--     experience). Offered from the chain's level, or whatever your level once one of its
 --     quests is in your log; a run follows the chain as it follows a class quest's.
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}

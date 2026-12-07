@@ -55,19 +55,19 @@ function A.RoutePickups()
 end
 
 -- A quest to pick at the giver: one the route picks up, or any the guide would do (available in its evaluation: your
--- settings, level and prerequisites allow it), not only the route's next 30 steps (tester, 2026-11-29: Aid For The
+-- settings, level and prerequisites allow it), not only the route's next 30 steps (with only those, Aid For The
 -- Refugees and The Fate of a Loved One were left). A quest that closes another branch only when the route has it;
--- other versions of the same quest (the same name: one per race) close no branch (tester, 2026-12-02).
+-- other versions of the same quest (the same name: one per race) close no branch.
 function A.Wanted(id, want)
   if not id then return false end
   if want.ids[id] then return true end
   -- the route keeps to a set of quests (on the way to the next zone, a dungeon or class quest run): only its own
-  -- pick-ups, or each follow-up taken at a turn-in would join what is left to do here (tester, 2026-12-05: said yes
-  -- to Stonetalon, and auto accept kept the route in the Barrens)
+  -- pick-ups, or each follow-up taken at a turn-in would join what is left to do here (after a yes to moving on to
+  -- Stonetalon, auto accept kept the route in the Barrens)
   if R.routeFocus then return false end
   local ev, model = R.eval, R.model
   -- waiting on a prerequisite in the guide's last look: the giver offering it says it is met (a follow-up offered as
-  -- you turn in: The Strange Hermit -> The Forest's Bounty, Free the Hollows; tester, 2026-11-29)
+  -- you turn in: The Strange Hermit -> The Forest's Bounty, Free the Hollows)
   local st = ev and ev.state[id]
   if not (model and (st == "available" or st == "blocked_prereq")) then return false end
   local q = model:Quest(id)
@@ -92,7 +92,7 @@ end
 
 -- A dialogue option picked (by you or by auto quest) with an NPC a quest of yours has you talk to: noted for that
 -- quest (Progress:ObserveTalk), with auto quest on or off. Not on opening the window: that is no talk yet (Elaadrin
--- Evengale: window opened, nothing picked, the guide moved on; tester, 2026-11-29). Returns the quest ids noted.
+-- Evengale: window opened, nothing picked, the guide moved on). Returns the quest ids noted.
 function A.NoteTalk()
   local _, ids, objIds = A.TalkWanted(A.NpcId(), A.NpcName())
   for i, id in ipairs(ids or {}) do R.progress:ObserveTalk(id, objIds[i]) end
@@ -136,9 +136,10 @@ function A.NpcId()
 end
 
 -- Is there an open "talk to" objective for this NPC in your log (the data marks it, or the guide words it "talk
--- to" / "listen to"), or an item it gives through its dialogue? The Strange Hermit (93159): its dialogue was left to the tester (2026-11-29).
+-- to" / "listen to"), or an item it gives through its dialogue? The Strange Hermit (93159): its dialogue was left to
+-- the player.
 -- npcName: the NPC's name as the game shows it; matches too, for a copy of the NPC under another creature id than the
--- data's (Desperate Times: Elaadrin Evengale in the sanctum was not known by id; tester, 2026-11-29).
+-- data's (Desperate Times: Elaadrin Evengale in the sanctum was not known by id).
 -- Returns true/false, the quest ids, and for each the objective's NPC id (as the data has it).
 function A.TalkWanted(npcId, npcName)
   local model, progress = R.model, R.progress
@@ -151,7 +152,7 @@ function A.TalkWanted(npcId, npcName)
         local talk = o.verb == "talk" or (o.verbText and (o.verbText:find("talk", 1, true) or o.verbText:find("listen", 1, true)))
         local here = talk and (o.id == npcId or (npcName ~= nil and o.name == npcName))
         -- an item a friendly NPC gives you through its dialogue (the data lists the NPC as dropping it): The Fate of a
-        -- Loved One's Heirloom from Resaan Nimbuswalker ("Retrieve the heirloom."; tester, 2026-11-29)
+        -- Loved One's Heirloom from Resaan Nimbuswalker ("Retrieve the heirloom.")
         if not here and o.kind == "item" and npcId then
           local n = model:Npc(npcId)
           if n and type(n.friendly) == "string" and n.friendly ~= "" then
@@ -225,7 +226,7 @@ function A.Kept(id)
   if not q then return nil end
   local _, flags = model:Special(q, R.Faction and R.Faction() or nil)
   -- an escort by its objective's words (Model:IsEscort), not the game's "party accept" flag, which also marks scripted
-  -- events: Hidden Enemies (5727, speak to Neeru Fireblade) was left to you (tester, 2026-12-03)
+  -- events: Hidden Enemies (5727, speak to Neeru Fireblade) was left to you
   return model:IsEscort(q) and "escort" or flags.timed and "timed" or model:FlagsPvp(q) and "pvp" or nil
 end
 
@@ -244,7 +245,7 @@ function A.Detail()
     return false
   end
   -- the route keeps to a set of quests (a dungeon or class quest run, on the way to the next zone): only its own,
-  -- also a follow-up offered the moment you turn in (tester, 2026-12-05: a Wailing Caverns run took another quest)
+  -- also a follow-up offered the moment you turn in (a Wailing Caverns run once took another quest that way)
   local focus = R.routeFocus
   if focus and id and id > 0 and not focus[id] and not A.RoutePickups().ids[id] then
     if ns.Msg then
@@ -259,7 +260,7 @@ function A.Detail()
   end
   AcceptQuest()
   -- a follow-up the giver offers the moment you turn in (To Valanaar -> The Grand Skyseer, The Fate of the Den ->
-  -- Unnerving Silence; tester, 2026-11-29): the accept right away did not take. Again shortly after, while the same
+  -- Unnerving Silence): the accept right away did not take. Again shortly after, while the same
   -- quest's window is still open and the quest is not in your log.
   if C_Timer and C_Timer.After and id and id > 0 then
     for _, delay in ipairs(A.RETRY) do

@@ -5,7 +5,7 @@
 -- the quest, an item the quest hands you or needs you to bring), none of those quests is in your log, and every one
 -- of them is done or closed to this character (another branch, not your class or race, ...). A quest that is only
 -- waiting (level, an earlier quest, an event that is not running now, a kind you switched off) still needs it.
--- Sapphire of Aku'Mai after The Essence of Aku'Mai (tester, 2026-12-01). Advisory: the guide never deletes an item.
+-- Example: Sapphire of Aku'Mai after The Essence of Aku'Mai. Advisory: the guide never deletes an item.
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ

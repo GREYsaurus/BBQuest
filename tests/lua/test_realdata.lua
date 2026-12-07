@@ -346,7 +346,7 @@ T("library books by zone: only in the zone you are in, whatever the route's area
       H.eq(r.steps[i - 1] and r.steps[i - 1].loc and r.steps[i - 1].loc.map, 1421, "the step before is in Silverpine")
     end
   end
-  -- only while questing near it (tester, 2026-11-29): the step before a book (or where you start) is within 150
+  -- only while questing near it: the step before a book (or where you start) is within 150
   -- yards of it; else nothing else is left in its zone, so the next step that is no book is in another zone
   local function nearOrLast(r, START)
   for i, st in ipairs(r.steps) do
@@ -435,8 +435,8 @@ T("Valuable Vantages (98095): place the Apothecary Vials at the three marked spo
 end)
 
 T("Discipline (99134): use the Executor's Motivator on Deathguards, one line, not a kill line for each of 23", function()
-  -- tester, 2026-12-03: "It says Kill on all the deathguards, we just have to use this item on five of them". Kill
-  -- credit from any of 23 friendly Deathguards for one log line, "Deathguards motivated: 0/5"
+  -- the step said Kill for every Deathguard, but the quest is to use the item on five of them. Kill credit from any
+  -- of 23 friendly Deathguards for one log line, "Deathguards motivated: 0/5"
   local q = model:Quest(99134)
   local objs = BBQ.Objectives.For(model, q)
   H.eq(#objs, 1, "one objective")
@@ -674,7 +674,7 @@ T("Samophlange Manual (3924): one page of five does not take the pages off the s
   H.ok(not t:find("collect Samophlange Manual Page", 1, true) and t:find("Samophlange Manual Cover 0/1", 1, true), t)
   t = run({ [PAGE] = 5, [COVER] = 1 })
   H.ok(not t:find("collect Samophlange", 1, true), "all held: " .. t)
-  -- all held, not combined yet: a step to combine them where you stand (tester, 2026-11-29: the route moved on)
+  -- all held, not combined yet: a step to combine them where you stand (the route used to move on)
   H.ok(t:find("combine Samophlange Manual Page and Samophlange Manual Cover into Samophlange Manual 0/1", 1, true), t)
   -- a page still to find: it comes first, the combine step after it
   t = run({ [PAGE] = 4, [COVER] = 1 })
@@ -685,7 +685,7 @@ T("Samophlange Manual (3924): one page of five does not take the pages off the s
   H.ok(not t:find("combine", 1, true) and not t:find("collect Samophlange", 1, true), "combined: " .. t)
 end)
 
--- Books only mode (tester, 2026-11-30) ----------------------------------------------------------------------------
+-- Books only mode -----------------------------------------------------------------------------------------------
 local function bookQuest(id)
   local q = model:Quest(id)
   return q and (model:FoundAt(q) or BBQ.Model.NEEDS_A_BOOK[id]) and true or false
@@ -777,7 +777,7 @@ T("books only mode: a book in a zone far above you is routed, with a warning", f
 end)
 
 T("Camping quests (WoW Forever's sort -666) are ordinary quests, not a world event that goes first", function()
-  -- problem report 2026-11-30: a level 4 Dwarf Hunter in Coldridge Valley was sent 1,500 yards to The Great Outdoors
+  -- a level 4 Dwarf Hunter in Coldridge Valley was sent 1,500 yards to The Great Outdoors
   -- (96608, "a world event's quest: done first") away from the quests in their log
   for _, id in ipairs({ 96608, 95998, 96627, 97979 }) do
     local q = model:Quest(id)
@@ -796,8 +796,8 @@ T("Camping quests (WoW Forever's sort -666) are ordinary quests, not a world eve
 end)
 
 T("The Adventurer is turned in to Eric Brighthammer before The Great Outdoors is picked up from him", function()
-  -- problem report 2026-11-30: level 5 Dwarf Hunter with The Adventurer (96628) ready; the route picked up The Great
-  -- Outdoors (96608) from the same NPC first
+  -- a level 5 Dwarf Hunter with The Adventurer (96628) ready: the route picked up The Great Outdoors (96608) from
+  -- the same NPC first
   model.faction = "Alliance"
   local done = { [282] = true }
   local p = H.Progress(done)
@@ -811,7 +811,7 @@ T("The Adventurer is turned in to Eric Brighthammer before The Great Outdoors is
 end)
 
 T("Camping 101: Cooking says to learn Cooking from Gremlock Pilsnor, unless you know it", function()
-  -- problem report 2026-11-30: the step said only "talk to Gremlock Pilsnor 1/1"; the quest needs Cooking learned
+  -- the step said only "talk to Gremlock Pilsnor 1/1"; the quest needs Cooking learned
   model.faction = "Alliance"
   local q = model:Quest(96629)
   H.ok(q and q.name == "Camping 101: Cooking", "96629 is Camping 101: Cooking")
@@ -834,9 +834,9 @@ T("Camping 101: Cooking says to learn Cooking from Gremlock Pilsnor, unless you 
 end)
 
 T("Brakk's Camping 101: Cooking and Skinning are routed for a skinner once Brakk offers them", function()
-  -- problem report 2026-12-02: a level 11 Orc Hunter (Skinning 59) in Durotar; Brakk offered Camping 101: Cooking
-  -- (96655) and Camping 101: Skinning (97908), the route never did. Skinning: a profession quest, and profession
-  -- quests are off. Cooking: it needs The Great Outdoors, which the game did not report as done.
+  -- a level 11 Orc Hunter (Skinning 59) in Durotar: Brakk offered Camping 101: Cooking (96655) and Camping 101:
+  -- Skinning (97908), the route never did. Skinning: a profession quest, and profession quests are off. Cooking: it
+  -- needs The Great Outdoors, which the game did not report as done.
   model.faction = "Horde"
   local COOK, SKIN = 96655, 97908
   local brakk = model:Quest(COOK).startNpcs[1]
@@ -872,8 +872,8 @@ T("Brakk's Camping 101: Cooking and Skinning are routed for a skinner once Brakk
 end)
 
 T("As Above, So Below and The One That Got Away: offered to an Orc by their givers, so taken whatever the race mask", function()
-  -- tester, 2026-12-03: a level 15 Orc Hunter in Tirisfal; Hilda the Breaker and Ephram Barbaro offered them, the
-  -- data's race mask leaves Orcs out, auto accept left them
+  -- a level 15 Orc Hunter in Tirisfal: Hilda the Breaker and Ephram Barbaro offered them, the data's race mask
+  -- leaves Orcs out, auto accept left them
   model.faction = "Horde"
   for _, id in ipairs({ 99152, 99153 }) do
     local q = model:Quest(id)
@@ -907,8 +907,8 @@ T("As Above, So Below and The One That Got Away: offered to an Orc by their give
 end)
 
 T("Marla's Last Wish (6395): with Samuel's Remains, the route goes to Marla's Grave to bury them", function()
-  -- tester, 2026-12-03: "this quest never led me back to the grave after i got the remains". The log's one line,
-  -- "Samuel's Remains Buried: 0/1", names the item to get first, so the grave looked like no objective of the game's
+  -- with the remains in the bags, the route never went back to the grave. The log's one line, "Samuel's Remains
+  -- Buried: 0/1", names the item to get first, so the grave looked like no objective of the game's
   local id = 6395
   local function plan(text, done, holding)
     local p = H.Progress({})
@@ -931,7 +931,7 @@ T("Marla's Last Wish (6395): with Samuel's Remains, the route goes to Marla's Gr
 end)
 
 T("Hidden Enemies: the Lieutenant's Insignia is farmed at Skull Rock, not at the six Burning Blade on Thunder Ridge", function()
-  -- problem report 2026-12-02: a level 11 Orc Hunter at Durotar 41.4, 24.9 was sent to 42.3, 26.7 (six Burning Blade
+  -- a level 11 Orc Hunter at Durotar 41.4, 24.9 was sent to 42.3, 26.7 (six Burning Blade
   -- spawns) for a 20% drop; Skull Rock (about 53, 9) has some thirty
   model.faction = "Horde"
   local p = H.Progress({})
@@ -948,8 +948,8 @@ T("Hidden Enemies: the Lieutenant's Insignia is farmed at Skull Rock, not at the
 end)
 
 T("Threat from Below: Orgnil offering the first one by title does not open its follow-up of the same name", function()
-  -- problem report 2026-12-02: 99051 in the log (Naga Spinefin 0/9); the route said to pick up 99052 from Orgnil
-  -- Soulscar, "Orgnil Soulscar offered it": noted when Orgnil's window listed "Threat from Below" (99051)
+  -- 99051 in the log (Naga Spinefin 0/9): the route said to pick up 99052 from Orgnil Soulscar, "Orgnil Soulscar
+  -- offered it": noted when Orgnil's window listed "Threat from Below" (99051)
   model.faction = "Horde"
   local orgnil = model:Quest(99052).startNpcs[1]
   local ids = model:OfferedNamed("Threat from Below", orgnil)
@@ -966,7 +966,7 @@ T("Threat from Below: Orgnil offering the first one by title does not open its f
 end)
 
 T("drop camps are worked out once per objective and fast: Identifying the Brood's 384 spawns", function()
-  -- stutters reported 2026-12-02 (0.9.5): each route update built its objectives anew and compared every spawn with
+  -- stutters in 0.9.5: each route update built its objectives anew and compared every spawn with
   -- every other one, up to 76 ms in one frame
   local O = BBQ.Objectives
   local function obj() for _, o in ipairs(O.For(model, model:Quest(1169))) do if o.kind == "item" and #o.points > 300 then return o end end end
@@ -983,7 +983,7 @@ T("drop camps are worked out once per objective and fast: Identifying the Brood'
 end)
 
 T("Kharanos turn-ins come before the 950-yard trip to turn in Evershine", function()
-  -- problem report 2026-11-30: level 7 Dwarf Hunter south of Kharanos with Evershine (318), The Grizzled Den (313),
+  -- a level 7 Dwarf Hunter south of Kharanos with Evershine (318), The Grizzled Den (313),
   -- Flintfire's Shipment (98321) and Secure the Mountain (98323) ready: the route went 950 yards to Rejold Barleybrew
   -- first (two givers side by side there), past the turn-ins in Kharanos, whose givers stand 50-150 yards apart
   model.faction = "Alliance"
@@ -1012,7 +1012,7 @@ T("Kharanos turn-ins come before the 950-yard trip to turn in Evershine", functi
 end)
 
 T("The Way of the Hunter (92482) is for hunters: its class mask also has Paladin, its quest category says Hunter", function()
-  -- tester, 2026-12-01: a level 36 undead paladin was sent to Zephras Isle for it. QuestieDB's mask is 278 (Paladin,
+  -- a level 36 undead paladin was sent to Zephras Isle for it. QuestieDB's mask is 278 (Paladin,
   -- Hunter, Priest, Warlock); the category (QuestSort -261) is Hunter.
   local UNDEAD, PALADIN, HUNTER, WARRIOR = 5, 2, 3, 1
   local function state(id, classId)
@@ -1026,7 +1026,7 @@ T("The Way of the Hunter (92482) is for hunters: its class mask also has Paladin
 end)
 
 T("strict, everywhere: This Is Spinal Axe with only a crafted item left doesn't hold the lowest open level at 10", function()
-  -- tester, 2026-12-01: level 36 undead paladin in Desolace, strict, scope everywhere, 26 quests in the log. This Is
+  -- a level 36 undead paladin in Desolace, strict, scope everywhere, 26 quests in the log. This Is
   -- Spinal Axe (96874, level 10) has only Rough Grinding Stone left (crafted, nowhere in the data), so it has no step;
   -- it set the lowest open level to 10, every other quest scored as just as high, and the level-30 turn-in of
   -- Alliance Relations nearby came first instead of the level-23 quests.
@@ -1054,8 +1054,8 @@ T("strict, everywhere: This Is Spinal Axe with only a crafted item left doesn't 
 end)
 
 T("Important Heirlooms (96403) is not for the Horde: Thom Filch stands in Ironforge", function()
-  -- tester, 2026-12-01: a level 36 undead paladin was sent to Thom Filch (QuestieDB 1.1.8 gives the quest to both
-  -- factions, and he is friendly to both)
+  -- a level 36 undead paladin was sent to Thom Filch (QuestieDB 1.1.8 gives the quest to both factions, and he is
+  -- friendly to both)
   local function classify(raceId, faction)
     local ctx = H.Ctx(model, H.Progress({}), { level = 36, raceId = raceId, classId = 1, faction = faction, pos = START })
     return BBQ.Eligibility.New(ctx):Classify(96403)
@@ -1094,9 +1094,9 @@ T("leftover quest items: kept while a quest that uses them can still need them",
 end)
 
 T("Cozy Sleeping Bag: offered from level 16, and a run follows its chain across the zones to the bag", function()
-  -- user, 2026-12-04: "a pop up that will route the sleeping bag quest around level 16 for any players that want to rush
-  -- to get the sleeping bag item for extra xp". Horde: ... and that note you found (79007, the Barrens) -> Stepping
-  -- Stones (79192) -> Scramble (79980) -> Wet Job (79974) -> Eagle's Fist (79975) -> This Must Be The Place (79976).
+  -- a pop-up around level 16 offers to route the sleeping bag chain, for players who want the bag's extra experience
+  -- early. Horde: ... and that note you found (79007, the Barrens) -> Stepping Stones (79192) -> Scramble (79980) ->
+  -- Wet Job (79974) -> Eagle's Fist (79975) -> This Must Be The Place (79976).
   local CR = BBQ.ClassRun
   local function evalAt(level, done)
     local p = H.Progress(done or {})
@@ -1139,10 +1139,9 @@ T("Cozy Sleeping Bag: offered from level 16, and a run follows its chain across 
 end)
 
 T("zone by level: Durotar, the northern Barrens, a zone in between, back to the Barrens; other start zones lead on", function()
-  -- user, 2026-12-04: "a mode that routes to zones by level. Like after durotar it routes to barrens then after barrens it
-  -- routes to whatever close by zone that is the next level bracket"; "when zones have large brackets, feel free to pop
-  -- up suggest zones halfway through, then pop up suggest going back to the zone later"; "north barrens is lower level
-  -- than southern barrens so a zone in-between them is usually what people do"
+  -- zone by level: after Durotar the Barrens, then the nearby zone of the next level bracket. A zone with a wide
+  -- bracket can suggest another zone halfway through and a return later: the northern Barrens are lower than the
+  -- southern Barrens, so a zone in between is the usual way
   local LZ = BBQ.LevelZones
   local TAUREN, UNDEAD = 6, 5
   local function evalAt(level, race, done, log)
@@ -1206,8 +1205,7 @@ T("zone by level: Durotar, the northern Barrens, a zone in between, back to the 
 end)
 
 T("zone by level: Durotar's quest chains may lead the route into Orgrimmar", function()
-  -- user, 2026-12-04: "it's okay to route players into places close by to cleanup/finish quest chains. like durotar has
-  -- quests that go into orgrimmar"
+  -- the route may go into a place close by to finish a quest chain: Durotar has quests that go into Orgrimmar
   local done = { [806] = true, [828] = true, [827] = true } -- Durotar's quests up to level 10, the Burning Blade's start
   for _, id in ipairs(model:QuestIds()) do
     local q = model:Quest(id)
@@ -1223,7 +1221,7 @@ T("zone by level: Durotar's quest chains may lead the route into Orgrimmar", fun
 end)
 
 T("the first evaluation of a new model pauses through its one-off work too (quest list, indexes); same result", function()
-  -- tester, 2026-12-04, /bbq perf after a reload: "evaluate 544 over 32 frames": about 17 ms a frame, because the
+  -- /bbq perf after a reload: "evaluate 544 over 32 frames": about 17 ms a frame, because the
   -- quest list (427 ms offline) and the indexes (187 ms) were built in one call before the evaluation's first pause
   local fresh = BBQ.Model.New(LiveData(), { { "forever", BBQ.FOREVER_OVERRIDES } }, {})
   local p = H.Progress({}); p:SetLog({})
@@ -1252,7 +1250,7 @@ T("the first evaluation of a new model pauses through its one-off work too (ques
 end)
 
 T("a walking re-plan pauses often enough: no stretch between two pauses over 10 ms (level 21 Orc Hunter, Stonetalon)", function()
-  -- tester, 2026-12-05, /bbq perf while walking: "route 157 over 11 frames", about 14 ms a frame against a 4 ms slice,
+  -- /bbq perf while walking: "route 157 over 11 frames", about 14 ms a frame against a 4 ms slice,
   -- because the pick-up search paused only every 100 quests (offline: 30 ms) and its placing every 10 (24 ms)
   local done = {}
   for _, id in ipairs(model:QuestIds()) do
@@ -1297,7 +1295,7 @@ T("a walking re-plan pauses often enough: no stretch between two pauses over 10 
 end)
 
 T("the distance to each start point and spawn can pause (the first route after logging in, nothing cached yet)", function()
-  -- tester, 2026-12-05, /bbq perf: "Longest route stretch without a pause: 26 ms (Questie's quest list) at
+  -- /bbq perf: "Longest route stretch without a pause: 26 ms (Questie's quest list) at
   -- Planner.lua:634": one quest's nearest start point or drop spawn, worked out cold, in one stretch
   local O = BBQ.Objectives
   local n = 0
@@ -1313,8 +1311,8 @@ T("the distance to each start point and spawn can pause (the first route after l
 end)
 
 T("a focused route (on the way to the next zone, a run) weighs only its own quests: no work on the rest", function()
-  -- tester, 2026-12-05, zone by level, after saying yes to Stonetalon: a walking re-plan went from about 75 to 320 ms
-  -- (8542 pauses): with a focus the level band is off, so every available quest was placed on the map, then left out
+  -- zone by level, after saying yes to Stonetalon: a walking re-plan went from about 75 to 320 ms (8542 pauses):
+  -- with a focus the level band is off, so every available quest was placed on the map, then left out
   local done = {}
   for _, id in ipairs(model:QuestIds()) do
     local q = model:Quest(id)

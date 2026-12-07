@@ -1,8 +1,8 @@
 -- needs: QuestieDB
--- The Leveling (beta) route preset (Core/Leveling.lua; user, 2026-12-04): experience from QuestieDB's Forever quest
--- XP table (QuestXP, with the game's reduction for quests below you), pickups of quests far below you skipped, more
--- experience for the walk first. Real data: an Orc in Durotar and the Barrens. These check properties of the preset,
--- not that it is the fastest way to level in WoW Forever.
+-- The Leveling (beta) route preset (Core/Leveling.lua): experience from QuestieDB's Forever quest XP table (QuestXP,
+-- with the game's reduction for quests below you), pickups of quests far below you skipped, more experience for the
+-- walk first. Real data: an Orc in Durotar and the Barrens. These check properties of the preset, not that it is the
+-- fastest way to level in WoW Forever.
 local BBQ = NS.BBQ
 local LV = BBQ.Leveling
 local data = LiveData()
@@ -93,7 +93,7 @@ T("leveling: Orcs in Durotar and the Barrens; more experience, and more per yard
 end)
 
 T("leveling: low quests in the log with nothing done are suggested for abandoning; worked, kept or near ones are not", function()
-  -- the user, 2026-12-04: "the leveling mode should suggest abandoning low level quests if they aren't worked at all"
+  -- the leveling preset suggests abandoning low quests in the log that have not been worked on at all
   local near
   for id, x in pairs(model.xp) do
     if type(x) == "table" and x[1] == 17 and model:Quest(id) then near = id break end
@@ -127,8 +127,8 @@ T("leveling: low quests in the log with nothing done are suggested for abandonin
 end)
 
 T("leveling: the route never picks up a quest it would then ask you to abandon (Boulderslide Ravine at 26)", function()
-  -- tester, 2026-12-06, level 26 in Stonetalon: "stuck in a loop accepting and abandoning" Boulderslide Ravine (6421,
-  -- level 18). Its follow-up Earthen Arise (6481, level 20) is 6 below: the pickup rule (7 below) took it, the
+  -- a level 26 character in Stonetalon looped accepting and abandoning Boulderslide Ravine (6421, level 18).
+  -- Its follow-up Earthen Arise (6481, level 20) is 6 below: the pickup rule (7 below) took it, the
   -- abandon rule (grey, 6 below) asked to drop it.
   local function untouched(id) return { id = id, title = "#" .. id, objectives = { { text = "x: 0/1", finished = false } } } end
   local p = H.Progress({})
@@ -153,9 +153,8 @@ T("leveling: the route never picks up a quest it would then ask you to abandon (
 end)
 
 T("leveling: a low quest that leads to a dungeon or class quest, or into a new zone, is never suggested for abandoning", function()
-  -- the user, 2026-12-04: "if the quest is part of a chain for a dungeon or class quest, then it doesn't get touched
-  -- because it will be done eventually". The tester's log at 19: The Forgotten Pools (13) leads on to Leaders of the
-  -- Fang (Wailing Caverns).
+  -- a quest in a chain for a dungeon or class quest is left alone: it will be done eventually. Example from a level 19
+  -- log: The Forgotten Pools (13) leads on to Leaders of the Fang (Wailing Caverns).
   LoadAddonFile("Data/Dungeons.lua")
   local dungeon = {}
   for _, d in ipairs(NS.DUNGEON_QUESTS) do for _, id in ipairs(d[4]) do dungeon[id] = true end end
@@ -172,13 +171,13 @@ T("leveling: a low quest that leads to a dungeon or class quest, or into a new z
   H.no(has(LV.AbandonList(model, log({ 1100 }), 45, { dungeon = dungeon }), 1100), "Lonebrow's Journal (to Razorfen Kraul): kept")
   H.no(has(LV.AbandonList(model, log({ 1665 }), 30, { dungeon = dungeon }), 1665), "Bartleby's Mug (warrior quests): kept")
   H.ok(has(LV.AbandonList(model, log({ 1492 }), 17, { dungeon = dungeon }), 1492), "Wharfmaster Dizzywig (11, no such chain) at 17: suggested")
-  -- a chain that goes on to quests worth doing, however far down (the user, 2026-12-04: "also quest chains that lead to
-  -- higher level quests for when/if you come back to a zone"): at 25, The Forgotten Pools (13) and the next four steps
-  -- (16) are grey; the sixth step, Leaders of the Fang (22), is not
+  -- a chain that goes on to quests worth doing, however far down (higher level quests for when you come back to a
+  -- zone): at 25, The Forgotten Pools (13) and the next four steps (16) are grey; the sixth step, Leaders of the
+  -- Fang (22), is not
   H.ok(LV.LeadsOn(model, 870, 25, 0, LV.ABANDON_DIFF, LV.CHAIN_DEPTH), "The Forgotten Pools leads on to a level 22 quest, 5 steps down")
   H.no(has(LV.AbandonList(model, log({ 870 }), 25, {}), 870), "kept for its chain, even with no dungeon list")
   H.ok(has(LV.AbandonList(model, log({ 870 }), 30, {}), 870), "at 30 the whole chain is grey: suggested (no dungeon list given)")
-  -- leads into a new zone (the user, 2026-12-04: "also breadcrumb quests for moving to a new zone")
+  -- leads into a new zone: breadcrumb quests for moving to the next zone are kept too
   H.ok(LV.ZoneLead(model, 840), "Conscript of the Horde: Durotar to the Barrens")
   H.no(has(LV.AbandonList(model, log({ 840 }), 20, { dungeon = dungeon }), 840), "Conscript of the Horde: kept")
   H.ok(model:Quest(676).breadcrumbFor, "The Hammer May Fall: a breadcrumb in the data")
@@ -193,4 +192,51 @@ T("leveling: a run (class quest, dungeon) still takes every quest of its chain",
   ctx.focus = { [790] = true } -- Sarkoth, level 3
   local r = BBQ.Planner.Plan(model, ctx)
   H.ok(H.StepIndex(r, "pickup", 790), "picked up in a run: " .. H.Describe(model, r))
+end)
+
+T("leveling: a pickup counts the walk its quest takes (Plainstrider Menace next door, Apothecary Zamah to Thunder Bluff)", function()
+  local near, far = LV.Footprint(model, 844), LV.Footprint(model, 853)
+  H.ok(near and near < 400, "Plainstrider Menace: a short walk from the Crossroads: " .. tostring(near))
+  H.ok(far and far > 2000, "Apothecary Zamah: Crossroads to Thunder Bluff: " .. tostring(far))
+  H.eq(LV.Efficiency(model, 844), LV.EFF_MAX, "a short quest counts for more")
+  H.eq(LV.Efficiency(model, 853), LV.EFF_MIN, "a long walk counts for less")
+  H.eq(LV.Efficiency(model, 999999), 1, "unknown: as it is")
+  local S = BBQ.Score
+  local w = S.Preset("leveling")
+  H.ok(w.half and w.half > S.TRAVEL_HALF, "the leveling travel cost keeps growing with distance: half " .. tostring(w.half))
+  H.ok(S.Travel(5000, w.half) - S.Travel(2000, w.half) > S.Travel(5000) - S.Travel(2000),
+    "5,000 yards cost more over 2,000 than with the other presets")
+end)
+
+T("leveling: the same quest experience for fewer yards than the 0.9.12 weights (Durotar and the Barrens)", function()
+  local S = BBQ.Score
+  local new = S.PRESETS.leveling
+  local old = {}
+  for k, v in pairs(new) do old[k] = v end
+  old.half, old.wT = nil, 3.5
+  local CROSSROADS, RAZOR = { map = 1413, x = 51.5, y = 30.3 }, { map = 1411, x = 52.0, y = 43.0 }
+  local function curve(level, pos, scope)
+    local r = plan({ level = level, pos = pos, scope = scope, preset = "leveling", maxSteps = 60 })
+    local c, x, y = {}, 0, 0
+    for _, s in ipairs(r.steps) do
+      y = y + (s.yards or 0)
+      if s.kind == "turnin" then for _, id in ipairs(s.quests) do x = x + (LV.Reward(model, id, level) or 0) end end
+      c[#c + 1] = { x, y }
+    end
+    return c
+  end
+  local function yardsTo(c, target) for _, v in ipairs(c) do if v[1] >= target then return v[2] end end end
+  local sumNew, sumOld = 0, 0
+  for _, sc in ipairs({ { 6, RAZOR, 1411 }, { 12, RAZOR, 1411 }, { 14, CROSSROADS, 1413 }, { 18, CROSSROADS, 1413 } }) do
+    local a = curve(sc[1], sc[2], { [sc[3]] = true })
+    local ref = LV.FOOT_REF
+    S.PRESETS.leveling, LV.FOOT_REF = old, nil
+    local b = curve(sc[1], sc[2], { [sc[3]] = true })
+    S.PRESETS.leveling, LV.FOOT_REF = new, ref
+    local target = 0.6 * math.min(a[#a][1], b[#b][1])
+    local ya, yb = yardsTo(a, target), yardsTo(b, target)
+    H.note(string.format("level %d, %s: %d xp in %d yards (0.9.12: %d)", sc[1], model:MapName(sc[3]), target, ya, yb))
+    sumNew, sumOld = sumNew + ya, sumOld + yb
+  end
+  H.ok(sumNew < sumOld, string.format("fewer yards in all: %d against %d", sumNew, sumOld))
 end)

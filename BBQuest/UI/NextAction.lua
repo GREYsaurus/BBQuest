@@ -289,8 +289,8 @@ function NA.PvpNames(step)
 end
 
 -- The items the step needs that are in your bank and not your bags (names, in order), or nil: a library book to
--- bring, a quest-starting item, an item to hand in or to use, or one the quest has you collect (tester 2026-11-28:
--- a book left in the bank).
+-- bring, a quest-starting item, an item to hand in or to use, or one the quest has you collect (e.g. a book left in
+-- the bank).
 function NA.BankItems(step)
   if not (step and R.model and R.BankCount) then return nil end
   local ids, seen = {}, {}
@@ -339,11 +339,11 @@ function NA.BankLine(step)
   return Wg.Hex(Wg.THEME.warn) .. string.format(L["In your bank: %s. Take it out first."], table.concat(names, ", ")) .. "|r"
 end
 
--- The items of a work step's quests that can be bought on the auction house (tester, 2026-11-29: Nogg's Ring Redo):
+-- The items of a work step's quests that can be bought on the auction house (e.g. Nogg's Ring Redo):
 -- their names, nil when none. Only items still short of the count asked for; the client says whether an item can be
 -- sold (Runtime.Sellable), so an item it has not loaded yet is left out until it has (GET_ITEM_INFO_RECEIVED).
 -- With the quest in your log, only items an open line of it names: the data may list more (Beasts of Thunder Ridge,
--- 96875: Cured Light Hide besides the Rough Lizard Hide the log asks for; tester, 2026-12-02).
+-- 96875: Cured Light Hide besides the Rough Lizard Hide the log asks for).
 local function logAsks(entry, name)
   if not (entry and entry.objectives and #entry.objectives > 0) then return true end
   local lname = name:lower()
@@ -364,7 +364,7 @@ function NA.AuctionItems(step)
     if ok and name and logAsks(R.progress and R.progress:Entry(id), name) then names[#names + 1] = name end
   end
   -- the step's own item objectives: not an item of its quests another step gets (Brutal Armor: the Iron Bar under
-  -- "Collect Smoky Iron Ingot 0/15"; tester, 2026-12-02)
+  -- "Collect Smoky Iron Ingot 0/15")
   local tasks = step.cluster and step.cluster.tasks
   if tasks then
     for _, t in ipairs(tasks) do

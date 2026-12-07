@@ -477,8 +477,8 @@ local function createPanel(frame)
       local q = R.model:Quest(id)
       add((q and q.name or ("quest " .. id)) .. " (" .. id .. ")", L["click: restore"], nil, function() R.SetIgnored(id, false) end)
     end
-    -- quest items you chose to keep instead of throwing away (the user, 2026-12-04: "add a reset button for ignored
-    -- item throwaways to the ignored panel"); the same as /bbq junk reset, one at a time or all
+    -- quest items you chose to keep instead of throwing away, with a reset; the same as /bbq junk reset, one at a
+    -- time or all
     section(L["Quest items you kept"])
     local kept = BBQ.Util.SortedKeys(Store.char.keepItems or EMPTY)
     if #kept == 0 then add(L["You have not kept any quest item."]) end
@@ -494,8 +494,8 @@ local function createPanel(frame)
         Store.char.keepItems = nil; R.Schedule("items", "junk"); panel:Refresh()
       end, { L["Suggest every kept item again"], L["Same as /bbq junk reset."] })
     end
-    -- low quests you chose to keep when the Leveling (beta) route asked to abandon them (the user, 2026-12-04); the
-    -- same as /bbq abandon reset, one at a time or all
+    -- low quests you chose to keep when the Leveling (beta) route asked to abandon them; the same as /bbq abandon
+    -- reset, one at a time or all
     section(L["Quests you kept from abandoning"])
     local keptQ = BBQ.Util.SortedKeys(Store.char.keepQuests or EMPTY)
     if #keptQ == 0 then add(L["You have not kept any quest from abandoning."]) return end
@@ -510,7 +510,7 @@ local function createPanel(frame)
     end, { L["Ask about every kept quest again"], L["Same as /bbq abandon reset."] })
   end
 
-  -- Books: books only mode, when to hand them in, and the books this character can still get (tester, 2026-11-30)
+  -- Books: books only mode, when to hand them in, and the books this character can still get
   local function fillBooks()
     local s = Store.Settings()
     section(L["Library books (this character)"])
@@ -545,7 +545,7 @@ local function createPanel(frame)
     section(L["Route (this character)"])
     add(L["Run the setup again"], nil, nil, function() if BBQ.Setup then BBQ.Setup.Show() end end,
       { L["Setup"], L["Route style, area, quest kinds and travel for this character, one page at a time."] })
-    -- route preset and scope: dropdowns (tester, 2026-11-30)
+    -- route preset and scope: dropdowns
     local presetTip = { strict = L["Lowest levels first, narrow level band."],
       balanced = L["Lower levels first; nearby work within the band wins over long trips."],
       travel = L["Wider level band; distance weighs most."],

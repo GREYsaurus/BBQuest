@@ -49,7 +49,7 @@ T("C4 progress reading: have/need, text, nothing", function()
   H.eq(p:ObjectiveCount(9, "Mottled Boar"), nil, "not in the log")
 end)
 
-T("C4b a name inside another's line: the line that is about it (Night Web's Hollow, tester 2026-12-03)", function()
+T("C4b a name inside another's line: the line that is about it (Night Web's Hollow)", function()
   -- "Night Web Spider" is also in "Young Night Web Spider slain": the young spiders' 3/10 was shown for both
   local p = H.Progress({})
   p:SetLog({ H.Log(380, false, { { text = "Young Night Web Spider slain: 3/10", finished = false },

@@ -110,7 +110,7 @@ function Model:Object(id) return view(self, "object", id) end
 function Model:Item(id) return view(self, "item", id) end
 
 -- yield (optional): called every 20 quests, so the first call (it converts every record of a live source: 427 ms
--- offline, in one frame after logging in; tester, 2026-12-04) can be spread over frames. The list is published only
+-- offline, in one frame after logging in) can be spread over frames. The list is published only
 -- once it is whole.
 function Model:QuestIds(yield)
   local ids = self.index.questIds
@@ -179,7 +179,7 @@ function Model:FoundAt(q)
   if #items ~= 1 or #(q.startObjects or EMPTY) == 0 or #(q.startNpcs or EMPTY) == 0 then return nil end
   local item = self:Item(items[1])
   -- an item with no source at all lies at the start object: A Ludite's Guide to Caring for Your Demonic Pet's book
-  -- (QuestieDB lists no drop for it; the Book object in the Swamp of Sorrows is its start, problem report 2026-11-28)
+  -- (QuestieDB lists no drop for it; the Book object in the Swamp of Sorrows is its start)
   local sourceless = item and #(item.npcDrops or EMPTY) == 0 and #(item.objectDrops or EMPTY) == 0
     and #(item.vendors or EMPTY) == 0 and #(item.itemDrops or EMPTY) == 0 and #(item.questRewards or EMPTY) == 0
   local out
@@ -194,8 +194,8 @@ end
 
 -- Quests a librarian offers only while you carry one of the library books he takes (any one): Friend of the Library
 -- and Greater Friend of the Library. Seen in game: Owen Thadd (Undercity) did not offer Friend of the Library at
--- level 19 or 20 without a book (problem reports, 2026-11-24); OneForAll's map pins learned the same rule from an
--- earlier report (librarians offer book quests only while you carry a book).
+-- level 19 or 20 without a book; OneForAll's map pins learned the same rule from an earlier report (librarians
+-- offer book quests only while you carry a book).
 Model.NEEDS_A_BOOK = { [78150] = true, [79536] = true, [82208] = true }
 
 -- The items of the found quests (library books) the quest's givers take, for a NEEDS_A_BOOK quest; nil for others.
@@ -223,8 +223,8 @@ end
 -- Capital cities (uiMap) and whose they are. Their quests span every level, so their quest levels say nothing about
 -- the danger there; and a library book in the other faction's capital waits until nothing else is left (Planner).
 -- Items to get first (QuestieDB's requiredSourceItems) that take more than one: the data gives no amount. Samophlange
--- Manual (3924): the cover and five pages (problem report 2026-11-29: one page took the pages off the step). The rest
--- from an offline scan of every quest with such items (2026-11-30), amounts from the quest text or Wowhead Classic's
+-- Manual (3924): the cover and five pages (with one, a single page took the pages off the step). The rest from an
+-- offline scan of every quest with such items, amounts from the quest text or Wowhead Classic's
 -- quest page; ones neither states (Dragonmaw Shinbones, Kitchen Assistance, Fetch 'n' Fletch) are left at one.
 Model.SOURCE_COUNTS = {
   [11148] = 5,   -- Samophlange Manual Page (Samophlange Manual)
@@ -243,9 +243,9 @@ Model.SOURCE_EACH = { [4702] = true, [5165] = true }
 Model.CAPITALS = { [1453] = "Alliance", [1455] = "Alliance", [1457] = "Alliance",
                    [1454] = "Horde", [1456] = "Horde", [1458] = "Horde" }
 -- The other faction's town a point lies in, for a character of `faction` ("Alliance" / "Horde"): its capital, or
--- within TOWN_YARDS of a flight point that only the other faction uses (Sentinel Hill's for a Horde character, tester
--- 2026-11-29: a book in the Westfall inn), with no flight point you can use that close (Light's Hope Chapel and
--- Everlook have one for each faction: shared towns). Returns the town's name or nil.
+-- within TOWN_YARDS of a flight point that only the other faction uses (Sentinel Hill's for a Horde character: a
+-- book in the Westfall inn), with no flight point you can use that close (Light's Hope Chapel and Everlook have one
+-- for each faction: shared towns). Returns the town's name or nil.
 Model.TOWN_YARDS = 250
 function Model:EnemyTown(p, faction)
   if not (p and p.map and faction) then return nil end
@@ -310,7 +310,7 @@ end
 -- A found quest is picked up from its giver only (FoundAt): the object in the world just gives the item.
 -- The other faction's NPC who gives and takes the same quests (QuestieDB lists one): the library books and Friend of
 -- the Library are Owen Thadd's (Undercity) and, for the Alliance, Garion Wendell's in the Mage Tower of Stormwind
--- (tester, 2026-11-28: he offers a turn-in quest for each book you carry, with the same milestone rewards).
+-- (he offers a turn-in quest for each book you carry, with the same milestone rewards).
 Model.TWIN_NPCS = { [211022] = 211033 }
 
 -- A quest's NPCs (givers or takers) with their twins, without those only the other faction can talk to when another
@@ -424,7 +424,7 @@ function Model:QuestsNamed(name) return name and self:BuildIndexes().byName[name
 -- The quest a giver offers under a title, where the game gives the title only (the greeting window): the quests of
 -- that name it starts (by creature id, or by its name for a copy of it under another id). All of them when several
 -- versions share the giver, but not one that needs another of them first: Orgnil Soulscar gives Threat from Below
--- 99051 and then 99052, the same title (tester, 2026-12-02: offering 99051 opened 99052 too).
+-- 99051 and then 99052, the same title (offering 99051 opened 99052 too).
 local function firstOfChain(self, ids)
   if #ids < 2 then return ids end
   local set = {}
@@ -534,7 +534,7 @@ Model.ESCORT_IDS = { [4322] = true, [6403] = true, [4506] = true, [1090] = true,
 -- type PvP (2026-11-28, ids only) that are not battleground quests here (Model:Special's "pvp" kind): The Final Message
 -- to the Wildhammer and its two before (into Aerie Peak), The Last Barov, Arena Master, Brawl at the Maul, Silithus
 -- and Eastern Plaguelands world PvP, Darkspear Islands, For Great Honor, Concerted Efforts, the Midsummer and Hallow's
--- End raids on the other faction; and as the tester found it: Digging for Answers (94727, Riverglades: a Twilight's
+-- End raids on the other faction; and, found in game: Digging for Answers (94727, Riverglades: a Twilight's
 -- Hammer miner in Sunnyglade). They stay their own kind: the PvP setting is only for battleground quests.
 Model.PVP_FLAG_IDS = {
   [1657] = true, [1658] = true, [5342] = true, [5344] = true, [7810] = true, [7841] = true, [7842] = true,
@@ -545,17 +545,17 @@ Model.PVP_FLAG_IDS = {
   [98901] = true, [98902] = true, [98903] = true, [98904] = true, [98905] = true, [98906] = true, [98907] = true,
   [98908] = true, [98919] = true, [99233] = true, [99234] = true
 }
--- What to do that the data does not say, by quest id, shown on its work steps (the tester's notes): Dwarven Digging
+-- What to do that the data does not say, by quest id, shown on its work steps (found in game): Dwarven Digging
 -- (746, Mulgore): the Broken Tools are the Prospector's Picks smashed at a forge.
 Model.QUEST_TIPS = {
   [746] = "Use the Prospector's Picks at the forge to smash them into Broken Tools.",
-  -- Strahnbrad Mystery (Alterac Mountains): the tester, 2026-11-29
+  -- Strahnbrad Mystery (Alterac Mountains)
   [95534] = "Use dynamite or an AoE fire spell for the Ancient Fire Elemental.",
 }
 function Model:QuestTip(id) return Model.QUEST_TIPS[id] end
 
 -- WoW Forever's Camping 101 quests (QuestSort -666 "Camping"): "Camping 101: Cooking" is finished by learning that
--- profession from the trainer it sends you to (tester, 2026-11-30: the step said only "talk to Gremlock Pilsnor").
+-- profession from the trainer it sends you to (without this, the step said only "talk to Gremlock Pilsnor").
 -- Returns the profession's skill line id and name, or nil.
 function Model:CampingSkill(q)
   local prof = q and q.sort == -666 and q.name and q.name:match("^Camping 101: (.+)$")
@@ -566,11 +566,11 @@ end
 
 function Model:FlagsPvp(q) return q ~= nil and Model.PVP_FLAG_IDS[q.id] == true end
 
--- Creature objectives that are no fight, by creature id: the words before its name in the step (the tester's notes).
--- Among the Faithful (92528, Shen'dar Highlands): the Wardrobe is hidden behind, not killed (2026-11-29). The
--- Western Watch (93926): Peacekeeper Vaaniel is found, talked to or her body inspected (2026-11-29).
--- Blood Tithe (92679): listen to Alvarion Windfield, find and talk to Aamelia Windfield (2026-11-29).
--- The Wounds of Betrayal (94489, Nightfang Den): the seven Injured Druids are healed (2026-11-29).
+-- Creature objectives that are no fight, by creature id: the words before its name in the step (found in game).
+-- Among the Faithful (92528, Shen'dar Highlands): the Wardrobe is hidden behind, not killed. The Western Watch
+-- (93926): Peacekeeper Vaaniel is found, talked to or her body inspected. Blood Tithe (92679): listen to Alvarion
+-- Windfield, find and talk to Aamelia Windfield. The Wounds of Betrayal (94489, Nightfang Den): the seven Injured
+-- Druids are healed.
 Model.CREATURE_VERBS = { [254128] = "hide behind", [252155] = "talk to or inspect", [252800] = "talk to",
   [252448] = "listen to",
   [258134] = "heal", [258137] = "heal", [258138] = "heal", [258275] = "heal", [258277] = "heal", [258288] = "heal",
@@ -581,18 +581,18 @@ Model.CREATURE_VERBS = { [254128] = "hide behind", [252155] = "talk to or inspec
   [4702] = "use the Kombobulator on" }
 
 -- The words of the log line an NPC objective goes with, where the line does not name the NPC (Desperate Times: Ayessa
--- Dawnsinger is "Recruit the Windshapers", Elaadrin Evengale "Recruit the High Order"; tester, 2026-11-29).
+-- Dawnsinger is "Recruit the Windshapers", Elaadrin Evengale "Recruit the High Order").
 Model.OBJECTIVE_LINES = { [251968] = "Windshapers", [252475] = "High Order" }
 
 -- The words for a place to reach, where neither the data nor the log says what to do there [quest id] = words.
--- Confront Lorthuna: the marked spot is the portal, the credit comes at the top, joining Elaadrin and Ayessa (tester,
--- 2026-11-29: took the portal, still 0/1, both waiting further on).
+-- Confront Lorthuna: the marked spot is the portal, the credit comes at the top, joining Elaadrin and Ayessa (after
+-- the portal the objective is still 0/1, both waiting further on).
 Model.EXPLORE_WORDS = {
   [92646] = "take the portal up to the Rohashi Spires, then join Elaadrin and Ayessa",
   [93835] = "take the portal up to the Rohashi Spires, then join Elaadrin and Ayessa",
 }
 
--- Quest-starting items too rare to hunt for (the tester, 2026-11-29): the Pendant of Myzrael (Crystal in the
+-- Quest-starting items too rare to hunt for: the Pendant of Myzrael (Crystal in the
 -- Mountains, Arathi Highlands). The route gets one only when nothing else is left (Planner), and no zone is suggested
 -- for it (Suggest); with the item in your bags its quest is started as usual.
 Model.RARE_STARTERS = { [4614] = true }

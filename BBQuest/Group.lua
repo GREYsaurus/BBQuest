@@ -97,7 +97,7 @@ function G.Partners()
 end
 
 -- Is this sender you? Your own messages come back to you. WoW Forever may give the sender in a longer form than
--- UnitName("player") ("Sabrine Grey has this quest too" for the tester's own character, 2026-12-02): your name
+-- UnitName("player") (your own character showed up as "Sabrine Grey has this quest too"): your name
 -- followed by a space or a hyphen counts too, and the game's full name.
 function G.IsMe(sender)
   if type(sender) ~= "string" then return false end

@@ -158,7 +158,7 @@ function QG.NoteOffers(event, npcId, npcName)
   -- everything it offers is open now: noted, so a quest whose prerequisite the game never flags as done is routed
   -- (Progress:ObserveAvailable)
   local fresh = false
-  -- (the greeting window may give titles only: Brakk's Camping 101 quests, tester 2026-12-02)
+  -- (the greeting window may give titles only: Brakk's Camping 101 quests)
   local open = {}
   for id in pairs(offered.ids) do open[id] = true end
   for name in pairs(offered.names) do
@@ -182,7 +182,7 @@ function QG.NoteOffers(event, npcId, npcName)
         for _, n in ipairs(q and q.startNpcs or {}) do if n == npcId then fromHere = true end end
         if fromHere and not progress:InLog(id) then
           -- only a quest open now: a later pick-up of the route waits for its prerequisites, and the giver can't
-          -- offer it yet (tester, 2026-12-05: Apothecary Renferrel gives A Recipe For Death 447 now, 451 after 450;
+          -- offer it yet (Apothecary Renferrel gives A Recipe For Death 447 now, 451 after 450;
           -- 451 was taken for closed, and the Ruins of Lordaeron run left out The New Plague)
           local openNow = R.eval and R.eval.state and R.eval.state[id] == "available"
           if offered.ids[id] or (q.name and offered.names[q.name]) then
@@ -199,8 +199,8 @@ function QG.NoteOffers(event, npcId, npcName)
     end
   end
   if #out > 0 or fresh then R.dirty = true end
-  -- a quest it held back is open: once the new route is in, auto quest looks at the window again (tester, 2026-12-02:
-  -- Brakk's Camping 101 quests were taken only at the second talk)
+  -- a quest it held back is open: once the new route is in, auto quest looks at the window again (otherwise Brakk's
+  -- Camping 101 quests were taken only at the second talk)
   if fresh then QG.autoAgain = event end
   return out, fresh
 end

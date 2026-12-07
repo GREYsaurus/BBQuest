@@ -69,10 +69,9 @@ function R.HiddenQuests()
 end
 
 -- Questie fills its list in a startup stage a few seconds after PLAYER_LOGIN (QuestieInit.Stages[1] calls
--- QuestieCorrections.Initialize), after the guide built its model, so the model starts on the snapshot. Tester,
--- 2026-12-02: "I have installed Questie and QuestieDB, but Tour Guide still uses the embedded hidden quests
--- snapshot." While Questie is loaded, this checks again every 2 seconds (for up to a minute) and swaps Questie's list
--- in once it is there. Returns true once the model uses Questie's list.
+-- QuestieCorrections.Initialize), after the guide built its model, so the model starts on the snapshot and would
+-- keep using it even with Questie installed. While Questie is loaded, this checks again every 2 seconds (for up to a
+-- minute) and swaps Questie's list in once it is there. Returns true once the model uses Questie's list.
 function R.UpgradeHidden()
   if not R.model then return false end
   if R.model.hiddenLive then return true end
@@ -740,8 +739,8 @@ local function inBags(id)
   local n = R.ItemCount(id)
   return n ~= nil and n > 0
 end
--- An item you have, in your bags or in your bank: the route does not send you to get it again (a library book left
--- in the bank, tester 2026-11-28); the next-step frame says to take it out (NextAction.BankLine).
+-- An item you have, in your bags or in your bank: the route does not send you to get it again (e.g. a library book
+-- left in the bank); the next-step frame says to take it out (NextAction.BankLine).
 local function hasItem(id)
   if inBags(id) then return true end
   local b = R.BankCount(id)
@@ -784,7 +783,7 @@ end
 -- fires far more often than the log changes).
 -- The second text is the part the evaluation reads (which quests, complete or failed): when only an objective's count
 -- changed (a quest item looted), no quest's state can change, so the route follows without evaluating every quest
--- again in one frame (tester, 2026-12-03: a stutter after every quest item picked up).
+-- again in one frame (that caused a stutter after every quest item picked up).
 local function logKey(entries)
   local parts, shape = {}, {}
   for _, e in ipairs(entries) do
@@ -832,10 +831,10 @@ function R.ScopeMaps(pos, pause)
   end
   if target then out[target] = true end
   -- a running world event's quests you can do (Seasonal / Events on): their maps join the route wherever they are,
-  -- so you do them before the event ends (the Darkmoon Faire; the tester, 2026-11-29). The planner puts them first.
+  -- so you do them before the event ends (e.g. the Darkmoon Faire). The planner puts them first.
   -- Only for the event's own quests: with the whole of Mulgore in the route's area for the Faire, every quest there
-  -- was weighed at each re-plan (tester, 2026-12-05: a walking re-plan went from about 75 to 270 ms when the Faire
-  -- started), and a low one there could set the lowest open level.
+  -- was weighed at each re-plan (a walking re-plan went from about 75 to 270 ms when the Faire started), and a low
+  -- one there could set the lowest open level.
   local maps, quests = R.EventMaps(pause)
   local extra = 0
   for map in pairs(maps) do if not out[map] then extra = extra + 1 end end
@@ -846,7 +845,7 @@ end
 -- The maps of the world-event quests the last evaluation routes (available, in your log or ready): where they are
 -- picked up and turned in; and those quests ({ [id] = true }). Empty when none (or the seasonal / event settings are off: those quests are then
 -- excluded, not available). pause (optional): called at each quest while the list of event quests is first built
--- (every quest in the data: 47 ms offline, 133 ms in one frame in game; tester, 2026-12-05); kept for the session.
+-- (every quest in the data: 47 ms offline, 133 ms in one frame in game); kept for the session.
 function R.EventMaps(pause)
   local out, quests, ev, model = {}, {}, R.eval, R.model
   if not (ev and model) then return out, quests end
@@ -940,7 +939,7 @@ function R.RunFirst()
     -- (a quest of several places whose part in this dungeon is done is not: A Moon-Kissed Blade after the lumber)
     -- A ready quest counts too when it is turned in in there (no turn-in place in the data): Deathstalkers in
     -- Shadowfang has no objectives, so the log calls it ready at once, and it ends at Deathstalker Vincent inside
-    -- (tester, 2026-11-30: it was left off the list)
+    -- (without this it was left off the list)
     if e and (not e.complete or BBQ.DungeonRun.TurnedInInside(R.model, id)) and not placed[id]
       and BBQ.DungeonRun.LeftHere(R.model, id, run.dungeon[1], e) then
       out[#out + 1] = id
@@ -983,8 +982,8 @@ function R.HoldInside(run)
   return out
 end
 
--- Dungeon quests in your log that wait for their dungeon's run (the user, 2026-12-04: Smart Drinks "should come up
--- when on the dungeon run for wailing caverns"; every dungeon quest, every preset): the ones you can do outside
+-- Dungeon quests in your log that wait for their dungeon's run (e.g. Smart Drinks comes up on the Wailing Caverns
+-- run; every dungeon quest, every preset): the ones you can do outside
 -- (Objectives.OutsideDungeon: Smart Drinks, Deviate Hides, Serpentbloom in the cave in front of Wailing Caverns; the
 -- others have no place outside anyway), not ready to turn in, and not part of the run going now:
 -- { [id] = dungeon name }, or nil. Only with dungeon quests switched on (without them there is no run to wait for).
@@ -1484,11 +1483,11 @@ end
 -- async: the re-plan runs in slices over frames (event-driven updates); direct calls plan at once.
 -- R.dirty: evaluate again. R.logCheck: read the log and evaluate only if it changed. R.itemCheck: re-plan only if a
 -- quest-starting item the planner asked about came or went.
--- On a flight path: the step stays as it was until you land (tester, 2026-11-29); the re-plans the game asked for
--- meanwhile (R.HELD_IN_FLIGHT, the position watcher) become one on landing (PLAYER_CONTROL_GAINED, or the position
--- watcher once you are off the taxi).
--- Dead or a ghost (tester, 2026-11-30: the step changing while you run back to your corpse is confusing): held the
--- same way until you are alive again (PLAYER_UNGHOST / PLAYER_ALIVE, or the position watcher).
+-- On a flight path: the step stays as it was until you land; the re-plans the game asked for meanwhile
+-- (R.HELD_IN_FLIGHT, the position watcher) become one on landing (PLAYER_CONTROL_GAINED, or the position watcher once
+-- you are off the taxi).
+-- Dead or a ghost (the step changing while you run back to your corpse is confusing): held the same way until you
+-- are alive again (PLAYER_UNGHOST / PLAYER_ALIVE, or the position watcher).
 function R.InFlight()
   if UnitOnTaxi and UnitOnTaxi("player") then return true end
   return UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") and true or false
@@ -1496,11 +1495,11 @@ end
 R.HELD_IN_FLIGHT = { zone = true, ["quest log"] = true, bags = true, events = true }
 
 -- An event-driven update that must evaluate runs in R.job's coroutine (R.ReplanSoon's driver): the evaluation pauses
--- every R.SLICE_MS like the route, then the route follows in the same job (tester, 2026-12-04: "evaluate 556" in one
--- frame after logging in). The flags are cleared only once its evaluation is done, so a newer update that replaces
--- the job evaluates again.
--- A quest accepted while an evaluation runs is never lost (tester, 2026-12-05, Wet Job: accepted, the route still said
--- to pick it up): R.flagGen counts the requests to evaluate, and a finished evaluation clears the flags only when no
+-- every R.SLICE_MS like the route, then the route follows in the same job (unsliced, /bbq perf showed "evaluate
+-- 556" in one frame after logging in). The flags are cleared only once its evaluation is done, so a newer update
+-- that replaces the job evaluates again.
+-- A quest accepted while an evaluation runs is never lost (e.g. Wet Job: accepted, yet the route still said to pick
+-- it up): R.flagGen counts the requests to evaluate, and a finished evaluation clears the flags only when no
 -- newer request came in while it ran; the log key is kept only once its evaluation is done; a walking re-plan waits
 -- for a running evaluation (its route follows anyway), and a full re-plan that ends one asks for a new update.
 local function sliced() return coroutine and debugprofilestop and CreateFrame and (R.SLICE_MS or 0) > 0 end
@@ -1691,8 +1690,8 @@ function R.Replan(async)
   end
   local clock = debugprofilestop
   local spent, frames = 0, 1
-  -- the longest stretch between two pauses and where it ended, for /bbq perf (tester, 2026-12-05: the route still
-  -- took ~17 ms a frame in game while offline no stretch was over 4 ms)
+  -- the longest stretch between two pauses and where it ended, for /bbq perf (the route once still took ~17 ms a
+  -- frame in game while offline no stretch was over 4 ms)
   local last, gap, gapAt
   local calls = 0
   if async then
@@ -1752,7 +1751,7 @@ function R.Replan(async)
   local perf = R.perfNow or perfStart(async and "walking" or "re-plan")
   R.perfNow = nil
   perf.plan, perf.frames, perf.gap, perf.gapAt, perf.prep = spent, frames, gap, gapAt, prep
-  -- how big the route was, for /bbq perf: a route that suddenly costs more tells why (tester, 2026-12-05)
+  -- how big the route was, for /bbq perf: a route that suddenly costs more tells why
   local nMaps = 0
   for _ in pairs(ctx.scopeMaps or EMPTY) do nMaps = nMaps + 1 end
   perf.size = { steps = #route.steps, maps = ctx.scopeMaps and nMaps or nil, eventMaps = ctx.scopeMaps and R.eventMapCount or nil,
@@ -2202,7 +2201,7 @@ function BBQ.Command(cmd)
       if not worst or one > worst.one then worst = { e = e, one = one } end
       if e.skipped then msg(string.format("%s: nothing changed (read log %s)", e.why, f(e.read)))
       elseif not e.eval and not e.plan and e ~= R.perfNow then
-        -- a background update that a newer one replaced before it finished (tester, 2026-12-04: "evaluate -, route -")
+        -- a background update that a newer one replaced before it finished (shown before as "evaluate -, route -")
         msg(string.format("%s: replaced by a newer update before it finished", e.why))
       else
         msg(string.format("%s: read log %s, evaluate %s%s, route %s over %s frames, display %s", e.why, f(e.read), f(e.eval),

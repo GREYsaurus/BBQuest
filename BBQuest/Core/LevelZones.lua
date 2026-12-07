@@ -1,13 +1,11 @@
 -- BB Quest: zone by level - one zone at a time, for your level, and when to move on
 -- SPDX-License-Identifier: GPL-3.0-only
 --
--- User, 2026-12-04: "a mode that routes to zones by level. Like after durotar it routes to barrens then after barrens
--- it routes to whatever close by zone that is the next level bracket. when you reach the lowest end of the next zone's
--- bracket, a pop up would come up asking if you would like to move on to the next zone. then if players accept it, the
--- guide would route remaining turn ins for their current zone, no pick ups unless needed breadcrumb quests for the next
--- zone"; "when zones have large brackets, feel free to pop up suggest zones halfway through, then pop up suggest going
--- back to the zone later"; "north barrens is lower level than southern barrens so a zone in-between them is usually
--- what people do". Pure functions (no WoW API):
+-- Routes to zones by level: after Durotar the Barrens, then whichever nearby zone is the next level bracket. On
+-- reaching the low end of the next zone's bracket, a popup offers to move on; once accepted, the guide routes the
+-- remaining turn-ins of the current zone and no pick-ups except breadcrumbs needed for the next zone. A zone with a
+-- large bracket may get a suggestion halfway through, and later one to go back to it (the northern Barrens are lower
+-- than the southern Barrens, so players usually do a zone in between). Pure functions (no WoW API):
 --   * LevelZones.RANGES: each zone's level range. The classic ranges, and Wowhead's Forever zones guide for the new
 --     ones (Zephras Isle 1-12, Riverglades 35-45, Mount Hyjal 55-60); Shen'dralas from its quests' levels (40-45).
 --   * A zone's work for you: its quests (by where they are given) open to you now or later (available, waiting for a
@@ -24,10 +22,10 @@
 --     Never within STAY levels of arriving (no back and forth), unless the zone is done. Zones are ranked by their
 --     start plus their distance (TRAVEL_LEVELS levels for each TRAVEL_YARDS yards), so the nearby zone wins a tie.
 --   * LevelZones.Pick: the zone to begin with when the mode is switched on.
---   * LevelZones.ChainMaps: places nearby the route may go to while it stays in a zone (user, 2026-12-04: "it's okay to
---     route players into places close by to cleanup/finish quest chains. like durotar has quests that go into
---     orgrimmar"): the cities on the same continent where the next quest of a chain from this zone is given or turned
---     in. Only cities: a chain into the next zone (Conscript of the Horde, to the Barrens) waits for moving on.
+--   * LevelZones.ChainMaps: places nearby the route may go to while it stays in a zone, to finish quest
+--     chains (Durotar has quests that go into Orgrimmar): the cities on the same continent where the next quest of a
+--     chain from this zone is given or turned in. Only cities: a chain into the next zone (Conscript of the Horde, to
+--     the Barrens) waits for moving on.
 --   * LevelZones.WrapFocus: moving on: this zone's quests in your log, and quests to pick up here that are turned in
 --     in the next zone (breadcrumbs); nothing else.
 local _, ns = ...

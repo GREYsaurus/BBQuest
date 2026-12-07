@@ -270,7 +270,7 @@ def main():
         path = os.path.join(OUT, "banner-" + name + ".png")
         make().convert("RGB").save(path)
         print("wrote", os.path.normpath(path))
-    # the one on the CurseForge page (the tester picked the map, 2026-11-30)
+    # the one on the CurseForge page (the map variant, CHOSEN)
     chosen = os.path.join(ROOT, "media", "banner_1280x400.png")
     VARIANTS[CHOSEN]().convert("RGB").save(chosen)
     print("wrote", os.path.normpath(chosen))

@@ -382,7 +382,7 @@ T("17b a full quest log routes to the area with the most turn-ins", function()
   p:SetLog({ H.Log(1, true), H.Log(2, true), H.Log(3, true), H.Log(4, true), H.Log(5, false, { { text = "Boar slain: 0/5" } }) })
   local pos = { map = 1, x = 20, y = 20 }
   local r = H.Plan(m, p, { pos = pos, logMax = 6, logReserve = 1 })
-  -- Quest 5's boars are right next to you, on the way: done first, so it is one more to hand in (tester, 2026-11-30)
+  -- Quest 5's boars are right next to you, on the way: done first, so it is one more to hand in
   H.ok(r.steps[1].kind == "work" and r.steps[1].quests[1] == 5, "step 1: the boars on the way (" .. H.Describe(m, r) .. ")")
   H.ok(table.concat(r.steps[1].why, "|"):find("on the way to turning in", 1, true), table.concat(r.steps[1].why, "|"))
   for i = 2, 4 do
@@ -398,8 +398,7 @@ T("17b a full quest log routes to the area with the most turn-ins", function()
 end)
 
 T("17f a nearly full log: easy work on the way to the turn-in comes first, work off the way does not", function()
-  -- tester, 2026-11-30: "if a player is on the way to turn in a quest and there is a kill quest on the way or closer,
-  -- they should go do that so they have more quests that can be turned in"
+  -- on the way to a turn-in, a kill quest on the way (or closer) is done first, so there are more quests to turn in
   local d = H.Data()
   H.Npc(d, 10, "Elder", { [1] = { { 60, 20 } } })        -- the turn-in, east
   H.Npc(d, 100, "Boar", { [1] = { { 40, 20 } } })        -- on the way east
@@ -453,8 +452,8 @@ T("17c without a reported log size, 40 is assumed (WoW Forever's quest log)", fu
 end)
 
 T("17d a low quest in the log with its turn-in in another zone does not hide this zone's quests", function()
-  -- reported: level 20 in Undercity with Return to Podrig (10) ready in the log, its turn-in in Silverpine. The
-  -- route found nothing (20-22 is above 10 + band) and the next zone went back and forth between Undercity and Tirisfal.
+  -- level 20 in Undercity with Return to Podrig (10) ready in the log, its turn-in in Silverpine. The route found
+  -- nothing (20-22 is above 10 + band) and the next zone went back and forth between Undercity and Tirisfal.
   local d = H.Data()
   H.Npc(d, 10, "Here Giver", { [1] = { { 50, 50 } } })
   H.Npc(d, 11, "Far Taker", { [2] = { { 50, 50 } } })
@@ -495,7 +494,7 @@ T("17e a nearly full quest log (35 of 40) favours turn-ins over new pick-ups", f
   H.deepEq(r.steps[1].tips, { "Your quest log is nearly full: turn-ins first." })
 end)
 
-T("18 a class quest wins a close call, but not a far trip (user, 2026-12-02)", function()
+T("18 a class quest wins a close call, but not a far trip", function()
   -- two quests at the same level; the warrior-only one a little farther than the ordinary one
   local function world(classX)
     local d = H.Data()

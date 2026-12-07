@@ -56,7 +56,7 @@ W.Color = color
 -- "|cffRRGGBB" for a theme colour.
 -- The controller in use: gamepad mode on (C_GamePad, else the GamePadEnable setting) and the controller the active
 -- input. The game says which input is active (GAME_PAD_ACTIVE_CHANGED); before it has, the virtual cursor counts.
--- Gamepad mode on with mouse and keyboard in use is not enough (tester, 2026-12-03: the report text was not selected).
+-- Gamepad mode on with mouse and keyboard in use is not enough (the report text was then not selected).
 W.padActive = nil
 local function padEnabled()
   local G = C_GamePad
@@ -74,15 +74,15 @@ function W.GamePad()
   if not padEnabled() then return false end
   if W.padActive ~= nil then return W.padActive end
   -- no controller input since the reload: only the controller's virtual cursor says it is in use. A connected device
-  -- is not enough (tester, 2026-12-03: gamepad mode on, device 5, mouse and keyboard in use, the text not selected)
+  -- is not enough (gamepad mode on, device 5, mouse and keyboard in use: the text was not selected)
   if IsGamePadCursorControlEnabled then
     local ok, on = pcall(IsGamePadCursorControlEnabled)
     if ok then return on == true end
   end
   return false
 end
--- What the game says about the controller, for the problem report (tester, 2026-12-03: the report text was still not
--- selected with the Gamepad UI setting off): gamepad mode, the GamePadEnable setting, the active device and the last
+-- What the game says about the controller, for the problem report (the report text was once still not selected with
+-- the Gamepad UI setting off): gamepad mode, the GamePadEnable setting, the active device and the last
 -- GAME_PAD_ACTIVE_CHANGED.
 function W.PadState()
   local G = C_GamePad
@@ -101,7 +101,7 @@ end
 
 -- A read-only text box to copy from (the Discord link, a problem report): selected and focused for Ctrl+C. Not in
 -- gamepad mode: a focused text box takes every key and controller button, and a controller has no Escape to let go of
--- it, so players had to reload (tester, 2026-12-02). There it takes no focus and no clicks (the virtual cursor would
+-- it, so players had to reload. There it takes no focus and no clicks (the virtual cursor would
 -- give it focus); the text stays readable.
 function W.CopyFocus(edit)
   local pad = W.GamePad()
@@ -352,8 +352,8 @@ function W.Button(parent, text, w, h, onClick)
 end
 
 -- A yes/no question in BB's Tour Guide's own window (W.confirm, made once): `text`, and `onYes` on Yes. Not the game's
--- StaticPopup: shown from addon code, its shared frames taint the gamepad interface until /reload (tester,
--- 2026-12-06: "taint (activeBar)" after a throw-away question). Returns the window.
+-- StaticPopup: shown from addon code, its shared frames taint the gamepad interface until /reload ("taint
+-- (activeBar)" after a throw-away question). Returns the window.
 function W.Confirm(text, onYes)
   local f = W.confirm
   if not f then

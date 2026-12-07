@@ -56,7 +56,7 @@ function O.ItemSource(model, itemId, questLevel, more)
               droppers = O.Droppers(model, itemId, questLevel), objects = {}, allDroppers = #(it and it.npcDrops or EMPTY),
               vendors = {}, containers = {}, rewards = {} }
   -- an NPC the data lists as both selling and dropping it sells it (Rhapsody Malt: Innkeeper Belm is in both lists;
-  -- tester, 2026-11-30: the step said "collect", not where to buy it)
+  -- otherwise the step said "collect", not where to buy it)
   if it and it.vendors and #it.vendors > 0 and #e.droppers > 0 then
     local sells, keep = {}, {}
     for _, v in ipairs(it.vendors) do sells[v] = true end
@@ -216,10 +216,9 @@ function O.SourceNames(model, src, spot)
 end
 
 -- The verb the quest's own text uses for a creature objective that is no kill: "Speak with Valennia Stormfist",
--- "Inspect the riding raptors", "Heal 5 Injured Deathguard", "Free Gol'dir" (the tester asked for a check of every
--- quest's verbs, 2026-11-29). Only when the text puts one of these verbs right before the creature's name (one of its
--- words of 4 letters or more, plural or not, within the next few words, before any kill word or the end of the
--- clause). The words shown, or nil.
+-- "Inspect the riding raptors", "Heal 5 Injured Deathguard", "Free Gol'dir" (from a check of every quest's verbs).
+-- Only when the text puts one of these verbs right before the creature's name (one of its words of 4 letters or more,
+-- plural or not, within the next few words, before any kill word or the end of the clause). The words shown, or nil.
 O.TEXT_VERBS = {
   { "speak with", "talk to" }, { "speak to", "talk to" }, { "talk to", "talk to" }, { "talk with", "talk to" },
   { "report to", "talk to" }, { "listen to", "listen to" }, { "inspect", "inspect" }, { "heal", "heal" },
@@ -335,7 +334,7 @@ function O.For(model, q)
     local e = { kind = "kill", verb = verb, id = id, name = n and n.name, targets = { ["npc:" .. id] = true },
                 points = model:NpcPoints(id) }
     -- a hidden kill-credit marker ("Credit", "[DNT] Kill Credit: Place Explosives") where the quest's item is used:
-    -- not a creature to kill (Valuable Vantages: place the Apothecary Vials on three peaks, problem report 2026-11-28)
+    -- not a creature to kill (Valuable Vantages: place the Apothecary Vials on three peaks)
     if not verb and given and given.name and n and n.name and (n.name == "Credit" or n.name:find("Kill Credit", 1, true)) then
       e.verb, e.useItem, e.useName, e.marker = "use", q.sourceItem, given.name, true
     elseif not verb and on and on.name and n and type(n.friendly) == "string" and n.friendly ~= "" and (n.rank or 0) == 0
@@ -360,7 +359,7 @@ function O.For(model, q)
   end
   -- kill credit from friendly creatures for the item the giver hands you: one objective, the item used on any of them,
   -- counted by the log's own line (Discipline: the Executor's Motivator on five of 23 Deathguards, "Deathguards
-  -- motivated: 0/5"; tester, 2026-12-03: the step said "Kill" for each Deathguard). A hostile or elite one: killed.
+  -- motivated: 0/5"; the step said "Kill" for each Deathguard otherwise). A hostile or elite one: killed.
   local useOn = given and given.name and #(obj.k or EMPTY) > 1
   for _, id in ipairs(useOn and obj.k or EMPTY) do
     local n = model:Npc(id)
@@ -412,8 +411,8 @@ function O.For(model, q)
     if made and made.id == id then
       e.made = true
       -- no object of the quest to use it at: the made item is the objective itself, made where you stand once you
-      -- hold the items (Samophlange Manual: the cover and five pages; problem report 2026-11-29, the route moved on
-      -- with no step to combine them)
+      -- hold the items (Samophlange Manual: the cover and five pages; the route moved on
+      -- with no step to combine them otherwise)
       if #(obj.o or EMPTY) == 0 then
         local names = {}
         for _, x in ipairs(sources) do names[#names + 1] = x.name or "?" end
@@ -453,7 +452,7 @@ function O.Unlisted(progress, questId, objs)
   for _, l in ipairs(lines) do
     local matched = false
     -- an item to get first has no line of its own: a line naming it is another objective's (Marla's Last Wish:
-    -- "Samuel's Remains Buried" is the grave's; tester, 2026-12-03, the grave was left out once the remains were held)
+    -- "Samuel's Remains Buried" is the grave's; the grave was left out once the remains were held)
     for _, o in ipairs(objs) do
       if not o.source and (has(l.text, o.name) or has(l.text, o.useName)) then matched = true break end
     end
@@ -471,7 +470,7 @@ end
 -- Is this objective done according to the quest log? true / false / nil (unknown: no matching log line).
 function O.Done(progress, questId, o)
   -- a kill-credit marker has no name in the log ("Credit"): its line is the one at its position (the log lists a
-  -- quest's objectives in the order the data does; Valuable Vantages, problem report 2026-11-28)
+  -- quest's objectives in the order the data does; Valuable Vantages)
   if o.marker and progress.LineAt then
     local done = progress:LineAt(questId, o.idx)
     if done ~= nil then return done end
@@ -480,7 +479,7 @@ function O.Done(progress, questId, o)
   if done == nil and o.useName then done = progress:ObjectiveFinished(questId, o.useName) end
   if done == nil and o.lineName then done = progress:ObjectiveFinished(questId, o.lineName) end
   -- an NPC to talk to whose log line names no one (Desperate Times: "Recruit the Windshapers" is Ayessa Dawnsinger
-  -- and Elaadrin Evengale, both whatever your faction; problem report 2026-11-29): the one log line no objective of
+  -- and Elaadrin Evengale, both whatever your faction): the one log line no objective of
   -- the quest names, and before it is finished, whether you picked this NPC's dialogue option for the quest
   if done == nil and o.siblings and progress.UnnamedLine then
     done = progress:UnnamedLine(questId, o.siblings)
@@ -495,7 +494,7 @@ end
 -- cached on the travel graph per spawn list and CACHE_GRID cell of `from`, like the travel costs it is made of).
 local spotFor
 -- yield (optional): called at each spawn point, so a planner in a coroutine can pause there (the first route after
--- logging in works out the distance to hundreds of spawns with nothing cached; tester, 2026-12-05: 26 ms in one frame).
+-- logging in works out the distance to hundreds of spawns with nothing cached: 26 ms in one frame).
 function O.Spot(model, travel, o, from, yield)
   if not (travel and o.points) then return spotFor(model, travel, o, from, yield) end
   local byPoints = travel.spotCache
@@ -511,7 +510,7 @@ end
 -- A drop from creatures only: the camps worth farming it at. On each map, the spawn points with at least O.CAMP_SHARE
 -- of the spawns around that map's busiest point (within SPOT_RADIUS) - not a handful when a camp of thirty stands on
 -- the same map (Hidden Enemies' Lieutenant's Insignia, a 20% drop: six Burning Blade on Thunder Ridge, thirty at Skull
--- Rock; tester, 2026-12-02). Any point does for a likely drop (O.SURE_DROP or more where the chance is known), and
+-- Rock). Any point does for a likely drop (O.SURE_DROP or more where the chance is known), and
 -- for anything else. Cached on the objective.
 O.CAMP_SHARE = 1 / 3
 O.SURE_DROP = 50 -- percent
@@ -526,7 +525,7 @@ function O.CampPoints(model, o, yield)
   end
   if not farm then o.campPoints = pts; return pts end
   -- kept for the session: each route update builds its objectives anew, and comparing hundreds of spawns pairwise
-  -- took up to 76 ms in one frame (Identifying the Brood, 384 spawns; stutters reported 2026-12-02)
+  -- took up to 76 ms in one frame (Identifying the Brood, 384 spawns: stutters)
   local cache = model.index.campPoints
   if not cache then cache = {}; model.index.campPoints = cache end
   local key = tostring(o.quest) .. ":" .. tostring(o.idx) .. ":" .. tostring(o.id) .. ":" .. #pts
@@ -595,7 +594,7 @@ end
 
 -- The spawn points worth farming a drop at: when some point has O.FARM_CAMP or more spawns within SPOT_RADIUS (itself
 -- included), only the points that do; a lone spawn is a poor place to farm and may not be there at all (Strahnbrad
--- Mystery's Singed Note: one Syndicate Wizard listed near Sofera's Naze, none seen there by the tester, 2026-11-29;
+-- Mystery's Singed Note: one Syndicate Wizard listed near Sofera's Naze, none seen there in game;
 -- twenty in Strahnbrad). Otherwise the points as they are.
 O.FARM_CAMP = 3
 function O.FarmPoints(model, points, yield)

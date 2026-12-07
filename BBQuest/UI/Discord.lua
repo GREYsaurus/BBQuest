@@ -6,8 +6,8 @@
 -- blurple so it stands out on the page; it sits at the top right of the quest window's Settings page, and
 -- /bbq discord opens the same window.
 --
--- Once per account, at a login, the same window opens by itself to announce the Discord (user, 2026-12-02: "a one
--- time pop up for people already using the addon"). Closing it in any way (Got it, the X, Escape) remembers that in
+-- Once per account, at a login, the same window opens by itself to announce the Discord (also for players who already
+-- use the addon). Closing it in any way (Got it, the X, Escape) remembers that in
 -- the account record (discordSeen), so it never comes back. Not while the setup wizard is due (it waits for a later
 -- login), not in combat (it waits for combat to end).
 local _, ns = ...
