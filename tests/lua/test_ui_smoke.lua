@@ -3419,6 +3419,20 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   PL.Tick()
   local m = last("M")
   H.ok(m and m[3] == 1411 and m[4] == "Durotar" and m[8] == -1000 and m[10] == -6000, "the map's real corners")
+  -- a "secret" value (no arithmetic allowed in this client) is left out, not an error
+  local SECRET = setmetatable({}, { __mul = function() error("attempt to perform arithmetic on a secret number value") end })
+  issecretvalue = function(v) return v == SECRET end
+  GetUnitSpeed = function() return SECRET end
+  H.eq(PL.Round(SECRET), nil, "a secret value: left out")
+  H.eq(PL.Round(12.34), 12.3, "a plain number: rounded")
+  local savedPos = C_Map.GetPlayerMapPosition
+  C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.5, 0.5 end } end -- moved: a new place
+  local okTick, tickErr = pcall(PL.Tick)
+  H.ok(okTick, "the tick goes on with a secret speed: " .. tostring(tickErr))
+  local p = last("P")
+  H.ok(p and p[4] == 50 and p[8] == nil, "the place is kept, the speed left out")
+  C_Map.GetPlayerMapPosition = savedPos
+  issecretvalue = nil
   local n0 = #log.entries
   PL.Map(1411)
   H.eq(#log.entries, n0, "once per map")

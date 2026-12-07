@@ -36,7 +36,15 @@ local PL = { CAP = 20000, TICK = 10, MOVE = 15, SLOW_MS = 20 }
 BBQ.PlayLog = PL
 
 local function now() return time and time() or 0 end
-local function r1(v) return v and math.floor(v * 10 + 0.5) / 10 or nil end
+-- Some values come back "secret" in this client (no arithmetic, no comparing, while add-on code runs): those are
+-- left out (nil) rather than stopping the tick.
+local function secret(v) return issecretvalue ~= nil and v ~= nil and issecretvalue(v) or false end
+local function r1(v)
+  if v == nil or secret(v) or type(v) ~= "number" then return nil end
+  local ok, out = pcall(function() return math.floor(v * 10 + 0.5) / 10 end)
+  return ok and out or nil
+end
+PL.Round = r1
 
 local function log()
   local db = BBQuestCharDB
@@ -145,6 +153,7 @@ function PL.Map(map)
       x1, y1 = p1:GetXY()
     end
   end
+  if secret(inst) then inst = nil end
   PL.Add("M", map, info.name, info.mapType, info.parentMapID, inst, r1(x0), r1(y0), r1(x1), r1(y1))
 end
 
@@ -180,8 +189,10 @@ function PL.Tick()
     if moved then
       lastPos = p
       local speed = GetUnitSpeed and GetUnitSpeed("player") or nil
+      local mounted = IsMounted and IsMounted()
+      if secret(mounted) then mounted = nil end
       PL.Add("P", p.map, r1(p.x), r1(p.y), UnitOnTaxi and UnitOnTaxi("player") and 1 or 0,
-        IsMounted and IsMounted() and 1 or 0, r1(speed))
+        mounted and 1 or 0, r1(speed))
     end
   end
   -- errors captured since the last tick
