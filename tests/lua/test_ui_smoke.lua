@@ -3392,6 +3392,14 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   GetQuestID = function() return 788 end
   fire("QUEST_DETAIL")
   H.eq(last("Q")[3], 788, "a quest offered"); H.eq(last("Q")[4], 3143, "by whom")
+  -- the quest window is closed by the time an accept or turn-in registers: the giver comes from the last window
+  UnitGUID = function(u) if u == "player" then return "Player-1-00000001" end end
+  fire("QUEST_ACCEPTED", 999998)
+  H.eq(last("A")[6], 3143, "the giver from the quest window, after it closed"); H.eq(last("A")[4], 0, "not on the route")
+  fire("QUEST_TURNED_IN", 788, 200, 0)
+  H.eq(last("T")[7], 3143, "the NPC handed in to, after the window closed")
+  fire("QUEST_ACCEPTED", 999997)
+  H.eq(last("A")[4], 3, "a follow-up offered at the turn-in, not off the route")
   H.no(PL.frame._events.COMBAT_LOG_EVENT_UNFILTERED, "never the combat log event (protected for add-ons in this client)")
   fire("CHAT_MSG_COMBAT_XP_GAIN", "Scorpid Worker dies, you gain 45 experience.")
   H.eq(last("k")[3], "Scorpid Worker", "a kill, from the experience message"); H.eq(last("k")[4], 45, "and its experience")
