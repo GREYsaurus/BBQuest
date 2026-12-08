@@ -718,7 +718,7 @@ Done so far (2026-11-22):
   saved; the recording shows Blueleaf Tubers (1221), a Razorfen Kraul quest, still in the log). Now dungeon quests
   that wait for their dungeon's run are not part of it, and when the route for the rest comes out empty (not for a
   full log), the next zone becomes the level zone at the next update. Test: ui_smoke "zone by level: ..." (fails
-  without the fix). Not checked in game.
+  without the fix). Checked in game 2026-12-08: works.
 * After 0.9.14 (2026-12-08): Throw Away no longer deletes the item from addon code. Answering Yes in the addon's
   throw-away window gave "[ADDON_ACTION_BLOCKED] AddOn 'BBQuest' tried to call the protected function 'UNKNOWN()'"
   from DeleteCursorItem (Leftovers.lua, through SafeCall and the window's Yes button), with the controller check
