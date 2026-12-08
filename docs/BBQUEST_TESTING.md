@@ -675,7 +675,7 @@ Done so far (2026-11-22):
   hand-kept list of quests offered only while you carry an item (Data/ForeverOverrides.lua, FOREVER_NEEDS_ITEM, the
   same handling as the librarians' book quests), with a note on what to bring and where. Not known: whether De Vries
   waits for the item or for the still being used once; carrying the item covers both. The route does not yet send
-  you to the still by itself. Test: realdata "An Apple Treat (91738)..." (fails without the fix). Not checked in game.
+  you to the still by itself. Test: realdata "An Apple Treat (91738)..." (fails without the fix). Checked in game 2026-12-07: works (no errors).
 * After 0.9.12 (2026-12-07): A Taste of Darkness (95771) is no longer routed or offered as a class quest run. A level 7
   Human Paladin was offered a run for it, walked from Elwynn to Ada Gelhardt at the Darkened Bank in Duskwood, and she
   offered nothing; the run then said "done". The quest has no objectives and starts and ends at Ada, who on Forever (as
@@ -684,7 +684,7 @@ Done so far (2026-11-22):
   of quests Forever never offers (Data/ForeverOverrides.lua, FOREVER_NOT_OFFERED; /bbq why gives the reason). Also, a
   class run that empties because its giver did not offer the quest now says so, with the giver and /bbq why, instead of
   "done". Tests: realdata "A Taste of Darkness (95771)..." and ui_smoke "class quest run: when its giver did not offer
-  the quest..." (both fail without the fix). Not checked in game.
+  the quest..." (both fail without the fix). Checked in game 2026-12-07: works (no errors).
 * Development only, never released (2026-12-07): a play recorder for the developer's own copy (the user: "I don't
   want any kind of tracking or recording on for anyone else that uses the addon"; "only for us to use to improve the
   addon"). tools/dev/PlayLog.lua is outside the BBQuest folder that releases zip up; tools/dev/sync_dev.py mirrors
@@ -697,24 +697,24 @@ Done so far (2026-11-22):
   Data/Maps.lua; which corner is which is still to be confirmed from a real recording), where quests were taken and
   handed in and from which NPC, quests offered and left, where objective counts went up, kills by creature, time in
   combat, mount and speed, hearthstone uses, rested experience. Test: ui_smoke "play recorder..." (not in the add-on's TOC; on at login in the development copy).
-  Not checked in game.
+  Checked in game 2026-12-07: works (no errors).
 * Development only, never released (2026-12-07): the play recorder keeps the NPC of the last quest window (gossip,
   greeting, details, progress, reward) for 30 seconds, so accepts and turn-ins name their NPC (the window is closed by
   the time the game reports them). A quest accepted within a minute of a turn-in that it follows, or within 10 seconds
   from the same NPC, is marked a follow-up offered at the turn-in (3) instead of off the route; playlog.py counts
   those apart and treats older recordings the same way (an accept within 15 seconds of a turn-in). In the first
   recording to level 9, all 6 "off-route" accepts were such follow-ups. Test: ui_smoke "play recorder..." (fails
-  without the change). Not checked in game.
+  without the change). Checked in game 2026-12-07: works (no errors).
 * Development only, never released (2026-12-07): the play recorder saves every setting the character runs with (G:
   the account's settings with the character's own on top, and the quest kinds turned on) at each session start and
   whenever one changes. playlog.py shows them per character, the first in full and then only what changed; for
   recordings made before this, the settings as saved now (account and character files). Test: ui_smoke "play
-  recorder..." (fails without the change). Not checked in game.
+  recorder..." (fails without the change). Checked in game 2026-12-07: works (no errors).
 * After 0.9.12 (2026-12-07): the Ignored page lists the class quests and dungeon runs this character said No thanks
   to, each with "click: offer again", and a reset row for all of them ("Offer every declined class quest again",
   "Offer every declined dungeon run again"). New commands: `/bbq class reset` and `/bbq dungeon reset`. Before, a
   No thanks could not be taken back. Test: ui_smoke "ignored page: class quests and dungeon runs you said No thanks
-  to..." (fails without the change). Not checked in game.
+  to..." (fails without the change). Checked in game 2026-12-07: works (no errors).
 * After 0.9.12 (2026-12-07): Leveling (beta) pathing tuned for the walk (the user, 2026-12-07: "an optimization pass
   on the leveling beta pathing"). Measured offline over 28 zones, levels 6 to 59, both factions, single-zone routes
   of 60 steps, at those levels and 3 levels higher: the yards and steps the route takes to earn the same quest
@@ -726,7 +726,7 @@ Done so far (2026-11-22):
   (no gain), skipping long-walk quests outright (less experience, no better per yard). Not modelled: kill time, drop
   chances, mob experience, rested experience; a better route by this measure is not shown to level faster in game.
   Tests: leveling "a pickup counts the walk its quest takes..." and "the same quest experience for fewer yards than
-  the 0.9.12 weights..." (both fail without the change). Not checked in game.
+  the 0.9.12 weights..." (both fail without the change). Checked in game 2026-12-07: works (no errors).
 * 0.9.12 (2026-12-06): the throw-away and abandon questions use BB's Tour Guide's own window (tester,
   2026-12-06, a player on a controller: after answering a throw-away pop-up, another addon reported "taint
   (activeBar): the game's gamepad interface was changed from BBQuest's code", and the game could refuse its own
