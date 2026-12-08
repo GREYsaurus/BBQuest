@@ -12,7 +12,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom (recommended) draws the arrow; an addon with a TomTom-compatible API works too. Questie is optional.
 
-**Status: 0.9.13, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.9.14, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -25,16 +25,14 @@ I made BB's Tour Guide for my wife, first and foremost. She doesn't care about b
 
 If you like it too, please favorite it on CurseForge and leave a comment.
 
-## What's new in 0.9.13
+## What's new in 0.9.14
 
-Fixes for Leveling (beta) and controllers, a way to take back a No thanks, and two quests that can't be done as routed.
+TomTom is now optional, and Zone by level moves you on when your zone runs out.
 
-- **Leveling (beta): no more pick up, then abandon with auto accept:** auto accept could still take a low quest at a quest giver, or one offered the moment you turned in, and the route then asked you to abandon it right away. It now leaves those quests alone (in a quest window it says so in chat); you can still accept them yourself.
-- **Leveling (beta): less walking:** long trips cost more the farther they go, and a quest counts the walk it takes, from the giver through its objectives to the turn-in. In offline tests over 28 zones, the routes walked 7 to 10% fewer yards for the same quest experience.
-- **Take back a No thanks:** the Ignored page now lists the class quests and dungeon runs you said No thanks to; click one to have it offered again, or reset them all. Also /bbq class reset and /bbq dungeon reset.
-- **Throw Away with a controller:** with a controller, Yes in the throw-away question could fail with a blocked-action error. With a controller, Throw Away now says in chat to throw the item away from your bags (it has a red X).
-- **A Taste of Darkness:** no longer routed or offered as a class quest run: it is a rune encounter, not a quest to take on WoW Forever. A class quest run whose giver doesn't offer its quest now says so instead of "done".
-- **An Apple Treat:** routed only while you carry a Thunder Applejack (from the Applejack Still, for a Shiny Red Apple).
+- **TomTom is optional:** BB's Tour Guide now requires only QuestieDB. TomTom is still recommended for the arrow, and an addon with a TomTom-compatible API works too.
+- **Zone by level: on to the next zone when this one runs out:** when the route has nothing left in your level zone, the next zone is offered right away, even if you just arrived. Before, the guide could sit on "nothing left here" and suggest the city you were standing in. The offer also prefers a zone for your level.
+- **Leveling (beta): next-zone suggestions:** the suggestion no longer counts low quests the route skips, so it no longer sends you to a zone where the route takes nothing.
+- **Wording:** the zone popup reads "the quests in your log from The Barrens" instead of "the The Barrens quests".
 
 Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases).
 

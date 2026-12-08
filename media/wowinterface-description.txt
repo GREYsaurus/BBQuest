@@ -126,17 +126,15 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 [b]Will it slow my game down?[/b]
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, [font=Courier New]/bbq perf[/font] shows the timings to include in a report.
 
-[size=4][b]What's new in 0.9.13[/b][/size]
+[size=4][b]What's new in 0.9.14[/b][/size]
 
-Fixes for Leveling (beta) and controllers, a way to take back a No thanks, and two quests that can't be done as routed.
+TomTom is now optional, and Zone by level moves you on when your zone runs out.
 
 [list]
-[*][b]Leveling (beta): no more pick up, then abandon with auto accept:[/b] auto accept could still take a low quest at a quest giver, or one offered the moment you turned in, and the route then asked you to abandon it right away. It now leaves those quests alone (in a quest window it says so in chat); you can still accept them yourself.
-[*][b]Leveling (beta): less walking:[/b] long trips cost more the farther they go, and a quest counts the walk it takes, from the giver through its objectives to the turn-in. In offline tests over 28 zones, the routes walked 7 to 10% fewer yards for the same quest experience.
-[*][b]Take back a No thanks:[/b] the Ignored page now lists the class quests and dungeon runs you said No thanks to; click one to have it offered again, or reset them all. Also /bbq class reset and /bbq dungeon reset.
-[*][b]Throw Away with a controller:[/b] with a controller, Yes in the throw-away question could fail with a blocked-action error. With a controller, Throw Away now says in chat to throw the item away from your bags (it has a red X).
-[*][b]A Taste of Darkness:[/b] no longer routed or offered as a class quest run: it is a rune encounter, not a quest to take on WoW Forever. A class quest run whose giver doesn't offer its quest now says so instead of "done".
-[*][b]An Apple Treat:[/b] routed only while you carry a Thunder Applejack (from the Applejack Still, for a Shiny Red Apple).
+[*][b]TomTom is optional:[/b] BB's Tour Guide now requires only QuestieDB. TomTom is still recommended for the arrow, and an addon with a TomTom-compatible API works too.
+[*][b]Zone by level: on to the next zone when this one runs out:[/b] when the route has nothing left in your level zone, the next zone is offered right away, even if you just arrived. Before, the guide could sit on "nothing left here" and suggest the city you were standing in. The offer also prefers a zone for your level.
+[*][b]Leveling (beta): next-zone suggestions:[/b] the suggestion no longer counts low quests the route skips, so it no longer sends you to a zone where the route takes nothing.
+[*][b]Wording:[/b] the zone popup reads "the quests in your log from The Barrens" instead of "the The Barrens quests".
 [/list]
 
 [size=4][b]Links and support[/b][/size]
