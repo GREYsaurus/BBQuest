@@ -112,12 +112,16 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.12
+## What's new in 0.9.13
 
-Two small fixes: a Leveling (beta) loop, and a problem with controllers.
+Fixes for Leveling (beta) and controllers, a way to take back a No thanks, and two quests that can't be done as routed.
 
-- **Leveling (beta): no more pick up, then abandon:** the route could pick up a low quest and then ask you to abandon it, over and over (a quest whose follow-up is 6 levels below you). The route now skips any quest it would ask you to abandon, and it no longer asks about the quests of a move to the next zone.
-- **Controllers:** the questions to throw away an item or abandon a quest used the game's own pop-up, which could stop the game's controller actions from working until a /reload. They now open in BB's Tour Guide's own small window (Yes or No).
+- **Leveling (beta): no more pick up, then abandon with auto accept:** auto accept could still take a low quest at a quest giver, or one offered the moment you turned in, and the route then asked you to abandon it right away. It now leaves those quests alone (in a quest window it says so in chat); you can still accept them yourself.
+- **Leveling (beta): less walking:** long trips cost more the farther they go, and a quest counts the walk it takes, from the giver through its objectives to the turn-in. In offline tests over 28 zones, the routes walked 7 to 10% fewer yards for the same quest experience.
+- **Take back a No thanks:** the Ignored page now lists the class quests and dungeon runs you said No thanks to; click one to have it offered again, or reset them all. Also /bbq class reset and /bbq dungeon reset.
+- **Throw Away with a controller:** with a controller, Yes in the throw-away question could fail with a blocked-action error. With a controller, Throw Away now says in chat to throw the item away from your bags (it has a red X).
+- **A Taste of Darkness:** no longer routed or offered as a class quest run: it is a rune encounter, not a quest to take on WoW Forever. A class quest run whose giver doesn't offer its quest now says so instead of "done".
+- **An Apple Treat:** routed only while you carry a Thunder Applejack (from the Applejack Still, for a Shiny Red Apple).
 
 ## Links and support
 
