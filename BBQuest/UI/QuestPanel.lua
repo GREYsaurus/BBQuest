@@ -498,16 +498,47 @@ local function createPanel(frame)
     -- reset, one at a time or all
     section(L["Quests you kept from abandoning"])
     local keptQ = BBQ.Util.SortedKeys(Store.char.keepQuests or EMPTY)
-    if #keptQ == 0 then add(L["You have not kept any quest from abandoning."]) return end
+    if #keptQ == 0 then add(L["You have not kept any quest from abandoning."]) end
     for _, id in ipairs(keptQ) do
       local q = R.model:Quest(id)
       add((q and q.name or ("quest " .. id)) .. " (" .. id .. ")", L["click: ask again"], nil, function()
         R.KeepQuest(id, false); panel:Refresh()
       end, { q and q.name or tostring(id), L["The Leveling (beta) route asks again whether to abandon it, while it is far below you with nothing done."] })
     end
-    add(L["Ask about every kept quest again"], L["click: reset"], TH.accent, function()
-      Store.char.keepQuests = nil; R.Schedule(nil, "abandon"); panel:Refresh()
-    end, { L["Ask about every kept quest again"], L["Same as /bbq abandon reset."] })
+    if #keptQ > 0 then
+      add(L["Ask about every kept quest again"], L["click: reset"], TH.accent, function()
+        Store.char.keepQuests = nil; R.Schedule(nil, "abandon"); panel:Refresh()
+      end, { L["Ask about every kept quest again"], L["Same as /bbq abandon reset."] })
+    end
+    -- class quest and dungeon run popups answered with No thanks; the same as /bbq class reset and /bbq dungeon
+    -- reset, one at a time or all
+    section(L["Class quests you said No thanks to"])
+    local classes = BBQ.Util.SortedKeys(Store.char.classDeclined or EMPTY)
+    if #classes == 0 then add(L["You have not said No thanks to any class quest."]) end
+    for _, id in ipairs(classes) do
+      local name = R.ClassQuestName(id)
+      add(name .. " (" .. id .. ")", L["click: offer again"], nil, function()
+        R.UndeclineClass(id); panel:Refresh()
+      end, { name, L["The class quest popup offers a run for it again when it is open for you."] })
+    end
+    if #classes > 0 then
+      add(L["Offer every declined class quest again"], L["click: reset"], TH.accent, function()
+        R.UndeclineClass(); panel:Refresh()
+      end, { L["Offer every declined class quest again"], L["Same as /bbq class reset."] })
+    end
+    section(L["Dungeon runs you said No thanks to"])
+    local dungeons = BBQ.Util.SortedKeys(Store.char.dungeonDeclined or EMPTY)
+    if #dungeons == 0 then add(L["You have not said No thanks to any dungeon run."]) end
+    for _, name in ipairs(dungeons) do
+      add(name, L["click: offer again"], nil, function()
+        R.UndeclineDungeon(name); panel:Refresh()
+      end, { name, L["The dungeon popup offers a run for it again when you are close to outleveling it."] })
+    end
+    if #dungeons > 0 then
+      add(L["Offer every declined dungeon run again"], L["click: reset"], TH.accent, function()
+        R.UndeclineDungeon(); panel:Refresh()
+      end, { L["Offer every declined dungeon run again"], L["Same as /bbq dungeon reset."] })
+    end
   end
 
   -- Books: books only mode, when to hand them in, and the books this character can still get
