@@ -17,7 +17,9 @@ import lupa.lua51 as lupa
 
 ROOT = Path(__file__).resolve().parents[2]
 WTF = Path(r"E:\Blizzard Games\World of Warcraft\_forever_\WTF")
-IDLE = 300  # seconds: a longer gap between two lines is time away, not play
+IDLE = 300  # seconds: a longer gap between two lines is standing still (no place lines while you don't move)
+# Cities, for recordings from before the resting lines (Z): standing still in one counts as away
+CITIES = {"Orgrimmar", "Thunder Bluff", "Undercity", "Stormwind City", "Ironforge", "Darnassus"}
 
 
 def lua_state():
@@ -89,16 +91,42 @@ def saved_settings(lua, sv, db):
     return out or None
 
 
+def still_split(entries, maps):
+    """Gaps over IDLE inside a session (no logout or login between): in a town (resting, Z 1; before Z lines, a
+    capital city's map) it is away from the keyboard; elsewhere, waiting (for a spawn), which counts as play.
+    Returns (active seconds, [(start, seconds) waiting], [(start, seconds) away])."""
+    active, waiting, away = 0, [], []
+    resting, place = None, None
+    for a, b in zip(entries, entries[1:]):
+        if a[1] == "Z":
+            resting = a[2] == 1
+        elif a[1] == "P":
+            place = a[2]
+        elif a[1] == "S":
+            resting = None
+        g = b[0] - a[0]
+        if g <= 0:
+            continue
+        if g <= IDLE:
+            active += g
+            continue
+        if a[1] == "E" or b[1] == "S":
+            continue  # logged out (or the game stopped) in between
+        town = resting if resting is not None else (maps.get(place) or {}).get("name") in CITIES
+        if town:
+            away.append((a[0], g))
+        else:
+            waiting.append((a[0], g))
+            active += g
+    return active, waiting, away
+
+
 def summarize(name, entries, maps, mapname, saved=None):
     print(f"\n=== {name}: {len(entries)} lines")
     if not entries:
         return
-    # active time: gaps over IDLE do not count
-    active = 0
-    for a, b in zip(entries, entries[1:]):
-        g = b[0] - a[0]
-        if 0 < g <= IDLE:
-            active += g
+    # active time: long stretches standing still in town do not count; outside town they are waiting and do
+    active, waiting, away = still_split(entries, maps)
     hours = active / 3600 or 1e-9
     starts = [e for e in entries if e[1] == "S"]
     first, lastS = starts[0] if starts else None, starts[-1] if starts else None
@@ -108,6 +136,11 @@ def summarize(name, entries, maps, mapname, saved=None):
     levels = [e for e in entries if e[1] == "L"]
     print(f"played (active) {active / 3600:.2f} h over {len(starts)} sessions; levels gained {len(levels)}"
           + (f" (to {levels[-1][2]})" if levels else ""))
+    if waiting:
+        print(f"  waiting outside town (still over {IDLE // 60} min, likely for a spawn; counted as play): "
+              f"{sum(g for _, g in waiting) / 60:.0f} min in {len(waiting)} stretches, longest {max(g for _, g in waiting) / 60:.0f} min")
+    if away:
+        print(f"  away in town (still over {IDLE // 60} min; not counted): {sum(g for _, g in away) / 60:.0f} min in {len(away)} stretches")
     qxp = sum((e[3] or 0) for e in entries if e[1] == "T")
     oxp = sum((e[2] or 0) for e in entries if e[1] == "K")
     tot = qxp + oxp or 1

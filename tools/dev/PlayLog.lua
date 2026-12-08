@@ -29,6 +29,7 @@
 --   M  map            map, name, type, parent, world instance, world x and y of the map's top left and bottom right
 --                     (once per map: its real size, against Data/Maps.lua)
 --   D  died           map, x, y
+--   Z  resting        1 in a town (an inn or a city: resting), 0 not; at the session start and when it changes
 --   W  slow update    why, longest stretch ms, route ms, frames, steps
 --   !  error          tag, message
 local _, ns = ...
@@ -146,6 +147,7 @@ local function session()
   xpLast, xpMaxLast = xp, mx
   lastSettings = nil
   settingsCheck()
+  if IsResting then PL.Add("Z", IsResting() and 1 or 0) end
 end
 
 local lastStep, lastPos, lastErr, lastPerf
@@ -287,7 +289,7 @@ local ev = CreateFrame("Frame")
 PL.frame = ev
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_XP_UPDATE",
                      "PLAYER_LEVEL_UP", "PLAYER_DEAD", "QUEST_DETAIL", "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_PROGRESS", "QUEST_COMPLETE", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
-                     "UNIT_SPELLCAST_SUCCEEDED", "CHAT_MSG_COMBAT_XP_GAIN" }) do
+                     "UNIT_SPELLCAST_SUCCEEDED", "CHAT_MSG_COMBAT_XP_GAIN", "PLAYER_UPDATE_RESTING" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
 local turnedIn = {}
@@ -371,6 +373,8 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
       if UnitName and UnitName("target") == name and UnitIsDead and UnitIsDead("target") then npc = npcOf("target") end
       PL.Add("k", name, xp, npc, here())
     end
+  elseif event == "PLAYER_UPDATE_RESTING" then
+    if IsResting then PL.Add("Z", IsResting() and 1 or 0) end
   elseif event == "PLAYER_DEAD" then
     local p = R.Position and R.Position() or {}
     PL.Add("D", p.map, r1(p.x), r1(p.y))
