@@ -3309,6 +3309,57 @@ T("ignored page: quest items you kept from throwing away, each suggested again o
   BBQ.QuestPanel.SetView("route")
 end)
 
+T("ignored page: class quests and dungeon runs you said No thanks to, each offered again on a click, or all reset; /bbq class reset and /bbq dungeon reset", function()
+  local savedC, savedD = BBQ.Store.char.classDeclined, BBQ.Store.char.dungeonDeclined
+  BBQ.Store.char.classDeclined = { [790] = true, [4402] = true }
+  BBQ.Store.char.dungeonDeclined = { ["Ragefire Chasm"] = true, ["Wailing Caverns"] = true }
+  local function rowOf(label)
+    for _, f in ipairs(frames) do
+      local l = rawget(f, "left")
+      if f._shown and l and l._text == label then return f end
+    end
+  end
+  NS.UI.Open(); BBQ.QuestPanel.SetView("ignored")
+  H.ok(rowOf("Class quests you said No thanks to"), "a section for class quests")
+  H.ok(rowOf("Dungeon runs you said No thanks to"), "a section for dungeon runs")
+  local name = R.model:Quest(790).name
+  local one = rowOf(name .. " (790)")
+  H.ok(one, "a class quest, by name and id")
+  one._scripts.OnClick(one, "LeftButton")
+  H.no(BBQ.Store.char.classDeclined[790], "click: offered again")
+  H.ok(BBQ.Store.char.classDeclined[4402], "the other still declined")
+  BBQ.QuestPanel.SetView("ignored")
+  local rfc = rowOf("Ragefire Chasm")
+  H.ok(rfc, "a dungeon run, by name")
+  rfc._scripts.OnClick(rfc, "LeftButton")
+  H.no(BBQ.Store.char.dungeonDeclined["Ragefire Chasm"], "click: offered again")
+  H.ok(BBQ.Store.char.dungeonDeclined["Wailing Caverns"], "the other still declined")
+  BBQ.QuestPanel.SetView("ignored")
+  local allC = rowOf("Offer every declined class quest again")
+  H.ok(allC, "the class reset row")
+  allC._scripts.OnClick(allC, "LeftButton")
+  H.eq(next(BBQ.Store.char.classDeclined or {}), nil, "class reset: none declined")
+  BBQ.QuestPanel.SetView("ignored")
+  local allD = rowOf("Offer every declined dungeon run again")
+  H.ok(allD, "the dungeon reset row")
+  allD._scripts.OnClick(allD, "LeftButton")
+  H.eq(next(BBQ.Store.char.dungeonDeclined or {}), nil, "dungeon reset: none declined")
+  BBQ.QuestPanel.SetView("ignored")
+  H.no(rowOf("Offer every declined class quest again"), "none declined: no reset row")
+  H.ok(rowOf("You have not said No thanks to any class quest."), "says so")
+  H.ok(rowOf("You have not said No thanks to any dungeon run."), "says so")
+  BBQ.Store.char.classDeclined = { [790] = true }
+  BBQ.Store.char.dungeonDeclined = { ["Ragefire Chasm"] = true }
+  slash("class reset")
+  H.eq(next(BBQ.Store.char.classDeclined or {}), nil, "/bbq class reset")
+  H.ok(messages[#messages]:find("offered again", 1, true), messages[#messages])
+  slash("dungeon reset")
+  H.eq(next(BBQ.Store.char.dungeonDeclined or {}), nil, "/bbq dungeon reset")
+  H.ok(messages[#messages]:find("offered again", 1, true), messages[#messages])
+  BBQ.Store.char.classDeclined, BBQ.Store.char.dungeonDeclined = savedC, savedD
+  BBQ.QuestPanel.SetView("route")
+end)
+
 T("ignored page: low quests you kept from abandoning (Leveling (beta)), each asked about again on a click, or all reset", function()
   local savedKeep = BBQ.Store.char.keepQuests
   BBQ.Store.char.keepQuests = { [790] = true, [4402] = true }

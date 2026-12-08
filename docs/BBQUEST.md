@@ -405,7 +405,8 @@ the librarian offers the quest and takes it at once. The route follows that:
     the level band (`ctx.focus`, as for a dungeon run). The next-step frame's header says "class quest run", and the
     Route view has a "Class quest run" line (click: stop).
   * Not now (or the X): asks again after the next level-up or login.
-  * No thanks: not offered again on this character (`classDeclined`); `/bbq class` still lists it.
+  * No thanks: not offered again on this character (`classDeclined`); `/bbq class` still lists it, and the Ignored page or
+    `/bbq class reset` offers it again.
   * `/bbq class off` stops the popup for good (`classRuns` setting); `/bbq class on` brings it back.
 * **The chain:** once the quest is turned in, the run carries on with the next class quest of its chain that is open
   now (Taming the Beast parts 1 to 3, then Training the Beast). It ends when nothing of the chain is open now (done,
@@ -443,7 +444,8 @@ the librarian offers the quest and takes it at once. The route follows that:
     leading to them, on any map and ignoring the level band (`ctx.focus` in the planner). The next-step frame's
     header names the dungeon.
   * Not now (or the X): asks again after the next level-up or login.
-  * No thanks: not suggested again on this character (`dungeonDeclined` in its saved data).
+  * No thanks: not suggested again on this character (`dungeonDeclined` in its saved data); the Ignored page or
+    `/bbq dungeon reset` offers it again.
 * **A done dungeon:** when none of a dungeon's quests is left for this character (all turned in, or none it can do),
   the dungeon counts as done: it is never suggested, and `/bbq dungeon <name>` says so instead of starting a run.
 * **The run ends** when none of its quests is left (turned in, or no longer doable), or with `/bbq dungeon stop`,

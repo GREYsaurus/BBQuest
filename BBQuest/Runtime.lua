@@ -1078,6 +1078,16 @@ function R.DeclineDungeon(name)
   if R.eval then R.eval.dungeonSuggestions, R.eval.nextDungeon = nil, nil end
   R.Schedule(false)
 end
+-- Offers a declined dungeon run again (name), or every one (nil). /bbq dungeon reset; the Ignored page.
+function R.UndeclineDungeon(name)
+  if name then
+    if Store.char.dungeonDeclined then Store.char.dungeonDeclined[name] = nil end
+  else
+    Store.char.dungeonDeclined = nil
+  end
+  if R.eval then R.eval.dungeonSuggestions, R.eval.nextDungeon = nil, nil end
+  R.Schedule(false)
+end
 function R.SnoozeDungeon(name)
   R.snoozed[name] = UnitLevel and UnitLevel("player") or 1
   R.Schedule(false)
@@ -1131,6 +1141,8 @@ local function classQuestName(id)
   return q and q.name or ("quest " .. tostring(id))
 end
 
+R.ClassQuestName = classQuestName
+
 function R.StartClassRun(id)
   if R.eval and R.model and not next((BBQ.ClassRun.Focus(R.model, R.eval, id))) then
     msg(string.format(L["%s is done: nothing of it is left for you to do now."], classQuestName(id)))
@@ -1152,6 +1164,16 @@ end
 function R.DeclineClass(id)
   Store.char.classDeclined = Store.char.classDeclined or {}
   Store.char.classDeclined[id] = true
+  if R.eval then R.eval.classOffers = nil end
+  R.Schedule(false)
+end
+-- Offers a declined class quest again (id), or every one (nil). /bbq class reset; the Ignored page.
+function R.UndeclineClass(id)
+  if id then
+    if Store.char.classDeclined then Store.char.classDeclined[id] = nil end
+  else
+    Store.char.classDeclined = nil
+  end
   if R.eval then R.eval.classOffers = nil end
   R.Schedule(false)
 end
@@ -2033,8 +2055,8 @@ local HELP = {
   "/bbq setup - this character's setup (route, area, quest kinds, travel)",
   "/bbq junk - quest items in your bags no quest needs any more;  /bbq junk on|off|reset",
   "/bbq abandon - Leveling (beta): low quests in your log with nothing done;  /bbq abandon on|off|reset",
-  "/bbq dungeon - dungeons you will soon outlevel;  /bbq dungeon <n> - route its quests;  /bbq dungeon stop",
-  "/bbq class - class quests open for you;  /bbq class <n> - route only that quest until it is done;  /bbq class stop;  /bbq class off|on - the popup",
+  "/bbq dungeon - dungeons you will soon outlevel;  /bbq dungeon <n> - route its quests;  /bbq dungeon stop;  /bbq dungeon reset - offer declined runs again",
+  "/bbq class - class quests open for you;  /bbq class <n> - route only that quest until it is done;  /bbq class stop;  /bbq class off|on - the popup;  /bbq class reset - offer declined ones again",
   "/bbq preset strict|balanced|travel|leveling",
   "/bbq scope zone|level|continent|all  (level: Zone by level)",
   "/bbq include <kind> on|off  (dungeon raid group pvp repeatable seasonal event profession reputation)",
@@ -2159,6 +2181,11 @@ function BBQ.Command(cmd)
       if Store.char.classRun then R.StopClassRun() else msg(L["No class quest run going."]) end
       return
     end
+    if arg == "reset" then
+      R.UndeclineClass()
+      msg(L["Class quests you said No thanks to are offered again."])
+      return
+    end
     if Store.char.classRun then
       local run = R.ClassFocus()
       msg(string.format(L["Class quest run: %s (%d quests to do with the ones it needs first). Stop: /bbq class stop"],
@@ -2178,6 +2205,11 @@ function BBQ.Command(cmd)
     R.Update()
     if arg == "stop" then
       if Store.char.dungeonRun then R.StopRun() else msg(L["No dungeon run going."]) end
+      return
+    end
+    if arg == "reset" then
+      R.UndeclineDungeon()
+      msg(L["Dungeon runs you said No thanks to are offered again."])
       return
     end
     if not dungeonsOn() then msg(L["Dungeon quests are switched off in Settings (/bbq include dungeon on)."]) return end
