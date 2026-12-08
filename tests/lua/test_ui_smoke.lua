@@ -3556,6 +3556,16 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   fire("PLAYER_REGEN_ENABLED"); H.eq(last("C")[3], 0, "out of combat")
   fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 8690)
   H.eq(last("H")[3], 1411, "hearthstone, and from where")
+  -- in a town (resting: an inn or a city) or not, at the session start and when it changes: playlog.py counts a long
+  -- stretch standing still in town as away, and outside town as waiting (for a spawn)
+  local savedResting = IsResting
+  IsResting = function() return true end
+  fire("PLAYER_UPDATE_RESTING")
+  H.eq(last("Z")[3], 1, "resting: in town")
+  IsResting = function() return false end
+  fire("PLAYER_UPDATE_RESTING")
+  H.eq(last("Z")[3], 0, "left town")
+  IsResting = savedResting
   C_Map.GetMapInfo = function(m) return { name = "Durotar", mapType = 3, parentMapID = 1414 } end
   CreateVector2D = function(x, y) return { x = x, y = y } end
   C_Map.GetWorldPosFromMapPos = function(m, v) return 1, { GetXY = function() return -1000 - 5000 * v.x, 2000 - 6000 * v.y end } end
