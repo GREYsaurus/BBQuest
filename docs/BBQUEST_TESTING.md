@@ -710,6 +710,15 @@ Done so far (2026-11-22):
   whenever one changes. playlog.py shows them per character, the first in full and then only what changed; for
   recordings made before this, the settings as saved now (account and character files). Test: ui_smoke "play
   recorder..." (fails without the change). Checked in game 2026-12-07: works (no errors).
+* After 0.9.12 (2026-12-07): Throw Away with a controller no longer tries to delete the item. A player on a
+  controller (level 31, client build 71309) answered Yes in the addon's own throw-away window and got
+  "[ADDON_ACTION_BLOCKED] AddOn 'BBQuest' tried to call the protected function 'UNKNOWN()'" from LU.Delete
+  (Leftovers.lua, through SafeCall and the window's Yes button). Inferred, not confirmed: a controller press on an
+  add-on button is not a hardware click, and picking up or deleting the item needs one (which of the two calls was
+  blocked is not known; the item may have been left on the cursor). With a controller in use (W.GamePad), Throw Away
+  now asks nothing, picks up and deletes nothing, and says in the chat to throw it away from the bags (the red X marks
+  it); the step stays until the item is gone. With mouse and keyboard nothing changes. Test: ui_smoke "leftover quest
+  items..." (fails without the fix). Not checked in game.
 * After 0.9.12 (2026-12-07): the Ignored page lists the class quests and dungeon runs this character said No thanks
   to, each with "click: offer again", and a reset row for all of them ("Offer every declined class quest again",
   "Offer every declined dungeon run again"). New commands: `/bbq class reset` and `/bbq dungeon reset`. Before, a

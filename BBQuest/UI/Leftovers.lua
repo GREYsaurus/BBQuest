@@ -185,8 +185,17 @@ local function stackIn(bag, slot)
   return type(i) == "table" and i.stackCount or 1
 end
 
+-- With a controller, a press on an add-on button is not a hardware click, and the game blocks an add-on deleting an
+-- item without one (ADDON_ACTION_BLOCKED from Delete, the item possibly left on the cursor). The player throws it
+-- away from the bags instead; the red X shows which one.
+local function padInUse()
+  local W = ns.UI and ns.UI.W
+  return W and W.GamePad and W.GamePad() or false
+end
+
 -- Deletes the stack in the first slot holding the item, after the question. Returns true when deleted.
 function LU.Delete(item)
+  if padInUse() then return false end
   if InCombatLockdown and InCombatLockdown() then ns.Msg(L["Not in combat: throw it away afterwards."]) return false end
   local bag, slot = LU.FindSlot(item)
   if not bag then return false end
@@ -214,6 +223,10 @@ function LU.ThrowAway(item)
   if not (W and W.Confirm) then return false end
   local n = stackIn(bag, slot)
   local label = n > 1 and string.format("%s (%d)", e.name, n) or e.name
+  if padInUse() then
+    ns.Msg(string.format(L["With a controller, throw away %s from your bags (it has a red X): the game does not let add-ons delete items on a controller press."], label))
+    return true
+  end
   -- its own window, not the game's StaticPopup (taints the gamepad interface: W.Confirm)
   W.Confirm(string.format(L["Throw away %s? You can't undo this."], label),
     function() ns.SafeCall("bbq-throw-away", LU.Delete, item) end)
