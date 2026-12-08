@@ -710,6 +710,24 @@ Done so far (2026-11-22):
   whenever one changes. playlog.py shows them per character, the first in full and then only what changed; for
   recordings made before this, the settings as saved now (account and character files). Test: ui_smoke "play
   recorder..." (fails without the change). Checked in game 2026-12-07: works (no errors).
+* After 0.9.13 (2026-12-08): Zone by level offers the next zone as soon as the route has nothing left in the level
+  zone. With the fix below, the same level 31 Hunter still saw "Next zone: Thunder Bluff, 1 quest to pick up, level
+  34" while standing in Thunder Bluff. Saved data: the level zone was the Barrens (since level 31), the route there
+  had no step. The Barrens still counted 5 or more quests of its work (above you, or waiting on a prerequisite), and
+  just arrived it waits two levels, so no zone was offered and the frame fell back to the general suggestion.
+  LevelZones.Offer now takes o.empty (R.ZoneOffer: the route has no step and the log is not full) as done. Also, an
+  offer now prefers a zone whose range reaches your level, as the first pick does: at 31 it offered Mulgore (1-10),
+  the nearest zone open to you; now Thousand Needles (a fresh level 31 Orc in the test; real progress may differ).
+  Test: realdata "zone by level: when the route has nothing left in the level zone..." (fails without the fix).
+  Checked in game 2026-12-08: after a /reload in Thunder Bluff the popup offered "Head back to Thousand Needles
+  (levels 25-35)", 16 quests there for your level.
+* After 0.9.13 (2026-12-08): on Leveling (beta), the next-zone suggestion no longer counts quests the route skips. A
+  level 31 Orc Hunter (Leveling, Zone by level) stood in Thunder Bluff with "nothing left here" and "Next zone:
+  Thunder Bluff, 7 quests to pick up, level 8-34": the suggestion counted every available quest, the route skips
+  those far below you that lead to nothing (Leveling.Skip), so it took none of them, and the zone you were in stayed
+  the suggestion. Suggest.Zones now leaves those pickups out on Leveling (o.level, passed from R.Suggestions).
+  Not confirmed: that all 7 were skipped quests (their ids are not in the report). Test: suggest "S1b Leveling
+  (beta)..." (fails without the fix). Not checked in game.
 * After 0.9.13 (2026-12-08): TomTom is optional. A player using another navigation addon with a TomTom-compatible
   API asked for it (they tested the change: that addon picks up BB's Tour Guide's waypoints with no other change).
   The TOC requires only QuestieDB; TomTom is in OptionalDeps, so it still loads first when installed. The code

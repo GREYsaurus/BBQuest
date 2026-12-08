@@ -40,13 +40,17 @@ local function needsABook(model, q, hasItem)
 end
 
 -- o = { pos = {map, x, y} | nil, travel = Geo.Travel | nil, preset = name, exclude = { [map] = true }, max = n,
---       hasItem = function(itemId) -> bool | nil (no book in your bags without it) }
+--       hasItem = function(itemId) -> bool | nil (no book in your bags without it), level = your level }
 -- Returns a ranked list of zones:
 --   { map, name, pickups = {ids}, turnins = {ids}, minLevel, maxLevel, point = {map, x, y, who}, yards, how, cost, why }
 -- and the number of candidate zones before the cut to `max`.
 function Suggest.Zones(model, eval, o)
   o = o or {}
   local exclude = o.exclude or EMPTY
+  -- Leveling (beta): a pickup the route skips there (far below you, leading to nothing: Leveling.Skip) is no reason to
+  -- go. Counting them sent a level 31 Hunter to Thunder Bluff ("7 quests to pick up, level 8-34"), where the route took
+  -- none, and the zone stayed the suggestion while standing in it.
+  local skipLow = o.preset == "leveling" and o.level and BBQ.Leveling and BBQ.Leveling.Skip
   local zones, order = {}, {}
   local function usable(map)
     if not map or exclude[map] then return false end
@@ -60,7 +64,9 @@ function Suggest.Zones(model, eval, o)
     -- nor is a quest that starts from a rare drop you do not have (the Pendant of Myzrael)
     local starter = st == "available" and model:StarterItem(q)
     local rare = starter and model:RareStarter(starter) and not (o.hasItem and o.hasItem(starter))
-    if (st == "available" and not model:FoundAt(q) and not needsABook(model, q, o.hasItem) and not rare) or st == "ready" then
+    local skipped = st == "available" and skipLow and skipLow(model, id, o.level)
+    if (st == "available" and not skipped and not model:FoundAt(q) and not needsABook(model, q, o.hasItem) and not rare)
+      or st == "ready" then
       local pts = st == "available" and model:StartPoints(q) or model:EndPoints(q)
       local counted = {}
       for _, p in ipairs(pts) do

@@ -1138,6 +1138,26 @@ T("Cozy Sleeping Bag: offered from level 16, and a run follows its chain across 
   H.ok(e and e.inLog, "marked as in your log")
 end)
 
+T("zone by level: when the route has nothing left in the level zone, the next zone is offered at once (the Barrens at 31)", function()
+  -- a level 31 Hunter (Leveling, Zone by level) arrived in the Barrens at 31: the route had nothing there, the zone
+  -- still counted 5 or more quests (above you, or waiting on a prerequisite) and it was too soon to offer the next
+  -- zone, so the frame fell back to "Next zone: Thunder Bluff", the city you stood in
+  local LZ = BBQ.LevelZones
+  local p = H.Progress({})
+  local ctx = H.Ctx(model, p, { level = 31, raceId = ORC, classId = WARRIOR, faction = "Horde", pos = START })
+  local eval = BBQ.Eligibility.New(ctx):Evaluate()
+  local travel = BBQ.Geo.Travel.New(model, NS.ZONE_TRANSITIONS, data.travel.transports, "Horde")
+  local o = { level = 31, pos = { map = 1456, x = 40, y = 52 }, travel = travel, since = 31 }
+  H.no(LZ.Offer(model, eval, 1413, o), "work counted, just arrived: stay (as before)")
+  o.empty = true
+  local e = LZ.Offer(model, eval, 1413, o)
+  H.ok(e and e.map ~= 1413, "nothing left in the route there: another zone, " .. tostring(e and model:MapName(e.map)))
+  H.note("zone by level at 31, the Barrens empty: " .. tostring(e and model:MapName(e.map)))
+  H.eq(e and e.reason, "done", "offered as done")
+  local r = e and LZ.Range(e.map)
+  H.ok(r and r.min <= 31 and r.max >= 31, "a zone for level 31, not a starting zone: " .. tostring(r and (r.min .. "-" .. r.max)))
+end)
+
 T("zone by level: Durotar, the northern Barrens, a zone in between, back to the Barrens; other start zones lead on", function()
   -- zone by level: after Durotar the Barrens, then the nearby zone of the next level bracket. A zone with a wide
   -- bracket can suggest another zone halfway through and a return later: the northern Barrens are lower than the
