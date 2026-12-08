@@ -710,6 +710,13 @@ Done so far (2026-11-22):
   whenever one changes. playlog.py shows them per character, the first in full and then only what changed; for
   recordings made before this, the settings as saved now (account and character files). Test: ui_smoke "play
   recorder..." (fails without the change). Checked in game 2026-12-07: works (no errors).
+* After 0.9.13 (2026-12-08): TomTom is optional. A player using another navigation addon with a TomTom-compatible
+  API asked for it (they tested the change: that addon picks up BB's Tour Guide's waypoints with no other change).
+  The TOC requires only QuestieDB; TomTom is in OptionalDeps, so it still loads first when installed. The code
+  already checked for TomTom before every waypoint call (MapPins.TomTom), and the Settings line says "(TomTom not
+  loaded)" without it. The README and both page descriptions now call TomTom recommended, for the arrow. At release,
+  check that CurseForge's project relations (Default Relations page) list TomTom as optional. Test: ui_smoke "TomTom is
+  optional..." (fails without the change). Not checked in game.
 * After 0.9.12 (2026-12-08): auto accept on Leveling (beta) no longer takes a quest the route would then ask you to
   abandon. A level 31 Orc Hunter (Leveling, Zone by level, auto accept on) kept getting extra quests when picking up
   or turning in, then the abandon question at once. The recording shows two: 868, taken at a giver off the route

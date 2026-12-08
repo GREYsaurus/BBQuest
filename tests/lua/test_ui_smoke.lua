@@ -709,6 +709,21 @@ T("use item: the next-step frame offers the quest-starting item in your bags, ne
   R.dirty = true; R.Update()
 end)
 
+T("TomTom is optional: only QuestieDB is required in the TOC; TomTom (or an add-on with its API) loads first when present; without it nothing breaks", function()
+  local deps, opt
+  for line in io.lines(ROOT .. "/BBQuest/BBQuest.toc") do
+    deps = deps or line:match("^## Dependencies:%s*(.-)%s*$")
+    opt = opt or line:match("^## OptionalDeps:%s*(.-)%s*$")
+  end
+  H.eq(deps, "QuestieDB", "required: QuestieDB only")
+  H.ok(opt and opt:find("TomTom", 1, true), "TomTom among the optional ones: " .. tostring(opt))
+  local saved = TomTom
+  TomTom = nil
+  local ok, err = pcall(BBQ.MapPins.TomTom)
+  H.ok(ok, "no TomTom: the waypoint step does nothing: " .. tostring(err))
+  TomTom = saved
+end)
+
 T("TomTom: the waypoint follows the step when its place moves but its key stays", function()
   local added, removed = {}, 0
   TomTom = { AddWaypoint = function(_, map, x, y, o) added[#added + 1] = { map, x, y, o.title }; return #added end,
