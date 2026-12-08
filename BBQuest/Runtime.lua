@@ -1255,7 +1255,7 @@ function R.MoveOnZone(map)
   lz.next = map
   Store.char.targetZone = nil
   if R.eval then R.eval.zoneOffer = nil end
-  msg(string.format(L["Moving on to %s: first the %s quests in your log, and quests that lead there."],
+  msg(string.format(L["Moving on to %s: first the quests in your log from %s, and quests that lead there."],
     R.model:MapName(map), R.model:MapName(lz.map)))
   R.Schedule(false)
 end
