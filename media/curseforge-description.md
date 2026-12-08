@@ -8,7 +8,7 @@
 
 **BB's Tour Guide is a quest guide for WoW Forever players who want to do every quest, not just level fast.** It finds every quest your character can still do, tells you why it can't do the rest, and plans a leveling route through them: lower levels first, nearby quests together, one short step at a time, with a TomTom arrow to each one.
 
-**Requires QuestieDB and TomTom.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom draws the arrow. Questie is optional.
+**Requires QuestieDB.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom (recommended) draws the arrow; an addon with a TomTom-compatible API works too. Questie is optional.
 
 ## Why I made it
 
@@ -69,7 +69,7 @@ If you like it too, please favorite it and leave a comment.
 
 ## Install and get started
 
-1. Install **QuestieDB** and **TomTom** (both required), then **BB's Tour Guide**. The CurseForge app installs the required addons for you.
+1. Install **QuestieDB** (required) and **TomTom** (recommended, for the arrow), then **BB's Tour Guide**. The CurseForge app installs the required addon for you.
 2. Log in. A short setup asks how you like to quest: which quests first, the area, the kinds of quests and travel.
 3. Follow the **next-step frame**. Open the full window with `/bbq` or the minimap button: Route, Zones, Missing here, Ignored, Books and Settings.
 
@@ -88,7 +88,7 @@ If you like it too, please favorite it and leave a comment.
 ## Compatibility
 
 - **Game:** WoW Forever, game version 1.60.1 (the Forever flavor on CurseForge). It is made for WoW Forever only.
-- **Required:** QuestieDB (quest data) and TomTom (the arrow).
+- **Required:** QuestieDB (quest data). TomTom is recommended for the arrow (or an addon with a TomTom-compatible API).
 - **Optional:** Questie (BB's Tour Guide then uses Questie's current list of quests the game does not offer) and Questwarden (to import its settings).
 - **Conflicts:** none known so far. If you find one, please report it (see below).
 - **Advisory only.** BB's Tour Guide never moves your character or fights for you.
@@ -98,7 +98,7 @@ If you like it too, please favorite it and leave a comment.
 ## FAQ
 
 **Do I need Questie?**
-No. BB's Tour Guide needs QuestieDB (the quest data) and TomTom (the arrow). Questie is optional.
+No. BB's Tour Guide needs only QuestieDB (the quest data). TomTom is recommended for the arrow, and Questie is optional.
 
 **Why isn't a quest in my route?**
 Open the window's **Missing here** view, or type `/bbq why <quest id>`. Both give the reason, such as your level, an earlier quest you haven't done, or a quest kind you switched off in Settings.

@@ -10,7 +10,7 @@
 
 BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists every quest your character can still do, tells you why it can't do the rest, and plans a route through them: lower levels first, nearby work together, one short step at a time.
 
-**Requires QuestieDB and TomTom.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom draws the arrow. Questie is optional.
+**Requires QuestieDB.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom (recommended) draws the arrow; an addon with a TomTom-compatible API works too. Questie is optional.
 
 **Status: 0.9.13, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
@@ -42,7 +42,7 @@ Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases)
 
 1. Install **QuestieDB** (CurseForge or Wago). It is required: it is where the quest data comes from, and the game does
    not load BB's Tour Guide without it.
-2. Install **TomTom**. It is required too: it draws the arrow that points you to the next step.
+2. Install **TomTom** (recommended): it draws the arrow that points you to the next step. An addon with a TomTom-compatible API works too. Without one there is no arrow; the next-step frame and the map markers still guide you.
 3. Copy the `BBQuest` folder into `World of Warcraft\_forever_\Interface\AddOns`, or install it from
    [CurseForge](https://www.curseforge.com/wow/addons/bb-quest) or
    [WoWInterface](https://www.wowinterface.com/downloads/info27336-BBsTourGuide.html).
@@ -142,7 +142,7 @@ Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases)
 ## Compatibility
 
 - **Game:** WoW Forever, game version 1.60.1 (the Forever flavor on CurseForge). It is made for WoW Forever only.
-- **Required:** QuestieDB (quest data) and TomTom (the arrow).
+- **Required:** QuestieDB (quest data). TomTom is recommended for the arrow (or an addon with a TomTom-compatible API).
 - **Optional:** Questie (its current list of quests the game does not offer) and Questwarden (to import its settings).
 - **Conflicts:** none known so far. If you find one, please report it.
 - **Advisory only.** BB's Tour Guide never moves your character or fights for you.
@@ -152,7 +152,7 @@ Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases)
 ## FAQ
 
 **Do I need Questie?**
-No. BB's Tour Guide needs QuestieDB (the quest data) and TomTom (the arrow). Questie is optional.
+No. BB's Tour Guide needs only QuestieDB (the quest data). TomTom is recommended for the arrow, and Questie is optional.
 
 **Why isn't a quest in my route?**
 Open the window's **Missing here** view, or type `/bbq why <quest id>`. Both give the reason, such as your level, an earlier quest you haven't done, or a quest kind you switched off in Settings.

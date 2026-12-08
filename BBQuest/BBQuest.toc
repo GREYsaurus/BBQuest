@@ -5,8 +5,8 @@
 ## X-License: GPL-3.0-only
 ## Version: 0.9.13
 ## IconTexture: Interface\AddOns\BBQuest\Media\logo
-## Dependencies: QuestieDB, TomTom
-## OptionalDeps: Questie, Questwarden, Baganator, Bagnon
+## Dependencies: QuestieDB
+## OptionalDeps: TomTom, Questie, Questwarden, Baganator, Bagnon
 ## SavedVariables: BBQuestDB
 ## SavedVariablesPerCharacter: BBQuestCharDB
 
