@@ -3101,6 +3101,20 @@ T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a ste
   cursor = 6948
   H.no(BBQ.LeftoverUI.Delete(SAPPHIRE), "holding something else: nothing deleted")
   cursor = nil
+  -- with a controller, a press on an add-on button is not a hardware click: the game blocks deleting (and the item
+  -- could be left on the cursor), so nothing is picked up or deleted; the chat says how to do it from the bags
+  local savedPad = NS.UI.W.GamePad
+  NS.UI.W.GamePad = function() return true end
+  ask:Hide()
+  local nMsg = #messages
+  NA.frame.map._scripts.OnClick()
+  H.no(ask._shown, "controller: no Yes/No question")
+  H.eq(cursor, nil, "controller: nothing picked up"); H.eq(deleted, nil, "controller: nothing deleted")
+  H.ok(#messages > nMsg and messages[#messages]:find("from your bags", 1, true), "controller: says how: " .. tostring(messages[#messages]))
+  H.no(BBQ.LeftoverUI.Delete(SAPPHIRE), "controller: Delete does nothing either")
+  H.eq(cursor, nil, "controller: still nothing on the cursor")
+  NS.UI.W.GamePad = savedPad
+  NA.frame.map._scripts.OnClick()
   ask.yes._scripts.OnClick()
   H.eq(deleted, SAPPHIRE, "Yes: the sapphires are deleted")
   H.no(ask._shown, "the question closes")
