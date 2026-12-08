@@ -710,6 +710,9 @@ Done so far (2026-11-22):
   whenever one changes. playlog.py shows them per character, the first in full and then only what changed; for
   recordings made before this, the settings as saved now (account and character files). Test: ui_smoke "play
   recorder..." (fails without the change). Checked in game 2026-12-07: works (no errors).
+* After 0.9.13 (2026-12-08): the zone by level popup and the "Moving on" message read "the quests in your log from
+  The Barrens" instead of "the The Barrens quests" (seen in game on the Thousand Needles offer). Test: ui_smoke "zone
+  by level popup: a zone name that begins with The..." (fails without the fix). Not checked in game.
 * After 0.9.13 (2026-12-08): Zone by level offers the next zone as soon as the route has nothing left in the level
   zone. With the fix below, the same level 31 Hunter still saw "Next zone: Thunder Bluff, 1 quest to pick up, level
   34" while standing in Thunder Bluff. Saved data: the level zone was the Barrens (since level 31), the route there

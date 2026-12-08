@@ -85,7 +85,7 @@ function Offer.Texts(e)
     text = string.format(L["You reached %s's level (%s). Move on?"], e.name, range)
   end
   local why = {
-    string.format(L["First the %s quests in your log, and quests that lead to %s; then the route takes you there."], from, e.name),
+    string.format(L["First the quests in your log from %s, and quests that lead to %s; then the route takes you there."], from, e.name),
     string.format(L["%d quests there for your level."], e.count),
   }
   return text, table.concat(why, "\n")

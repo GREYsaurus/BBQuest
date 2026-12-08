@@ -3198,6 +3198,14 @@ T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a ste
   R.dirty = true; R.Update()
 end)
 
+T("zone by level popup: a zone name that begins with The reads right (not 'the The Barrens')", function()
+  local text, why = BBQ.ZoneOffer.Texts({ from = 1413, map = 1441, name = "Thousand Needles", min = 25, max = 35,
+    count = 16, back = true })
+  H.no(why:find("the The ", 1, true), "why: " .. why)
+  H.ok(why:find("The Barrens", 1, true), "still names the zone: " .. why)
+  H.no(text:find("the The ", 1, true), "text: " .. text)
+end)
+
 T("Hall of Thanes popup: the Horde are told it is inside Ironforge and they will corpse run in; the Alliance are not", function()
   local Offer = NS.BBQ.DungeonOffer
   local e = { name = "Hall of Thanes", why = { "1 quest left; dungeon level 11-19" } }
