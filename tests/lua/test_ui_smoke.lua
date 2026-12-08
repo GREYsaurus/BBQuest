@@ -1006,6 +1006,24 @@ T("zone by level: stays in Durotar, offers the Barrens at 10, moving on picks up
   for _, m in ipairs(messages) do if m:find("on to The Barrens", 1, true) then said = true end end
   H.ok(said, "said in chat")
   for id in pairs(wrap) do flagged[id] = was[id] end
+  -- a dungeon quest in the log waits for its dungeon's run (Blueleaf Tubers, Razorfen Kraul): it is not something to
+  -- finish before moving on, or moving on never ends ("nothing left here" and the next zone suggested while in it)
+  local savedWrap, savedHold = LZ.WrapFocus, R.HoldForRun
+  LZ.WrapFocus = function() return { [1221] = true } end
+  R.HoldForRun = function() return { [1221] = "Razorfen Kraul" } end
+  lz.map, lz.next = 1411, 1413
+  R.dirty = true; R.Update()
+  H.eq(lz.map, 1413, "held for its dungeon: on to the Barrens")
+  R.HoldForRun = savedHold
+  -- anything else the route cannot place (no step for it): the route is empty, so moving on ends too
+  LZ.WrapFocus = function() return { [999999] = true } end
+  lz.map, lz.next = 1411, 1413
+  R.dirty = true; R.Update()
+  R.dirty = true; R.Update()
+  H.eq(lz.map, 1413, "nothing to do for it: on to the Barrens")
+  H.eq(lz.next, nil, "no longer moving on")
+  H.ok(#R.route.steps > 0, "a route in the Barrens")
+  LZ.WrapFocus = savedWrap
   slash("scope zone")
   BBQuestCharDB.completionist.levelZone = nil
   BBQ.Store.Settings().classRuns = nil

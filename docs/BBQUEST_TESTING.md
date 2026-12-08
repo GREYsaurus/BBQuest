@@ -710,6 +710,15 @@ Done so far (2026-11-22):
   whenever one changes. playlog.py shows them per character, the first in full and then only what changed; for
   recordings made before this, the settings as saved now (account and character files). Test: ui_smoke "play
   recorder..." (fails without the change). Checked in game 2026-12-07: works (no errors).
+* After 0.9.14 (2026-12-08): Zone by level no longer gets stuck moving on. A level 31 Orc Hunter (Leveling (beta),
+  Zone by level) turned in 1362 in Desolace and the next-step frame showed "nothing left here" with "Next zone:
+  Desolace" while standing in Desolace. The saved state: level zone The Barrens, moving on to Thousand Needles. Moving
+  on routes only the level zone's quests in the log (and those leading to the next zone) until none are left, but the
+  route had no step for the ones left, so it never ended. Which quest it was is not known for certain (the log is not
+  saved; the recording shows Blueleaf Tubers (1221), a Razorfen Kraul quest, still in the log). Now dungeon quests
+  that wait for their dungeon's run are not part of it, and when the route for the rest comes out empty (not for a
+  full log), the next zone becomes the level zone at the next update. Test: ui_smoke "zone by level: ..." (fails
+  without the fix). Not checked in game.
 * After 0.9.14 (2026-12-08): Throw Away no longer deletes the item from addon code. Answering Yes in the addon's
   throw-away window gave "[ADDON_ACTION_BLOCKED] AddOn 'BBQuest' tried to call the protected function 'UNKNOWN()'"
   from DeleteCursorItem (Leftovers.lua, through SafeCall and the window's Yes button), with the controller check

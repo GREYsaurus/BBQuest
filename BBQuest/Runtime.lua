@@ -1253,6 +1253,7 @@ function R.MoveOnZone(map)
   local lz = R.LevelZone()
   if not lz or not map then return end
   lz.next = map
+  R.wrapStuck = nil
   Store.char.targetZone = nil
   if R.eval then R.eval.zoneOffer = nil end
   msg(string.format(L["Moving on to %s: first the quests in your log from %s, and quests that lead there."],
@@ -1261,12 +1262,16 @@ function R.MoveOnZone(map)
 end
 
 -- Moving on: the quests to finish first ({ [id] = true }), or nil. With none left, the next zone becomes the level
--- zone (the old one is remembered as left with work, if it has some).
+-- zone (the old one is remembered as left with work, if it has some). Dungeon quests in the log that wait for their
+-- dungeon's run (R.HoldForRun) are not among them: the route gives them no step, so moving on would never end. Nor
+-- is anything else once a route for the rest came out empty (R.wrapStuck, set after planning): nothing to do first.
 function R.LevelWrap()
   local lz = R.LevelZone()
   if not lz or not lz.next then return nil end
   local set = BBQ.LevelZones.WrapFocus(R.model, R.eval, lz.map, lz.next)
-  if next(set) then return set end
+  for id in pairs(R.HoldForRun(nil) or EMPTY) do set[id] = nil end
+  if next(set) and not R.wrapStuck then return set end
+  R.wrapStuck = nil
   local work = BBQ.LevelZones.Work(R.model, R.eval, playerLevel())[lz.map]
   lz.left = lz.left or {}
   lz.left[lz.map] = work and work.count >= BBQ.LevelZones.MIN_WORK or nil
@@ -1786,6 +1791,12 @@ function R.Replan(async)
   end
   R.pos, R.scopeMaps, R.route = pos, ctx.scopeMaps, route
   R.routeFocus = ctx.focus -- the set the route keeps to, if any (auto accept: AutoQuest's A.Wanted)
+  -- moving on (zone by level) with nothing the route can do first, and not for a full log: on to the next zone at
+  -- the next update (R.LevelWrap), not "nothing left here" with the next zone suggested
+  if wrap and ctx.focus == wrap and #route.steps == 0 and (route.waitingForRoom or 0) == 0 then
+    R.wrapStuck = true
+    R.Schedule(false)
+  end
   R.itemsAsked, R.countsAsked = asked, counted
   -- a rare quest-starting drop (the Pendant of Myzrael) is the last thing here: while another zone has quests, that
   -- zone is the next step, not the hunt (the route takes the drop only when nothing else is left, so everything
