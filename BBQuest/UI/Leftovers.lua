@@ -163,8 +163,10 @@ function LU.HookTooltip()
   end
 end
 
--- Throw away: your click on the next-step frame's button, then the game's question; only your Yes deletes, one bag
--- slot at a time (the whole stack in it). Never in combat. The game allows deleting an item only from a click.
+-- Throw away: the next-step frame's button puts the stack from the first bag slot holding the item on the cursor; the
+-- player drops it outside the bags and the game asks (its own destroy question deletes it). Add-on code never calls
+-- DeleteCursorItem: the game blocks it from add-ons (ADDON_ACTION_BLOCKED, even after a mouse click on a Yes button).
+-- Never in combat.
 
 -- The first bag slot with this item: bag, slot.
 function LU.FindSlot(item)
@@ -185,31 +187,26 @@ local function stackIn(bag, slot)
   return type(i) == "table" and i.stackCount or 1
 end
 
--- With a controller, a press on an add-on button is not a hardware click, and the game blocks an add-on deleting an
--- item without one (ADDON_ACTION_BLOCKED from Delete, the item possibly left on the cursor). The player throws it
--- away from the bags instead; the red X shows which one.
+-- With a controller, carrying an item on the cursor out of the bags is awkward and a press on an add-on button is not
+-- a hardware click; the player throws it away from the bags instead, and the red X shows which one.
 local function padInUse()
   local W = ns.UI and ns.UI.W
   return W and W.GamePad and W.GamePad() or false
 end
 
--- Deletes the stack in the first slot holding the item, after the question. Returns true when deleted.
-function LU.Delete(item)
-  if padInUse() then return false end
-  if InCombatLockdown and InCombatLockdown() then ns.Msg(L["Not in combat: throw it away afterwards."]) return false end
+-- Puts the stack in the first slot holding the item on the cursor. Returns true when it is there.
+function LU.PickUp(item)
   local bag, slot = LU.FindSlot(item)
   if not bag then return false end
-  local cursor = GetCursorInfo and GetCursorInfo()
-  if cursor then ns.Msg(L["Put down what you are holding first."]) return false end
+  if GetCursorInfo and GetCursorInfo() then ns.Msg(L["Put down what you are holding first."]) return false end
   local pickup = (C_Container and C_Container.PickupContainerItem) or PickupContainerItem
-  if not (pickup and DeleteCursorItem) then return false end
+  if not (pickup and GetCursorInfo) then return false end
   pickup(bag, slot)
   local kind, id = GetCursorInfo()
   if kind ~= "item" or id ~= item then
     if ClearCursor then ClearCursor() end
     return false
   end
-  DeleteCursorItem()
   return true
 end
 
@@ -219,17 +216,14 @@ function LU.ThrowAway(item)
   if InCombatLockdown and InCombatLockdown() then ns.Msg(L["Not in combat: throw it away afterwards."]) return false end
   local bag, slot = LU.FindSlot(item)
   if not bag then return false end
-  local W = ns.UI and ns.UI.W
-  if not (W and W.Confirm) then return false end
   local n = stackIn(bag, slot)
   local label = n > 1 and string.format("%s (%d)", e.name, n) or e.name
   if padInUse() then
     ns.Msg(string.format(L["With a controller, throw away %s from your bags (it has a red X): the game does not let add-ons delete items on a controller press."], label))
     return true
   end
-  -- its own window, not the game's StaticPopup (taints the gamepad interface: W.Confirm)
-  W.Confirm(string.format(L["Throw away %s? You can't undo this."], label),
-    function() ns.SafeCall("bbq-throw-away", LU.Delete, item) end)
+  if not LU.PickUp(item) then return false end
+  ns.Msg(string.format(L["%s is on your cursor: click outside your bags to throw it away (the game asks first), or click its bag slot to put it back."], label))
   return true
 end
 

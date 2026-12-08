@@ -710,6 +710,14 @@ Done so far (2026-11-22):
   whenever one changes. playlog.py shows them per character, the first in full and then only what changed; for
   recordings made before this, the settings as saved now (account and character files). Test: ui_smoke "play
   recorder..." (fails without the change). Checked in game 2026-12-07: works (no errors).
+* After 0.9.14 (2026-12-08): Throw Away no longer deletes the item from addon code. Answering Yes in the addon's
+  throw-away window gave "[ADDON_ACTION_BLOCKED] AddOn 'BBQuest' tried to call the protected function 'UNKNOWN()'"
+  from DeleteCursorItem (Leftovers.lua, through SafeCall and the window's Yes button), with the controller check
+  already in place, so the game blocks DeleteCursorItem from an addon here (whether a controller was in use is not
+  known). Now Throw Away asks nothing of its own: it puts the stack on the cursor and says in the chat to click outside
+  the bags, where the game asks its own destroy question; clicking the bag slot puts it back. Holding something else:
+  nothing is picked up. With a controller: unchanged (the chat says to throw it away from the bags). Test: ui_smoke
+  "leftover quest items..." (fails without the fix). Not checked in game.
 * After 0.9.13 (2026-12-08): the zone by level popup and the "Moving on" message read "the quests in your log from
   The Barrens" instead of "the The Barrens quests" (seen in game on the Thousand Needles offer). Test: ui_smoke "zone
   by level popup: a zone name that begins with The..." (fails without the fix). Not checked in game.

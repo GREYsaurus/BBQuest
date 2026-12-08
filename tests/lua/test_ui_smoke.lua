@@ -3136,45 +3136,42 @@ T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a ste
   -- /bbq junk lists it
   slash("junk")
   H.ok(messages[#messages]:find("Throw away Sapphire", 1, true) or messages[#messages]:find("Throw away", 1, true), messages[#messages])
-  -- Throw away: the button asks first; only Yes deletes the slot's stack
+  -- Throw away: the button puts the stack on the cursor and the game's own question deletes it. Add-on code never
+  -- calls DeleteCursorItem: the game blocks it (ADDON_ACTION_BLOCKED from DeleteCursorItem after a click on Yes)
   H.eq(NA.frame.map._text, "Throw Away", "the first button: Throw Away")
   local savedPopups, savedShow, savedCursor, savedDelete, savedClear = StaticPopupDialogs, StaticPopup_Show, GetCursorInfo, DeleteCursorItem, ClearCursor
-  local shown, cursor, deleted
+  local shown, cursor, deleteCalls = nil, nil, 0
   StaticPopupDialogs = {}
   StaticPopup_Show = function(which, a, b, data) shown = { which = which, text = a, data = data } end
   C_Container.PickupContainerItem = function(bag, slot) cursor = bags[bag][slot] end
   GetCursorInfo = function() if cursor then return "item", cursor end end
-  DeleteCursorItem = function() deleted = cursor; bags[0][1] = nil; cursor = nil end
+  DeleteCursorItem = function() deleteCalls = deleteCalls + 1 end
   ClearCursor = function() cursor = nil end
+  local nMsg0 = #messages
   NA.frame.map._scripts.OnClick()
-  -- BB's Tour Guide's own question, not the game's shared pop-ups: shown from addon code they taint the gamepad
-  -- interface until /reload ("taint (activeBar)" after a throw-away pop-up)
-  H.eq(shown, nil, "not the game's pop-up")
+  H.eq(shown, nil, "not the game's pop-up from add-on code")
   local ask = NS.UI.W.confirm
-  H.ok(ask and ask._shown, "asked first, in its own window")
-  H.ok(ask.text._text:find("Sapphire of Aku'Mai (3)", 1, true), "names the stack: " .. tostring(ask.text._text))
-  H.eq(deleted, nil, "nothing deleted before Yes")
+  H.no(ask and ask._shown, "no question of its own: the game asks")
+  H.eq(cursor, SAPPHIRE, "the sapphires are on the cursor")
+  H.eq(deleteCalls, 0, "DeleteCursorItem never called")
+  H.ok(#messages > nMsg0 and messages[#messages]:find("outside your bags", 1, true), "says how: " .. tostring(messages[#messages]))
+  H.ok(messages[#messages]:find("Sapphire of Aku'Mai (3)", 1, true), "names the stack: " .. tostring(messages[#messages]))
+  -- holding something else: left alone
   cursor = 6948
-  H.no(BBQ.LeftoverUI.Delete(SAPPHIRE), "holding something else: nothing deleted")
+  NA.frame.map._scripts.OnClick()
+  H.eq(cursor, 6948, "holding something else: not swapped")
+  H.ok(messages[#messages]:find("Put down what you are holding first", 1, true), tostring(messages[#messages]))
   cursor = nil
-  -- with a controller, a press on an add-on button is not a hardware click: the game blocks deleting (and the item
-  -- could be left on the cursor), so nothing is picked up or deleted; the chat says how to do it from the bags
+  -- with a controller: nothing on the cursor; the chat says how to do it from the bags
   local savedPad = NS.UI.W.GamePad
   NS.UI.W.GamePad = function() return true end
-  ask:Hide()
   local nMsg = #messages
   NA.frame.map._scripts.OnClick()
-  H.no(ask._shown, "controller: no Yes/No question")
-  H.eq(cursor, nil, "controller: nothing picked up"); H.eq(deleted, nil, "controller: nothing deleted")
+  H.eq(cursor, nil, "controller: nothing picked up"); H.eq(deleteCalls, 0, "controller: nothing deleted")
   H.ok(#messages > nMsg and messages[#messages]:find("from your bags", 1, true), "controller: says how: " .. tostring(messages[#messages]))
-  H.no(BBQ.LeftoverUI.Delete(SAPPHIRE), "controller: Delete does nothing either")
-  H.eq(cursor, nil, "controller: still nothing on the cursor")
   NS.UI.W.GamePad = savedPad
-  NA.frame.map._scripts.OnClick()
-  ask.yes._scripts.OnClick()
-  H.eq(deleted, SAPPHIRE, "Yes: the sapphires are deleted")
-  H.no(ask._shown, "the question closes")
-  H.no(BBQ.LeftoverUI.FindSlot(SAPPHIRE), "gone from the bags")
+  -- the player drops it and says Yes to the game: gone
+  bags[0][1] = nil
   R.Schedule("items", "bags"); R.Update()
   H.eq(#R.leftovers, 0, "nothing left to throw away")
   H.eq(NA.frame.map._text, "Map", "the button is Map again")
