@@ -65,6 +65,8 @@ function A.Wanted(id, want)
   -- pick-ups, or each follow-up taken at a turn-in would join what is left to do here (after a yes to moving on to
   -- Stonetalon, auto accept kept the route in the Barrens)
   if R.routeFocus then return false end
+  -- Leveling (beta): not a quest the route would ask you to abandon right away (grey, leading to nothing)
+  if R.WouldAbandon and R.WouldAbandon(id) then return false end
   local ev, model = R.eval, R.model
   -- waiting on a prerequisite in the guide's last look: the giver offering it says it is met (a follow-up offered as
   -- you turn in: The Strange Hermit -> The Forest's Bounty, Free the Hollows)
@@ -250,6 +252,14 @@ function A.Detail()
   if focus and id and id > 0 and not focus[id] and not A.RoutePickups().ids[id] then
     if ns.Msg then
       ns.Msg(L["Not part of the route you are on (a run or the way to the next zone): accept it yourself if you want it."])
+    end
+    return false
+  end
+  -- Leveling (beta): a quest the route would ask you to abandon at once (grey, leading to nothing), unless the route
+  -- picks it up itself; mostly a follow-up offered the moment you turn in
+  if id and id > 0 and R.WouldAbandon and R.WouldAbandon(id) and not A.RoutePickups().ids[id] then
+    if ns.Msg then
+      ns.Msg(L["Too low for the Leveling (beta) route, which would ask you to abandon it: accept it yourself if you want it."])
     end
     return false
   end

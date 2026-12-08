@@ -126,6 +126,17 @@ T("leveling: low quests in the log with nothing done are suggested for abandonin
   H.eq(#LV.AbandonList(model, p, 18), 0, "ready to turn in: not suggested")
 end)
 
+T("leveling: the quests auto accept took and the route then asked to abandon at 31 fall under the abandon rule (868, 6543)", function()
+  -- a level 31 Orc Hunter on Leveling (beta) with auto accept: 868 was taken at a giver off the route and abandoned 8
+  -- seconds later; 6543 was offered at a turn-in, taken, and abandoned 3 seconds later. Auto accept now checks the
+  -- same rule (R.WouldAbandon, ui_smoke "auto accept, Leveling (beta)...")
+  local dungeon = LV.DungeonSet()
+  for _, id in ipairs({ 868, 6543 }) do
+    local q = model:Quest(id)
+    H.ok(LV.Drop(model, id, 31, dungeon), (q and q.name or "?") .. " (" .. id .. ", level " .. tostring(q and q.level) .. ") at 31: would be asked to abandon")
+  end
+end)
+
 T("leveling: the route never picks up a quest it would then ask you to abandon (Boulderslide Ravine at 26)", function()
   -- a level 26 character in Stonetalon looped accepting and abandoning Boulderslide Ravine (6421, level 18).
   -- Its follow-up Earthen Arise (6481, level 20) is 6 below: the pickup rule (7 below) took it, the

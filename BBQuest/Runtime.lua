@@ -643,9 +643,9 @@ end
 -- Leveling (beta): quests in your log far below you with nothing done yet, to abandon (BBQ.Leveling.AbandonList). Only
 -- with the Leveling preset; not quests of a dungeon or class quest run; not quests you chose to keep
 -- (Store.char.keepQuests; /bbq abandon reset asks again). Advisory: the next-step frame asks, the game confirms.
-function R.Abandons()
-  local s = Store.Settings()
-  if s.preset ~= "leveling" or s.abandon == false or not (R.model and R.progress and Store.char) then return {} end
+-- Quests a run or the route's focus keeps to (a dungeon or class quest run, the way to the next zone): never asked
+-- about.
+local function abandonSkip()
   local skip = {}
   for _, f in ipairs({ R.RunFocus(), R.ClassFocus() }) do
     for id in pairs(f.set or EMPTY) do skip[id] = true end
@@ -653,8 +653,27 @@ function R.Abandons()
   end
   -- the set the route keeps to (on the way to the next zone too): its quests are the route's
   for id in pairs(R.routeFocus or EMPTY) do skip[id] = true end
+  return skip
+end
+local function abandonOn()
+  local s = Store.Settings()
+  return s.preset == "leveling" and s.abandon ~= false and R.model and R.progress and Store.char and true or false
+end
+
+function R.Abandons()
+  if not abandonOn() then return {} end
   return BBQ.Leveling.AbandonList(R.model, R.progress, UnitLevel and UnitLevel("player") or nil,
-    { keep = Store.char.keepQuests, skip = skip, dungeon = R.DungeonQuestSet() })
+    { keep = Store.char.keepQuests, skip = abandonSkip(), dungeon = R.DungeonQuestSet() })
+end
+
+-- True when the Leveling (beta) route would ask you to abandon the quest as soon as it is in your log (the same rule
+-- as R.Abandons, for a quest not taken yet): auto accept leaves it, as the route's own pick-ups do (LV.Drop).
+function R.WouldAbandon(id)
+  if not (id and abandonOn()) then return false end
+  if Store.char.keepQuests and Store.char.keepQuests[id] then return false end
+  if abandonSkip()[id] then return false end
+  local level = UnitLevel and UnitLevel("player") or nil
+  return level ~= nil and BBQ.Leveling.Drop(R.model, id, level, R.DungeonQuestSet()) and true or false
 end
 -- Every dungeon and raid quest of Data/Dungeons.lua: { [id] = true } (built once).
 function R.DungeonQuestSet()

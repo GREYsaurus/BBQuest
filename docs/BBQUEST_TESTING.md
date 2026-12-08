@@ -710,6 +710,16 @@ Done so far (2026-11-22):
   whenever one changes. playlog.py shows them per character, the first in full and then only what changed; for
   recordings made before this, the settings as saved now (account and character files). Test: ui_smoke "play
   recorder..." (fails without the change). Checked in game 2026-12-07: works (no errors).
+* After 0.9.12 (2026-12-08): auto accept on Leveling (beta) no longer takes a quest the route would then ask you to
+  abandon. A level 31 Orc Hunter (Leveling, Zone by level, auto accept on) kept getting extra quests when picking up
+  or turning in, then the abandon question at once. The recording shows two: 868, taken at a giver off the route
+  and abandoned 8 seconds later, and 6543, offered at a turn-in and abandoned 3 seconds later. The route already
+  skipped such quests (Leveling.Skip uses LV.Drop), but auto accept took any quest the guide would do at the giver
+  and every quest whose window opened. Both now ask R.WouldAbandon, the abandon rule for a quest not taken yet
+  (Leveling only, not a quest you chose to keep or one a run or the next zone keeps to); at a details window it says
+  to accept it yourself if you want it. The route's own pick-ups are still taken. Tests: ui_smoke "auto accept,
+  Leveling (beta)..." (fails without the fix) and leveling "the quests auto accept took ... at 31 (868, 6543)".
+  Not checked in game.
 * After 0.9.12 (2026-12-07): Throw Away with a controller no longer tries to delete the item. A player on a
   controller (level 31, client build 71309) answered Yes in the addon's own throw-away window and got
   "[ADDON_ACTION_BLOCKED] AddOn 'BBQuest' tried to call the protected function 'UNKNOWN()'" from LU.Delete
