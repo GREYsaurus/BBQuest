@@ -903,7 +903,8 @@ function R.Suggestions()
     local exclude = R.scopeMaps or (R.pos and R.pos.map and { [R.pos.map] = true }) or {}
     route.suggestions, route.suggestionTotal = BBQ.Suggest.Zones(R.model, R.eval, {
       pos = R.pos, travel = BBQ.Planner.HearthTravel(R.Travel(), (R.Hearth())), preset = Store.Settings().preset,
-      exclude = exclude, hasItem = function(id) local h = hasItem(id); R.itemsAsked[id] = h; return h end })
+      exclude = exclude, level = UnitLevel and UnitLevel("player") or nil,
+      hasItem = function(id) local h = hasItem(id); R.itemsAsked[id] = h; return h end })
   end
   return route.suggestions, route.suggestionTotal
 end
@@ -1230,10 +1231,14 @@ function R.ZoneOffer()
   if not lz or lz.next or Store.char.classRun or Store.char.dungeonRun or R.ClassOffer() then return nil end
   local level = playerLevel()
   if R.zoneSnoozed and level <= R.zoneSnoozed then return nil end
-  if R.eval.zoneOffer == nil then
-    local e = BBQ.LevelZones.Offer(R.model, R.eval, lz.map, { level = level, pos = R.pos, travel = R.Travel(), since = lz.since })
+  -- the route planned for the level zone has no step (and not because the log is full): the zone is done for now
+  local route = R.route
+  local empty = route ~= nil and #(route.steps or EMPTY) == 0 and (route.waitingForRoom or 0) == 0
+  if R.eval.zoneOffer == nil or R.eval.zoneOfferEmpty ~= empty then
+    local e = BBQ.LevelZones.Offer(R.model, R.eval, lz.map,
+      { level = level, pos = R.pos, travel = R.Travel(), since = lz.since, empty = empty })
     if e then e.from, e.back = lz.map, lz.left and lz.left[e.map] or nil end
-    R.eval.zoneOffer = e or false
+    R.eval.zoneOffer, R.eval.zoneOfferEmpty = e or false, empty
   end
   return R.eval.zoneOffer or nil
 end

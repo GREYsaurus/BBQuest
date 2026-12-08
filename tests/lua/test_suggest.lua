@@ -34,6 +34,23 @@ local function zones(model, ev, ctx, o)
     exclude = o.exclude or { [1] = true }, max = o.max })
 end
 
+T("S1b Leveling (beta): a zone whose pick-ups the route skips (far below you, leading to nothing) is not suggested", function()
+  -- a level 31 Hunter on Leveling (beta) was sent to Thunder Bluff for "7 quests to pick up, level 8-34"; there the
+  -- route skipped them all (Leveling.Skip) and the frame went on suggesting Thunder Bluff
+  local d = world()
+  H.KillQuest(d, 1, 101, 900, { level = 10 }); H.KillQuest(d, 2, 101, 900, { level = 12 })
+  H.KillQuest(d, 3, 102, 900, { level = 29 })
+  local m = H.Model(d)
+  local ev, ctx = eval(m, { level = 30 })
+  H.eq(ev.state[1], "available", "the low quest is available")
+  local function names(list) local out = {} for _, z in ipairs(list) do out[#out + 1] = z.name end return table.concat(out, ",") end
+  local balanced = Suggest.Zones(m, ev, { pos = POS, travel = ctx.travel, preset = "balanced", exclude = { [1] = true }, level = 30 })
+  H.ok(names(balanced):find("Fixture Ridge", 1, true), "balanced: the low quests count as before: " .. names(balanced))
+  local lv = Suggest.Zones(m, ev, { pos = POS, travel = ctx.travel, preset = "leveling", exclude = { [1] = true }, level = 30 })
+  H.no(names(lv):find("Fixture Ridge", 1, true), "leveling: not the zone of skipped quests: " .. names(lv))
+  H.ok(names(lv):find("Distant Moor", 1, true), "leveling: the zone with quests worth taking: " .. names(lv))
+end)
+
 T("S1 zones with work are ranked: near and busy first, unknown routes last, instances and here never", function()
   local d = world()
   H.KillQuest(d, 1, 101, 900, { level = 20 }); H.KillQuest(d, 2, 101, 900, { level = 21 })

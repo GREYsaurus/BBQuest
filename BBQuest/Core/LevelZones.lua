@@ -182,23 +182,29 @@ local function best(model, work, o, ok)
   return pick
 end
 
--- o = { level, pos, travel (Geo.Travel), since = the level you arrived at }. Returns nil (stay) or
+-- o = { level, pos, travel (Geo.Travel), since = the level you arrived at, empty = the route has nothing left here }.
+-- Returns nil (stay) or
 --   { map, name, min, max, start, count, reason = "done" | "halfway" | "next" }.
 function LZ.Offer(model, eval, cur, o)
   local level = o.level or 1
   local work = LZ.Work(model, eval, level)
   local cz, r = work[cur], LZ.Range(cur)
-  local done = not cz or cz.count < LZ.MIN_WORK
+  -- o.empty: the route has nothing left in the zone. Its counted work may all be above you or wait on a prerequisite
+  -- (the Barrens at 31): done all the same, or the frame falls back to any zone with a quest (the city you stand in)
+  local done = not cz or cz.count < LZ.MIN_WORK or o.empty == true
   if not done and level < (o.since or 0) + LZ.STAY then return nil end
   -- a large range you came into below its middle: its middle level, not the next range's low end (the northern Barrens)
   if not done and large(r) and (o.since or 0) < half(r) and level < half(r) then return nil end
   local reason = done and "done"
     or (large(r) and level >= half(r) and (o.since or 0) < half(r)) and "halfway"
     or "next"
-  local z = best(model, work, o, function(z)
+  local function ok(z)
     if z.map == cur or z.min > level then return false end
     return reason ~= "next" or (r ~= nil and z.min > r.min)
-  end)
+  end
+  -- a zone whose range reaches your level first, as LZ.Pick does; at 31 with the Barrens empty, the nearest zone open
+  -- to you was Mulgore (1-10), counted for a few quests of your level
+  local z = best(model, work, o, function(z) return ok(z) and z.max >= level end) or best(model, work, o, ok)
   if not z then return nil end
   return { map = z.map, name = model:MapName(z.map), min = z.min, max = z.max, start = z.start, count = z.count,
            reason = reason }
