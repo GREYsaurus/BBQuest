@@ -2625,6 +2625,47 @@ T("auto accept: a quest offered at a turn-in during a run is left unless the run
     saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
 end)
 
+T("auto accept, Leveling (beta): never takes a quest the route would then ask you to abandon (at the giver, or offered at a turn-in)", function()
+  -- Leveling picked up extra quests when picking up or turning in, then asked to abandon them right away: the route
+  -- skipped them, auto accept took them anyway (any quest the guide would do, and every details window)
+  local A = BBQ.AutoQuest
+  local saved = { UnitLevel, R.eval, AcceptQuest, GetQuestID, IsShiftKeyDown, R.route, C_Timer, R.routeFocus,
+    BBQ.Store.Settings().preset, BBQ.Store.char.keepQuests }
+  local n = 0
+  UnitLevel = function() return 18 end
+  AcceptQuest = function() n = n + 1 end
+  GetQuestID = function() return 790 end
+  IsShiftKeyDown = function() return false end
+  C_Timer, R.routeFocus = nil, nil
+  R.route = { steps = {} }
+  R.SetSetting("autoQuest", true)
+  local want = { ids = {}, names = {} }
+  R.SetSetting("preset", "leveling")
+  -- a setting change rebuilds the route: the test's own, empty one after it
+  R.route = { steps = {} }
+  R.eval = { state = { [790] = "available" } }
+  H.no(A.Wanted(790, want), "Sarkoth (level 3) at 18: not picked at the giver")
+  local before = #messages
+  H.no(A.Detail(), "not accepted when its window opens (a follow-up offered at a turn-in)"); H.eq(n, 0)
+  H.ok(#messages > before and messages[#messages]:find("accept it yourself", 1, true), "says why: " .. tostring(messages[#messages]))
+  want.ids[790] = true
+  H.ok(A.Wanted(790, want), "the route's own pick-up: picked")
+  R.route = { steps = { { kind = "pickup", quests = { 790 } } } }
+  H.ok(A.Detail(), "the route's own pick-up: accepted"); H.eq(n, 1)
+  R.route = { steps = {} }
+  want.ids[790] = nil
+  BBQ.Store.char.keepQuests = { [790] = true }
+  H.ok(A.Wanted(790, want), "a quest you chose to keep: picked")
+  BBQ.Store.char.keepQuests = saved[10]
+  R.SetSetting("preset", "balanced")
+  H.ok(A.Wanted(790, want), "another preset: picked as before")
+  H.ok(A.Detail(), "another preset: accepted as before"); H.eq(n, 2)
+  R.SetSetting("autoQuest", false)
+  R.SetSetting("preset", saved[9])
+  UnitLevel, R.eval, AcceptQuest, GetQuestID, IsShiftKeyDown, R.route, C_Timer, R.routeFocus =
+    saved[1], saved[2], saved[3], saved[4], saved[5], saved[6], saved[7], saved[8]
+end)
+
 T("auto accept: the dialogue option for a talk objective in your log (The Strange Hermit, 93159)", function()
   local A = BBQ.AutoQuest
   local savedLog, savedGuid, savedLevel = LOG, UnitGUID, UnitLevel
