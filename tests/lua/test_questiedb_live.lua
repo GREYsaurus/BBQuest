@@ -12,6 +12,27 @@ T("contract check", function()
   H.no((QS.Check({ RequireContract = function() return false, "too new" end })), "contract mismatch refused")
 end)
 
+T("QuestieDB by name (GetLibQuestieDB, contract 6); the LibQuestieDB global only for a QuestieDB from before it", function()
+  local asked, globalRead = {}, false
+  local function global() globalRead = true; return lib end
+  local function getLib(c, name) asked[#asked + 1] = { c, name }; return lib end
+  local got, why, checked = QS.Lib(getLib, global, "BBQuest")
+  H.ok(got == lib and why == nil and checked, "the library, checked by QuestieDB")
+  H.eq(asked[1][1], 6); H.eq(asked[1][2], "BBQuest"); H.no(globalRead, "the global is not read")
+  H.ok(QS.Check(got, checked), "accepted without a second contract check")
+  local refused = function() return nil, "QuestieDB contract mismatch: ..." end
+  got, why = QS.Lib(refused, global, "BBQuest")
+  H.eq(got, nil, "refused: no library"); H.ok(why and why:find("mismatch"), "and why")
+  H.no(globalRead, "a refused contract does not fall back to the global")
+  -- a QuestieDB from before GetLibQuestieDB: the global, checked against the contract the adapter was written for
+  got, why, checked = QS.Lib(nil, global, "BBQuest")
+  H.ok(got == lib and not checked and globalRead, "the global")
+  local seen
+  H.ok(QS.Check({ RequireContract = function(c) seen = c; return true end, Quest = lib.Quest, Npc = lib.Npc,
+    Object = lib.Object, Item = lib.Item }), "an old QuestieDB accepted")
+  H.eq(seen, QS.OLD_CONTRACT, "checked against contract " .. tostring(QS.OLD_CONTRACT))
+end)
+
 local live = QS.Build(lib, geo, { version = QDB_INFO.version, commit = QDB_INFO.commit })
 local LM = BBQ.Model.New(live, {}, {})
 

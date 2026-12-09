@@ -719,6 +719,13 @@ Done so far (2026-11-22):
   that wait for their dungeon's run are not part of it, and when the route for the rest comes out empty (not for a
   full log), the next zone becomes the level zone at the next update. Test: ui_smoke "zone by level: ..." (fails
   without the fix). Checked in game 2026-12-08: works.
+* After 0.9.14 (2026-12-09): QuestieDB is asked for by name: GetLibQuestieDB(6, "BBQuest") once, at the top of
+  Runtime.lua (QuestieDB 1.1.12 added it; its LibQuestieDB global is going away, and a later QuestieDB will name each
+  addon that still reads it in chat; GitHub issue 1 from the QuestieDB maintainer). Contracts 5 and 6 only added
+  things, so nothing read changes. A QuestieDB from before 1.1.12 is still read through the global, checked against
+  contract 4; a refused contract does not fall back to the global (QuestieDB tells the player what to update). Tests:
+  questiedb_live "QuestieDB by name..." and ui_smoke "login creates saved variables..." (the global hidden during
+  login; both fail without the change). Checked in game 2026-12-09: works.
 * After 0.9.14 (2026-12-09): Auto Quest no longer errors when talking to quest givers inside a dungeon. On a City
   of Dalaran run (level 32 Horde Hunter) every quest giver inside gave "AutoQuest.lua:135: attempt to index local
   'guid' (a secret string value, while execution tainted by 'BBQuest')" (bbq-autoquest and bbq-questgiver-offers):

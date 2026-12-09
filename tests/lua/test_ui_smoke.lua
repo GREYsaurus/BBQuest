@@ -91,6 +91,15 @@ C_AddOns = setmetatable({
 C_Map = { GetBestMapForUnit = function() return 1411 end,
           GetPlayerMapPosition = function() return { GetXY = function() return 0.433, 0.685 end } end }
 
+-- QuestieDB's GetLibQuestieDB, noting who asks for which contract
+local qdbAsked, realGetLib = {}, GetLibQuestieDB
+if realGetLib then
+  GetLibQuestieDB = function(contract, name, ...)
+    qdbAsked[#qdbAsked + 1] = { contract, name }
+    return realGetLib(contract, name, ...)
+  end
+end
+
 -- load every file of the TOC that the runner has not loaded yet (it loads Core/ and Data/ForeverOverrides.lua)
 local loaded = {}
 for line in io.lines(ROOT .. "/BBQuest/BBQuest.toc") do
@@ -125,7 +134,14 @@ T("login creates saved variables, reads QuestieDB and plans a route", function()
   fire("ADDON_LOADED", "BBQuest")
   H.ok(type(BBQuestDB) == "table" and type(BBQuestCharDB) == "table", "saved variables created")
   H.eq(BBQuestDB.window.height, 500, "0.1.0 keys left alone")
+  -- QuestieDB comes from GetLibQuestieDB (contract 6, by name), not the LibQuestieDB global, which is going away
+  H.ok(realGetLib ~= nil, "the installed QuestieDB has GetLibQuestieDB")
+  H.eq(#qdbAsked, 1, "asked once"); H.eq(qdbAsked[1] and qdbAsked[1][1], 6, "contract 6")
+  H.eq(qdbAsked[1] and qdbAsked[1][2], "BBQuest", "by the addon's name")
+  local global = LibQuestieDB
+  LibQuestieDB = nil
   fire("PLAYER_LOGIN")
+  LibQuestieDB = global
   H.ok(R.model, "model built: " .. tostring(R.dataError)); H.eq(R.source, "questiedb", "quest records from QuestieDB")
   H.ok(R.route and #R.route.steps > 0, "route planned")
   H.eq(R.route.steps[1].key, "pickup:4641", "first step: Your Place In The World")

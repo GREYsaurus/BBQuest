@@ -19,14 +19,32 @@ local EMPTY = BBQ.Util.EMPTY
 local QS = {}
 BBQ.QuestieSource = QS
 
-QS.CONTRACT = 4 -- the LibQuestieDB contract this adapter was written against
+-- The contract asked for through GetLibQuestieDB. The adapter was written against contract 4; 5 (pet food data) and
+-- 6 (GetLibQuestieDB itself) only added things, so nothing it reads changed.
+QS.CONTRACT = 6
+-- A QuestieDB from before GetLibQuestieDB (contract 5 or older) is read through its LibQuestieDB global, checked
+-- against the contract the adapter was written for.
+QS.OLD_CONTRACT = 4
 
--- Is a usable QuestieDB there? true, or false and why.
-function QS.Check(lib)
+-- The library: lib, why (when refused), checked (true when GetLibQuestieDB already checked the contract).
+-- getLib: QuestieDB's GetLibQuestieDB, or nil before it existed; global: returns the LibQuestieDB global, read only
+-- for a QuestieDB without GetLibQuestieDB (the global is going away; a refused contract does not fall back to it).
+function QS.Lib(getLib, global, addonName)
+  if type(getLib) == "function" then
+    local lib, why = getLib(QS.CONTRACT, addonName)
+    return lib, why, true
+  end
+  return global and global() or nil, nil, false
+end
+
+-- Is a usable QuestieDB there? true, or false and why. checked: the contract was already checked (QS.Lib).
+function QS.Check(lib, checked)
   if type(lib) ~= "table" then return false, "QuestieDB is not installed or not loaded" end
-  if type(lib.RequireContract) ~= "function" then return false, "QuestieDB too old (no contract API)" end
-  local ok, why = lib.RequireContract(QS.CONTRACT)
-  if not ok then return false, why or "QuestieDB contract mismatch" end
+  if not checked then
+    if type(lib.RequireContract) ~= "function" then return false, "QuestieDB too old (no contract API)" end
+    local ok, why = lib.RequireContract(QS.OLD_CONTRACT)
+    if not ok then return false, why or "QuestieDB contract mismatch" end
+  end
   for _, e in ipairs({ "Quest", "Npc", "Object", "Item" }) do
     if type(lib[e]) ~= "table" or type(lib[e].Get) ~= "function" then return false, "QuestieDB has no " .. e .. " data" end
   end
