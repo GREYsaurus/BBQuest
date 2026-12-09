@@ -131,6 +131,9 @@ end
 function A.NpcId()
   local guid = UnitGUID and UnitGUID("npc")
   if type(guid) ~= "string" then return nil end
+  -- inside dungeons the GUID comes back secret (indexing it errors while add-on code runs): no id there; the talk
+  -- objectives still match the NPC by name
+  if issecretvalue and issecretvalue(guid) then return nil end
   -- "Creature-0-[server]-[instance]-[zone]-[npc id]-[spawn]"
   local kind, id = guid:match("^(%a+)%-[^-]*%-[^-]*%-[^-]*%-[^-]*%-(%d+)")
   if kind ~= "Creature" then return nil end

@@ -2707,6 +2707,11 @@ T("auto accept: the dialogue option for a talk objective in your log (The Strang
   R.dirty = true; R.Update()
   UnitGUID = function() return "Creature-0-5250-0-1-251684-0000ABCDEF" end
   H.eq(A.NpcId(), 251684, "the hermit")
+  -- inside a dungeon the game hands out the NPC's GUID as a secret string (indexing it errors): no id, no error
+  local secretGuid = "Creature-0-5250-0-1-251684-0000ABCDEF"
+  issecretvalue = function(v) return v == secretGuid end
+  H.eq(A.NpcId(), nil, "a secret GUID: no id")
+  issecretvalue = nil
   H.ok(A.TalkWanted(251684), "an open talk objective for him")
   local opts = {}
   local G = { GetOptions = function() return opts end, SelectOption = function() end }
