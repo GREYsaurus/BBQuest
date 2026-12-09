@@ -719,6 +719,12 @@ Done so far (2026-11-22):
   that wait for their dungeon's run are not part of it, and when the route for the rest comes out empty (not for a
   full log), the next zone becomes the level zone at the next update. Test: ui_smoke "zone by level: ..." (fails
   without the fix). Checked in game 2026-12-08: works.
+* After 0.9.14 (2026-12-09): Auto Quest no longer errors when talking to quest givers inside a dungeon. On a City
+  of Dalaran run (level 32 Horde Hunter) every quest giver inside gave "AutoQuest.lua:135: attempt to index local
+  'guid' (a secret string value, while execution tainted by 'BBQuest')" (bbq-autoquest and bbq-questgiver-offers):
+  the game returns UnitGUID("npc") as a secret string in there. Now a secret GUID gives no NPC id, and talk
+  objectives still match the NPC by name. Test: ui_smoke "auto accept: the dialogue option for a talk objective..."
+  (fails without the fix). Not checked in game.
 * After 0.9.14 (2026-12-08): Throw Away no longer deletes the item from addon code. Answering Yes in the addon's
   throw-away window gave "[ADDON_ACTION_BLOCKED] AddOn 'BBQuest' tried to call the protected function 'UNKNOWN()'"
   from DeleteCursorItem (Leftovers.lua, through SafeCall and the window's Yes button), with the controller check
