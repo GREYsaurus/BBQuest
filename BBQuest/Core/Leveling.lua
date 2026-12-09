@@ -21,6 +21,8 @@ BBQ.Leveling = LV
 
 LV.LOW_DIFF = 7 -- pickups this many levels below you or more are skipped (60% of their experience or less)
 LV.MULT = { [6] = 0.8, [7] = 0.6, [8] = 0.4, [9] = 0.2 }
+-- the experience value given to the work and turn-in of quests already in your log (Score.XP: 2 is the full bonus)
+LV.COMMITTED = 2
 -- quests in your log this many levels below you or more, with nothing done, are suggested for abandoning: the game's
 -- grey (6 levels below: a level 19's log shows 13 and below grey)
 LV.ABANDON_DIFF = 6
