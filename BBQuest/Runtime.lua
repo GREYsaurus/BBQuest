@@ -9,9 +9,14 @@
 --   * is event driven: quest events mark the evaluation dirty; position changes only re-plan; both are debounced and
 --     coalesced (one evaluation per burst of QUEST_LOG_UPDATE); nothing polls the quest database on a timer;
 --   * keeps navigation advisory: it shows where to go; it never moves, targets or fights for the player.
-local _, ns = ...
+local addonName, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
+
+-- QuestieDB, asked for once by name and contract (QuestieSource.Lib); its LibQuestieDB global only for a QuestieDB
+-- from before GetLibQuestieDB. QuestieDB loads first (## Dependencies). Nil when refused: QuestieDB tells the player.
+ns.LibQuestieDB, ns.LibQuestieDBWhy, ns.LibQuestieDBChecked = BBQ.QuestieSource.Lib(rawget(_G, "GetLibQuestieDB"),
+  function() return rawget(_G, "LibQuestieDB") end, addonName)
 local U, Store = BBQ.Util, BBQ.Store
 local EMPTY = U.EMPTY
 
@@ -119,8 +124,9 @@ end
 function R.EnsureData()
   if R.model then return true end
   R.source, R.dataError = "questiedb", nil
-  local lib = rawget(_G, "LibQuestieDB")
-  local ok, why = BBQ.QuestieSource.Check(lib)
+  local lib = ns.LibQuestieDB
+  local ok, why = BBQ.QuestieSource.Check(lib, ns.LibQuestieDBChecked)
+  if not lib and ns.LibQuestieDBWhy then why = ns.LibQuestieDBWhy end
   if not ok then
     R.dataError = L["BB's Tour Guide needs the QuestieDB addon: "] .. tostring(why)
     return false, R.dataError
