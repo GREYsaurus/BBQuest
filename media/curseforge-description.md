@@ -112,14 +112,15 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.14
+## What's new in 0.9.15
 
-TomTom is now optional, and Zone by level moves you on when your zone runs out.
+Fixes for Zone by level, Throw Away and quest givers inside dungeons, and QuestieDB's new way for addons to load it.
 
-- **TomTom is optional:** BB's Tour Guide now requires only QuestieDB. TomTom is still recommended for the arrow, and an addon with a TomTom-compatible API works too.
-- **Zone by level: on to the next zone when this one runs out:** when the route has nothing left in your level zone, the next zone is offered right away, even if you just arrived. Before, the guide could sit on "nothing left here" and suggest the city you were standing in. The offer also prefers a zone for your level.
-- **Leveling (beta): next-zone suggestions:** the suggestion no longer counts low quests the route skips, so it no longer sends you to a zone where the route takes nothing.
-- **Wording:** the zone popup reads "the quests in your log from The Barrens" instead of "the The Barrens quests".
+- **Zone by level: moving on finishes:** after you chose to move on, the guide could keep showing "nothing left here" with the zone you were already in as the next zone, when a quest left from the old zone (a dungeon quest waiting for its run) had no step. Moving on now ends as soon as nothing is left to do first.
+- **Throw Away:** Yes in the throw-away question could fail with a blocked-action error. Throw Away now puts the item on your cursor: click outside your bags and the game asks before destroying it, or click its bag slot to put it back.
+- **Quest givers inside dungeons:** with auto accept on, talking to a quest giver inside a dungeon gave a Lua error ("a secret string value"). Fixed.
+- **QuestieDB:** BB's Tour Guide now asks for QuestieDB the way QuestieDB 1.1.12 asks addons to (`GetLibQuestieDB`), so a later QuestieDB won't name it as an addon to update. Older QuestieDB versions still work.
+- **CurseForge:** the file lists TomTom as optional, as it has been since 0.9.14.
 
 ## Links and support
 
