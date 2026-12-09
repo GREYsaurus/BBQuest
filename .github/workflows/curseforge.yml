@@ -3,7 +3,7 @@
 #
 # Uploads exactly the BBQuest-<version>.zip attached to the release (the `BBQuest` folder, as installed); nothing is
 # rebuilt here. A tag with "alpha" goes up as CurseForge "alpha", other GitHub pre-releases as "beta", normal releases
-# as "release". The file lists QuestieDB and TomTom as required dependencies, Questie as an optional one.
+# as "release". The file lists QuestieDB as a required dependency, TomTom and Questie as optional ones.
 #
 # One-time setup (see docs/CURSEFORGE.md):
 #   - repository secret CF_API_KEY = a CurseForge API token (CurseForge for Authors > API tokens)
@@ -97,7 +97,7 @@ jobs:
               relations: {projects: [
                 {slug: "questiedb", type: "requiredDependency"},
                 {slug: "questie", type: "optionalDependency"},
-                {slug: "tomtom", type: "requiredDependency"}]}}' > metadata.json
+                {slug: "tomtom", type: "optionalDependency"}]}}' > metadata.json
           jq 'del(.changelog)' metadata.json
           curl -sSf -H "X-Api-Token: $CF_API_KEY" \
             -F "metadata=<metadata.json" \
