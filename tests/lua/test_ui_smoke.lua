@@ -3537,6 +3537,22 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   PL.Route(R.route)
   local r = last("R")
   H.ok(r and r[3] == R.route.steps[1].kind, "the route's first step: " .. tostring(r and r[3]))
+  -- the quest state the route came from, once a session: completed quests and the log with its counts
+  local j = last("J")
+  H.ok(j, "a quest state line at the session's first route")
+  local doneIds, nDone = {}, 0
+  for id in tostring(j and j[3]):gmatch("%d+") do doneIds[tonumber(id)] = true; nDone = nDone + 1 end
+  local want = 0
+  for id, st in pairs(R.eval.state) do
+    if st == "completed" then want = want + 1; H.ok(doneIds[id], "completed " .. id .. " listed") end
+  end
+  H.eq(nDone, want, "every completed quest, nothing else")
+  H.eq(type(j and j[4]), "string", "the quest log")
+  H.eq(j and j[6], 1411, "where you stood")
+  local nJ = 0
+  PL.Route({ steps = {} }); PL.Route(R.route)
+  for _, e in ipairs(log.entries) do if e[2] == "J" then nJ = nJ + 1 end end
+  H.eq(nJ, 1, "once a session")
   local firstId, at
   for i, s in ipairs(R.route.steps) do if s.kind == "pickup" then firstId, at = s.quests[1], i break end end
   H.ok(firstId, "a pickup in the route")

@@ -947,6 +947,11 @@ function Sim:Score(c, cands, stepIndex)
     for _, id in ipairs(c.quests) do
       local x = BBQ.Leveling.Value(model, id, ctx.level or 1)
       if x and (c.kind == "pickup" or c.kind == "getitem") then x = x * BBQ.Leveling.Efficiency(model, id) end
+      -- a quest you have taken is done either way: its work and turn-in count in full, so the route finishes the log
+      -- nearby before walking off for new quests (and back again)
+      if (c.kind == "work" or c.kind == "turnin") and ctx.progress and ctx.progress:InLog(id) then
+        x = math.max(x or 0, BBQ.Leveling.COMMITTED)
+      end
       if x then v = (v or 0) + x end
     end
     t.X = Score.XP(v)

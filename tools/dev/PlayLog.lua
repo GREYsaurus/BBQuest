@@ -29,6 +29,9 @@
 --   M  map            map, name, type, parent, world instance, world x and y of the map's top left and bottom right
 --                     (once per map: its real size, against Data/Maps.lua)
 --   D  died           map, x, y
+--   J  quest state    completed ids ("id,id,..."), the quest log ("id:have/need/finished,...;" per quest, "!" after
+--                     the id when ready to turn in), level, map, x, y; once a session, at its first route: with the
+--                     A, T and X lines after it, enough to plan the same route offline
 --   Z  resting        1 in a town (an inn or a city: resting), 0 not; at the session start and when it changes
 --   W  slow update    why, longest stretch ms, route ms, frames, steps
 --   !  error          tag, message
@@ -146,13 +149,36 @@ local function session()
     UnitFactionGroup and UnitFactionGroup("player") or "?", GetXPExhaustion and GetXPExhaustion() or 0)
   xpLast, xpMaxLast = xp, mx
   lastSettings = nil
+  snapped = nil
   settingsCheck()
   if IsResting then PL.Add("Z", IsResting() and 1 or 0) end
 end
 
 local lastStep, lastPos, lastErr, lastPerf
+local snapped -- the quest state (J) is written once a session
+
+-- The quest state the route was planned from (J): completed quests (the evaluation's), and the quest log.
+function PL.Snapshot()
+  local ev, progress = R and R.eval, R and R.progress
+  if not (ev and ev.state and progress) then return false end
+  local done = {}
+  for id, st in pairs(ev.state) do if st == "completed" then done[#done + 1] = id end end
+  table.sort(done)
+  local log = {}
+  for id, e in pairs(progress.log or {}) do
+    local objs = {}
+    for _, o in ipairs(e.objectives or {}) do
+      objs[#objs + 1] = string.format("%s/%s/%d", tostring(o.have or "-"), tostring(o.need or "-"), o.finished and 1 or 0)
+    end
+    log[#log + 1] = tostring(id) .. (e.complete and "!" or "") .. ":" .. table.concat(objs, ",")
+  end
+  table.sort(log)
+  PL.Add("J", table.concat(done, ","), table.concat(log, ";"), UnitLevel and UnitLevel("player") or 0, here())
+  return true
+end
 function PL.Route(route)
   if not on() or not route then return end
+  if not snapped then snapped = PL.Snapshot() end
   local s = route.steps and route.steps[1]
   local key = s and s.key or "none"
   if key == lastStep then return end

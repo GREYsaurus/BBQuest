@@ -719,6 +719,19 @@ Done so far (2026-11-22):
   that wait for their dungeon's run are not part of it, and when the route for the rest comes out empty (not for a
   full log), the next zone becomes the level zone at the next update. Test: ui_smoke "zone by level: ..." (fails
   without the fix). Checked in game 2026-12-08: works.
+* After 0.9.15 (2026-12-09): Leveling (beta) finishes the quests in your log nearby before walking off for new
+  ones. A new level 4 Human Hunter in the Northshire vineyard (Milly's Harvest 0/8 there, Garrick Padfoot's head
+  taken, Investigate Echo Ridge not started) was sent first to A Net Disaster (level 7) by Goldshire, over the ridge,
+  with the Goldshire quests next and the three in the log after them. The experience bonus counted a new level 7
+  quest in full (the most a step can get) and Milly's Harvest at its smaller reward, so the pick-up won although the
+  log's quests had to be done anyway, back in Northshire. Now the work and turn-in of quests in your log get the full
+  bonus (LV.COMMITTED). The offline Durotar and Barrens figures (60-step routes, no quests in the log) are unchanged.
+  The walk is still a straight line on the map (no ridges or walls). Test: leveling "a level 4 Human in the Northshire
+  vineyard..." (fails without the fix). Checked in game 2026-12-09: works.
+* After 0.9.15 (2026-12-09), development copy only: the play recorder saves the quest state once a session (J: the
+  completed quests and the quest log, at the first route), so a route can be planned offline exactly as in game.
+  After a release, the CurseForge app replaces the development copy with the release (no recorder): run
+  tools/dev/sync_dev.py again. Test: ui_smoke "play recorder..." (fails without the change).
 * After 0.9.14 (2026-12-09): QuestieDB is asked for by name: GetLibQuestieDB(6, "BBQuest") once, at the top of
   Runtime.lua (QuestieDB 1.1.12 added it; its LibQuestieDB global is going away, and a later QuestieDB will name each
   addon that still reads it in chat; GitHub issue 1 from the QuestieDB maintainer). Contracts 5 and 6 only added

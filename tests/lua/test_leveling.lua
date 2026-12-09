@@ -17,7 +17,8 @@ local ORC, WARRIOR = 2, 1
 local function plan(o)
   local p = H.Progress(o.done or {})
   p:SetLog(o.log or {})
-  local ctx = H.Ctx(model, p, { level = o.level, raceId = ORC, classId = WARRIOR, faction = "Horde", pos = o.pos,
+  local ctx = H.Ctx(model, p, { level = o.level, raceId = o.raceId or ORC, classId = o.classId or WARRIOR,
+    faction = o.faction or "Horde", pos = o.pos,
     transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, scope = o.scope, maxSteps = o.maxSteps or 30,
     preset = o.preset, logMax = 40 })
   return BBQ.Planner.Plan(model, ctx), ctx
@@ -250,4 +251,26 @@ T("leveling: the same quest experience for fewer yards than the 0.9.12 weights (
     sumNew, sumOld = sumNew + ya, sumOld + yb
   end
   H.ok(sumNew < sumOld, string.format("fewer yards in all: %d against %d", sumNew, sumOld))
+end)
+
+T("leveling: a level 4 Human in the Northshire vineyard finishes the quests in the log before Goldshire's", function()
+  -- the saved state of a new Human Hunter (0.9.15): Milly's Harvest worked where you stand, Garrick Padfoot's head
+  -- taken, Echo Ridge not started; the route went to A Net Disaster by Goldshire first (over the ridge), then back
+  local done = {}
+  for _, id in ipairs({ 7, 18, 33, 783, 3903, 92479 }) do done[id] = true end
+  local log = { H.Log(6, true, { { text = "Garrick Padfoot's Head: 1/1", finished = true, have = 1, need = 1 } }),
+                H.Log(15, false, { { text = "Kobold Worker slain: 0/10", have = 0, need = 10 } }),
+                H.Log(3904, false, { { text = "Milly's Harvest: 0/8", have = 0, need = 8 } }) }
+  local r = plan({ level = 4, raceId = 1, classId = 3, faction = "Alliance", pos = { map = 1429, x = 56.6, y = 51.0 },
+    scope = { [1429] = true }, preset = "leveling", done = done, log = log })
+  H.eq(r.steps[1].key, "work:3904@1429", "Milly's Harvest first, right where you stand")
+  local leave
+  for i, s in ipairs(r.steps) do
+    if s.loc and s.loc.map == 1429 and s.loc.y > 52 then leave = i break end -- south of Northshire Valley
+  end
+  H.ok(leave, "the route goes on to Goldshire")
+  for _, key in ipairs({ "turnin:3904", "turnin:6", "turnin:15" }) do
+    local at = H.StepIndex(r, key:match("^(%a+)"), tonumber(key:match("%d+$")))
+    H.ok(at and at < leave, key .. " before leaving Northshire (step " .. tostring(at) .. ", leaving at " .. tostring(leave) .. ")")
+  end
 end)
