@@ -724,7 +724,7 @@ Done so far (2026-11-22):
   'guid' (a secret string value, while execution tainted by 'BBQuest')" (bbq-autoquest and bbq-questgiver-offers):
   the game returns UnitGUID("npc") as a secret string in there. Now a secret GUID gives no NPC id, and talk
   objectives still match the NPC by name. Test: ui_smoke "auto accept: the dialogue option for a talk objective..."
-  (fails without the fix). Not checked in game.
+  (fails without the fix). Checked in game 2026-12-09: works.
 * After 0.9.14 (2026-12-08): Throw Away no longer deletes the item from addon code. Answering Yes in the addon's
   throw-away window gave "[ADDON_ACTION_BLOCKED] AddOn 'BBQuest' tried to call the protected function 'UNKNOWN()'"
   from DeleteCursorItem (Leftovers.lua, through SafeCall and the window's Yes button), with the controller check
