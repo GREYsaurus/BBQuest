@@ -454,7 +454,14 @@ local function createPanel(frame)
         string.format(L["%d open, %d excluded by settings, %d completion unknown"], t.open, t.excluded, t.unknown),
         string.format(L["%d not counted: other race/class/faction, closed branches, missing data"], t.notCounted) }
       local color = t.done == t.countable and STATE_COLOR.completed or nil
-      add(z.name, right, color, function() zoneMap = z.map; view = "missing"; panel:Refresh() end, tip)
+      local off = R.ZoneIgnored(z.map)
+      if off then right, color = L["ignored"], TH.muted end
+      tip[#tip + 1] = off and L["Right-click: stop ignoring this zone."]
+        or L["Right-click: ignore this zone on this character (quests given only there are not picked up)."]
+      add(z.name, right, color, function(btn)
+        if btn == "RightButton" then R.SetZoneIgnored(z.map, not off); panel:Refresh() return end
+        zoneMap = z.map; view = "missing"; panel:Refresh()
+      end, tip)
     end
   end
 
@@ -476,6 +483,15 @@ local function createPanel(frame)
     for _, id in ipairs(ids) do
       local q = R.model:Quest(id)
       add((q and q.name or ("quest " .. id)) .. " (" .. id .. ")", L["click: restore"], nil, function() R.SetIgnored(id, false) end)
+    end
+    -- this character's zone ignore list; the same as /bbq zone restore
+    section(L["Zones you ignore"])
+    local zones = BBQ.Util.SortedKeys(Store.char.ignoredZones or EMPTY)
+    if #zones == 0 then add(L["You do not ignore any zone. Right-click one in Zones to ignore it."]) end
+    for _, m in ipairs(zones) do
+      local name = R.model:MapName(m) or ("map " .. m)
+      add(name, L["click: restore"], nil, function() R.SetZoneIgnored(m, false); panel:Refresh() end,
+        { name, L["Quests given only in this zone are not picked up on this character. Quests you have already taken there are still routed."] })
     end
     -- quest items you chose to keep instead of throwing away, with a reset; the same as /bbq junk reset, one at a
     -- time or all

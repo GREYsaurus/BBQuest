@@ -22,6 +22,7 @@ BBQ.Eligibility = E
 E.DEFAULT_AHEAD = 3 -- quests more than this many levels above the character wait (setting "difficulty")
 
 -- ctx: { model, progress, level, raceId, classId, faction, include = {kind = bool}, ignored = {[id] = true},
+--        ignoredZones = {[uiMap] = true} (this character's zone ignore list),
 --        carried = {[item id] = true} (the NEEDS_CARRIED items in your bags),
 --        ahead = n, projected = {[id] = true} (route simulation: treated as completed),
 --        skills = {[skill line id] = rank} (professions the character has; nil: not known, profession quests are not
@@ -30,6 +31,7 @@ function E.New(ctx)
   local self = setmetatable({ ctx = ctx, memo = {}, busy = {} }, E)
   self.include = ctx.include or EMPTY
   self.ignored = ctx.ignored or EMPTY
+  self.ignoredZones = ctx.ignoredZones or EMPTY
   self.ahead = ctx.ahead or E.DEFAULT_AHEAD
   return self
 end
@@ -48,6 +50,17 @@ function E:InLog(id)
 end
 
 local PERMANENT = { ineligible = true, unavailable = true }
+
+-- Is every place the quest is given in one of `zones` ({ [uiMap] = true })? false for a quest given nowhere (one that
+-- starts from an item, a library book).
+function E.OnlyInZones(model, q, zones)
+  local points = model:StartPoints(q)
+  if #points == 0 then return false end
+  for _, p in ipairs(points) do
+    if not (p.map and zones[p.map]) then return false end
+  end
+  return true
+end
 
 -- A race id (UnitRace's third value) as its bit in the data's race masks: race id N is bit N (mask 2^(N-1)), except the
 -- Forever Skyborne, whose ids 95 (High Order) and 96 (Windshaper) have bits 33 and 34 (masks 2^32, 2^33), as in
@@ -255,6 +268,10 @@ function E:classify(id)
     return "unavailable", info
   end
   if self.ignored[id] then info.reason = "ignored by you"; return "excluded", info end
+  -- a zone you ignore: quests given only there (not one you have taken: that stays yours to finish)
+  if next(self.ignoredZones) and not self:InLog(id) and E.OnlyInZones(model, q, self.ignoredZones) then
+    info.reason = "zone ignored by you"; return "excluded", info
+  end
   -- Camping 101 for a profession this character has: part of the camping start every race gets (talk to its
   -- trainer), routed with profession quests off too (Camping 101: Skinning, for a skinner)
   local camp = kind == "profession" and ctx.skills and model:CampingSkill(q)
@@ -359,6 +376,7 @@ function E.Explain(model, state, info)
     return "Needs " .. (o and o.name or "a quest") .. ", which this character can no longer do"
   elseif state == "excluded" then
     if info.reason == "ignored by you" then return "Ignored by you" end
+    if info.reason == "zone ignored by you" then return "Given in a zone you ignore" end
     local prof = info.skill and (BBQ.PROFESSIONS[info.skill] or ("skill " .. info.skill))
     if info.reason == "profession" then return "For " .. prof .. ", which this character does not have" end
     if info.reason == "profession rank" then

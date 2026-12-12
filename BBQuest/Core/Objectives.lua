@@ -417,6 +417,18 @@ function O.For(model, q)
         local names = {}
         for _, x in ipairs(sources) do names[#names + 1] = x.name or "?" end
         e.combine, e.verb, e.verbText = true, "custom", "combine " .. U.Join(names) .. " into"
+        -- made at an object, as the reward of a quest started there (Cyclonian's Essence of the Exile: the charms into
+        -- the cauldron in Alterac, quest 1714): that object's place, not where you stand
+        for _, rid in ipairs(made.questRewards or EMPTY) do
+          local r = model:Quest(rid)
+          local oid = r and (r.startObjects or EMPTY)[1]
+          local ob = oid and model:Object(oid)
+          if ob and #model:ObjectPoints(oid) > 0 then
+            e.points, e.targets, e.atObject = model:ObjectPoints(oid), { ["object:" .. oid] = true }, oid
+            e.verbText = "bring " .. U.Join(names) .. " to the " .. (ob.name or "object") .. " for"
+            break
+          end
+        end
       end
     end
     add(e)

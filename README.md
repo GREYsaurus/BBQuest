@@ -12,7 +12,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom (recommended) draws the arrow; an addon with a TomTom-compatible API works too. Questie is optional.
 
-**Status: 0.9.15, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.9.16, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -25,15 +25,13 @@ I made BB's Tour Guide for my wife, first and foremost. She doesn't care about b
 
 If you like it too, please favorite it on CurseForge and leave a comment.
 
-## What's new in 0.9.15
+## What's new in 0.9.16
 
-Fixes for Zone by level, Throw Away and quest givers inside dungeons, and QuestieDB's new way for addons to load it.
+A zone ignore list, Leveling (beta) finishing the quests in your log nearby first, and Cyclonian's charms.
 
-- **Zone by level: moving on finishes:** after you chose to move on, the guide could keep showing "nothing left here" with the zone you were already in as the next zone, when a quest left from the old zone (a dungeon quest waiting for its run) had no step. Moving on now ends as soon as nothing is left to do first.
-- **Throw Away:** Yes in the throw-away question could fail with a blocked-action error. Throw Away now puts the item on your cursor: click outside your bags and the game asks before destroying it, or click its bag slot to put it back.
-- **Quest givers inside dungeons:** with auto accept on, talking to a quest giver inside a dungeon gave a Lua error ("a secret string value"). Fixed.
-- **QuestieDB:** BB's Tour Guide now asks for QuestieDB the way QuestieDB 1.1.12 asks addons to (`GetLibQuestieDB`), so a later QuestieDB won't name it as an addon to update. Older QuestieDB versions still work.
-- **CurseForge:** the file lists TomTom as optional, as it has been since 0.9.14.
+- **Zone ignore list:** right-click a zone on the Zones page, or type `/bbq zone ignore` while you stand in it, and that character no longer picks up quests given only there (the starting zones on your alts, say). Quests you already took there are still routed, and Zone by level skips the zone. Each character keeps its own list; the Ignored page lists it, with a click to restore.
+- **Leveling (beta): your log first:** quests already in your log now count in full, so the route finishes them nearby before walking off for new ones. A new Human in Northshire was sent over the ridge to Goldshire first, with Northshire's quests still in the log.
+- **Cyclonian (warrior):** the Burning, Thundering and Cresting Charms are asked for 8 of each, not one, and the Essence of the Exile is made at the cauldron in Alterac Mountains instead of wherever you stand.
 
 Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases).
 
@@ -88,7 +86,8 @@ Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases)
 - **Your bank counts.** A banked item isn't collected again; the step says to take it out.
 - **Rare drops that start a quest** wait until you loot one, or until nothing else is left.
 - **Leftover quest items:** a quest item no quest of yours needs any more gets a step to throw it away and a red X in your bags (the game's bags, Baganator and Bagnon). Keep it if you like; `/bbq junk` lists them.
-- **Changed your mind?** The Ignored page lists the items you kept, the quests you kept from abandoning, and the class quests and dungeon runs you said No thanks to; each can be suggested again with a click, or all at once.
+- **Zones you don't want to quest in** (the starting zones on your fifth alt): right-click one on the Zones page, or `/bbq zone ignore` where you stand. Its quests aren't picked up on that character; quests you already took there are still routed, and Zone by level passes it over.
+- **Changed your mind?** The Ignored page lists the items you kept, the quests you kept from abandoning, and the class quests and dungeon runs you said No thanks to, and the zones you ignore; each can be suggested again with a click, or all at once.
 
 ## Library books
 
@@ -133,6 +132,7 @@ Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases)
 - `/bbq why <quest id>` explains why a quest is or isn't in the route.
 - `/bbq abandon` (Leveling (beta) route): low quests in your log you haven't started, to abandon.
 - `/bbq preset strict|balanced|travel|leveling` and `/bbq scope zone|level|continent|all` change how and where the route plans.
+- `/bbq zone ignore|restore [zone]` adds the zone you are in (or one by name) to the zone ignore list, or takes it off; `/bbq zone list` shows it.
 - `/bbq dungeon` lists dungeons you will soon outlevel; `/bbq suggest` lists zones worth going to next.
 - `/bbq report` writes a problem report; `/bbq discord` shows the Discord link; `/bbq perf` shows update timings.
 - `/bbq import questwarden` brings over your Questwarden settings.

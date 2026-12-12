@@ -244,6 +244,9 @@ Model.SOURCE_COUNTS = {
   [206170] = 8,  -- Windfury Cone (Stalk With The Earthmother: 8 into the Pine Salve)
   [9320] = 20,   -- Witherbark Skull (Grim Message: 20 on Nimboya's Pike)
   [11018] = 2,   -- Un'Goro Soil (Morrowgrain Research: two with each packet of seeds)
+  [4479] = 8,    -- Burning Charm, Thundering Charm, Cresting Charm (Cyclonian: 8 of each into the cauldron for the
+  [4480] = 8,    -- Essence of the Exile, quest 1714)
+  [4481] = 8,
 }
 -- Of those, items used one at a time, each for one count of the quest's other objectives (a pick for one Broken Tools,
 -- a feather for one nest): what is left to get is what those objectives still lack, once the quest is in your log.

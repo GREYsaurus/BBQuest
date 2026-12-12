@@ -719,6 +719,22 @@ Done so far (2026-11-22):
   that wait for their dungeon's run are not part of it, and when the route for the rest comes out empty (not for a
   full log), the next zone becomes the level zone at the next update. Test: ui_smoke "zone by level: ..." (fails
   without the fix). Checked in game 2026-12-08: works.
+* After 0.9.15 (2026-12-12): Cyclonian (warrior class quest): the Burning, Thundering and Cresting Charms are asked
+  for 8 of each (Model.SOURCE_COUNTS), not one: 8 of each go into the cauldron in Alterac Mountains for the Essence
+  of the Exile (quest 1714, as Wowhead's Forever pages list it). The step to make the Essence is now at that
+  cauldron ("bring ... to the ..."), not where you stand. Reported by another player: the class quest run said
+  nothing was placed on the map. Not reproduced offline: from a clean start (Undead and Orc warriors, level 34) the
+  run routes The Islander first, and with Cyclonian in the log it routes the charms, Liferoot and Bloodscalp Tusks.
+  Needs that player's /bbq why 1712 or /bbq report. Test: leveling "Cyclonian (warrior)..." (fails without the
+  fix). Checked in game 2026-12-12: works.
+* After 0.9.15 (2026-12-11): a zone ignore list, kept per character, asked for to skip the starting zones on
+  alts. Right-click a zone on the Zones page (it then shows "ignored"), or /bbq zone ignore (the
+  zone you are in) or /bbq zone ignore <name>; /bbq zone restore and /bbq zone list; the Ignored page lists them with
+  a click to restore. A quest given only in ignored zones is excluded ("Given in a zone you ignore"); one also given
+  somewhere else, and one already in your log, are still routed. Zone by level and the zone suggestions pass an
+  ignored zone over (its quests no longer count as work there). Tests: scenarios "19 ignored zones..." (fails
+  without the change) and ui_smoke "zone ignore list..." (Durotar ignored and restored on the test character).
+  Checked in game 2026-12-12: works.
 * After 0.9.15 (2026-12-09): Leveling (beta) finishes the quests in your log nearby before walking off for new
   ones. A new level 4 Human Hunter in the Northshire vineyard (Milly's Harvest 0/8 there, Garrick Padfoot's head
   taken, Investigate Echo Ridge not started) was sent first to A Net Disaster (level 7) by Goldshire, over the ridge,

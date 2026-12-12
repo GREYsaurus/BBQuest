@@ -274,3 +274,39 @@ T("leveling: a level 4 Human in the Northshire vineyard finishes the quests in t
     H.ok(at and at < leave, key .. " before leaving Northshire (step " .. tostring(at) .. ", leaving at " .. tostring(leave) .. ")")
   end
 end)
+
+T("Cyclonian (warrior): 8 of each charm for the Essence of the Exile, made at the cauldron in Alterac", function()
+  -- the class quest run said nothing was placed, and the charm steps asked for one of each (Wowhead's quest 1714:
+  -- 8 Burning, 8 Thundering and 8 Cresting Charms into the cauldron give the Essence)
+  local done = { [1718] = true, [1719] = true, [1791] = true }
+  local p = H.Progress(done)
+  p:SetLog({ H.Log(1712, false, { { text = "Liferoot: 0/8", have = 0, need = 8 },
+    { text = "Bloodscalp Tusk: 0/30", have = 0, need = 30 }, { text = "Essence of the Exile: 0/1", have = 0, need = 1 } }) })
+  local held = { [4480] = 2 } -- two Thundering Charms in your bags
+  local ctx = H.Ctx(model, p, { level = 34, raceId = 5, classId = 1, faction = "Horde", pos = { map = 1434, x = 32, y = 29 },
+    transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, logMax = 25,
+    itemCount = function(item) return held[item] or 0 end, hasItem = function(item) return (held[item] or 0) > 0 end })
+  ctx.actual = BBQ.Eligibility.New(ctx):Evaluate()
+  ctx.focus = BBQ.ClassRun.Focus(model, ctx.actual, 1712)
+  local r = BBQ.Planner.Plan(model, ctx)
+  local counts, cauldron = {}, nil
+  for _, s in ipairs(r.steps) do
+    for _, t in ipairs(s.cluster and s.cluster.tasks or {}) do
+      if t.obj and t.obj.source then counts[t.obj.name] = { t.have, t.need } end
+      if t.obj and t.obj.combine then cauldron = t.spot end
+    end
+  end
+  for _, name in ipairs({ "Thundering Charm", "Cresting Charm", "Burning Charm" }) do
+    H.ok(counts[name], name .. " is a step: " .. H.Describe(model, r))
+    H.eq(counts[name] and counts[name][2], 8, name .. ": 8 for the Essence")
+  end
+  H.eq(counts["Thundering Charm"][1], 2, "the two you hold count")
+  -- all three held: the Essence is made at the cauldron (Alterac Mountains), not where you stand
+  held = { [4479] = 8, [4480] = 8, [4481] = 8 }
+  r = BBQ.Planner.Plan(model, ctx)
+  for _, s in ipairs(r.steps) do
+    for _, t in ipairs(s.cluster and s.cluster.tasks or {}) do if t.obj and t.obj.combine then cauldron = t.spot end end
+  end
+  H.ok(cauldron and cauldron.map == 1416, "made at the cauldron in Alterac Mountains: " .. H.Describe(model, r))
+  H.ok(H.Describe(model, r):find("to the", 1, true), "says to bring them there")
+end)

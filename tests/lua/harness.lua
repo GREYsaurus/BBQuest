@@ -96,7 +96,7 @@ function H.Ctx(model, progress, o)
   o = o or {}
   local ctx = {
     model = model, progress = progress, level = o.level or 5, raceId = o.raceId or 2, classId = o.classId or 1,
-    faction = o.faction or "Horde", include = o.include or {}, ignored = o.ignored or {}, ahead = o.ahead or 3,
+    faction = o.faction or "Horde", include = o.include or {}, ignored = o.ignored or {}, ignoredZones = o.ignoredZones, ahead = o.ahead or 3,
   }
   ctx.pos = o.pos
   ctx.travel = BBQ.Geo.Travel.New(model, o.transitions or {}, o.transports or {}, ctx.faction, o.flights, o.known)
