@@ -112,15 +112,13 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.15
+## What's new in 0.9.16
 
-Fixes for Zone by level, Throw Away and quest givers inside dungeons, and QuestieDB's new way for addons to load it.
+A zone ignore list, Leveling (beta) finishing the quests in your log nearby first, and Cyclonian's charms.
 
-- **Zone by level: moving on finishes:** after you chose to move on, the guide could keep showing "nothing left here" with the zone you were already in as the next zone, when a quest left from the old zone (a dungeon quest waiting for its run) had no step. Moving on now ends as soon as nothing is left to do first.
-- **Throw Away:** Yes in the throw-away question could fail with a blocked-action error. Throw Away now puts the item on your cursor: click outside your bags and the game asks before destroying it, or click its bag slot to put it back.
-- **Quest givers inside dungeons:** with auto accept on, talking to a quest giver inside a dungeon gave a Lua error ("a secret string value"). Fixed.
-- **QuestieDB:** BB's Tour Guide now asks for QuestieDB the way QuestieDB 1.1.12 asks addons to (`GetLibQuestieDB`), so a later QuestieDB won't name it as an addon to update. Older QuestieDB versions still work.
-- **CurseForge:** the file lists TomTom as optional, as it has been since 0.9.14.
+- **Zone ignore list:** right-click a zone on the Zones page, or type `/bbq zone ignore` while you stand in it, and that character no longer picks up quests given only there (the starting zones on your alts, say). Quests you already took there are still routed, and Zone by level skips the zone. Each character keeps its own list; the Ignored page lists it, with a click to restore.
+- **Leveling (beta): your log first:** quests already in your log now count in full, so the route finishes them nearby before walking off for new ones. A new Human in Northshire was sent over the ridge to Goldshire first, with Northshire's quests still in the log.
+- **Cyclonian (warrior):** the Burning, Thundering and Cresting Charms are asked for 8 of each, not one, and the Essence of the Exile is made at the cauldron in Alterac Mountains instead of wherever you stand.
 
 ## Links and support
 

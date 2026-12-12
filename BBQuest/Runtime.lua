@@ -1447,6 +1447,7 @@ function R.Context()
   return {
     model = R.model, progress = R.Progress(), level = UnitLevel("player"), raceId = raceId, classId = classId,
     faction = R.Faction(), include = s.include, ignored = Store.char.ignored, ahead = s.ahead, skills = skills,
+    ignoredZones = Store.char.ignoredZones,
     carried = carried,
     eventState = R.questieEvent and R.EventState or nil,
   }
@@ -1999,6 +2000,29 @@ function R.SetIgnored(id, on)
   Store.char.ignored[id] = on and true or nil
   R.Schedule(true)
 end
+-- The zone ignore list (this character's): quests given only in these zones are not picked up.
+function R.SetZoneIgnored(map, on)
+  local a = Store.char
+  a.ignoredZones = a.ignoredZones or {}
+  a.ignoredZones[map] = on and true or nil
+  if next(a.ignoredZones) == nil then a.ignoredZones = nil end
+  R.Schedule(true)
+end
+function R.ZoneIgnored(map) return map ~= nil and Store.char.ignoredZones ~= nil and Store.char.ignoredZones[map] == true end
+-- A zone by its name (any case): the outdoor map of that name; nil when none has it
+function R.ZoneByName(name)
+  name = name and name:lower()
+  if not name or name == "" then return nil end
+  local best, bestInside
+  for id, m in pairs(R.model.data.maps) do
+    if m.name and m.name:lower() == name then
+      local inside = m.instance ~= nil
+      -- the outdoor zone before a dungeon of the same name; the lowest id between equals (the same every time)
+      if not best or (bestInside and not inside) or (bestInside == inside and id < best) then best, bestInside = id, inside end
+    end
+  end
+  return best
+end
 function R.SetManual(id, state) -- "done" | "notdone" | nil
   Store.char.manual[id] = state
   R.Schedule(true)
@@ -2102,6 +2126,7 @@ local HELP = {
   "/bbq scope zone|level|continent|all  (level: Zone by level)",
   "/bbq include <kind> on|off  (dungeon raid group pvp repeatable seasonal event profession reputation)",
   "/bbq ignore|restore <id>",
+  "/bbq zone ignore|restore [zone] - this character's zone ignore list (no zone: the one you are in);  /bbq zone list",
   "/bbq done|notdone|clear <id> - your own completion mark",
   "/bbq suggest - zones worth going to next;  /bbq suggest <n> - route there;  /bbq suggest stop",
   "/bbq frame on|off - the next-step frame;  /bbq minimap on|off - the minimap button",
@@ -2157,6 +2182,26 @@ function BBQ.Command(cmd)
       local s = route.steps[i]
       msg(string.format("%d. %s%s", i, BBQ.Planner.StepText(R.model, s), s.now and "" or " (after earlier steps)"))
     end
+  elseif sub == "zone" and (arg == "ignore" or arg == "restore" or arg == "list") then
+    if arg == "list" then
+      local maps = BBQ.Util.SortedKeys(Store.char.ignoredZones or EMPTY)
+      if #maps == 0 then msg(L["You do not ignore any zone."]) return end
+      for _, m in ipairs(maps) do msg(R.model:MapName(m) or ("map " .. m)) end
+      return
+    end
+    local name = table.concat(words, " ", 3)
+    local map
+    if name ~= "" then
+      map = R.ZoneByName(name)
+      if not map then msg(string.format(L["No zone called %s."], name)) return end
+    else
+      local pos = R.pos or R.Position()
+      map = pos and pos.map
+      if not map then msg(L["Your zone is not known."]) return end
+    end
+    R.SetZoneIgnored(map, arg == "ignore")
+    msg(string.format(arg == "ignore" and L["%s: ignored on this character (quests given only there are not picked up)."]
+      or L["%s: no longer ignored."], R.model:MapName(map) or ("map " .. map)))
   elseif sub == "suggest" then
     R.Update()
     if arg == "stop" then

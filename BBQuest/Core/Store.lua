@@ -3,7 +3,8 @@
 --
 -- Where things live (BBQuest.toc):
 --   BBQuestDB.completionist      (account): settings, the migration log;
---   BBQuestCharDB.completionist  (per character): manual marks, observed turn-ins, ignored quests, last route.
+--   BBQuestCharDB.completionist  (per character): manual marks, observed turn-ins, ignored quests, ignored zones
+--                                (ignoredZones), last route.
 -- Migrations are numbered steps run in order from the stored schema to Store.SCHEMA. Rules:
 --   * non-destructive: a step adds or converts; it never deletes a key it does not own, and a converted old value is
 --     kept under `legacy` until the user resets;

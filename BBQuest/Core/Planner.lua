@@ -142,7 +142,8 @@ end
 local function simElig(self)
   local c = self.ctx
   return E.New({ model = self.model, progress = c.progress, level = c.level, raceId = c.raceId,
-    classId = c.classId, faction = c.faction, include = c.include, ignored = c.ignored, ahead = c.ahead,
+    classId = c.classId, faction = c.faction, include = c.include, ignored = c.ignored, ignoredZones = c.ignoredZones,
+    ahead = c.ahead,
     skills = c.skills, eventState = c.eventState, carried = c.carried,
     projected = self.projected, projectedLog = self.projectedLog, projectedComplete = self.projectedComplete })
 end
@@ -501,7 +502,7 @@ function Sim:Tasks(notes)
         elseif self:ObjectiveOpen(id, o) then
           any = true
           local spot = O.Spot(self.model, self.travel, o, self.pos, self.ctx.yield)
-          if o.combine and self.pos and self.pos.map then
+          if o.combine and not o.atObject and self.pos and self.pos.map then
             spot = { map = self.pos.map, x = self.pos.x, y = self.pos.y, n = 1, yards = 0 }
           end
           if spot and self:InScope(spot.map, id) then

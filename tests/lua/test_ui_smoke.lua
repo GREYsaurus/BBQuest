@@ -3699,3 +3699,55 @@ T("class quest run: when its giver did not offer the quest, the run stops and sa
   UnitLevel = level
   R.dirty = true; R.Update()
 end)
+
+T("zone ignore list (this character's): /bbq zone ignore and restore, the Zones page's right-click, the Ignored page", function()
+  local function rowOf(label)
+    for _, f in ipairs(frames) do
+      local l = rawget(f, "left")
+      if f._shown and l and l._text == label then return f end
+    end
+  end
+  local function pickupsIn(map)
+    local n = 0
+    for _, s in ipairs(R.route.steps) do if s.kind == "pickup" and s.loc and s.loc.map == map then n = n + 1 end end
+    return n
+  end
+  BBQ.Store.char.ignoredZones = nil
+  R.dirty = true; R.Update()
+  H.ok(pickupsIn(1411) > 0, "Durotar's quests are picked up")
+  H.eq(BBQ.LevelZones.Pick(R.model, R.eval, { level = UnitLevel("player"), pos = R.pos, travel = R.Travel() }), 1411,
+    "Zone by level picks it while not ignored")
+  local before = #messages
+  slash("zone ignore")
+  H.ok(BBQ.Store.char.ignoredZones and BBQ.Store.char.ignoredZones[1411], "the zone you are in, on this character")
+  H.ok(messages[#messages] and messages[#messages]:find("Durotar", 1, true), "says which zone: " .. tostring(messages[#messages]))
+  R.dirty = true; R.Update()
+  H.eq(pickupsIn(1411), 0, "nothing picked up in an ignored zone")
+  local lzo = { level = UnitLevel("player"), pos = R.pos, travel = R.Travel() }
+  H.ok(BBQ.LevelZones.Pick(R.model, R.eval, lzo) ~= 1411, "Zone by level does not pick it")
+  for _, z in ipairs(R.Suggestions()) do H.ok(z.map ~= 1411, "not suggested") end
+  slash("zone ignore Mulgore")
+  H.ok(BBQ.Store.char.ignoredZones[1412], "a zone by name")
+  slash("zone list")
+  local listed = table.concat(messages, "\n", before + 1)
+  H.ok(listed:find("Durotar", 1, true) and listed:find("Mulgore", 1, true), "listed")
+  NS.UI.Open(); BBQ.QuestPanel.SetView("ignored")
+  H.ok(rowOf("Zones you ignore"), "a section on the Ignored page")
+  local mul = rowOf("Mulgore")
+  H.ok(mul, "an ignored zone, by name")
+  mul._scripts.OnClick(mul, "LeftButton")
+  H.no(BBQ.Store.char.ignoredZones[1412], "click: restored")
+  BBQ.QuestPanel.SetView("zones")
+  local dur = rowOf("Durotar")
+  H.ok(dur and rawget(dur, "right")._text:find("ignored", 1, true), "the Zones page marks it")
+  dur._scripts.OnClick(dur, "RightButton")
+  H.no(BBQ.Store.char.ignoredZones, "right-click: restored, the list empty")
+  BBQ.QuestPanel.SetView("zones")
+  dur = rowOf("Durotar")
+  dur._scripts.OnClick(dur, "RightButton")
+  H.ok(BBQ.Store.char.ignoredZones[1411], "right-click again: ignored")
+  slash("zone restore")
+  H.no(BBQ.Store.char.ignoredZones, "/bbq zone restore: the zone you are in")
+  R.dirty = true; R.Update()
+  H.ok(pickupsIn(1411) > 0, "routed again")
+end)
