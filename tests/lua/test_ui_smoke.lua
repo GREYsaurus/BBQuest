@@ -364,6 +364,33 @@ T("a flight master's map records discovered flight points, and travel then flies
   R.SetSetting("flights", false)
   local y2, l2 = R.Travel():Cost({ map = 1413, x = 51.5, y = 30.5 }, { map = 1454, x = 50, y = 60 })
   H.ok(not l2:find("fly"), "flights off: " .. tostring(l2)); H.ok(not y2 or y2 > y, "walking costs more")
+  -- and the route has no flying (walking everywhere); the reminders to pick up flight points you pass are their own
+  -- switch and stay on (a player who walks everywhere to save the gold still collects them)
+  R.dirty = true; R.Update()
+  for _, s in ipairs(R.route.steps) do
+    local text = BBQ.Planner.StepText(R.model, s)
+    H.ok(not text:lower():find("fly ", 1, true), "flights off, no flying: " .. text)
+  end
+  local nodes, known = R.FlightErrands()
+  H.ok(nodes and #nodes > 0 and known and known[25], "flying off: flight points still to pick up are suggested")
+  R.SetSetting("flightPoints", false)
+  nodes = R.FlightErrands()
+  H.no(nodes, "flight point reminders off: none")
+  R.SetSetting("flights", true)
+  H.no(R.FlightErrands(), "reminders off with flying on: still none")
+  R.SetSetting("flightPoints", true)
+  H.ok(R.FlightErrands(), "both on")
+  NS.UI.Open(); BBQ.QuestPanel.SetView("settings")
+  local row
+  for _, f in ipairs(frames) do
+    local l = rawget(f, "left")
+    if f._shown and l and l._text == "Flight point reminders" then row = f end
+  end
+  H.ok(row, "a switch on the Settings page")
+  row._scripts.OnClick(row, "LeftButton")
+  H.eq(BBQ.Store.Settings().flightPoints, false, "click: off")
+  row._scripts.OnClick(row, "LeftButton")
+  H.eq(BBQ.Store.Settings().flightPoints, true, "click: on")
   R.SetSetting("flights", true)
   NumTaxiNodes, TaxiNodeName, TaxiNodeGetType, GetTaxiMapID = nil, nil, nil, nil
   H.note(string.format("Crossroads -> Orgrimmar: %d yd flying (%s), %s walking", y, label, tostring(y2 and math.floor(y2))))

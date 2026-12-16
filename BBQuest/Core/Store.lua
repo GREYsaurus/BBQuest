@@ -37,6 +37,7 @@ Store.DEFAULTS = {
   nextAction = true,   -- the small "next step" frame
   tomtom = true,       -- also set a TomTom waypoint (the arrow) for the next step, when TomTom is loaded
   flights = true,      -- count flights between discovered flight points in travel estimates
+  flightPoints = true, -- remind you to pick up flight points you pass (also with flights off: walking everywhere)
   hearth = true,       -- suggest the hearthstone when it is ready and the inn is nearer the next step
   maxSteps = 30,
   logReserve = 1,
@@ -51,7 +52,8 @@ Store.DEFAULTS = {
 
 -- Settings each character keeps for itself (the rest are shared by the account). The account keeps the last value
 -- chosen on any character as the starting point for characters set up later.
-Store.CHAR_KEYS = { preset = true, scope = true, ahead = true, flights = true, hearth = true, booksOnly = true, booksAt = true }
+Store.CHAR_KEYS = { preset = true, scope = true, ahead = true, flights = true, flightPoints = true, hearth = true, booksOnly = true,
+                    booksAt = true }
 
 local ACCOUNT_STEPS = {
   [1] = function(a)

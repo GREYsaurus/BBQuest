@@ -172,6 +172,15 @@ function R.GroupHint(id)
   return nil
 end
 
+-- The flight points to remind you to pick up: (all of them, the ones this character has) while the reminders are on
+-- (setting flightPoints, its own switch: flying off still collects them); nil when off. Saves without a value: on.
+function R.FlightErrands()
+  if Store.Settings().flightPoints == false then return nil end
+  local nodes = BBQuestQuestData and BBQuestQuestData.travel and BBQuestQuestData.travel.flights
+  if not nodes then return nil end
+  return nodes, Store.char and Store.char.flights or {}
+end
+
 function R.Travel()
   if not R.travel and R.model then
     local tr = BBQuestQuestData and BBQuestQuestData.travel or EMPTY
@@ -1695,9 +1704,7 @@ function R.Replan(async)
   local hearthAt, bind = R.Hearth()
   ctx.hearth = hearthAt
   -- errands: flight points not discovered yet, and making an inn in a new area your home
-  local flightsOn = s.flights ~= false
-  ctx.flightNodes = flightsOn and BBQuestQuestData and BBQuestQuestData.travel and BBQuestQuestData.travel.flights or nil
-  ctx.knownFlights = flightsOn and Store.char.flights or nil
+  ctx.flightNodes, ctx.knownFlights = R.FlightErrands()
   ctx.bind = hearthAt or bind
   ctx.inns = s.hearth ~= false and R.Inns() or nil
   ctx.declined = Store.char.declined

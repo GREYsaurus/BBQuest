@@ -615,6 +615,10 @@ local function createPanel(frame)
       { L["Flight paths"], L["Counts flights between the flight points this character has discovered when estimating travel."],
         L["Discovered points are read from a flight master's map: open one once to update the list."] },
       { toggle = s.flights and true or false })
+    add(L["Flight point reminders"], nil, nil, function() R.SetSetting("flightPoints", s.flightPoints == false) end,
+      { L["Flight point reminders"], L["A step to pick up a flight point you have not discovered when the route passes near it."],
+        L["Separate from flight paths: with flight paths off the route walks everywhere, and still reminds you to pick them up."] },
+      { toggle = s.flightPoints ~= false })
     local hearth, home = R.Hearth()
     home = hearth or home
     add(L["Hearthstone"] .. (home and (": " .. home.name .. (home.approx and (" " .. L["(near its flight point)"]) or "")) or ""),
