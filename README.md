@@ -12,7 +12,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom (recommended) draws the arrow; an addon with a TomTom-compatible API works too. Questie is optional.
 
-**Status: 0.9.16, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.9.17, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -25,13 +25,11 @@ I made BB's Tour Guide for my wife, first and foremost. She doesn't care about b
 
 If you like it too, please favorite it on CurseForge and leave a comment.
 
-## What's new in 0.9.16
+## What's new in 0.9.17
 
-A zone ignore list, Leveling (beta) finishing the quests in your log nearby first, and Cyclonian's charms.
+Walk everywhere if you like: flying and the flight point reminders are now separate switches.
 
-- **Zone ignore list:** right-click a zone on the Zones page, or type `/bbq zone ignore` while you stand in it, and that character no longer picks up quests given only there (the starting zones on your alts, say). Quests you already took there are still routed, and Zone by level skips the zone. Each character keeps its own list; the Ignored page lists it, with a click to restore.
-- **Leveling (beta): your log first:** quests already in your log now count in full, so the route finishes them nearby before walking off for new ones. A new Human in Northshire was sent over the ridge to Goldshire first, with Northshire's quests still in the log.
-- **Cyclonian (warrior):** the Burning, Thundering and Cresting Charms are asked for 8 of each, not one, and the Essence of the Exile is made at the cauldron in Alterac Mountains instead of wherever you stand.
+- **Flying and flight point reminders, apart:** turn Flight paths off in Settings and the route walks everywhere (no flights, so no gold spent), while Flight point reminders, now its own switch, still sends you to pick up the flight points you pass. Both are per character, also in the setup. Requested by BB herself.
 
 Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases).
 
@@ -52,7 +50,7 @@ Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases)
 - **Every quest you can still do**, zone by zone, with the reason for each one you can't (level, race, class, a missing earlier quest, already done).
 - **Lower levels first, shared work together.** Quests that need the same mobs, drops or area are done in one trip.
 - **Follows your character.** It reads your completed quests, quest log, level, race, class and position, and re-plans when any of them changes.
-- **Travel that makes sense.** It counts the flight paths you have found and suggests your hearthstone when your inn is closer. When your zone is done, it suggests where to go next.
+- **Travel that makes sense.** It counts the flight paths you have found (or walks everywhere, if you switch them off) and suggests your hearthstone when your inn is closer. When your zone is done, it suggests where to go next.
 - **Quests you took are always routed.** Profession quests are offered only for the professions you have.
 - **Full quest log?** From 35 of 40, turn-ins come first. Once it is full, the route goes where the most turn-ins are. Easy work on the way comes first, for more to hand in.
 - **World events** are routed only while they run, and first, so you finish before they end.

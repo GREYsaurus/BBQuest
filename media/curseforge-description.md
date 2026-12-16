@@ -21,7 +21,7 @@ If you like it too, please favorite it and leave a comment.
 - **See every quest you can still do**, zone by zone, and the reason for each one you can't (level, race, class, a missing earlier quest, already done).
 - **Do quests in a sensible order:** lower levels first, and quests that share mobs, drops or an area in one trip.
 - **Keep the route up to date without thinking about it.** It follows your completed quests, quest log, level, race, class and position, and re-plans when any of them changes.
-- **Travel less.** It counts the flight paths you have found, suggests your hearthstone when your inn is closer, and suggests the next zone when yours is done.
+- **Travel less.** It counts the flight paths you have found (or walks everywhere, if you switch them off), suggests your hearthstone when your inn is closer, and suggests the next zone when yours is done.
 - **Never lose a quest you took.** Quests in your log are always routed. Profession quests are offered only for the professions you have.
 - **Keep room in your quest log.** From 35 of 40, turn-ins come first; once it is full, the route goes where the most turn-ins are. Easy work on the way comes first, for more to hand in.
 - **Catch world events** while they run, first, so you finish before they end.
@@ -112,13 +112,11 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.16
+## What's new in 0.9.17
 
-A zone ignore list, Leveling (beta) finishing the quests in your log nearby first, and Cyclonian's charms.
+Walk everywhere if you like: flying and the flight point reminders are now separate switches.
 
-- **Zone ignore list:** right-click a zone on the Zones page, or type `/bbq zone ignore` while you stand in it, and that character no longer picks up quests given only there (the starting zones on your alts, say). Quests you already took there are still routed, and Zone by level skips the zone. Each character keeps its own list; the Ignored page lists it, with a click to restore.
-- **Leveling (beta): your log first:** quests already in your log now count in full, so the route finishes them nearby before walking off for new ones. A new Human in Northshire was sent over the ridge to Goldshire first, with Northshire's quests still in the log.
-- **Cyclonian (warrior):** the Burning, Thundering and Cresting Charms are asked for 8 of each, not one, and the Essence of the Exile is made at the cauldron in Alterac Mountains instead of wherever you stand.
+- **Flying and flight point reminders, apart:** turn Flight paths off in Settings and the route walks everywhere (no flights, so no gold spent), while Flight point reminders, now its own switch, still sends you to pick up the flight points you pass. Both are per character, also in the setup. Requested by BB herself.
 
 ## Links and support
 

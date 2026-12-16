@@ -178,12 +178,14 @@ function Setup.Create()
   p4.heading:SetText(L["Travel"])
   p4.text:SetText(L["BB's Tour Guide only points the way. It never moves your character."])
   p4.flights = toggle(p4, "Count flight paths", function() R.SetSetting("flights", not Store.Settings().flights); Setup.Sync() end)
+  p4.flightPoints = toggle(p4, "Remind me to pick up flight points", function()
+    R.SetSetting("flightPoints", Store.Settings().flightPoints == false); Setup.Sync() end)
   p4.hearth = toggle(p4, "Suggest the hearthstone", function() R.SetSetting("hearth", not Store.Settings().hearth); Setup.Sync() end)
-  stack(p4, { p4.flights, p4.hearth }, 4, 12)
+  stack(p4, { p4.flights, p4.flightPoints, p4.hearth }, 4, 12)
   p4.note = Wg.Text(p4, "GameFontHighlightSmall")
   p4.note:SetPoint("TOPLEFT", p4.hearth, "BOTTOMLEFT", 4, -12); p4.note:SetPoint("RIGHT", p4, "RIGHT")
   Wg.TextColor(p4.note, TH.muted)
-  p4.note:SetText(L["Flight paths count once BB's Tour Guide has seen them: open a flight master's map once on this character. The hearthstone is suggested when it is ready and your inn is closer than walking. These two switches also turn on reminders to grab flight points you pass and to make a new inn your home when there are quests around it."])
+  p4.note:SetText(L["Flight paths count once BB's Tour Guide has seen them: open a flight master's map once on this character. With flight paths off the route walks everywhere; the reminders to pick up flight points you pass are their own switch. The hearthstone is suggested when it is ready and your inn is closer than walking; that switch also turns on reminders to make a new inn your home when there are quests around it."])
   f.pages[5] = p4
 
   -- bottom row: Skip on the left; Back and Next / Finish on the right; the page number in between
@@ -217,6 +219,7 @@ function Setup.Sync()
   for k, b in pairs(f.pages[3].choices) do b:Select(s.scope == k) end
   for k, b in pairs(f.pages[4].toggles) do b.pill:Set(s.include[k] and true or false) end
   f.pages[5].flights.pill:Set(s.flights ~= false)
+  f.pages[5].flightPoints.pill:Set(s.flightPoints ~= false)
   f.pages[5].hearth.pill:Set(s.hearth ~= false)
 end
 
