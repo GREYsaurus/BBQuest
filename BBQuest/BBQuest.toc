@@ -34,6 +34,7 @@ Core\LevelZones.lua
 Core\Leveling.lua
 Core\DropRates.lua
 Core\Leftovers.lua
+Core\Snapshot.lua
 Data\ForeverOverrides.lua
 Data\Maps.lua
 Data\Travel.lua

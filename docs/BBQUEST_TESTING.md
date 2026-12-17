@@ -719,6 +719,14 @@ Done so far (2026-11-22):
   that wait for their dungeon's run are not part of it, and when the route for the rest comes out empty (not for a
   full log), the next zone becomes the level zone at the next update. Test: ui_smoke "zone by level: ..." (fails
   without the fix). Checked in game 2026-12-08: works.
+* After 0.9.17 (2026-12-16): a problem report (/bbq report) ends with the quest state as one line (Core/Snapshot.lua,
+  "BBQ1|..."): level, race and class ids, faction, where you stand, the route settings and quest kinds, the completed
+  quests (in runs, base 36), the quest log's counts, and the quests and zones you ignore. Numbers only, no name or
+  realm. tools/dev/replay.py (development only) plans the route again offline from it: the Northshire state of a new
+  Human Hunter gives the same first steps as in game. Reports from other players could not be reproduced before
+  (Cyclonian's empty class quest run). Tests: snapshot (round trip, short), ui_smoke "report a problem..." (the line
+  holds every completed quest and the log; fails without the change), replay. Checked in game 2026-12-16:
+  works (a high-level character too).
 * After 0.9.16 (2026-12-16): flying and the flight point reminders are separate switches (per character): Flight
   paths off makes the route walk everywhere, and Flight point reminders (new setting flightPoints, on by default,
   also for saved settings from before it) still adds the steps to pick up flight points you pass. Before, the one

@@ -1311,6 +1311,30 @@ end
 -- A problem report about one quest (default: the quest of the next step), as plain text for a CurseForge comment.
 -- Names the quest, its state, the route step, your map and position, level, race and class, and the versions; never
 -- your character's name or realm. Returns the text, or nil and why.
+-- The quest state as one line (Core/Snapshot.lua): character, settings, completed quests, quest log; nil before
+-- the first evaluation.
+function R.SnapshotText()
+  local ev, progress = R.eval, R.progress
+  if not (ev and ev.state and progress and Store.char) then return nil end
+  local done = {}
+  for id, st in pairs(ev.state) do if st == "completed" then done[#done + 1] = id end end
+  local log = {}
+  for id, e in pairs(progress.log or EMPTY) do
+    local objs = {}
+    for _, o in ipairs(e.objectives or EMPTY) do objs[#objs + 1] = { have = o.have, need = o.need, finished = o.finished } end
+    log[#log + 1] = { id = id, complete = e.complete, objectives = objs }
+  end
+  local s = Store.Settings()
+  local include = {}
+  for k in pairs(Store.DEFAULT_INCLUDE) do include[k] = s.include[k] and true or false end
+  local _, _, raceId = UnitRace("player")
+  local _, _, classId = UnitClass("player")
+  return BBQ.Snapshot.Encode({ level = UnitLevel("player"), race = raceId, class = classId, faction = R.Faction(),
+    pos = R.pos, preset = s.preset, scope = s.scope, ahead = s.ahead, flights = s.flights, flightPoints = s.flightPoints,
+    hearth = s.hearth, include = include, done = done, log = log, ignored = Store.char.ignored,
+    ignoredZones = Store.char.ignoredZones })
+end
+
 function R.ReportText(id)
   if not R.model then return nil, L["No quest data loaded."] end
   local route = R.route
@@ -1361,6 +1385,8 @@ function R.ReportText(id)
     .. " [" .. tostring(R.skillsApi) .. "]")
   local W = ns.UI and ns.UI.W
   if W and W.PadState then add("Gamepad: " .. W.PadState()) end
+  local snap = R.SnapshotText()
+  if snap then add("Quest state (to plan this route again; quest numbers only): " .. snap) end
   add("What looks wrong: ")
   return table.concat(lines, "\n")
 end

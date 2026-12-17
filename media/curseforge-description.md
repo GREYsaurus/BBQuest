@@ -121,7 +121,7 @@ Walk everywhere if you like: flying and the flight point reminders are now separ
 ## Links and support
 
 - **Discord:** [discord.gg/2e2tkJx5k5](https://discord.gg/2e2tkJx5k5) is the main place for bug reports, ideas, questions and release notes.
-- **Report a problem:** one click gives a short text about the quest and step (never your character's name or realm). Paste it into a new post in #bug-reports on the [Discord](https://discord.gg/2e2tkJx5k5). A comment here or an issue on [GitHub](https://github.com/GREYsaurus/BBQuest/issues) works too.
+- **Report a problem:** one click gives a short text about the quest and step, with your quest progress as numbers so we can plan your route again ourselves (never your character's name or realm). Paste it into a new post in #bug-reports on the [Discord](https://discord.gg/2e2tkJx5k5). A comment here or an issue on [GitHub](https://github.com/GREYsaurus/BBQuest/issues) works too.
 - **Questions and ideas** are welcome in #help and #suggestions on the [Discord](https://discord.gg/2e2tkJx5k5), in the comments here or as a [GitHub issue](https://github.com/GREYsaurus/BBQuest/issues), whichever you prefer.
 - **Source code:** [github.com/GREYsaurus/BBQuest](https://github.com/GREYsaurus/BBQuest)
 - **Also on WoWInterface:** [wowinterface.com/downloads/info27336](https://www.wowinterface.com/downloads/info27336-BBsTourGuide.html)

@@ -24,7 +24,8 @@ ADDON = ROOT / "BBQuest"
 TESTS = ROOT / "tests" / "lua"
 
 CORE = ["Schema", "Util", "Model", "Geo", "Progress", "Eligibility", "Objectives", "Cluster", "Together", "Cues", "Score", "Planner",
-        "Summary", "Store", "QuestieSource", "Suggest", "Upcoming", "DungeonRun", "ClassRun", "LevelZones", "Leveling", "DropRates", "Leftovers"]
+        "Summary", "Store", "QuestieSource", "Suggest", "Upcoming", "DungeonRun", "ClassRun", "LevelZones", "Leveling", "DropRates", "Leftovers",
+        "Snapshot"]
 
 
 def new_state(raw_bytes=False):

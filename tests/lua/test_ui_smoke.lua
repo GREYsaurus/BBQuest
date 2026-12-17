@@ -407,6 +407,17 @@ T("report a problem: a text about the quest, without the character's name", func
   H.ok(text:find("Route step 1: ", 1, true), "names the step")
   H.ok(text:find("You: Durotar (1411) 43.5, 68.2", 1, true), "where you stand")
   H.ok(text:find("What looks wrong: ", 1, true), "ends with a prompt")
+  -- the quest state, to plan the route again offline (quest numbers only)
+  local snap = BBQ.Snapshot.Decode(text)
+  H.ok(snap, "a quest state line:\n" .. text)
+  local done = 0
+  for _, st in pairs(R.eval.state) do if st == "completed" then done = done + 1 end end
+  H.eq(#snap.done, done, "every completed quest")
+  local inLog = 0
+  for _ in pairs(R.progress.log or {}) do inLog = inLog + 1 end
+  H.eq(#snap.log, inLog, "the quest log")
+  H.eq(snap.pos.map, 1411, "where you stand")
+  H.eq(snap.level, UnitLevel("player"), "level")
   local name = UnitName and UnitName("player")
   if name then H.no(text:find(name, 1, true), "no character name") end
   local t2 = R.ReportText(60860)
