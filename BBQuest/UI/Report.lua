@@ -2,7 +2,9 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 --
 -- WoW addons cannot write to the clipboard, so the text is shown selected in an edit box: Ctrl+C copies it.
--- The text names the quest, the step, where you stand and your level, race and class; never your name or realm.
+-- The text names the quest, the step, where you stand and your level, race and class; never your name or realm. It ends
+-- with the quest state as numbers (Core/Snapshot.lua: completed quests, quest log counts, settings), so the route
+-- can be planned again offline.
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L
@@ -34,6 +36,7 @@ local function create()
   local edit = CreateFrame("EditBox", nil, scroll)
   edit:SetMultiLine(true)
   edit:SetAutoFocus(false)
+  if edit.SetMaxLetters then edit:SetMaxLetters(0) end -- no limit: the quest state line can run to thousands of characters
   edit:SetFontObject(ChatFontNormal or "GameFontHighlightSmall")
   edit:SetWidth(400)
   edit:SetScript("OnEscapePressed", function() f:Hide() end)
