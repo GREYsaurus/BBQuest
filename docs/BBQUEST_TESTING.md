@@ -723,7 +723,7 @@ Done so far (2026-11-22):
   paths off makes the route walk everywhere, and Flight point reminders (new setting flightPoints, on by default,
   also for saved settings from before it) still adds the steps to pick up flight points you pass. Before, the one
   Flight paths switch turned both off. On the Settings page and the setup's Travel page. Test: ui_smoke "a flight
-  master's map..." (fails without the change). Not checked in game.
+  master's map..." (fails without the change). Checked in game 2026-12-16: works.
 * After 0.9.15 (2026-12-12): Cyclonian (warrior class quest): the Burning, Thundering and Cresting Charms are asked
   for 8 of each (Model.SOURCE_COUNTS), not one: 8 of each go into the cauldron in Alterac Mountains for the Essence
   of the Exile (quest 1714, as Wowhead's Forever pages list it). The step to make the Essence is now at that
