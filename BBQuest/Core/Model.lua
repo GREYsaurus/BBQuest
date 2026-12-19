@@ -498,6 +498,10 @@ local function itemFromElites(self, q, faction)
   return false
 end
 
+-- Battleground quests the data files under a city: For Great Honor (Orgrimmar) and Concerted Efforts (Ironforge),
+-- marks of honor from every battleground, the first time and the repeatable one.
+Model.BATTLEGROUND_IDS = { [8367] = true, [8371] = true, [8385] = true, [8388] = true }
+
 -- The routing kind of a quest (nil for an ordinary quest) and flags { escort, timed, elite, dungeon = info }.
 -- Adapted from Questwarden's Completionist:Special(); dungeon and raid membership comes from Data/Dungeons.lua
 -- (OneForAll's lists of QuestieDB Forever quest ids), since the trimmed spawn data has no instance interiors.
@@ -510,7 +514,7 @@ function Model:Special(q, faction)
   if hasHostileElite(self, q, faction) then flags.elite = true end
   local sort = q.sort or 0
   local kind
-  if S.SORT_PVP[sort] or S.PVP_AREAS[sort] then kind = "pvp"
+  if S.SORT_PVP[sort] or S.PVP_AREAS[sort] or Model.BATTLEGROUND_IDS[q.id] then kind = "pvp"
   elseif S.SORT_SEASONAL[sort] then kind = "seasonal"
   elseif q.reqSkill or S.SORT_PROFESSION[sort] then kind = "profession"
   elseif U.HasBit(q.specialFlags or 0, S.SPECIAL_FLAG_REPEATABLE) then kind = "repeatable"
@@ -542,12 +546,13 @@ Model.ESCORT_WORDS = { "escort", "protect", "defend", "^help ", "^lead ", "^take
 -- Corrupted Sabers (the corrupted cat); and the giver to keep alive where you stand: Gerenzo's Orders (Piznik mines
 -- while waves come), What Is Going On? (Gor'shak)
 Model.ESCORT_IDS = { [4322] = true, [6403] = true, [4506] = true, [1090] = true, [3982] = true }
--- Quests that flag you for PvP, outside the battlegrounds (the data cannot tell). Wowhead's WoW Forever quests of
--- type PvP (2026-11-28, ids only) that are not battleground quests here (Model:Special's "pvp" kind): The Final Message
+-- Quests that flag you for PvP (the data cannot tell). Wowhead's WoW Forever quests of
+-- type PvP (2026-11-28, ids only), less the battlegrounds Model:Special has always known: The Final Message
 -- to the Wildhammer and its two before (into Aerie Peak), The Last Barov, Arena Master, Brawl at the Maul, Silithus
 -- and Eastern Plaguelands world PvP, Darkspear Islands, For Great Honor, Concerted Efforts, the Midsummer and Hallow's
 -- End raids on the other faction; and, found in game: Digging for Answers (94727, Riverglades: a Twilight's
--- Hammer miner in Sunnyglade). They stay their own kind: the PvP setting is only for battleground quests.
+-- Hammer miner in Sunnyglade). Those outside the battlegrounds stay their own kind: the PvP setting is only for
+-- battleground quests (Darkspear Islands, For Great Honor and Concerted Efforts are).
 Model.PVP_FLAG_IDS = {
   [1657] = true, [1658] = true, [5342] = true, [5344] = true, [7810] = true, [7841] = true, [7842] = true,
   [7843] = true, [8322] = true, [8367] = true, [8371] = true, [8373] = true, [8385] = true, [8388] = true,

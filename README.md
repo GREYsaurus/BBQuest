@@ -12,7 +12,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom (recommended) draws the arrow; an addon with a TomTom-compatible API works too. Questie is optional.
 
-**Status: 0.9.17, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.9.18, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -25,11 +25,12 @@ I made BB's Tour Guide for my wife, first and foremost. She doesn't care about b
 
 If you like it too, please favorite it on CurseForge and leave a comment.
 
-## What's new in 0.9.17
+## What's new in 0.9.18
 
-Walk everywhere if you like: flying and the flight point reminders are now separate switches.
+Battleground quests stay out of the route when PvP quests are off, and problem reports that let us plan your route again.
 
-- **Flying and flight point reminders, apart:** turn Flight paths off in Settings and the route walks everywhere (no flights, so no gold spent), while Flight point reminders, now its own switch, still sends you to pick up the flight points you pass. Both are per character, also in the setup. Requested by BB herself.
+- **PvP quests off:** quests for Darkspear Islands, WoW Forever's own battleground, were still routed with PvP quests switched off. They count as PvP now, and so do For Great Honor and Concerted Efforts, which ask for marks from every battleground.
+- **Better problem reports:** `/bbq report` now ends with a line of numbers: your completed quests, quest log counts and route settings. With it we can plan your route again ourselves and see what you saw. It never holds your character's name or realm.
 
 Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases).
 
