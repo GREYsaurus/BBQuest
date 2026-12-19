@@ -1415,3 +1415,24 @@ T("An Apple Treat (91738) is routed only while you carry a Thunder Applejack (Ap
   H.ok(note:find("Thunder Applejack", 1, true), "the note says what to bring: " .. note)
   H.ok(picks(route(true)), "with one in your bags: picked up")
 end)
+
+T("PvP quests off: Darkspear Islands (WoW Forever's battleground) and the marks of every battleground count as PvP", function()
+  -- a level 36 Undead Warrior in the Undercity was sent to Conflict at Darkspear Islands with PvP quests off
+  local ids = { 98887, 98888, 98895, 98903, 98908, 98910, 98916, 96917, 8367, 8371, 8385, 8388, 8368, 8370 }
+  for _, id in ipairs(ids) do
+    H.eq((model:Special(model:Quest(id))), "pvp", model:Quest(id).name .. " (" .. id .. ")")
+  end
+  H.no(model:Special(model:Quest(5342)) == "pvp", "The Last Barov (world PvP) stays an ordinary quest with a warning")
+  local function state(include)
+    local ctx = H.Ctx(model, H.Progress({}), { level = 36, raceId = 5, classId = 1, faction = "Horde",
+      pos = { map = 1458, x = 66.0, y = 45.5 }, scope = { [1458] = true }, include = include,
+      transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports })
+    local r = BBQ.Planner.Plan(model, ctx)
+    H.no(not include.pvp and H.StepIndex(r, "pickup", 98887), "not routed with PvP quests off")
+    return r.actual.state[98887], r.actual.info[98887]
+  end
+  local st, info = state({})
+  H.eq(st, "excluded", "PvP quests off")
+  H.eq(BBQ.Eligibility.Explain(model, st, info), "Excluded: PvP quests are switched off", "and says why")
+  H.eq((state({ pvp = true })), "available", "PvP quests on")
+end)

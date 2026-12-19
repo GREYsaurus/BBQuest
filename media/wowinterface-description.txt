@@ -126,12 +126,13 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 [b]Will it slow my game down?[/b]
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, [font=Courier New]/bbq perf[/font] shows the timings to include in a report.
 
-[size=4][b]What's new in 0.9.17[/b][/size]
+[size=4][b]What's new in 0.9.18[/b][/size]
 
-Walk everywhere if you like: flying and the flight point reminders are now separate switches.
+Battleground quests stay out of the route when PvP quests are off, and problem reports that let us plan your route again.
 
 [list]
-[*][b]Flying and flight point reminders, apart:[/b] turn Flight paths off in Settings and the route walks everywhere (no flights, so no gold spent), while Flight point reminders, now its own switch, still sends you to pick up the flight points you pass. Both are per character, also in the setup. Requested by BB herself.
+[*][b]PvP quests off:[/b] quests for Darkspear Islands, WoW Forever's own battleground, were still routed with PvP quests switched off. They count as PvP now, and so do For Great Honor and Concerted Efforts, which ask for marks from every battleground.
+[*][b]Better problem reports:[/b] [font=Courier New]/bbq report[/font] now ends with a line of numbers: your completed quests, quest log counts and route settings. With it we can plan your route again ourselves and see what you saw. It never holds your character's name or realm.
 [/list]
 
 [size=4][b]Links and support[/b][/size]

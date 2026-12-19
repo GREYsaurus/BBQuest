@@ -41,7 +41,8 @@ BBQ.Schema = {
   -- QuestSort ids WoW Forever added for ordinary quests (Questie's lookupQuestCategories): Camping (The Great Outdoors,
   -- The Adventurer, Camping 101) and Night Elf. Not world events, whatever the "negative sort, no class" rule says.
   SORT_ORDINARY = { [-666] = true, [-676] = true },
-  PVP_AREAS = { [2597] = true, [3277] = true, [3358] = true }, -- Alterac Valley, Warsong Gulch, Arathi Basin
+  -- Alterac Valley, Warsong Gulch, Arathi Basin, Darkspear Islands (WoW Forever's own battleground)
+  PVP_AREAS = { [2597] = true, [3277] = true, [3358] = true, [16606] = true },
   NONE = "__bbq_none__", -- override value meaning "this field is empty" (never written by the converter)
 }
 
