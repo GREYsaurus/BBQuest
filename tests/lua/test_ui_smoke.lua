@@ -18,6 +18,9 @@ local function mock(kind)
       self._scripts[ev] = old and function(...) old(...); fn(...) end or fn
     end end
     if k == "SetBackdropBorderColor" then return function(self, r, g, b) rawset(self, "_border", { r, g, b }) end end
+    if k == "SetBackdropColor" then return function(self, r, g, b, a) rawset(self, "_back", { r, g, b, a }) end end
+    if k == "SetTextColor" then return function(self, r, g, b) rawset(self, "_color", { r, g, b }) end end
+    if k == "SetColorTexture" then return function(self, r, g, b, a) rawset(self, "_fill", { r, g, b, a }) end end
     if k == "GetScript" then return function(self, ev) return self._scripts[ev] end end
     if k == "RegisterEvent" then return function(self, ev) self._events[ev] = true end end
     if k == "UnregisterEvent" then return function(self, ev) self._events[ev] = nil end end
@@ -3788,4 +3791,107 @@ T("zone ignore list (this character's): /bbq zone ignore and restore, the Zones 
   H.no(BBQ.Store.char.ignoredZones, "/bbq zone restore: the zone you are in")
   R.dirty = true; R.Update()
   H.ok(pickupsIn(1411) > 0, "routed again")
+end)
+
+T("color themes: every theme is complete and readable, and choosing one repaints what is already on screen", function()
+  local W, errs = NS.UI.W, #NS.errors
+  -- WCAG contrast of two colours
+  local function lum(c)
+    local function ch(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+    return 0.2126 * ch(c[1]) + 0.7152 * ch(c[2]) + 0.0722 * ch(c[3])
+  end
+  local function contrast(a, b)
+    local x, y = lum(a), lum(b)
+    if x < y then x, y = y, x end
+    return (x + 0.05) / (y + 0.05)
+  end
+  H.ok(#W.THEME_ORDER >= 4 and W.THEME_ORDER[1] == "journal", "the journal look and at least three more")
+  local low = {}
+  for _, key in ipairs(W.THEME_ORDER) do
+    H.ok(W.THEME_TEXT[key], key .. " has a name")
+    W.SetTheme(key)
+    for role in pairs(W.THEMES.journal) do H.ok(W.THEMES[key][role] ~= nil, key .. " has " .. role) end
+    for _, ground in ipairs({ "bg", "panel", "raised" }) do
+      for _, role in ipairs({ "text", "plain", "muted", "accent", "good", "gold", "warn", "bad" }) do
+        local min = (ground == "raised" and role ~= "text" and role ~= "accent") and 3 or 4.4
+        local c = contrast(W.THEME[role], W.THEME[ground])
+        if c < min then low[#low + 1] = string.format("%s %s on %s %.1f", key, role, ground, c) end
+      end
+    end
+    for state, c in pairs(W.STATE) do
+      -- the greys of quests you cannot do are faint on purpose
+      local min = (state == "excluded" or state == "unavailable" or state == "ineligible") and 1.9 or 3.5
+      if contrast(c, W.THEME.panel) < min then low[#low + 1] = string.format("%s state %s %.1f", key, state, contrast(c, W.THEME.panel)) end
+    end
+  end
+  H.eq(table.concat(low, "; "), "", "too faint")
+  W.SetTheme("journal")
+
+  local function same(got, want, what)
+    H.ok(got, what .. " painted")
+    for i = 1, 3 do H.ok(math.abs(got[i] - want[i]) < 1e-6, what .. " in the theme's color") end
+  end
+  NS.UI.Open(); BBQ.QuestPanel.SetView("settings")
+  local na = BBQ.NextAction.Create()
+  local offer = BBQ.DungeonOffer.Create()
+  local text = W.THEME.text
+  slash("theme parchment")
+  H.eq(BBQuestDB.completionist.settings.theme, "parchment", "saved for the account")
+  H.ok(W.THEME.text == text, "the color tables stay the same tables")
+  local P = W.THEMES.parchment
+  same(na._back, P.bg, "next-step frame"); same(na._border, P.border, "its border")
+  same(na.text._color, P.text, "the step"); same(na.why._color, P.muted, "its notes")
+  same(na.use.label._color, P.plain, "Use item"); same(na.map._back, P.raised, "a button")
+  same(NS.UI.frame._back, P.bg, "main window")
+  same(offer.go._border, P.accent, "a popup's main button keeps its accent border")
+  same(offer.text._color, P.plain, "text without a color of its own")
+  same(NS.UI.panel.discord._back, W.BLURPLE, "the Discord button stays blurple")
+  same(NS.UI.panel.discord.label._color, { 1, 1, 1 }, "with white text")
+  -- drawn over the game's own dark tooltips and windows: not the theme's dark ink
+  same(W.GAME.muted, W.THEMES.journal.muted, "tooltip text")
+  slash("theme nonsense")
+  H.eq(BBQ.Store.Settings().theme, "parchment", "an unknown theme changes nothing")
+  slash("theme journal")
+  same(na._back, W.THEMES.journal.bg, "back to the journal")
+  H.eq(#NS.errors, errs, "no captured errors: " .. (NS.errors[#NS.errors] and NS.errors[#NS.errors].err or ""))
+end)
+
+T("background opacity: only backgrounds fade, and the slider applies while it is dragged", function()
+  local W, errs = NS.UI.W, #NS.errors
+  local na = BBQ.NextAction.Create()
+  local st = BBQ.Store.account.settings
+  local full = W.THEMES.journal.bg[4]
+  H.ok(math.abs(na._back[4] - full) < 1e-6, "unchanged by default")
+  slash("opacity 40")
+  H.eq(st.opacity, 40, "saved for the account")
+  H.ok(math.abs(na._back[4] - full * 0.4) < 1e-6, "background faded: " .. tostring(na._back[4]))
+  H.eq(na.map._back[4], 1, "buttons stay solid")
+  slash("theme dark")
+  H.ok(math.abs(na._back[4] - W.THEMES.dark.bg[4] * 0.4) < 1e-6, "kept when the theme changes")
+  slash("theme journal")
+  slash("opacity 500"); H.eq(st.opacity, 100, "at most 100")
+  slash("opacity 0"); H.eq(na._back[4], 0, "0: clear")
+  NS.UI.Open(); BBQ.QuestPanel.SetView("looks")
+  local row
+  for _, f in ipairs(frames) do
+    local l = rawget(f, "left")
+    if f._shown and l and l._text == "Background opacity" then row = f end
+  end
+  H.ok(row and rawget(row, "slider") and row.slider._shown, "a slider on the Looks page")
+  H.eq(row.slider.label._text, "0%", "shows the value")
+  row.slider._scripts.OnValueChanged(row.slider, 70, false)
+  H.eq(st.opacity, 0, "a value set by the guide itself is not a change")
+  row.slider._scripts.OnValueChanged(row.slider, 69.6, true)
+  H.eq(st.opacity, 70, "dragged: in steps of 5"); H.eq(row.slider.label._text, "70%")
+  H.ok(math.abs(na._back[4] - full * 0.7) < 1e-6, "applied at once")
+  slash("opacity reset"); H.eq(st.opacity, 100, "reset")
+  BBQ.QuestPanel.SetView("route")
+  H.ok(not (rawget(row, "slider") and row.slider._shown), "the slider goes with its row")
+  -- the choice is applied at login, before any frame is drawn
+  st.theme, st.opacity = "contrast", 50
+  R.ApplyLook()
+  H.ok(math.abs(na._back[4] - W.THEMES.contrast.bg[4] * 0.5) < 1e-6 and W.THEME.accent[1] == W.THEMES.contrast.accent[1], "saved look applied")
+  st.theme, st.opacity = "journal", 100
+  R.ApplyLook()
+  H.eq(#NS.errors, errs, "no captured errors: " .. (NS.errors[#NS.errors] and NS.errors[#NS.errors].err or ""))
 end)

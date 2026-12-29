@@ -45,7 +45,6 @@ function UC.Flash(kind)
     local t = f:CreateTexture(nil, "OVERLAY")
     t:SetPoint("TOPLEFT", 1, -1); t:SetPoint("BOTTOMRIGHT", -1, 1)
     t:SetTexture(ns.UI.W.FLAT)
-    if t.SetBlendMode then t:SetBlendMode("ADD") end
     t:SetAlpha(0)
     local anim = CreateFrame("Frame", nil, f)
     anim:Hide()
@@ -61,6 +60,8 @@ function UC.Flash(kind)
   end
   local c = color(kind)
   g.tex:SetVertexColor(c[1], c[2], c[3])
+  -- added light does not show on a light page: there the color itself is laid over it
+  if g.tex.SetBlendMode then g.tex:SetBlendMode(ns.UI.W.light and "BLEND" or "ADD") end
   g.anim.t, g.anim.pulses = 0, UC.PULSES[kind] or 1
   g.anim:Show()
   UC.flashed = (UC.flashed or 0) + 1

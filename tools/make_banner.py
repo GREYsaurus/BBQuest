@@ -14,7 +14,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 OUT = os.path.join(ROOT, "media", "banners")
 W, H = 1280, 400
 
-# Widgets.lua W.THEME, as 0-255
+# Themes.lua, the journal theme, as 0-255
 INK = (27, 40, 36)        # the page: deep ink green
 BORDER = (74, 95, 87)
 ACCENT = (217, 139, 95)   # terracotta

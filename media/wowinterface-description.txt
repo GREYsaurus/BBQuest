@@ -70,6 +70,7 @@ If you like it too, please favorite it and leave a comment.
 [*][b]Sounds and flashes[/b] when an objective finishes, a quest is ready or the route moves on.
 [*][b]Zone progress[/b] on the next-step frame, and a fanfare when you finish a zone.
 [*][b]A trainer reminder[/b] every 4 levels, never in combat.
+[*][b]Your colors:[/b] four themes (Journal, Dark, Parchment, High contrast) and a background opacity slider on the Looks page.
 [*][b]Bigger frames for a TV:[/b] drag the corner grip, or [font=Courier New]/bbq size 1.5[/font].
 [*][b]Gamepad mode:[/b] the guide's windows never take over your controller.
 [*][b]Smooth play:[/b] route updates are spread over frames, so the game doesn't stutter.
@@ -80,7 +81,7 @@ If you like it too, please favorite it and leave a comment.
 [list=1]
 [*]Install [b]QuestieDB[/b] (required) and [b]TomTom[/b] (recommended, for the arrow), then [b]BB's Tour Guide[/b]. WoWInterface does not install them for you: get [url=https://www.wowinterface.com/downloads/info7032-TomTom.html]TomTom[/url] here and [url=https://www.curseforge.com/wow/addons/questiedb]QuestieDB[/url] from CurseForge.
 [*]Log in. A short setup asks how you like to quest: which quests first, the area, the kinds of quests and travel.
-[*]Follow the [b]next-step frame[/b]. Open the full window with [font=Courier New]/bbq[/font] or the minimap button: Route, Zones, Missing here, Ignored, Books and Settings.
+[*]Follow the [b]next-step frame[/b]. Open the full window with [font=Courier New]/bbq[/font] or the minimap button: Route, Zones, Missing here, Ignored, Books, Settings and Looks.
 [/list]
 
 [b]Slash commands[/b]
@@ -126,13 +127,14 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 [b]Will it slow my game down?[/b]
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, [font=Courier New]/bbq perf[/font] shows the timings to include in a report.
 
-[size=4][b]What's new in 0.9.18[/b][/size]
+[size=4][b]What's new in 0.9.19[/b][/size]
 
-Battleground quests stay out of the route when PvP quests are off, and problem reports that let us plan your route again.
+Pick the guide's colors and how see-through its windows are, on a new Looks page.
 
 [list]
-[*][b]PvP quests off:[/b] quests for Darkspear Islands, WoW Forever's own battleground, were still routed with PvP quests switched off. They count as PvP now, and so do For Great Honor and Concerted Efforts, which ask for marks from every battleground.
-[*][b]Better problem reports:[/b] [font=Courier New]/bbq report[/font] now ends with a line of numbers: your completed quests, quest log counts and route settings. With it we can plan your route again ourselves and see what you saw. It never holds your character's name or realm.
+[*][b]Color themes:[/b] Journal (the look it always had), Dark, Parchment and High contrast. A change shows at once, with no reload.
+[*][b]Background opacity:[/b] a slider that lets the game show through the guide's windows. Text, icons and buttons stay solid.
+[*][b]Where:[/b] the new Looks page, under Settings in the window's sidebar, or [font=Courier New]/bbq theme dark[/font] and [font=Courier New]/bbq opacity 60[/font]. Both apply to all your characters.
 [/list]
 
 [size=4][b]Links and support[/b][/size]

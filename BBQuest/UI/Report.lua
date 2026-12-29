@@ -38,6 +38,7 @@ local function create()
   edit:SetAutoFocus(false)
   if edit.SetMaxLetters then edit:SetMaxLetters(0) end -- no limit: the quest state line can run to thousands of characters
   edit:SetFontObject(ChatFontNormal or "GameFontHighlightSmall")
+  Wg.TextColor(edit, TH.plain)
   edit:SetWidth(400)
   edit:SetScript("OnEscapePressed", function() f:Hide() end)
   -- keep the text as written: typing is undone, so a stray key cannot spoil the report

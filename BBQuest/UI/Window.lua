@@ -21,6 +21,12 @@ function UI.WindowScale()
   return st and st.windowScale or 1
 end
 
+-- "BB's Tour Guide  Version 1.2.3"; again after a theme change, as the version's color is written into the text.
+function UI.SetTitle(f)
+  local Wg = UI.W
+  f.title:SetText("BB's Tour Guide  " .. Wg.Hex(Wg.THEME.muted) .. "Version " .. ns.VERSION .. "|r")
+end
+
 function UI.Create()
   if UI.frame then return UI.frame end
   local Wg = UI.W
@@ -39,7 +45,8 @@ function UI.Create()
   local st = BBQ.Store.account.settings
   Wg.ScaleGrip(f, function() return st.windowScale end, function(sc) st.windowScale = sc end, savePos)
 
-  Wg.TitleBar(f, "BB's Tour Guide  " .. Wg.Hex(Wg.THEME.muted) .. "Version " .. ns.VERSION .. "|r", Wg.ICON)
+  f.title = Wg.TitleBar(f, "", Wg.ICON)
+  UI.SetTitle(f)
   Wg.CloseButton(f)
   -- Escape closes it
   if UISpecialFrames then table.insert(UISpecialFrames, "BBQuestFrame") end

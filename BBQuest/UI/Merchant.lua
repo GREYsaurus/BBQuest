@@ -62,7 +62,7 @@ local function glow(button)
     local w = (button.GetWidth and button:GetWidth()) or 37
     g:SetSize(w * 1.9, w * 1.9)
     g:SetPoint("CENTER", button, "CENTER", 0, 0)
-    local c = ns.UI.W.THEME.gold
+    local c = ns.UI.W.GAME.gold
     g:SetVertexColor(c[1], c[2], c[3], 1)
     M.glows[button] = g
   end

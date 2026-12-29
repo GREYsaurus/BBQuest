@@ -63,6 +63,7 @@ If you like it too, please favorite it and leave a comment.
 - **Sounds and flashes** when an objective finishes, a quest is ready or the route moves on.
 - **Zone progress** on the next-step frame, and a fanfare when you finish a zone.
 - **A trainer reminder** every 4 levels, never in combat.
+- **Your colors:** four themes (Journal, Dark, Parchment, High contrast) and a background opacity slider on the Looks page.
 - **Bigger frames for a TV:** drag the corner grip, or `/bbq size 1.5`.
 - **Gamepad mode:** the guide's windows never take over your controller.
 - **Smooth play:** route updates are spread over frames, so the game doesn't stutter.
@@ -71,7 +72,7 @@ If you like it too, please favorite it and leave a comment.
 
 1. Install **QuestieDB** (required) and **TomTom** (recommended, for the arrow), then **BB's Tour Guide**. The CurseForge app installs the required addon for you.
 2. Log in. A short setup asks how you like to quest: which quests first, the area, the kinds of quests and travel.
-3. Follow the **next-step frame**. Open the full window with `/bbq` or the minimap button: Route, Zones, Missing here, Ignored, Books and Settings.
+3. Follow the **next-step frame**. Open the full window with `/bbq` or the minimap button: Route, Zones, Missing here, Ignored, Books, Settings and Looks.
 
 **Slash commands**
 
@@ -112,12 +113,13 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.18
+## What's new in 0.9.19
 
-Battleground quests stay out of the route when PvP quests are off, and problem reports that let us plan your route again.
+Pick the guide's colors and how see-through its windows are, on a new Looks page.
 
-- **PvP quests off:** quests for Darkspear Islands, WoW Forever's own battleground, were still routed with PvP quests switched off. They count as PvP now, and so do For Great Honor and Concerted Efforts, which ask for marks from every battleground.
-- **Better problem reports:** `/bbq report` now ends with a line of numbers: your completed quests, quest log counts and route settings. With it we can plan your route again ourselves and see what you saw. It never holds your character's name or realm.
+- **Color themes:** Journal (the look it always had), Dark, Parchment and High contrast. A change shows at once, with no reload.
+- **Background opacity:** a slider that lets the game show through the guide's windows. Text, icons and buttons stay solid.
+- **Where:** the new Looks page, under Settings in the window's sidebar, or `/bbq theme dark` and `/bbq opacity 60`. Both apply to all your characters.
 
 ## Links and support
 
