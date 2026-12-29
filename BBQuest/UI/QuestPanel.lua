@@ -17,11 +17,7 @@ local L = ns.L
 local Wg = UI.W
 local TH = Wg.THEME
 local ROW_H, SIDE_W, LIST_X, LIST_W, DETAIL_X, DETAIL_W, TOP = 20, 156, 180, 474, 666, 320, -54
-local STATE_COLOR = {
-  completed = { 0.45, 0.85, 0.45 }, ready = { 0.4, 1, 0.4 }, inprogress = { 0.95, 0.85, 0.4 }, available = { 1, 0.82, 0.2 },
-  blocked_prereq = { 0.85, 0.55, 0.3 }, blocked_level = { 0.65, 0.65, 0.8 }, excluded = { 0.55, 0.55, 0.55 },
-  unavailable = { 0.45, 0.45, 0.45 }, ineligible = { 0.4, 0.4, 0.4 }, unknown = { 0.8, 0.5, 0.8 }, missing = { 0.9, 0.3, 0.3 },
-}
+local STATE_COLOR = Wg.STATE
 local KIND_LABEL = BBQ.STEP_KIND_TEXT
 local PRESETS = BBQ.Score.PRESET_ORDER
 local SCOPES = { "zone", "level", "continent", "all" }
@@ -83,7 +79,7 @@ local function createPanel(frame)
 
   -- sidebar: one entry per view (accent bar on the selected one), like Questwarden's settings menu
   local navButtons = {}
-  local VIEWS = { { "route", "Route" }, { "zones", "Zones" }, { "missing", "Missing here" }, { "ignored", "Ignored" }, { "books", "Books" }, { "settings", "Settings" } }
+  local VIEWS = { { "route", "Route" }, { "zones", "Zones" }, { "missing", "Missing here" }, { "ignored", "Ignored" }, { "books", "Books" }, { "settings", "Settings" }, { "looks", "Looks" } }
   for i, v in ipairs(VIEWS) do
     local b = Wg.NavItem(panel, L[v[2]], SIDE_W, 28)
     b:SetPoint("TOPLEFT", 12, -6 - (i - 1) * 30)
@@ -118,6 +114,7 @@ local function createPanel(frame)
     r.right = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.right:SetPoint("RIGHT", -6, 0); r.right:SetWidth(116); r.right:SetJustifyH("RIGHT"); r.right:SetWordWrap(false)
     Wg.TextColor(r.right, TH.muted)
     r.line = Wg.Dashes(r, TH.border)
+    r.slider = false -- made for the row that needs one
     r.pill = Wg.Pill(r); r.pill:SetPoint("RIGHT", -8, 0)
     r.choice = Wg.Choice(r, CHOICE_W); r.choice:SetPoint("RIGHT", -6, 0); r.choice:Hide()
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -134,7 +131,8 @@ local function createPanel(frame)
   end
   local n
   -- opts: { icon = texture, toggle = true/false (an on/off pill instead of the right text), header = true,
-  --         choice = text (a dropdown box showing the chosen value; onClick gets the box, to open Wg.Menu under it) }
+  --         choice = text (a dropdown box showing the chosen value; onClick gets the box, to open Wg.Menu under it),
+  --         slider = { value, onChange } (percent) }
   local function add(left, right, color, onClick, tip, opts)
     opts = opts or EMPTY
     n = n + 1
@@ -142,21 +140,29 @@ local function createPanel(frame)
     r.left:ClearAllPoints()
     if opts.icon then r.icon:SetTexture(opts.icon); r.icon:Show(); r.left:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
     else r.icon:Hide(); r.left:SetPoint("LEFT", opts.header and 4 or 8, 0) end
-    r.left:SetPoint("RIGHT", opts.choice and -(CHOICE_W + 12) or -124, 0)
-    r.left:SetText(left); r.right:SetText((opts.toggle == nil and not opts.choice) and (right or "") or "")
+    r.left:SetPoint("RIGHT", (opts.choice or opts.slider) and -(CHOICE_W + 12) or -124, 0)
+    r.left:SetText(left); r.right:SetText((opts.toggle == nil and not opts.choice and not opts.slider) and (right or "") or "")
     local c = color or TH.text
     if opts.header then c = TH.accent end
     r.left:SetFontObject(opts.header and "GameFontNormal" or "GameFontHighlightSmall") -- before the colour: it resets it
     -- a font set on the string (W.Font) outlives SetFontObject: set the row's own font back explicitly
     if opts.header then Wg.Font(r.left, "head", 13)
     elseif r.baseFont and r.baseFont[1] and r.left.SetFont then r.left:SetFont(r.baseFont[1], r.baseFont[2], r.baseFont[3] or "") end
-    r.left:SetTextColor(c[1], c[2], c[3])
+    Wg.TextColor(r.left, c)
     if opts.header then
       r.line:ClearAllPoints(); r.line:SetPoint("LEFT", r.left, "LEFT", (r.left:GetStringWidth() or 0) + 8, 0); r.line:SetPoint("RIGHT", -6, 0); r.line:Show()
       r.left:SetPoint("RIGHT", -6, 0)
     else r.line:Hide() end
     if opts.toggle ~= nil then r.pill:Set(opts.toggle); r.pill:Show() else r.pill:Hide() end
     if opts.choice then r.choice:Set(opts.choice); r.choice:Show() else r.choice:Hide() end
+    if opts.slider then
+      if not r.slider then
+        r.slider = Wg.Slider(r, CHOICE_W, function(v) if r.onSlide then r.onSlide(v) end end)
+        r.slider:SetPoint("RIGHT", -50, 0)
+      end
+      r.onSlide = opts.slider[2]
+      r.slider:Set(opts.slider[1]); r.slider:Show()
+    elseif r.slider then r.slider:Hide() end
     r.onClick, r.tip = onClick, tip
     r:Show()
   end
@@ -237,7 +243,7 @@ local function createPanel(frame)
       end
       lines[#lines + 1] = L["Turn in: "] .. (ep and string.format("%s, %s (%.1f, %.1f)", ep.who or "?", model:MapName(ep.map), ep.x, ep.y) or L["unknown"])
     end
-    local c = STATE_COLOR[st] or { 1, 1, 1 }
+    local c = STATE_COLOR[st] or TH.plain
     lines[#lines + 1] = Wg.Hex(c) .. (BBQ.STATE_TEXT[st] or st) .. "|r"
     lines[#lines + 1] = BBQ.Eligibility.Explain(model, st, info)
     if info and info.kind then lines[#lines + 1] = L["Kind: "] .. (BBQ.KIND_TEXT[info.kind] or info.kind) end
@@ -335,7 +341,7 @@ local function createPanel(frame)
         local color = s.now and (s.kind == "turnin" and STATE_COLOR.ready or (s.kind == "pickup" or s.kind == "getitem") and STATE_COLOR.available or TH.text) or TH.muted
         local where = s.loc and s.loc.map and R.model:MapName(s.loc.map) or "?"
         local escort = BBQ.NextAction and BBQ.NextAction.EscortNames(s)
-        if escort then table.insert(tip, 2, Wg.Hex(TH.bad) .. L["Escort quest: keep the NPC alive, or the quest fails."] .. "|r") end
+        if escort then table.insert(tip, 2, Wg.Hex(Wg.GAME.bad) .. L["Escort quest: keep the NPC alive, or the quest fails."] .. "|r") end
         local pvp = BBQ.NextAction and BBQ.NextAction.PvpWarning(s)
         if pvp then table.insert(tip, 2, pvp) end
         local timed = BBQ.NextAction and BBQ.NextAction.TimedLines(s)
@@ -687,6 +693,27 @@ local function createPanel(frame)
     end
   end
 
+  -- the guide's looks: color theme and background opacity, the same for all characters
+  local function fillLooks()
+    local s = Store.Settings()
+    section(L["Looks (all characters)"])
+    local themeTip = { journal = L["Ink green, cream and terracotta: the guide's own look."],
+      dark = L["Neutral charcoal with a soft blue."],
+      parchment = L["Brown ink on paper. Its dark text reads best with the background opacity at 50% or more."],
+      contrast = L["Black, white and bright colors, easiest to read."] }
+    local themes = {}
+    for i, v in ipairs(Wg.THEME_ORDER) do themes[i] = { value = v, text = L[Wg.THEME_TEXT[v]], tip = themeTip[v] } end
+    add(L["Color theme"], nil, nil, function(_, box)
+      Wg.Menu(box, themes, Wg.theme, function(v) R.SetSetting("theme", v); panel:Refresh() end)
+    end, { L["Color theme"], L["The colors of all of the guide's windows. Changes at once."] }, { choice = L[Wg.THEME_TEXT[Wg.theme]] })
+    add(L["Background opacity"], nil, nil, nil,
+      { L["Background opacity"], L["Lower lets the game show through the guide's windows. Text, icons and buttons stay solid."] },
+      { slider = { s.opacity, R.DragOpacity } })
+    add(L["Back to the normal look"], L["click: reset"], TH.accent, function()
+      Store.Set("opacity", 100); R.SetSetting("theme", "journal"); panel:Refresh()
+    end)
+  end
+
   function panel:Refresh()
     if not panel:IsShown() then return end
     for key, b in pairs(navButtons) do b:SetSelected(key == view) end
@@ -707,7 +734,8 @@ local function createPanel(frame)
         header:SetText("BB's Tour Guide"); sub:SetText(L["Your zone is not known yet."])
       end
       if view == "route" then fillRoute() elseif view == "zones" then fillZones() elseif view == "missing" then fillMissing()
-      elseif view == "ignored" then fillIgnored() elseif view == "books" then fillBooks() else fillSettings() end
+      elseif view == "ignored" then fillIgnored() elseif view == "books" then fillBooks()
+      elseif view == "looks" then fillLooks() else fillSettings() end
       if not R.completionKnown then add(L["This client does not report completed quests: completion is unknown unless you mark it."], nil, STATE_COLOR.unknown) end
     elseif R.model then
       header:SetText(L["Working out your quests ..."])

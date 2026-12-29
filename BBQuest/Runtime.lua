@@ -1998,6 +1998,7 @@ end)
 function R.Login()
   if type(BBQuestDB) ~= "table" or type(BBQuestCharDB) ~= "table" then return end
   Store.Load(BBQuestDB, BBQuestCharDB)
+  ns.SafeCall("bbq-look", R.ApplyLook)
   -- one-time Questwarden import, when Questwarden's saved data for this character is loaded
   if QuestwardenCharDB and not (Store.char.imports and Store.char.imports.questwarden) then
     local name, realm = UnitName("player"), GetRealmName and GetRealmName() or ""
@@ -2060,11 +2061,25 @@ function R.SetManual(id, state) -- "done" | "notdone" | nil
   Store.char.manual[id] = state
   R.Schedule(true)
 end
-R.DISPLAY_KEYS = { sounds = true, flash = true, trainer = true, autoQuest = true } -- settings that change no route
+R.DISPLAY_KEYS = { sounds = true, flash = true, trainer = true, autoQuest = true, theme = true, opacity = true } -- settings that change no route
+-- The saved theme and background opacity on every frame of the guide.
+function R.ApplyLook()
+  local W, s = ns.UI.W, Store.Settings()
+  if not W then return end
+  W.SetTheme(s.theme)
+  W.SetOpacity(s.opacity)
+  if ns.UI.frame then ns.UI.SetTitle(ns.UI.frame) end
+end
+-- The opacity while its slider is dragged: the backgrounds only, no refresh of every list.
+function R.DragOpacity(percent)
+  Store.Set("opacity", percent)
+  ns.UI.W.SetOpacity(percent)
+end
 function R.SetSetting(key, value)
   Store.Set(key, value)
   if key == "flights" then R.travel = nil end
   if key == "together" and BBQ.Group then BBQ.Group.SetOn(value) end
+  if key == "theme" or key == "opacity" then R.ApplyLook() end
   if R.DISPLAY_KEYS[key] then notify() return end
   if key == "preset" or key == "scope" or key == "maxSteps" or key == "logReserve" or key == "flights" or key == "hearth"
     or key == "together" or key == "booksOnly" or key == "booksAt" then R.Schedule(false) else R.Schedule(true) end
@@ -2166,6 +2181,7 @@ local HELP = {
   "/bbq refresh | validate | reset | undo | errors",
   "/bbq perf - how long recent updates took (for stutter reports)",
   "/bbq size <0.6-2> | reset - the size of the guide's frames (or drag the corner grip; right-click it for normal)",
+  "/bbq theme journal|dark|parchment|contrast - the guide's colors;  /bbq opacity <0-100> | reset - its backgrounds (0: clear)",
   "/bbq import questwarden",
 }
 
@@ -2195,6 +2211,18 @@ function BBQ.Command(cmd)
   if sub == "minimap" and (arg == "on" or arg == "off") then ns.UI.SetMinimapButton(arg == "on") return end
   if sub == "frame" and (arg == "on" or arg == "off") then
     R.SetSetting("nextAction", arg == "on"); msg(L["Next-step frame: "] .. (arg == "on" and L["on"] or L["off"]))
+    return
+  end
+  if sub == "theme" then
+    local W = ns.UI.W
+    if W.THEMES[arg or ""] then R.SetSetting("theme", arg) end
+    msg(L["Color theme: "] .. L[W.THEME_TEXT[W.theme]] .. "  (/bbq theme " .. table.concat(W.THEME_ORDER, "|") .. ")")
+    return
+  end
+  if sub == "opacity" then
+    local v = arg == "reset" and 100 or tonumber(arg)
+    if v then R.SetSetting("opacity", math.max(0, math.min(100, math.floor(v + 0.5)))) end
+    msg(string.format(L["Background opacity: %d%%"], Store.Settings().opacity) .. "  (/bbq opacity 0-100)")
     return
   end
   if sub == "source" then

@@ -48,10 +48,7 @@ local function choice(parent, title, help, onClick)
   b.help:SetText(L[help])
   Wg.TextColor(b.help, TH.muted)
   function b:Select(on)
-    if self.SetBackdropBorderColor then
-      local c = on and TH.accent or TH.border
-      self:SetBackdropBorderColor(c[1], c[2], c[3], 1)
-    end
+    Wg.Border(self, on and TH.accent or TH.border)
     Wg.TextColor(self.title, on and TH.accent or TH.text)
   end
   b:SetScript("OnClick", onClick)

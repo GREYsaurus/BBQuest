@@ -779,7 +779,9 @@ end)
 T("Camping quests (WoW Forever's sort -666) are ordinary quests, not a world event that goes first", function()
   -- a level 4 Dwarf Hunter in Coldridge Valley was sent 1,500 yards to The Great Outdoors
   -- (96608, "a world event's quest: done first") away from the quests in their log
+  local camping = {}
   for _, id in ipairs({ 96608, 95998, 96627, 97979 }) do
+    camping[id] = true
     local q = model:Quest(id)
     if q then H.eq(model:Special(q), nil, (q.name or id) .. " (" .. id .. ") is an ordinary quest") end
   end
@@ -787,8 +789,11 @@ T("Camping quests (WoW Forever's sort -666) are ordinary quests, not a world eve
   local include = { event = true, seasonal = true, dungeon = true, group = true, reputation = true }
   local r = H.Plan(model, H.Progress({}), { level = 4, raceId = 3, classId = 3, faction = "Alliance", include = include,
     pos = { map = 1426, x = 22.0, y = 80.2 }, maxSteps = 30 })
+  -- (a holiday running on the day of the test puts its own quests first, rightly)
   for _, st in ipairs(r.steps) do
-    for _, w in ipairs(st.why or {}) do H.no(w:find("world event", 1, true), "no world event step: " .. w) end
+    if camping[(st.quests or {})[1]] then
+      for _, w in ipairs(st.why or {}) do H.no(w:find("world event", 1, true), "not a world event step: " .. w) end
+    end
   end
   H.ok(r.steps[1] and not (r.steps[1].kind == "pickup" and r.steps[1].quests and r.steps[1].quests[1] == 96608),
     "The Great Outdoors is not first: " .. H.Describe(model, r))

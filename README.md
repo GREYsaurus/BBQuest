@@ -12,7 +12,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom (recommended) draws the arrow; an addon with a TomTom-compatible API works too. Questie is optional.
 
-**Status: 0.9.18, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.9.19, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -25,12 +25,13 @@ I made BB's Tour Guide for my wife, first and foremost. She doesn't care about b
 
 If you like it too, please favorite it on CurseForge and leave a comment.
 
-## What's new in 0.9.18
+## What's new in 0.9.19
 
-Battleground quests stay out of the route when PvP quests are off, and problem reports that let us plan your route again.
+Pick the guide's colors and how see-through its windows are, on a new Looks page.
 
-- **PvP quests off:** quests for Darkspear Islands, WoW Forever's own battleground, were still routed with PvP quests switched off. They count as PvP now, and so do For Great Honor and Concerted Efforts, which ask for marks from every battleground.
-- **Better problem reports:** `/bbq report` now ends with a line of numbers: your completed quests, quest log counts and route settings. With it we can plan your route again ourselves and see what you saw. It never holds your character's name or realm.
+- **Color themes:** Journal (the look it always had), Dark, Parchment and High contrast. A change shows at once, with no reload.
+- **Background opacity:** a slider that lets the game show through the guide's windows. Text, icons and buttons stay solid.
+- **Where:** the new Looks page, under Settings in the window's sidebar, or `/bbq theme dark` and `/bbq opacity 60`. Both apply to all your characters.
 
 Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases).
 
@@ -113,6 +114,7 @@ Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases)
 - **Sounds and flashes** when an objective finishes, a quest is ready or the route moves on.
 - **Zone progress** on the next-step frame, and a fanfare when you finish a zone.
 - **A trainer reminder** every 4 levels, never in combat.
+- **Your colors:** four themes (Journal, Dark, Parchment, High contrast) and a background opacity slider on the Looks page.
 - **Bigger frames for a TV:** drag the corner grip, or `/bbq size 1.5`.
 - **Gamepad mode:** the guide's windows never take over your controller.
 - **Smooth play:** route updates are spread over frames, so the game doesn't stutter.
@@ -126,12 +128,13 @@ Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases)
 
 ## Commands
 
-- `/bbq` opens the window: Route, Zones, Missing here, Ignored, Books and Settings. `/bbq next` prints the next steps.
+- `/bbq` opens the window: Route, Zones, Missing here, Ignored, Books, Settings and Looks. `/bbq next` prints the next steps.
 - `/bbq setup` runs this character's setup again.
 - `/bbq why <quest id>` explains why a quest is or isn't in the route.
 - `/bbq abandon` (Leveling (beta) route): low quests in your log you haven't started, to abandon.
 - `/bbq preset strict|balanced|travel|leveling` and `/bbq scope zone|level|continent|all` change how and where the route plans.
 - `/bbq zone ignore|restore [zone]` adds the zone you are in (or one by name) to the zone ignore list, or takes it off; `/bbq zone list` shows it.
+- `/bbq theme journal|dark|parchment|contrast` and `/bbq opacity <0-100>` change the guide's colors and how solid its backgrounds are.
 - `/bbq dungeon` lists dungeons you will soon outlevel; `/bbq suggest` lists zones worth going to next.
 - `/bbq report` writes a problem report; `/bbq discord` shows the Discord link; `/bbq perf` shows update timings.
 - `/bbq import questwarden` brings over your Questwarden settings.

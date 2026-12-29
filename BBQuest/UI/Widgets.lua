@@ -5,33 +5,14 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 --
 -- Stock client fonts and textures, plus BB's Tour Guide's own pictures in BBQuest/Media (the stamp is drawn by
--- tools/make_journal_media.py); nothing proprietary is shipped. The theme below is the one place to change colours,
+-- tools/make_journal_media.py); nothing proprietary is shipped. UI/Themes.lua is the one place to change colours,
 -- W.FONT_* the one place to change fonts.
 local _, ns = ...
 local UI = ns.UI
 
-local W = {}
-UI.W = W
+local W = UI.W -- made by UI/Themes.lua, with the colors (W.THEME) and the painters (W.Color, W.TextColor, W.Skin, ...)
 
-W.FLAT = "Interface\\Buttons\\WHITE8x8"
 W.BACKDROP_TEMPLATE = BackdropTemplateMixin and "BackdropTemplate" or nil
-
-W.THEME = {
-  bg       = { 0.106, 0.157, 0.141, 0.95 }, -- the page: deep ink green
-  panel    = { 0.133, 0.192, 0.173, 0.97 }, -- inner boxes
-  raised   = { 0.161, 0.227, 0.204, 1 },    -- buttons, inputs, the selected sidebar entry
-  hover    = { 0.208, 0.286, 0.259, 1 },
-  border   = { 0.290, 0.373, 0.341, 1 },    -- hairlines and dashed rules
-  accent   = { 0.851, 0.545, 0.373, 1 },    -- terracotta: stamps, the margin rule, buttons' text, switches
-  text     = { 0.914, 0.894, 0.839, 1 },    -- cream ink
-  muted    = { 0.624, 0.702, 0.663, 1 },    -- sage: notes and secondary text
-  disabled = { 0.420, 0.478, 0.455, 1 },
-  -- meaning colours: good (done, turn-ins), gold (the game's quest yellow: quest names, pick-ups), warn, bad
-  good     = { 0.560, 0.860, 0.520, 1 },
-  gold     = { 1.000, 0.820, 0.300, 1 },
-  warn     = { 0.960, 0.660, 0.330, 1 },
-  bad      = { 0.940, 0.450, 0.380, 1 },
-}
 
 -- Fonts that ship with every client: the carved Friz Quadrata for what a journal writes large (titles, the step), the
 -- narrow Arial for its notes in the margin.
@@ -45,15 +26,8 @@ function W.Font(fs, kind, size, flags)
 end
 local T = W.THEME
 
-W.BACKDROP = { bgFile = W.FLAT, edgeFile = W.FLAT, tile = false, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } }
+local color = W.Color
 
-local function color(tex, c, a)
-  if tex.SetColorTexture then tex:SetColorTexture(c[1], c[2], c[3], a or c[4] or 1)
-  else tex:SetTexture(c[1], c[2], c[3], a or c[4] or 1) end
-end
-W.Color = color
-
--- "|cffRRGGBB" for a theme colour.
 -- The controller in use: gamepad mode on (C_GamePad, else the GamePadEnable setting) and the controller the active
 -- input. The game says which input is active (GAME_PAD_ACTIVE_CHANGED); before it has, the virtual cursor counts.
 -- Gamepad mode on with mouse and keyboard in use is not enough (the report text was then not selected).
@@ -115,18 +89,8 @@ function W.CopyFocus(edit)
   return true
 end
 
+-- "|cffRRGGBB" for a theme colour.
 function W.Hex(c) return string.format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
-function W.TextColor(fs, c) fs:SetTextColor(c[1], c[2], c[3]) end
-
--- Flat background + 1 px border. `bg` and `border` are theme keys (default "bg" / "border").
-function W.Skin(f, bg, border)
-  if not f.SetBackdrop then return f end
-  f:SetBackdrop(W.BACKDROP)
-  local b, e = T[bg or "bg"], T[border or "border"]
-  f:SetBackdropColor(b[1], b[2], b[3], b[4])
-  f:SetBackdropBorderColor(e[1], e[2], e[3], e[4])
-  return f
-end
 
 -- Per-frame state of the helpers below, kept apart from the frames' own fields.
 local shadows, fades = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
@@ -138,7 +102,7 @@ function W.Shadow(f)
     local t = f:CreateTexture(nil, "BACKGROUND", nil, -8)
     t:SetPoint("TOPLEFT", -2 * i, 2 * i)
     t:SetPoint("BOTTOMRIGHT", 2 * i, -2 * i)
-    color(t, { 0, 0, 0 }, a)
+    W.ShadowTexture(t, a)
   end
   shadows[f] = true
 end
@@ -229,7 +193,7 @@ function W.Stamp(parent, size)
   local disc = st:CreateTexture(nil, "BACKGROUND")
   disc:SetAllPoints()
   disc:SetTexture(W.STAMP_DISC)
-  disc:SetVertexColor(T.bg[1] * 0.6, T.bg[2] * 0.6, T.bg[3] * 0.6, 0.72)
+  W.Tint(disc, T.disc, 0.72)
   st.disc = disc
   local ring = st:CreateTexture(nil, "ARTWORK")
   ring:SetAllPoints()
@@ -244,7 +208,7 @@ function W.Stamp(parent, size)
     c = c or T.accent
     local sz = self.size
     local maxW = sz * W.STAMP_INNER
-    self.ring:SetVertexColor(c[1], c[2], c[3], 0.95)
+    W.Tint(self.ring, c, 0.95)
     self.big:SetText(big or ""); self.small:SetText(small or ""); self.third:SetText(third or "")
     W.FitText(self.big, "head", math.floor(sz * 0.22 + 0.5), maxW, 8)
     -- the small line may run a little wider (to the inner ring) and smaller: a one-word name cannot wrap
@@ -258,7 +222,7 @@ function W.Stamp(parent, size)
     self.big:ClearAllPoints(); self.big:SetPoint("TOP", self, "CENTER", 0, total / 2)
     self.small:ClearAllPoints(); self.small:SetPoint("TOP", self.big, "BOTTOM", 0, -gap)
     self.third:ClearAllPoints(); self.third:SetPoint("TOP", self.small, "BOTTOM", 0, -gap * 2)
-    for _, fs in ipairs({ self.big, self.small, self.third }) do fs:SetTextColor(c[1], c[2], c[3]) end
+    for _, fs in ipairs({ self.big, self.small, self.third }) do W.TextColor(fs, c) end
   end
   st:Set("", "")
   return st
@@ -268,6 +232,7 @@ function W.Text(parent, template, justify)
   local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
   fs:SetJustifyH(justify or "LEFT")
   fs:SetJustifyV("TOP")
+  W.TextColor(fs, T.plain)
   return fs
 end
 
@@ -321,7 +286,7 @@ local function fontObject(name, base, c)
   if not CreateFont then return base end
   local fo = _G[name] or CreateFont(name)
   if fo.SetFontObject and _G[base] then fo:SetFontObject(_G[base]) end
-  if fo.SetTextColor then fo:SetTextColor(c[1], c[2], c[3]) end
+  if fo.SetTextColor then W.TextColor(fo, c); W.fontObjects[fo] = c end -- kept: a font object is in use for good
   return name
 end
 function W.ButtonFonts()
@@ -459,13 +424,10 @@ function W.Pill(parent)
   local knob = sw:CreateTexture(nil, "OVERLAY")
   knob:SetSize(8, 8)
   function sw:Set(on)
-    if self.SetBackdropColor then
-      local c = on and T.accent or T.raised
-      self:SetBackdropColor(c[1], c[2], c[3], 1)
-    end
+    W.Fill(self, on and T.accent or T.raised)
     knob:ClearAllPoints()
     knob:SetPoint(on and "RIGHT" or "LEFT", on and -3 or 3, 0)
-    color(knob, on and { 1, 1, 1 } or T.muted)
+    color(knob, on and T.knob or T.muted)
   end
   sw:Set(false)
   return sw
@@ -486,6 +448,37 @@ function W.Choice(parent, w)
   box.label = fs
   function box:Set(text) fs:SetText(text or "") end
   return box
+end
+
+-- A slider drawn on a row, with its value in percent on the right: 0 to 100 in steps of 5. onChange(value) runs while it
+-- is dragged. sl:Set(value) shows a value.
+W.SLIDER_STEP = 5
+function W.Slider(parent, w, onChange)
+  local sl = CreateFrame("Slider", nil, parent, W.BACKDROP_TEMPLATE)
+  sl:SetSize((w or 190) - 44, 14)
+  W.Skin(sl, "raised")
+  sl:SetOrientation("HORIZONTAL")
+  sl:SetMinMaxValues(0, 100)
+  sl:SetValueStep(W.SLIDER_STEP)
+  if sl.SetObeyStepOnDrag then sl:SetObeyStepOnDrag(true) end
+  sl:EnableMouse(true)
+  local thumb = sl:CreateTexture(nil, "OVERLAY")
+  thumb:SetSize(10, 12)
+  color(thumb, T.accent)
+  sl:SetThumbTexture(thumb)
+  local fs = sl:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  fs:SetPoint("LEFT", sl, "RIGHT", 6, 0); fs:SetWidth(38); fs:SetJustifyH("RIGHT")
+  W.TextColor(fs, T.text)
+  sl.label = fs
+  local function show(v) fs:SetText(string.format("%d%%", v)) end
+  function sl:Set(v) self:SetValue(v); show(v) end
+  sl:SetScript("OnValueChanged", function(_, v, user)
+    if not user then return end -- set by sl:Set, not dragged
+    v = math.floor(v / W.SLIDER_STEP + 0.5) * W.SLIDER_STEP
+    show(v)
+    if onChange then onChange(v) end
+  end)
+  return sl
 end
 
 -- A dropdown list under `anchor`: items = { { value, text, tip } }; the current value is marked; a click on an item

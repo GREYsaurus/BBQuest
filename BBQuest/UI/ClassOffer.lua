@@ -43,7 +43,7 @@ function Offer.Create()
   f.later = UI.makeButton(f, L["Not now"], 84, 20); f.later:SetPoint("LEFT", f.go, "RIGHT", 4, 0)
   f.no = UI.makeButton(f, L["No thanks"], 84, 20); f.no:SetPoint("LEFT", f.later, "RIGHT", 4, 0)
   f.go.restBorder = TH.accent
-  if f.go.SetBackdropBorderColor then f.go:SetBackdropBorderColor(TH.accent[1], TH.accent[2], TH.accent[3], 1) end
+  Wg.Border(f.go, TH.accent)
   f.go:SetScript("OnClick", function() f:Hide(); if f.entry then R.StartClassRun(f.entry.id) end end)
   f.later:SetScript("OnClick", function() f:Hide(); if f.entry then R.SnoozeClass(f.entry.id) end end)
   f.no:SetScript("OnClick", function() f:Hide(); if f.entry then R.DeclineClass(f.entry.id) end end)

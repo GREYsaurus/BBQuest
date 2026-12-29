@@ -41,7 +41,7 @@ function Offer.Create()
   f.go = UI.makeButton(f, L["Move on"], 84, 20); f.go:SetPoint("BOTTOMLEFT", PAD, PAD)
   f.later = UI.makeButton(f, L["Not now"], 84, 20); f.later:SetPoint("LEFT", f.go, "RIGHT", 4, 0)
   f.go.restBorder = TH.accent
-  if f.go.SetBackdropBorderColor then f.go:SetBackdropBorderColor(TH.accent[1], TH.accent[2], TH.accent[3], 1) end
+  Wg.Border(f.go, TH.accent)
   f.go:SetScript("OnClick", function() f:Hide(); if f.entry then R.MoveOnZone(f.entry.map) end end)
   f.later:SetScript("OnClick", function() f:Hide(); R.SnoozeZone() end)
   local function tip(b, text)

@@ -93,7 +93,7 @@ local function glow(b)
     g:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
     if g.SetBlendMode then g:SetBlendMode("ADD") end
     g:SetAllPoints(b)
-    local c = ns.UI.W.THEME.gold
+    local c = ns.UI.W.GAME.gold
     g:SetVertexColor(c[1], c[2], c[3], 0.9)
     QG.glows[b] = g
   end

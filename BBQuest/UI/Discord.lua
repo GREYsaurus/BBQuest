@@ -28,8 +28,7 @@ local popup
 function Wg.DiscordButton(parent, text, w, h, onClick)
   local b = Wg.Button(parent, "", w or 130, h or 20, onClick or function() UI.ShowDiscord() end)
   local c, hv = Wg.BLURPLE, Wg.BLURPLE_HOVER
-  if b.SetBackdropColor then b:SetBackdropColor(c[1], c[2], c[3], 1) end
-  if b.SetBackdropBorderColor then b:SetBackdropBorderColor(hv[1], hv[2], hv[3], 1) end
+  Wg.Fill(b, c); Wg.Border(b, hv)
   b.restBorder = hv
   local icon = b:CreateTexture(nil, "OVERLAY")
   icon:SetSize(14, 14)
@@ -39,14 +38,15 @@ function Wg.DiscordButton(parent, text, w, h, onClick)
   fs:SetJustifyV("MIDDLE")
   fs:SetPoint("LEFT", icon, "RIGHT", 4, 0)
   fs:SetPoint("RIGHT", -6, 0)
-  fs:SetTextColor(1, 1, 1)
+  Wg.TextColor(fs, { 1, 1, 1 })
   fs:SetText(text or L["Join our Discord"])
   b.label = fs
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:SetText(L["Join our Discord"])
     GameTooltip:AddLine(L["Bug reports, ideas, help and release notes."], 1, 1, 1, true)
-    GameTooltip:AddLine(ns.DISCORD, TH.muted[1], TH.muted[2], TH.muted[3])
+    local c2 = Wg.GAME.muted
+    GameTooltip:AddLine(ns.DISCORD, c2[1], c2[2], c2[3])
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -75,6 +75,7 @@ local function create()
   edit:SetPoint("TOPLEFT", 8, -4); edit:SetPoint("BOTTOMRIGHT", -8, 4)
   edit:SetAutoFocus(false)
   edit:SetFontObject(ChatFontNormal or "GameFontHighlight")
+  Wg.TextColor(edit, TH.plain)
   edit:SetScript("OnEscapePressed", function() f:Hide() end)
   -- keep the link as written: typing is undone
   edit:SetScript("OnTextChanged", function(self, user) if user then self:SetText(ns.DISCORD); self:HighlightText() end end)

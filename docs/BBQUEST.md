@@ -66,6 +66,7 @@ BBQuest/
     Dungeons.lua           dungeon / raid quest lists
   Runtime.lua        client glue: data source choice, events, debounce, position watcher, /bbq commands
   Group.lua          play together, the client side: addon messages to the group, the roster
+  UI/Themes.lua      the color themes, the background opacity, and the painters that repaint every frame on a change
   UI/Widgets.lua     the look (Questwarden's flat dark theme, one accent colour) and the widgets built from it
   UI/QuestPanel.lua  the window's content: Route, Zones, Missing here, Ignored, Books, Settings, quest details
   UI/NextAction.lua  the next-step frame
@@ -532,6 +533,12 @@ scripted events while WoW Forever's own escorts lack it. `Model:IsEscort` reads 
 listed by id (Jail Break!, The Great Masquerade, Corrupted Sabers). Escorts with other wording are missed. Pick-up and
 objectives steps of an escort show a red warning on the next-step frame, the Route view marks them "(escort)", and the quest
 details add a red line.
+
+**Looks.** The Looks page (all characters): a color theme (Journal, Dark, Parchment, High contrast) and the
+backgrounds' opacity. UI/Themes.lua keeps the colors in use in W.THEME, whose tables stay the same while their
+numbers change; the painters (W.Color, W.TextColor, W.Border, W.Fill, W.Tint, W.Skin) remember what they painted, so
+a change shows without a reload. Use them, not the client's Set...Color, for a color of the theme; W.GAME holds the
+colors for tooltips and the game's own windows, which no theme changes. `/bbq theme`, `/bbq opacity`.
 
 **Frame size.** A grip in the bottom-right corner of the next-step frame and of the main window (UI/Widgets.lua
 `W.ScaleGrip`) sets the frame's scale, 0.6 to 2 and never larger than the screen, keeping its top-left corner; a

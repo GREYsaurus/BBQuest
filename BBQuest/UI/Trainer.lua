@@ -10,7 +10,6 @@ local BBQ = ns.BBQ
 local L = ns.L
 local UI = ns.UI
 local Wg = UI.W
-local TH = Wg.THEME
 local Store = BBQ.Store
 
 local Trainer = {}
@@ -40,7 +39,7 @@ function Trainer.Create()
   f:EnableMouse(false)
   f.title = Wg.Font(f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge"), "head", 28, "OUTLINE")
   f.title:SetPoint("TOP", 0, 0)
-  Wg.TextColor(f.title, TH.accent)
+  Wg.TextColor(f.title, Wg.GAME.accent) -- written over the game world, on no page of its own
   f.text = Wg.Font(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge"), "note", 18, "OUTLINE")
   f.text:SetPoint("TOP", f.title, "BOTTOM", 0, -8)
   f.text:SetWidth(520)
