@@ -113,13 +113,14 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.19
+## What's new in 0.9.20
 
-Pick the guide's colors and how see-through its windows are, on a new Looks page.
+A full quest log no longer leaves the route without a next step.
 
-- **Color themes:** Journal (the look it always had), Dark, Parchment and High contrast. A change shows at once, with no reload.
-- **Background opacity:** a slider that lets the game show through the guide's windows. Text, icons and buttons stay solid.
-- **Where:** the new Looks page, under Settings in the window's sidebar, or `/bbq theme dark` and `/bbq opacity 60`. Both apply to all your characters.
+- **Turn-ins in other zones:** when your log is full and the zones you quest in have nothing left to do, the route goes to your finished quests wherever they are handed in, and turns in the ones close by before heading back.
+- **Nothing finished yet:** it works on the quests in your log instead, whatever zone they are in.
+- **Runs:** a dungeon or class quest run whose pick-ups wait for room makes room first.
+- **Clearer message:** quests of other zones no longer count as waiting for room, and if nothing in a full log can be routed, the next-step frame says so.
 
 ## Links and support
 

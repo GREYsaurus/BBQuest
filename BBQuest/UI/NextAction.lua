@@ -890,7 +890,8 @@ function NA.Refresh(route)
   elseif not step then
     local waiting = route and route.waitingForRoom or 0
     -- nothing left where the route looks: suggest the next zone (not when the log is just full)
-    local zone = waiting == 0 and R.Suggestions()[1] or nil
+    local full = route and route.logFull
+    local zone = waiting == 0 and not full and R.Suggestions()[1] or nil
     if zone then
       NA.cur.zone = zone
       icon = Wg.STEP_ICON.zone
@@ -903,8 +904,10 @@ function NA.Refresh(route)
       f.why:SetText(table.concat(lines, "\n"))
     else
       f.head:SetText("BB's Tour Guide  " .. muted .. (BBQ.Score.PRESET_TEXT[s.preset] or s.preset) .. "|r")
-      f.text:SetText(L["No route step in the selected zones and level band."])
-      f.why:SetText(waiting > 0 and string.format(L["%d quests wait for room in your quest log."], waiting)
+      f.text:SetText(full and L["Your quest log is full, and none of its quests can be routed."]
+        or L["No route step in the selected zones and level band."])
+      f.why:SetText(full and L["Finish or abandon one to make room. Dungeon quests wait for a dungeon run."]
+        or waiting > 0 and string.format(L["%d quests wait for room in your quest log."], waiting)
         or L["No other zone has quests for you right now."])
     end
   else

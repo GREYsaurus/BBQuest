@@ -213,6 +213,8 @@ end
 function Sim:InScope(map, id)
   -- a timed quest you have taken is finished wherever it leads, run or not
   if id and map ~= nil and self:Timed(id) then return true end
+  -- the log is full and the route's area cannot make room: the quests in the log count wherever they are (MakeRoom)
+  if self.anywhere and id and map ~= nil and self:InLog(id) then return true end
   local f = self.ctx.focus
   if f then return map ~= nil and id ~= nil and f[id] == true end
   local s = self.ctx.scopeMaps
@@ -222,6 +224,35 @@ function Sim:InScope(map, id)
   -- a running world event's own quests, on its maps (ctx.eventScope = { maps, quests }; Runtime's R.ScopeMaps)
   local e = self.ctx.eventScope
   return e ~= nil and id ~= nil and e.quests[id] == true and e.maps[map] == true
+end
+
+-- A ready turn-in close to you while the log is (nearly) full: handed in whatever the route's area. After the first
+-- turn-in of a trip that made room (MakeRoom) the log has a free slot again; without this the next plan would go back
+-- to the route's area and leave the others there.
+function Sim:TurnInNearby(p)
+  if self.logMax - self.logCount > P.NEARLY_FULL_FREE or not (self.pos and self.pos.x and self.pos.map == p.map) then return false end
+  local d = BBQ.Geo.Straight(self.model, self.pos, p)
+  return d ~= nil and d <= P.TURNIN_AREA
+end
+
+-- The log is full and the route's area has no quest step: every ready turn-in counts, wherever it is, and with none
+-- ready the work of the quests in the log. A run or a class quest (ctx.focus) only leaves its own quests for this when
+-- one of them waits for room. Returns the candidates (the given ones when there is nothing better).
+function Sim:MakeRoom(cands)
+  if self.logCount < self.cap or (self.ctx.focus and self.waitingForRoom == 0) then return cands end
+  for _, c in ipairs(cands) do if c.kind ~= "flight" and c.kind ~= "sethearth" then return cands end end
+  local waiting, lowest, lowestId = self.waitingForRoom, self.lowest, self.lowestId
+  self.anywhere = true
+  local wide = self:Candidates()
+  self.anywhere = nil
+  self.waitingForRoom = waiting
+  local found = false
+  for _, c in ipairs(wide) do
+    if c.kind == "turnin" or c.kind == "work" then c.makesRoom, found = true, true end
+  end
+  if found then return wide end
+  self.lowest, self.lowestId = lowest, lowestId
+  return cands
 end
 
 -- Can the quest be picked up in the route's area (a giver there, or the item that starts it found there)?
@@ -552,10 +583,12 @@ function Sim:Candidates(notes)
   local cands = {}
   -- turn-ins
   for _, id in ipairs(self.logIds) do
-    if self:InLog(id) and self:Complete(id) and (not self.booksOnly or self:BookQuest(id)) then
+    if self:InLog(id) and self:Complete(id) and (not self.booksOnly or self.anywhere or self:BookQuest(id)) then
       local p, y, label = O.Nearest(self.travel, self:EndPoints(id), self.pos, ctx.yield)
-      if p and self:InScope(p.map, id) then
-        cands[#cands + 1] = { kind = "turnin", key = "turnin:" .. id, quests = { id }, loc = p, who = p.who, yards = y, label = label }
+      local inArea = p and self:InScope(p.map, id)
+      if inArea or (p and self:TurnInNearby(p)) then
+        cands[#cands + 1] = { kind = "turnin", key = "turnin:" .. id, quests = { id }, loc = p, who = p.who, yards = y, label = label,
+          makesRoom = not inArea or nil }
       elseif notes then
         notes[id] = p and (self.ctx.focus and "not part of the dungeon run"
           or ("turn in to " .. (p.who or "?") .. " in " .. self.model:MapName(p.map) .. "; routed when you are there"))
@@ -729,7 +762,10 @@ function Sim:Candidates(notes)
           notes[e.id] = need and need.note or "offered only while you carry a library book; bring one first"
         end
       elseif not room then
-        self.waitingForRoom = self.waitingForRoom + 1
+        -- only the ones the route would pick up: a quest of another zone does not wait for room
+        if starter and self:InScope(self.pos and self.pos.map, e.id) or not starter and self:Reachable(e.id) then
+          self.waitingForRoom = self.waitingForRoom + 1
+        end
       else
         local p, y, label
         if starter then p, y, label = self.pos, 0, "use the item in your bags" else p, y, label = O.Nearest(self.travel, self:StartPoints(e.id), self.pos, pause) end
@@ -1353,7 +1389,7 @@ end
 -- Public entry point -------------------------------------------------------------------------------------------------
 
 -- Returns { steps, notes = {[questID] = text}, actual = Eligibility:Evaluate() result, lowest, preset, logAssumed,
--- waitingForRoom }.
+-- waitingForRoom, logFull }.
 -- ctx.yield (optional): called between steps and while scoring, so a caller running the plan in a coroutine can pause
 -- it there (Runtime spreads re-plans while walking over several frames). Never called inside table.sort.
 function P.Plan(model, ctx)
@@ -1381,7 +1417,7 @@ function P.Plan(model, ctx)
   if ctx.prev and ctx.prev.keys and not ctx.prev.set then ctx.prev.set = U.Set(ctx.prev.keys) end
   local maxSteps = ctx.maxSteps or P.MAX_STEPS
   for stepIndex = 1, maxSteps do
-    local cands = sim:Candidates(stepIndex == 1 and route.notes or nil)
+    local cands = sim:MakeRoom(sim:Candidates(stepIndex == 1 and route.notes or nil))
     if #cands == 0 then break end
     pause()
     for i, c in ipairs(cands) do
@@ -1437,10 +1473,16 @@ function P.Plan(model, ctx)
     best.now = sim:IsNow(best, actual)
     best.index = stepIndex
     route.steps[#route.steps + 1] = best
+    -- a step outside the route's area (MakeRoom, TurnInNearby): its note that it waits until you are there no longer holds
+    if best.makesRoom then
+      for _, id in ipairs(best.quests) do route.notes[id] = nil end
+    end
     sim:Apply(best)
     pause()
   end
   route.lowest, route.waitingForRoom = sim.lowest, sim.waitingForRoom
+  -- a full log that no step can make room in (only dungeon quests, ignored ones...): the UI says so
+  route.logFull = #route.steps == 0 and sim.logCount >= sim.cap or nil
   -- quests the plan picks up but cannot finish (objective places unknown in the data, or beyond the last step): say so
   -- on the pickup step and in the notes instead of silently dropping them
   local open = {}

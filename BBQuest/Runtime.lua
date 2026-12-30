@@ -1248,7 +1248,7 @@ function R.ZoneOffer()
   if R.zoneSnoozed and level <= R.zoneSnoozed then return nil end
   -- the route planned for the level zone has no step (and not because the log is full): the zone is done for now
   local route = R.route
-  local empty = route ~= nil and #(route.steps or EMPTY) == 0 and (route.waitingForRoom or 0) == 0
+  local empty = route ~= nil and #(route.steps or EMPTY) == 0 and (route.waitingForRoom or 0) == 0 and not route.logFull
   if R.eval.zoneOffer == nil or R.eval.zoneOfferEmpty ~= empty then
     local e = BBQ.LevelZones.Offer(R.model, R.eval, lz.map,
       { level = level, pos = R.pos, travel = R.Travel(), since = lz.since, empty = empty })

@@ -12,7 +12,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom (recommended) draws the arrow; an addon with a TomTom-compatible API works too. Questie is optional.
 
-**Status: 0.9.19, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.9.20, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -25,13 +25,14 @@ I made BB's Tour Guide for my wife, first and foremost. She doesn't care about b
 
 If you like it too, please favorite it on CurseForge and leave a comment.
 
-## What's new in 0.9.19
+## What's new in 0.9.20
 
-Pick the guide's colors and how see-through its windows are, on a new Looks page.
+A full quest log no longer leaves the route without a next step.
 
-- **Color themes:** Journal (the look it always had), Dark, Parchment and High contrast. A change shows at once, with no reload.
-- **Background opacity:** a slider that lets the game show through the guide's windows. Text, icons and buttons stay solid.
-- **Where:** the new Looks page, under Settings in the window's sidebar, or `/bbq theme dark` and `/bbq opacity 60`. Both apply to all your characters.
+- **Turn-ins in other zones:** when your log is full and the zones you quest in have nothing left to do, the route goes to your finished quests wherever they are handed in, and turns in the ones close by before heading back.
+- **Nothing finished yet:** it works on the quests in your log instead, whatever zone they are in.
+- **Runs:** a dungeon or class quest run whose pick-ups wait for room makes room first.
+- **Clearer message:** quests of other zones no longer count as waiting for room, and if nothing in a full log can be routed, the next-step frame says so.
 
 Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases).
 
