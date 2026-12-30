@@ -729,13 +729,13 @@ Done so far (2026-11-22):
   before going back, and does so on a dungeon or class quest run whose pick-ups wait for room. Quests of other zones no
   longer count as waiting for room. When nothing in the log can be routed, the frame says the log is full and why.
   Test: fill the log, finish quests of one zone, set the route to another zone that has only pick-ups left. Tests:
-  scenarios 17g to 17k. Not checked in game.
+  scenarios 17g to 17k. Checked in game 2026-12-30: works.
 * After 0.9.18 (2026-12-28): color themes and background opacity on a new Looks page (UI/Themes.lua; all characters;
   /bbq theme, /bbq opacity). To check in game: each theme repaints the open window, the next-step frame, a dungeon or
   zone popup and the setup at once; the opacity slider drags smoothly and fades only the backgrounds; on Parchment the
   text has no black shadow and every page reads well; tooltips keep their own colors; the choice is there after
   /reload and on another character. Tests: ui_smoke "color themes: ..." (every color's contrast on its background) and
-  "background opacity: ..." (both fail without the change). Not checked in game.
+  "background opacity: ..." (both fail without the change). Checked in game 2026-12-30: works.
 * After 0.9.17 (2026-12-19): with PvP quests off, Conflict at Darkspear Islands (98887) was routed (a level 36 Undead
   Warrior in the Undercity). Darkspear Islands, WoW Forever's own battleground (area 16606), was missing from the
   battleground areas; all its quests count as PvP now, and so do For Great Honor and Concerted Efforts (marks of
