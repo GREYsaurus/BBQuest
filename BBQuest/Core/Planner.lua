@@ -490,7 +490,7 @@ function Sim:Tasks(notes)
     if self:InLog(id) and not self:Complete(id) then
       -- a quest in your log is routed whatever its kind: you took it, so the settings for new quests do not apply
       local q = self.model:Quest(id)
-      local any, placed = false, false
+      local any = false
       if self.ctx.yield then self.ctx.yield() end
       local held = self.ctx.holdInside and self.ctx.holdInside[id]
       if held then
@@ -562,7 +562,6 @@ function Sim:Tasks(notes)
               if t and t ~= "" then task.logText = t end
             end
             tasks[#tasks + 1] = task
-            placed = true
           elseif notes then
             notes[id] = notes[id] or ((spot and (self.ctx.focus and "not part of the dungeon run" or "objectives outside the selected zones"))
               or "objective location unknown")
@@ -1042,7 +1041,7 @@ end
 
 -- Explanation lines for a chosen step.
 function Sim:Why(c)
-  local model, t, out = self.model, c.terms, {}
+  local model, out = self.model, {}
   if c.kind == "flight" then
     out[#out + 1] = c.pinned and "a flight point you have not discovered yet: talk to the flight master once"
       or "a flight point you have not discovered yet, close by: talk to the flight master once"

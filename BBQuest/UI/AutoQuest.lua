@@ -41,15 +41,8 @@ end
 -- The quests the route picks up: { ids = { [id] = true }, names = { [name] = true } }.
 function A.RoutePickups()
   local ids, names = {}, {}
-  local route, model = R.route, R.model
-  for _, s in ipairs(route and route.steps or {}) do
-    if s.kind == "pickup" then
-      for _, id in ipairs(s.quests or {}) do
-        ids[id] = true
-        local q = model and model:Quest(id)
-        if q and q.name then names[q.name] = true end
-      end
-    end
+  for _, s in ipairs(R.route and R.route.steps or {}) do
+    if s.kind == "pickup" then BBQ.QuestGiver.AddQuests(s, ids, names) end
   end
   return { ids = ids, names = names }
 end

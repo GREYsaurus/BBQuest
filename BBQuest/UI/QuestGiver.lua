@@ -19,20 +19,21 @@ function QG.Clean(s)
   return (s:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
+-- Adds a step's quests to `ids` ({ [id] = true }) and `names` ({ [name] = true }).
+function QG.AddQuests(step, ids, names)
+  for _, id in ipairs(step.quests or {}) do
+    ids[id] = true
+    local q = R.model and R.model:Quest(id)
+    if q and q.name then names[q.name] = true end
+  end
+end
+
 -- The quest of the current step, when it is a pick-up or a turn-in: { ids = { [id] = true }, names = { [name] = true } }.
 function QG.Wanted()
   local ids, names = {}, {}
-  local route, model = R.route, R.model
+  local route = R.route
   local s = route and route.steps and route.steps[1]
-  if s then
-    if s.kind == "pickup" or s.kind == "turnin" then
-      for _, id in ipairs(s.quests or {}) do
-        ids[id] = true
-        local q = model and model:Quest(id)
-        if q and q.name then names[q.name] = true end
-      end
-    end
-  end
+  if s and (s.kind == "pickup" or s.kind == "turnin") then QG.AddQuests(s, ids, names) end
   return { ids = ids, names = names }
 end
 

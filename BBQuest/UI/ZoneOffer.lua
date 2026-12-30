@@ -12,62 +12,16 @@ local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L
 local UI = ns.UI
-local Wg = UI.W
-local TH = Wg.THEME
 local R = BBQ.Runtime
 
-local Offer = {}
+local Offer = UI.NewOffer({
+  name = "BBQuestZoneOffer", title = L["Next zone"], icon = "Interface\\Icons\\INV_Misc_Map_01",
+  entry = function() return R.ZoneOffer() end, key = "map",
+  go = { text = L["Move on"], click = function(e) R.MoveOnZone(e.map) end,
+    tip = L["First the quests in your log from this zone, and quests that lead to the next one; no other pickups. Then the route takes you there."] },
+  later = { text = L["Not now"], click = function() R.SnoozeZone() end, tip = L["Ask again after your next level-up."] },
+})
 BBQ.ZoneOffer = Offer
-
-local W, PAD = 300, 10
-
-function Offer.Create()
-  if Offer.frame then return Offer.frame end
-  local f = Wg.Panel("BBQuestZoneOffer", UIParent, W, 130)
-  f:SetFrameStrata("MEDIUM")
-  f:SetClampedToScreen(true)
-  f:EnableMouse(true)
-  f:SetMovable(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  Wg.TitleBar(f, L["Next zone"], "Interface\\Icons\\INV_Misc_Map_01")
-  Wg.CloseButton(f, function() R.SnoozeZone() f:Hide() end)
-  f.text = Wg.Font(Wg.Text(f, "GameFontHighlight"), "head", 14)
-  f.text:SetPoint("TOPLEFT", PAD, -(Wg.TITLE_H + 8)); f.text:SetPoint("RIGHT", -PAD, 0)
-  f.why = Wg.Font(Wg.Text(f, "GameFontHighlightSmall"), "note", 13)
-  f.why:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -4); f.why:SetPoint("RIGHT", -PAD, 0)
-  Wg.TextColor(f.why, TH.muted)
-  f.go = UI.makeButton(f, L["Move on"], 84, 20); f.go:SetPoint("BOTTOMLEFT", PAD, PAD)
-  f.later = UI.makeButton(f, L["Not now"], 84, 20); f.later:SetPoint("LEFT", f.go, "RIGHT", 4, 0)
-  f.go.restBorder = TH.accent
-  Wg.Border(f.go, TH.accent)
-  f.go:SetScript("OnClick", function() f:Hide(); if f.entry then R.MoveOnZone(f.entry.map) end end)
-  f.later:SetScript("OnClick", function() f:Hide(); R.SnoozeZone() end)
-  local function tip(b, text)
-    b:HookScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(text, 1, 1, 1, true); GameTooltip:Show()
-    end)
-    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
-  end
-  tip(f.go, L["First the quests in your log from this zone, and quests that lead to the next one; no other pickups. Then the route takes you there."])
-  tip(f.later, L["Ask again after your next level-up."])
-  f:Hide()
-  Offer.frame = f
-  return f
-end
-
-local function place(f)
-  f:SetScale(BBQ.Store.account.settings.nextScale or 1)
-  f:ClearAllPoints()
-  local na = BBQ.NextAction and BBQ.NextAction.frame
-  if na and na:IsShown() then f:SetPoint("TOP", na, "BOTTOM", 0, -6)
-  else f:SetPoint("TOP", UIParent, "TOP", 0, -140) end
-end
-
-function Offer.Place()
-  if Offer.frame and Offer.frame:IsShown() then place(Offer.frame) end
-end
 
 -- The popup's text for an offer: { text, why }.
 function Offer.Texts(e)
@@ -90,21 +44,3 @@ function Offer.Texts(e)
   }
   return text, table.concat(why, "\n")
 end
-
-function Offer.Refresh()
-  local e = R.ZoneOffer()
-  local f = Offer.frame
-  if not e then if f then f:Hide() end return end
-  if InCombatLockdown and InCombatLockdown() then return end
-  f = Offer.Create()
-  local was = f:IsShown() and f.entry and f.entry.map
-  f.entry = e
-  local text, why = Offer.Texts(e)
-  f.text:SetText(text)
-  f.why:SetText(why)
-  local h = Wg.TITLE_H + 8 + (f.text:GetStringHeight() or 14) + 4 + (f.why:GetStringHeight() or 30) + PAD + 20 + PAD + 6
-  f:SetHeight(math.max(110, math.min(260, h)))
-  if was ~= e.map then place(f); f:Show(); Wg.FadeIn(f, 0.25) end
-end
-
-R.OnUpdate(function() Offer.Refresh() end)

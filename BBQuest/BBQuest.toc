@@ -58,6 +58,7 @@ UI\QuestGiver.lua
 UI\AutoQuest.lua
 UI\Report.lua
 UI\Setup.lua
+UI\Offer.lua
 UI\DungeonOffer.lua
 UI\ClassOffer.lua
 UI\ZoneOffer.lua

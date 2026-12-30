@@ -715,7 +715,6 @@ T("books only mode: nothing but books, the nearest next, anywhere; the other fac
       for _, p in ipairs(model:FoundPoints(q)) do
         local c = travel:Cost(pos, p)
         if c and c < first.yards - 1 and not model:EnemyTown(p, "Horde") and r.notes[b] == nil then
-          local zl = model:ZoneLevel(p.map)
           -- only books this character can do count; one it cannot is not in the route at all
           local listed = H.StepIndex(r, "getitem", b)
           H.no(listed, string.format("%s (%d yards) is nearer than the first step (%d yards)", q.name, c, first.yards))
@@ -1262,7 +1261,6 @@ T("the first evaluation of a new model pauses through its one-off work too (ques
     end)
   end)
   local ok, eval = coroutine.resume(co)
-  local beforeList = pauses
   while coroutine.status(co) ~= "dead" do ok, eval = coroutine.resume(co); H.ok(ok, tostring(eval)) end
   local n = #fresh:QuestIds()
   H.ok(pauses > n / 5 + n / 20, string.format("paused in the quest list and indexes too: %d pauses for %d quests", pauses, n))

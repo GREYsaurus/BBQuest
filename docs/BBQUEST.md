@@ -78,6 +78,7 @@ BBQuest/
   UI/Discord.lua     "Join our Discord": the blurple button on the Settings page, the link window, /bbq discord,
                      and the one-time announcement at login (once per account)
   UI/Setup.lua       the setup wizard, once per character
+  UI/Offer.lua         the frame the three offer popups below share
   UI/DungeonOffer.lua  the "dungeon before you outlevel it" popup
   UI/ClassOffer.lua    the "class quest" popup (Core/ClassRun.lua: which quests, what a run routes)
   UI/ZoneOffer.lua     the "next zone" popup of the Zone by level scope (Core/LevelZones.lua: which zone, when)

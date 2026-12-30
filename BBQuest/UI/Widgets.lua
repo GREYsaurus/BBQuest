@@ -116,6 +116,15 @@ function W.Panel(name, parent, w, h)
   return f
 end
 
+-- A window you can drag by any empty part of it; its place is not saved.
+function W.Draggable(f)
+  f:EnableMouse(true)
+  f:SetMovable(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", f.StopMovingOrSizing)
+end
+
 -- An inner box (lighter background, border).
 function W.Box(parent)
   local f = CreateFrame("Frame", nil, parent, W.BACKDROP_TEMPLATE)

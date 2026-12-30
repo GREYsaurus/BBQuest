@@ -232,7 +232,7 @@ def v3_map():
     route(img, pts, ACCENT + (170,), stops=(0.18, 0.4, 0.6, 0.8))
     badge(img, 40, 70, size=236)
     d = ImageDraw.Draw(img)
-    b = title(img, 770, 120, "BB's Tour Guide", 92, CREAM, anchor="mm")
+    title(img, 770, 120, "BB's Tour Guide", 92, CREAM, anchor="mm")
     d.text((770, 196), "Quest completionist guide for WoW Forever", font=font("georgiab.ttf", 32), fill=ACCENT + (255,), anchor="mm")
     d.text((770, 246), "The scenic route to every quest.", font=font("georgiai.ttf", 30), fill=MUTED + (255,), anchor="mm")
     frame(img)

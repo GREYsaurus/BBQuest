@@ -2152,9 +2152,7 @@ function R.SetSize(sc)
   for _, f in ipairs({ BBQ.NextAction and BBQ.NextAction.frame, ns.UI.frame }) do
     if f then W.SetScaleKeepCorner(f, W.ClampScale(f, sc)); if f.grip then f.grip.Save() end end
   end
-  if BBQ.DungeonOffer then BBQ.DungeonOffer.Place() end
-  if BBQ.ClassOffer then BBQ.ClassOffer.Place() end
-  if BBQ.ZoneOffer then BBQ.ZoneOffer.Place() end
+  ns.UI.PlaceOffers()
   msg(string.format(L["Size: %d%%"], math.floor(sc * 100 + 0.5)))
 end
 

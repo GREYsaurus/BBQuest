@@ -46,9 +46,7 @@ function NA.Create()
     function(sc) Store.account.settings.nextScale = sc end,
     function(self)
       savePos(self)
-      if BBQ.DungeonOffer and BBQ.DungeonOffer.Place then BBQ.DungeonOffer.Place() end
-      if BBQ.ClassOffer and BBQ.ClassOffer.Place then BBQ.ClassOffer.Place() end
-      if BBQ.ZoneOffer and BBQ.ZoneOffer.Place then BBQ.ZoneOffer.Place() end
+      ns.UI.PlaceOffers()
     end)
 
   -- a journal page: the header is a note at the top ("BB's Tour Guide  pick up"), a dashed rule under it

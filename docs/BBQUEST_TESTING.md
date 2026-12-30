@@ -719,6 +719,10 @@ Done so far (2026-11-22):
   that wait for their dungeon's run are not part of it, and when the route for the rest comes out empty (not for a
   full log), the next zone becomes the level zone at the next update. Test: ui_smoke "zone by level: ..." (fails
   without the fix). Checked in game 2026-12-08: works.
+* After 0.9.20 (2026-12-30): code cleanup, nothing should look or work differently. The class quest, dungeon and next
+  zone popups share one frame (UI/Offer.lua); the Discord, report and setup windows share one drag helper
+  (W.Draggable). Test: each popup shows under the next-step frame, moves with it, and its buttons and X work; drag the
+  report and Discord windows. Checked in game 2026-12-30: works.
 * After 0.9.19 (2026-12-29): a full quest log showed "No route step in the selected zones and level band. 10 quests wait
   for room in your quest log." when the route's zones had nothing left to do: ready turn-ins in other zones were never
   steps. Now the route goes to them (with none ready, to the work of the quests in the log), hands in what is close by

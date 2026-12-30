@@ -153,7 +153,7 @@ def summarize(name, entries, maps, mapname, saved=None):
         prev = e[0]
     # walking
     walked, flown = 0.0, 0
-    last = None
+    last, lastT = None, 0
     for e in entries:
         if e[1] != "P":
             continue

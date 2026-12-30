@@ -13,65 +13,20 @@ local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L
 local UI = ns.UI
-local Wg = UI.W
-local TH = Wg.THEME
 local R = BBQ.Runtime
 
-local Offer = {}
+local Offer = UI.NewOffer({
+  name = "BBQuestClassOffer", title = L["Class quest"], icon = "Interface\\Icons\\INV_Misc_Book_11",
+  entry = function() return R.ClassOffer() end, key = "id",
+  go = { text = L["Route it"], click = function(e) R.StartClassRun(e.id) end,
+    tip = L["The route follows only this quest, and what it needs first, wherever it is, until it is done; then the next class quest of its chain. Stop: /bbq class stop"] },
+  later = { text = L["Not now"], click = function(e) R.SnoozeClass(e.id) end, tip = L["Ask again after your next level-up."] },
+  no = { text = L["No thanks"], click = function(e) R.DeclineClass(e.id) end,
+    tip = L["Do not suggest this quest again on this character. /bbq class still lists it."] },
+})
 BBQ.ClassOffer = Offer
 
-local W, PAD = 300, 10
-
-function Offer.Create()
-  if Offer.frame then return Offer.frame end
-  local f = Wg.Panel("BBQuestClassOffer", UIParent, W, 130)
-  f:SetFrameStrata("MEDIUM")
-  f:SetClampedToScreen(true)
-  f:EnableMouse(true)
-  f:SetMovable(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  f.title = Wg.TitleBar(f, L["Class quest"], "Interface\\Icons\\INV_Misc_Book_11")
-  Wg.CloseButton(f, function() if f.entry then R.SnoozeClass(f.entry.id) end f:Hide() end)
-  f.text = Wg.Font(Wg.Text(f, "GameFontHighlight"), "head", 14)
-  f.text:SetPoint("TOPLEFT", PAD, -(Wg.TITLE_H + 8)); f.text:SetPoint("RIGHT", -PAD, 0)
-  f.why = Wg.Font(Wg.Text(f, "GameFontHighlightSmall"), "note", 13)
-  f.why:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -4); f.why:SetPoint("RIGHT", -PAD, 0)
-  Wg.TextColor(f.why, TH.muted)
-  f.go = UI.makeButton(f, L["Route it"], 84, 20); f.go:SetPoint("BOTTOMLEFT", PAD, PAD)
-  f.later = UI.makeButton(f, L["Not now"], 84, 20); f.later:SetPoint("LEFT", f.go, "RIGHT", 4, 0)
-  f.no = UI.makeButton(f, L["No thanks"], 84, 20); f.no:SetPoint("LEFT", f.later, "RIGHT", 4, 0)
-  f.go.restBorder = TH.accent
-  Wg.Border(f.go, TH.accent)
-  f.go:SetScript("OnClick", function() f:Hide(); if f.entry then R.StartClassRun(f.entry.id) end end)
-  f.later:SetScript("OnClick", function() f:Hide(); if f.entry then R.SnoozeClass(f.entry.id) end end)
-  f.no:SetScript("OnClick", function() f:Hide(); if f.entry then R.DeclineClass(f.entry.id) end end)
-  local function tip(b, text)
-    b:HookScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(text, 1, 1, 1, true); GameTooltip:Show()
-    end)
-    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
-  end
-  tip(f.go, L["The route follows only this quest, and what it needs first, wherever it is, until it is done; then the next class quest of its chain. Stop: /bbq class stop"])
-  tip(f.later, L["Ask again after your next level-up."])
-  tip(f.no, L["Do not suggest this quest again on this character. /bbq class still lists it."])
-  f:Hide()
-  Offer.frame = f
-  return f
-end
-
-local function place(f)
-  f:SetScale(BBQ.Store.account.settings.nextScale or 1)
-  f:ClearAllPoints()
-  local na = BBQ.NextAction and BBQ.NextAction.frame
-  if na and na:IsShown() then f:SetPoint("TOP", na, "BOTTOM", 0, -6)
-  else f:SetPoint("TOP", UIParent, "TOP", 0, -140) end
-end
-
-function Offer.Place()
-  if Offer.frame and Offer.frame:IsShown() then place(Offer.frame) end
-end
+function Offer.Title(e) return e.bag and L["Sleeping bag"] or L["Class quest"] end
 
 -- The popup's text for an offer: { text, why }. The Cozy Sleeping Bag chain (ClassRun.CHAINS) has
 -- its own words: what the bag gives (Wowhead's Forever guide: 1% more experience a minute resting in it, up to 3%, for
@@ -94,22 +49,3 @@ function Offer.Texts(e)
   if e.level then why[#why + 1] = string.format(L["Quest level %d."], e.level) end
   return text, table.concat(why, "\n")
 end
-
-function Offer.Refresh()
-  local e = R.ClassOffer()
-  local f = Offer.frame
-  if not e then if f then f:Hide() end return end
-  if InCombatLockdown and InCombatLockdown() then return end
-  f = Offer.Create()
-  local was = f:IsShown() and f.entry and f.entry.id
-  f.entry = e
-  local text, why = Offer.Texts(e)
-  if f.title then f.title:SetText(e.bag and L["Sleeping bag"] or L["Class quest"]) end
-  f.text:SetText(text)
-  f.why:SetText(why)
-  local h = Wg.TITLE_H + 8 + (f.text:GetStringHeight() or 14) + 4 + (f.why:GetStringHeight() or 30) + PAD + 20 + PAD + 6
-  f:SetHeight(math.max(110, math.min(260, h)))
-  if was ~= e.id then place(f); f:Show(); Wg.FadeIn(f, 0.25) end
-end
-
-R.OnUpdate(function() Offer.Refresh() end)
