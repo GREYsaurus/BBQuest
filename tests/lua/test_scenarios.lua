@@ -416,6 +416,70 @@ T("17f a nearly full log: easy work on the way to the turn-in comes first, work 
   H.ok(turnin and (not wolves or turnin < wolves), "the wolves, off the way, after the turn-in (" .. H.Describe(m, r) .. ")")
 end)
 
+-- A full log with nothing to do in the route's zone (map 1): two ready turn-ins lie in another zone (map 2).
+local function fullElsewhere(ready)
+  local d = H.Data()
+  H.Npc(d, 10, "Local Elder", { [1] = { { 22, 20 } } })
+  H.Npc(d, 20, "Other Elder", { [2] = { { 30, 30 } } })
+  H.Npc(d, 21, "Other Scout", { [2] = { { 32, 30 } } })
+  H.Npc(d, 100, "Boar", { [1] = { { 25, 20 } } })
+  H.Npc(d, 200, "Raptor", { [2] = { { 40, 40 } } })
+  H.KillQuest(d, 1, 20, 200); H.KillQuest(d, 2, 21, 200)
+  H.KillQuest(d, 3, 10, 100); H.KillQuest(d, 4, 10, 100) -- offered in the route's zone
+  H.KillQuest(d, 5, 20, 200)                             -- offered in the other zone
+  local m = H.Model(d)
+  local p = H.Progress({})
+  p:SetLog({ H.Log(1, ready, { { text = "Raptor slain: 0/5" } }), H.Log(2, ready, { { text = "Raptor slain: 0/5" } }) })
+  return m, p
+end
+local HERE = { map = 1, x = 20, y = 20 }
+
+T("17g a full quest log with nothing to do in the route's zone goes to the turn-ins of another zone", function()
+  local m, p = fullElsewhere(true)
+  local r = H.Plan(m, p, { pos = HERE, scope = { [1] = true }, logMax = 3, logReserve = 1 })
+  H.ok(r.steps[1] and r.steps[1].kind == "turnin", "step 1 is a turn-in (" .. H.Describe(m, r) .. ")")
+  H.ok(r.steps[2] and r.steps[2].kind == "turnin", "the other one there before going back (" .. H.Describe(m, r) .. ")")
+  H.ok(table.concat(r.steps[1].why, "|"):find("quest log is full", 1, true), table.concat(r.steps[1].why, "|"))
+  H.ok(r.steps[3] and r.steps[3].kind == "pickup" and r.steps[3].loc.map == 1, "then back to the zone (" .. H.Describe(m, r) .. ")")
+  H.eq(r.notes[1], nil, "no note that it waits until you are there")
+  -- with room in the log the route keeps to its zone
+  local r2 = H.Plan(m, p, { pos = HERE, scope = { [1] = true }, logMax = 20, logReserve = 1 })
+  for _, s in ipairs(r2.steps) do H.ok(s.loc.map == 1, "room: only the route's zone (" .. H.Describe(m, r2) .. ")") end
+end)
+
+T("17h after the first of those turn-ins, a new plan stays for the others close by", function()
+  local m, p = fullElsewhere(true)
+  p:SetLog({ H.Log(2, true) }) -- quest 1 handed in: one slot free
+  local r = H.Plan(m, p, { pos = { map = 2, x = 30, y = 30 }, scope = { [1] = true }, logMax = 3, logReserve = 1 })
+  H.ok(r.steps[1] and r.steps[1].kind == "turnin" and r.steps[1].quests[1] == 2, H.Describe(m, r))
+end)
+
+T("17i a full quest log with nothing ready works on its quests in another zone", function()
+  local m, p = fullElsewhere(false)
+  local r = H.Plan(m, p, { pos = HERE, scope = { [1] = true }, logMax = 3, logReserve = 1 })
+  H.ok(r.steps[1] and r.steps[1].kind == "work" and r.steps[1].loc.map == 2, H.Describe(m, r))
+  H.ok(r.steps[2] and r.steps[2].kind == "turnin", H.Describe(m, r))
+end)
+
+T("17j a run whose pick-ups wait for room makes room first", function()
+  local m, p = fullElsewhere(true)
+  local ctx = H.Ctx(m, p, { pos = HERE, logMax = 3, logReserve = 1 })
+  ctx.focus = { [3] = true }
+  local r = BBQ.Planner.Plan(m, ctx)
+  H.ok(r.steps[1] and r.steps[1].kind == "turnin", H.Describe(m, r))
+  H.ok(H.StepIndex(r, "pickup", 3), "then the run's quest: " .. H.Describe(m, r))
+end)
+
+T("17k quests of other zones are not counted as waiting for room; a full log with no way out is reported", function()
+  local m, p = fullElsewhere(true)
+  local ctx = H.Ctx(m, p, { pos = HERE, scope = { [1] = true }, logMax = 3, logReserve = 1 })
+  ctx.ignored = { [1] = true, [2] = true } -- nothing in the log can be routed
+  local r = BBQ.Planner.Plan(m, ctx)
+  H.eq(#r.steps, 0, H.Describe(m, r))
+  H.eq(r.waitingForRoom, 2, "quests 3 and 4, not 5")
+  H.ok(r.logFull, "the full log is reported")
+end)
+
 -- 17. Quest-log capacity: no pickups while the log is full.
 T("17 pickups respect the quest log size", function()
   local d = H.Data()

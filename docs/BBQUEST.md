@@ -179,6 +179,9 @@ key. **Stability:** the previous first step stays while it costs at most 0.10 mo
 **Full quest log:** while the log is full, the ready turn-ins of the area with the most of them (within 500 yards of
 each other; ties: the nearer area) get a large bonus (`P.FULL_LOG`, below the timed-quest bonus), and that area is kept
 until its turn-ins are done, so the route goes there and makes room before working anywhere else.
+When the route's zones have nothing to do, turn-ins in any other zone count (`Sim:MakeRoom`), and with none ready, the
+work of the quests in the log. With 5 free slots or fewer, ready turn-ins within 500 yards of you are handed in whatever
+the route's zones. If nothing in a full log can be routed, the next-step frame says so.
 
 | Preset | Level band | Character |
 |---|---|---|

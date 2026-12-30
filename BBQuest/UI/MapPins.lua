@@ -183,7 +183,7 @@ end
 -- "Next zone". The data has no dungeon entrances, so the arrow points nowhere then.
 function Pins.NextZone()
   local route = R.route
-  if not route or #route.steps > 0 or (route.waitingForRoom or 0) > 0 or not R.Suggestions then return nil end
+  if not route or #route.steps > 0 or (route.waitingForRoom or 0) > 0 or route.logFull or not R.Suggestions then return nil end
   if (R.Inside and R.Inside()) or (R.RunFocus and R.RunFocus()) then return nil end
   return R.Suggestions()[1]
 end

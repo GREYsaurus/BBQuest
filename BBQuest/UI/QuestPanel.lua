@@ -331,6 +331,7 @@ local function createPanel(frame)
     end
     if not route or #route.steps == 0 then
       add(run and L["Nothing more to pick up or turn in for this run: the rest is inside the dungeon."]
+        or route and route.logFull and L["Your quest log is full, and none of its quests can be routed."]
         or L["No route step in the selected zones and level band."], nil, TH.muted, nil, nil, { icon = Wg.STEP_ICON.none })
       if route and (route.waitingForRoom or 0) > 0 then add(string.format(L["%d quests wait for room in your quest log."], route.waitingForRoom)) end
     else

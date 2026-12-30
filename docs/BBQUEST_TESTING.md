@@ -719,6 +719,13 @@ Done so far (2026-11-22):
   that wait for their dungeon's run are not part of it, and when the route for the rest comes out empty (not for a
   full log), the next zone becomes the level zone at the next update. Test: ui_smoke "zone by level: ..." (fails
   without the fix). Checked in game 2026-12-08: works.
+* After 0.9.19 (2026-12-29): a full quest log showed "No route step in the selected zones and level band. 10 quests wait
+  for room in your quest log." when the route's zones had nothing left to do: ready turn-ins in other zones were never
+  steps. Now the route goes to them (with none ready, to the work of the quests in the log), hands in what is close by
+  before going back, and does so on a dungeon or class quest run whose pick-ups wait for room. Quests of other zones no
+  longer count as waiting for room. When nothing in the log can be routed, the frame says the log is full and why.
+  Test: fill the log, finish quests of one zone, set the route to another zone that has only pick-ups left. Tests:
+  scenarios 17g to 17k. Not checked in game.
 * After 0.9.18 (2026-12-28): color themes and background opacity on a new Looks page (UI/Themes.lua; all characters;
   /bbq theme, /bbq opacity). To check in game: each theme repaints the open window, the next-step frame, a dungeon or
   zone popup and the setup at once; the opacity slider drags smoothly and fades only the backgrounds; on Parchment the
