@@ -35,7 +35,7 @@ def noise(seed, size, sigma):
     return Image.effect_noise(size, sigma)
 
 
-# Ground -------------------------------------------------------------------------------------------------------------
+# ground
 
 def ink_page(light_at=(250, 200), contours=True):
     img = Image.new("RGBA", (W, H), INK + (255,))
@@ -78,7 +78,7 @@ def frame(img, outer=ACCENT, inner=BORDER):
     d.rectangle((9, 9, W - 10, H - 10), outline=inner + (255,), width=1)
 
 
-# Marks --------------------------------------------------------------------------------------------------------------
+# marks
 
 def dashed(d, pts, color, width=4, dash=14, gap=10):
     on, left = True, dash
@@ -188,7 +188,7 @@ def title(img, x, y, text, size, fill, shadow=(8, 14, 12, 200), anchor="la"):
     return d.textbbox((x, y), text, font=font("georgiab.ttf", size), anchor=anchor)
 
 
-# Variants ------------------------------------------------------------------------------------------------------------
+# variants
 
 def v1_journal():
     """The journal: the logo as a taped photo, a dashed route, an EVERY QUEST stamp."""

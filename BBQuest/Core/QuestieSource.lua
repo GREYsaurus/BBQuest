@@ -1,16 +1,10 @@
--- BB Quest: live data from an installed QuestieDB addon
+-- BB Quest: live data from the installed QuestieDB addon
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- When the QuestieDB addon (github.com/Questie/QuestieDB) is installed, its public in-game API (`LibQuestieDB`,
--- contract version 4) gives quests, NPCs, objects and items with QuestieDB's own correction layers, Forever fixes
--- included, already applied. Reading it at runtime means BB Quest's data updates whenever QuestieDB updates (CurseForge
--- / Wago app), without a BB Quest release.
---
--- This file converts QuestieDB records into BB Quest's positional layout (Schema.lua). Records are converted LAZILY (on
--- first use) and cached. QuestieDB is BB Quest's only quest source (a required dependency).
--- What comes from BB Quest itself (Data/Maps.lua, Travel.lua, Timers.lua): map geometry, area names, boats /
--- zeppelins, flight nodes and quest time limits - QuestieDB has no map rectangles or transports.
--- Pure Lua: `lib` is passed in, so tests can use the real QuestieDB loaded offline or a fake.
+-- QuestieDB's in-game API (`LibQuestieDB`, contract version 4) gives quests, NPCs, objects and items with its Forever fixes
+-- already in. it's the only quest source and a required dependency, so quest data updates without a release of mine
+-- turns its records into my positional layout (Schema.lua), only on first use, then cached
+-- map geometry, area names, boats / zeppelins, flight nodes and time limits are mine (Data/), QuestieDB doesn't have them
+-- `lib` is passed in so tests can use the real QuestieDB or a fake
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -99,10 +93,15 @@ end
 
 local function ids(t)
   local out = {}
-  for _, v in ipairs(type(t) == "table" and t or EMPTY) do if type(v) == "number" then out[#out + 1] = v end end
+  for _, v in ipairs(type(t) == "table" and t or EMPTY) do
+    if type(v) == "number" then out[#out + 1] = v end
+  end
   return out
 end
-local function nz(v) if v == 0 then return nil end return v end
+local function nz(v)
+  if v == 0 then return nil end
+  return v
+end
 
 local QUEST_KEYS = { "name", "requiredLevel", "questLevel", "requiredRaces", "requiredClasses", "startedBy", "finishedBy",
   "objectives", "preQuestGroup", "preQuestSingle", "exclusiveTo", "nextQuestInChain", "breadcrumbForQuestId",
@@ -120,7 +119,10 @@ local function objectives(obj, trigger, mapOf, stats)
     for _, e in ipairs(type(obj[group]) == "table" and obj[group] or EMPTY) do
       if type(e) == "table" and type(e[1]) == "number" and e[1] > 0 then lst[#lst + 1] = e[1] end
     end
-    if #lst > 0 then out[key] = lst; any = true end
+    if #lst > 0 then
+      out[key] = lst
+      any = true
+    end
   end
   -- creatures to talk to, not kill: Questie's icon type 5 (ICON_TYPE_TALK) as the entry's third value -> cv[id] = "talk"
   for _, e in ipairs(type(obj[1]) == "table" and obj[1] or EMPTY) do
@@ -131,18 +133,32 @@ local function objectives(obj, trigger, mapOf, stats)
   end
   -- each NPC once: the root NPC is often also in the credited list (e.g. The Tarnished, 91317)
   local kc, inKc = {}, {}
-  local function credit(n) if type(n) == "number" and n > 0 and not inKc[n] then inKc[n] = true; kc[#kc + 1] = n end end
+  local function credit(n)
+    if type(n) == "number" and n > 0 and not inKc[n] then
+      inKc[n] = true
+      kc[#kc + 1] = n
+    end
+  end
   for _, e in ipairs(type(obj[5]) == "table" and obj[5] or EMPTY) do
     if type(e) == "table" then
       for _, n in ipairs(type(e[1]) == "table" and e[1] or EMPTY) do credit(n) end
       credit(e[2])
     end
   end
-  if #kc > 0 then out.k = kc; any = true end
-  if type(obj[4]) == "table" and type(obj[4][1]) == "number" then out.r = obj[4]; any = true end
+  if #kc > 0 then
+    out.k = kc
+    any = true
+  end
+  if type(obj[4]) == "table" and type(obj[4][1]) == "number" then
+    out.r = obj[4]
+    any = true
+  end
   if type(trigger) == "table" and type(trigger[2]) == "table" then
     local pts = spawns(trigger[2], mapOf, stats)
-    if next(pts) then out.t = { trigger[1], pts }; any = true end
+    if next(pts) then
+      out.t = { trigger[1], pts }
+      any = true
+    end
   end
   return any and out or {}
 end
@@ -203,9 +219,15 @@ function QS.Build(lib, base, info)
     return setmetatable({}, { __index = function(t, id)
       if type(id) ~= "number" or miss[id] then return nil end
       local ok, rec = pcall(convert, id)
-      if ok and rec then rawset(t, id, rec) return rec end
+      if ok and rec then
+        rawset(t, id, rec)
+        return rec
+      end
       miss[id] = true
-      if not ok then stats.errors = (stats.errors or 0) + 1; stats.lastError = rec end
+      if not ok then
+        stats.errors = (stats.errors or 0) + 1
+        stats.lastError = rec
+      end
       return nil
     end })
   end

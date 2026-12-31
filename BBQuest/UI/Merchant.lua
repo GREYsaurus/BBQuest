@@ -1,9 +1,7 @@
 -- BB Quest: quest items in the vendor window
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- When a vendor window opens, the items a quest in your log still needs (an item objective not finished, that this
--- vendor sells) get a gold glow on their button, on every page, and one chat line says what to buy and for which
--- quest: "Buy here: Toxic Skullcap (Unending Torment)". Read-only: it never buys anything.
+-- items an unfinished quest needs get a gold glow at the vendor, on every page, plus one chat line: "Buy here: Toxic
+-- Skullcap (Unending Torment)". never buys anything
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L
@@ -29,9 +27,14 @@ function M.Wanted()
     -- are made into
     if q then
       local objs = BBQ.Objectives.For(model, q)
-      local function have(item) local n = R.ItemCount(item); return n ~= nil and n > 0 end
+      local function have(item)
+        local n = R.ItemCount(item)
+        return n ~= nil and n > 0
+      end
       local made = false
-      for _, o in ipairs(objs) do if o.made and have(o.id) then made = true end end
+      for _, o in ipairs(objs) do
+        if o.made and have(o.id) then made = true end
+      end
       for _, o in ipairs(objs) do
         if o.source and not made and o.name and not have(o.id) then
           out[o.id] = { name = o.name, quest = q.name or ("quest " .. id) }
@@ -80,8 +83,12 @@ function M.Update()
     if button then
       local id = M.SlotItem((page - 1) * per + i)
       local on = id ~= nil and wanted[id] ~= nil and not (MerchantFrame and MerchantFrame.selectedTab == 2) -- not buyback
-      if on then glow(button):Show(); shown = shown + 1
-      elseif M.glows[button] then M.glows[button]:Hide() end
+      if on then
+        glow(button):Show()
+        shown = shown + 1
+      elseif M.glows[button] then
+        M.glows[button]:Hide()
+      end
     end
   end
   M.shown = shown
@@ -95,7 +102,10 @@ function M.Show()
   for i = 1, (GetMerchantNumItems and GetMerchantNumItems() or 0) do
     local id = M.SlotItem(i)
     local w = id and M.wanted[id]
-    if w and not seen[id] then seen[id] = true; here[#here + 1] = string.format("%s (%s)", w.name, w.quest) end
+    if w and not seen[id] then
+      seen[id] = true
+      here[#here + 1] = string.format("%s (%s)", w.name, w.quest)
+    end
   end
   if #here > 0 and ns.Msg then ns.Msg(L["Buy here: "] .. table.concat(here, ", ")) end
   M.Update()
@@ -106,13 +116,19 @@ ev:RegisterEvent("MERCHANT_SHOW")
 ev:RegisterEvent("MERCHANT_UPDATE")
 ev:RegisterEvent("BAG_UPDATE_DELAYED")
 ev:SetScript("OnEvent", function(_, event)
-  if event == "MERCHANT_SHOW" then ns.SafeCall("bbq-merchant", M.Show)
+  if event == "MERCHANT_SHOW" then
+    ns.SafeCall("bbq-merchant", M.Show)
   elseif event == "BAG_UPDATE_DELAYED" then
     -- bought something with the window open: an item to get first is no longer wanted once it is in your bags
     if MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown() then
-      ns.SafeCall("bbq-merchant", function() M.wanted = M.Wanted(); M.Update() end)
+      ns.SafeCall("bbq-merchant", function()
+        M.wanted = M.Wanted()
+        M.Update()
+      end)
     end
-  else ns.SafeCall("bbq-merchant", M.Update) end
+  else
+    ns.SafeCall("bbq-merchant", M.Update)
+  end
 end)
 -- page changes and the buyback tab redraw the buttons
 for _, fn in ipairs({ "MerchantFrame_UpdateMerchantInfo", "MerchantFrame_Update" }) do

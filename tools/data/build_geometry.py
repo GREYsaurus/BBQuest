@@ -297,7 +297,9 @@ def build(qw_root, report_path, core_dir=None):
             node, it = stack[-1]
             nxt = next(it, None)
             if nxt is None:
-                stack.pop(); path.pop(); state[node] = 2
+                stack.pop()
+                path.pop()
+                state[node] = 2
                 continue
             if nxt not in quests:
                 continue

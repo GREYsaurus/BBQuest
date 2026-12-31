@@ -16,7 +16,14 @@ end
 -- A quest's level: its own level, else its required level (nil when neither is known).
 function U.QuestLevel(q) return (q.level and q.level > 0) and q.level or q.reqLevel end
 
-function U.Clamp(v, lo, hi) if v < lo then return lo elseif v > hi then return hi end return v end
+function U.Clamp(v, lo, hi)
+  if v < lo then
+    return lo
+  elseif v > hi then
+    return hi
+  end
+  return v
+end
 
 -- Rounded to `places` decimals: deterministic comparisons of scores (no float noise in tie-breaks).
 function U.Round(v, places)
@@ -44,8 +51,11 @@ end
 -- Fills missing keys of `dst` from `src` (recursively for tables); never overwrites a value that exists.
 function U.FillMissing(dst, src)
   for k, v in pairs(src or U.EMPTY) do
-    if dst[k] == nil then dst[k] = U.Copy(v)
-    elseif type(dst[k]) == "table" and type(v) == "table" then U.FillMissing(dst[k], v) end
+    if dst[k] == nil then
+      dst[k] = U.Copy(v)
+    elseif type(dst[k]) == "table" and type(v) == "table" then
+      U.FillMissing(dst[k], v)
+    end
   end
   return dst
 end
@@ -69,6 +79,10 @@ end
 -- "a, b and c"
 function U.Join(list, last)
   local n = #list
-  if n == 0 then return "" elseif n == 1 then return tostring(list[1]) end
+  if n == 0 then
+    return ""
+  elseif n == 1 then
+    return tostring(list[1])
+  end
   return table.concat(list, ", ", 1, n - 1) .. " " .. (last or "and") .. " " .. tostring(list[n])
 end

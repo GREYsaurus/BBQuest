@@ -14,21 +14,33 @@ end)
 
 T("QuestieDB by name (GetLibQuestieDB, contract 6); the LibQuestieDB global only for a QuestieDB from before it", function()
   local asked, globalRead = {}, false
-  local function global() globalRead = true; return lib end
-  local function getLib(c, name) asked[#asked + 1] = { c, name }; return lib end
+  local function global()
+    globalRead = true
+    return lib
+  end
+  local function getLib(c, name)
+    asked[#asked + 1] = { c, name }
+    return lib
+  end
   local got, why, checked = QS.Lib(getLib, global, "BBQuest")
   H.ok(got == lib and why == nil and checked, "the library, checked by QuestieDB")
-  H.eq(asked[1][1], 6); H.eq(asked[1][2], "BBQuest"); H.no(globalRead, "the global is not read")
+  H.eq(asked[1][1], 6)
+  H.eq(asked[1][2], "BBQuest")
+  H.no(globalRead, "the global is not read")
   H.ok(QS.Check(got, checked), "accepted without a second contract check")
   local refused = function() return nil, "QuestieDB contract mismatch: ..." end
   got, why = QS.Lib(refused, global, "BBQuest")
-  H.eq(got, nil, "refused: no library"); H.ok(why and why:find("mismatch"), "and why")
+  H.eq(got, nil, "refused: no library")
+  H.ok(why and why:find("mismatch"), "and why")
   H.no(globalRead, "a refused contract does not fall back to the global")
   -- a QuestieDB from before GetLibQuestieDB: the global, checked against the contract the adapter was written for
   got, why, checked = QS.Lib(nil, global, "BBQuest")
   H.ok(got == lib and not checked and globalRead, "the global")
   local seen
-  H.ok(QS.Check({ RequireContract = function(c) seen = c; return true end, Quest = lib.Quest, Npc = lib.Npc,
+  H.ok(QS.Check({ RequireContract = function(c)
+    seen = c
+    return true
+  end, Quest = lib.Quest, Npc = lib.Npc,
     Object = lib.Object, Item = lib.Item }), "an old QuestieDB accepted")
   H.eq(seen, QS.OLD_CONTRACT, "checked against contract " .. tostring(QS.OLD_CONTRACT))
 end)
@@ -41,7 +53,8 @@ T("live records have BB Quest's layout (Schema.lua)", function()
   H.ok(#ids > 1000, "quest ids listed: " .. #ids)
   local q = LM:Quest(788)
   H.eq(q.name, "Cutting Teeth", "quest 788 name")
-  H.eq(q.level, 2, "level"); H.eq(q.reqLevel, 1, "required level")
+  H.eq(q.level, 2, "level")
+  H.eq(q.reqLevel, 1, "required level")
   H.ok(q.startNpcs[1] and q.endNpcs[1], "giver and turn-in")
   H.ok(q.objectives.c and #q.objectives.c > 0, "kill objective")
   local n = LM:Npc(q.objectives.c[1])
@@ -70,7 +83,11 @@ T("time limits come from BB Quest's own table", function()
   local timed
   for id, secs in pairs(geo.timers) do
     local q = LM:Quest(id)
-    if q then H.eq(q.timeLimit, secs, "time limit of quest " .. id .. " from Data/Timers.lua"); timed = true; break end
+    if q then
+      H.eq(q.timeLimit, secs, "time limit of quest " .. id .. " from Data/Timers.lua")
+      timed = true
+      break
+    end
   end
   H.ok(timed, "a timed quest checked")
 end)
@@ -88,7 +105,9 @@ T("live: the promotion quest 60860 is not offered to a level-10 undead in Underc
   local route = BBQ.Planner.Plan(M, ctx)
   for _, s in ipairs(route.steps) do H.ok(not H.contains(s.quests, 60860), "never a step: " .. BBQ.Planner.StepText(M, s)) end
   local hiddenLive = 0
-  for _, id in ipairs(M:QuestIds()) do if set[id] then hiddenLive = hiddenLive + 1 end end
+  for _, id in ipairs(M:QuestIds()) do
+    if set[id] then hiddenLive = hiddenLive + 1 end
+  end
   H.note(string.format("Questie's list hides %d of %d live QuestieDB quests", hiddenLive, #M:QuestIds()))
 end)
 
@@ -105,9 +124,12 @@ T("live: a level-12 tauren in Mulgore is sent to Ghost Howl for the Demon Scarre
   H.ok(ev.info[770].starter, "starts from an item")
   -- everything else in reach done, so the item quest is the work left
   local done = {}
-  for _, id in ipairs(ev.byState.available) do if id ~= 770 then done[id] = true end end
+  for _, id in ipairs(ev.byState.available) do
+    if id ~= 770 then done[id] = true end
+  end
   for _, id in ipairs(ev.byState.blocked_prereq or {}) do done[id] = true end
-  ctx.progress = H.Progress(done); ctx.progress:SetLog({})
+  ctx.progress = H.Progress(done)
+  ctx.progress:SetLog({})
   local route = BBQ.Planner.Plan(M, ctx)
   local i = H.StepIndex(route, "getitem", 770)
   H.eq(i, 1, H.Describe(M, route))
@@ -160,6 +182,9 @@ end)
 T("kill credit lists each NPC once (The Tarnished: the root NPC is also credited)", function()
   local q = LM:Quest(91317)
   local seen, dup = {}, false
-  for _, n in ipairs(q and q.objectives.k or {}) do if seen[n] then dup = true end; seen[n] = true end
+  for _, n in ipairs(q and q.objectives.k or {}) do
+    if seen[n] then dup = true end
+    seen[n] = true
+  end
   H.ok(q and q.objectives.k and not dup, "no repeats in k")
 end)

@@ -1,16 +1,12 @@
 -- BB Quest: zone totals and the missing list
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Totals always say what they count. For a zone (a quest's home map: where it is picked up, else turned in):
---   countable = every quest BB Quest knows there that this character could ever do; NOT counted are quests for
---               other races / classes / factions ("ineligible"), quests closed for good ("unavailable": the other
---               branch was chosen, a lead-in whose target is taken), and records without data ("missing");
---   done      = completed (any evidence);
---   excluded  = countable, but switched off in the settings or ignored by you (still part of the denominator,
---               shown apart so "100%" never hides them);
---   unknown   = completion cannot be determined on this client.
--- Mutually exclusive quests (one of a group can be done) count ONCE: the group is done when any member is done,
--- and its state is the most advanced state of its members.
+-- what counts, for a zone (where a quest is picked up, else turned in):
+--   countable = everything this character could ever do. not "ineligible" (other race / class / faction), "unavailable"
+--               (closed for good) or "missing" (no data)
+--   done      = completed, any evidence
+--   excluded  = countable but switched off or ignored. still in the total and shown apart, so "100%" never hides them
+--   unknown   = this client can't tell
+-- quests where I can only do one of a group count once: done when any of them is, else the furthest state of the group
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -28,13 +24,22 @@ local RANK = { completed = 1, ready = 2, inprogress = 3, available = 4, blocked_
 -- Exclusive groups over the given quest ids: { [id] = groupRootId }.
 local function groups(model, ids)
   local parent = {}
-  local function find(i) while parent[i] and parent[i] ~= i do i = parent[i] end return i end
+  local function find(i)
+    while parent[i] and parent[i] ~= i do i = parent[i] end
+    return i
+  end
   for _, id in ipairs(ids) do parent[id] = parent[id] or id end
   for _, id in ipairs(ids) do
     for other in pairs(model:ExclusiveOf(id)) do
       if parent[other] then
         local a, b = find(id), find(other)
-        if a ~= b then if a < b then parent[b] = a else parent[a] = b end end
+        if a ~= b then
+          if a < b then
+            parent[b] = a
+          else
+            parent[a] = b
+          end
+        end
       end
     end
   end
@@ -50,7 +55,11 @@ function Summary.Units(model, eval, ids)
   for _, id in ipairs(ids) do
     local r = g[id]
     local u = byRoot[r]
-    if not u then u = { ids = {} }; byRoot[r] = u; order[#order + 1] = r end
+    if not u then
+      u = { ids = {} }
+      byRoot[r] = u
+      order[#order + 1] = r
+    end
     u.ids[#u.ids + 1] = id
     local s = eval.state[id] or "missing"
     if not u.state or RANK[s] < RANK[u.state] then u.state = s end
@@ -64,13 +73,19 @@ end
 function Summary.Count(model, eval, ids)
   local t = { countable = 0, done = 0, excluded = 0, unknown = 0, open = 0, notCounted = 0, quests = #ids }
   for _, u in ipairs(Summary.Units(model, eval, ids)) do
-    if NOT_COUNTED[u.state] then t.notCounted = t.notCounted + 1
+    if NOT_COUNTED[u.state] then
+      t.notCounted = t.notCounted + 1
     else
       t.countable = t.countable + 1
-      if u.state == "completed" then t.done = t.done + 1
-      elseif u.state == "excluded" then t.excluded = t.excluded + 1
-      elseif u.state == "unknown" then t.unknown = t.unknown + 1
-      else t.open = t.open + 1 end
+      if u.state == "completed" then
+        t.done = t.done + 1
+      elseif u.state == "excluded" then
+        t.excluded = t.excluded + 1
+      elseif u.state == "unknown" then
+        t.unknown = t.unknown + 1
+      else
+        t.open = t.open + 1
+      end
     end
   end
   t.pct = t.countable > 0 and math.floor(t.done / t.countable * 1000 + 0.5) / 10 or nil
@@ -93,7 +108,10 @@ function Summary.Zones(model, eval)
     local t = Summary.Count(model, eval, ids)
     if t.countable > 0 then rows[#rows + 1] = { map = map, name = model:MapName(map), totals = t } end
   end
-  table.sort(rows, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.map < b.map end)
+  table.sort(rows, function(a, b)
+    if a.name ~= b.name then return a.name < b.name end
+    return a.map < b.map
+  end)
   return rows
 end
 
@@ -112,7 +130,9 @@ function Summary.Missing(model, eval, ids)
     if not NOT_COUNTED[u.state] and u.state ~= "completed" then
       -- the representative of a group: the member in the group's state, lowest id
       local rep
-      for _, id in ipairs(u.ids) do if eval.state[id] == u.state and (not rep or id < rep) then rep = id end end
+      for _, id in ipairs(u.ids) do
+        if eval.state[id] == u.state and (not rep or id < rep) then rep = id end
+      end
       local q = model:Quest(rep)
       out[#out + 1] = {
         id = rep, name = q and q.name or ("quest " .. rep), level = q and ((q.level and q.level > 0) and q.level or q.reqLevel),

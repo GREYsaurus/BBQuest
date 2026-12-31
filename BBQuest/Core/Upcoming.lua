@@ -1,10 +1,7 @@
 -- BB Quest: quests that open in the next few levels ("coming up")
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- The route leaves out quests the character cannot take yet. This lists the ones that open soon, so a player can plan
--- the next trip: those that open within the next `levels` levels (Eligibility "blocked_level"), and those that open
--- once you turn in a quest you are on (Eligibility "blocked_prereq" whose every missing prerequisite is in your log;
--- `after` = those quests). Nothing is routed.
+-- the ones that open within `levels` levels ("blocked_level"), and the ones that open once I turn in a quest I'm on
+-- ("blocked_prereq" with every missing prerequisite in my log; `after` = those quests). just a list, nothing gets routed
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -21,12 +18,20 @@ Up.MAX = 8
 -- ids, or nil when one of its missing prerequisites is not in your log (or it waits for something else, an item).
 local function waitsOnLog(eval, info)
   if not info or info.item or info.reason ~= "prerequisite" or not info.needs or #info.needs == 0 then return nil end
-  local function onLog(id) local s = eval.state[id]; return s == "inprogress" or s == "ready" end
+  local function onLog(id)
+    local s = eval.state[id]
+    return s == "inprogress" or s == "ready"
+  end
   local after = {}
   for _, n in ipairs(info.needs) do
     if n.any then
       local hit
-      for _, p in ipairs(n.any) do if onLog(p) then hit = p break end end
+      for _, p in ipairs(n.any) do
+        if onLog(p) then
+          hit = p
+          break
+        end
+      end
       if not hit then return nil end
       after[#after + 1] = hit
     elseif n.id then
@@ -39,11 +44,12 @@ local function waitsOnLog(eval, info)
   return after
 end
 
--- o = { level, pos, travel, levels, max, ahead (the difficulty setting) }. Returns entries { id, name, opensAt, after (quest ids in your log it waits
--- for, or nil), point (nearest giver, with .who), yards, how }, and the total found. Order: the quests that open
--- after a turn-in first (opensAt only when that is above your level too), then by the level they open at, then by
--- distance (unknown last). Only givers on your continent count when your position is known (straight lines pick the
--- candidates; travel estimates are computed for the shown ones only).
+-- o = { level, pos, travel, levels, max, ahead (the difficulty setting) }
+-- gives entries { id, name, opensAt, after (quest ids in the log it waits for, or nil), point (nearest giver, with .who),
+-- yards, how }, and the total found
+-- ones that open after a turn-in come first (opensAt only when that's above my level too), then by level, then distance
+-- only givers on my continent when my position is known. straight lines pick the candidates, the slower travel estimates
+-- are only for the ones shown
 function Up.List(model, eval, o)
   local level, levels = o.level or 1, o.levels or Up.LEVELS
   local max = o.max or Up.MAX

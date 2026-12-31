@@ -53,7 +53,8 @@ T("TQ5 a quest that gives the item a timed quest needs runs on the same clock; n
   -- Need for a Cure (4, timed) asks for an antidote (item 500) that Finding the Antidote (5) rewards; the sacs for 5
   -- drop from the far scorpids. A third quest (1) is right here.
   H.Npc(d, 11, "Healer", { [1] = { { 80, 80 } } })
-  H.Item(d, 500, "Antidote", { 11 }); d.items[500][NS.BBQ.Schema.ITEM.questRewards] = { 5 }
+  H.Item(d, 500, "Antidote", { 11 })
+  d.items[500][NS.BBQ.Schema.ITEM.questRewards] = { 5 }
   H.Quest(d, 4, { name = "Need for a Cure", level = 9, timeLimit = 2700, startNpcs = { 10 }, endNpcs = { 10 }, objectives = { i = { 500 } } })
   H.KillQuest(d, 5, 11, 30, { name = "Finding the Antidote", level = 9 })
   local route = plan(d, { H.Log(4, false), H.Log(5, false), H.Log(1, false) })

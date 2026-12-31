@@ -1,10 +1,7 @@
 -- BB Quest: the trainer reminder
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- At level 4, 8, 12, ... (every Trainer.EVERY levels) a message in the middle of the screen says to visit your class
--- trainer, then fades away on its own. Click-through: it never blocks the game. It never shows in combat: a level-up
--- in combat shows it once combat ends, and combat starting while it shows hides it until combat ends.
--- Setting: "trainer" (Settings view).
+-- every Trainer.EVERY levels (4, 8, 12, ...) a message mid-screen says to visit the class trainer, then fades. clicks go
+-- through it. in combat it hides and waits for the end. setting: "trainer"
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L
@@ -46,9 +43,15 @@ function Trainer.Create()
   f:SetScript("OnUpdate", function(self, dt)
     self.t = (self.t or 0) + (dt or 0)
     local t, a = self.t, 1
-    if t < Trainer.FADE_IN then a = t / Trainer.FADE_IN
-    elseif t > Trainer.FADE_IN + Trainer.HOLD then a = 1 - (t - Trainer.FADE_IN - Trainer.HOLD) / Trainer.FADE_OUT end
-    if a <= 0 then self:Hide(); return end
+    if t < Trainer.FADE_IN then
+      a = t / Trainer.FADE_IN
+    elseif t > Trainer.FADE_IN + Trainer.HOLD then
+      a = 1 - (t - Trainer.FADE_IN - Trainer.HOLD) / Trainer.FADE_OUT
+    end
+    if a <= 0 then
+      self:Hide()
+      return
+    end
     self:SetAlpha(a)
   end)
   f:Hide()
@@ -61,9 +64,13 @@ function Trainer.Create()
     if event == "PLAYER_LEVEL_UP" then
       if Trainer.Due(level) then Trainer.Show(level) end
     elseif event == "PLAYER_REGEN_DISABLED" then
-      if f:IsShown() then f:Hide(); Trainer.pending = f.level end
+      if f:IsShown() then
+        f:Hide()
+        Trainer.pending = f.level
+      end
     elseif Trainer.pending then
-      local lv = Trainer.pending; Trainer.pending = nil
+      local lv = Trainer.pending
+      Trainer.pending = nil
       Trainer.Show(lv)
     end
   end)
@@ -75,11 +82,17 @@ end
 function Trainer.Show(level)
   if Store.Settings().trainer == false then return end
   local f = Trainer.Create()
-  if inCombat() then Trainer.pending = level; return end
+  if inCombat() then
+    Trainer.pending = level
+    return
+  end
   f.level = level
   local title, text = Trainer.Text(level)
-  f.title:SetText(title); f.text:SetText(text)
-  f.t = 0; f:SetAlpha(0); f:Show()
+  f.title:SetText(title)
+  f.text:SetText(text)
+  f.t = 0
+  f:SetAlpha(0)
+  f:Show()
 end
 
 Trainer.Create()

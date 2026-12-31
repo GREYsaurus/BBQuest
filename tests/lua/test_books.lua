@@ -1,7 +1,6 @@
--- Found quests (the Undercity library books): the data lists the book in the world as a start and as the source of
--- the only objective item. On WoW Forever the book gives the item only (seen in game: no quest in the log); the
--- librarian offers the quest and takes it at once. So: get the book where it lies, bring it to the librarian.
--- SYNTHETIC fixtures.
+-- found quests (the Undercity library books). the data says the book starts the quest, but on Forever it only gives the
+-- item (seen in game) and the librarian offers the quest and takes it at once. so: get the book, bring it to the librarian
+-- the fixtures are made up
 local BBQ = NS.BBQ
 
 local function world()
@@ -23,7 +22,8 @@ end
 T("B1 the book is collected where it lies, without a quest; the librarian gives the quest", function()
   local m = H.Model(world())
   local found, item = m:FoundAt(m:Quest(1))
-  H.ok(found and found[30], "the almanac is a found quest"); H.eq(item, 40, "its item")
+  H.ok(found and found[30], "the almanac is a found quest")
+  H.eq(item, 40, "its item")
   H.no(m:FoundAt(m:Quest(2)), "Pelts is not (its item comes from a crate)")
   H.eq(m:StartPoints(m:Quest(1))[1].who, "Librarian", "the quest itself is picked up from the librarian")
   H.eq(#m:StartPoints(m:Quest(1)), 1, "not from the scrolls")
@@ -48,7 +48,8 @@ T("B2 with the book in your bags: bring it to the librarian when you are there",
   H.eq(BBQ.Planner.StepText(m, route.steps[1]), "Bring Old Almanac to Librarian and accept Old Almanac", "step text")
   H.eq(H.StepIndex(route, "turnin", 1), 2, "then hand it in, no trip back to the book")
   H.no(H.StepIndex(route, "work", 1), "no work step: the book is in your bags")
-  local p = H.Progress({}); p:SetLog({ H.Log(1, true) })
+  local p = H.Progress({})
+  p:SetLog({ H.Log(1, true) })
   route = H.Plan(m, p, { pos = { map = 2, x = 41, y = 41 }, scope = { [2] = true }, hasItem = bags })
   H.eq(route.notes[1], "turn in to Librarian in Fixture Vale; routed when you are there", "accepted but away: the turn-in note")
 end)
@@ -71,7 +72,9 @@ T("B4 a book never leads the route by level: nearer work comes first, the book w
   local route = H.Plan(m, H.Progress({}), { level = 9, pos = { map = 2, x = 80, y = 80 }, scope = { [2] = true } })
   H.ok(route.steps[1].quests[1] ~= 1 and H.StepIndex(route, "pickup", 3) < H.StepIndex(route, "getitem", 1),
     "nearer work before the far book (" .. H.Describe(m, route) .. ")")
-  for _, s in ipairs(route.steps) do for _, w in ipairs(s.why) do H.no(w:find("lowest open level %(1%)"), "no level 1: " .. w) end end
+  for _, s in ipairs(route.steps) do
+    for _, w in ipairs(s.why) do H.no(w:find("lowest open level %(1%)"), "no level 1: " .. w) end
+  end
   route = H.Plan(m, H.Progress({}), { level = 9, pos = { map = 2, x = 42, y = 42 }, scope = { [2] = true } })
   H.eq(H.StepIndex(route, "getitem", 1), 1, "next to it: collected first (" .. H.Describe(m, route) .. ")")
   H.ok(route.steps[1].why[1]:find("right here"), "why: " .. route.steps[1].why[1])

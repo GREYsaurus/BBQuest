@@ -14,7 +14,8 @@ T("P1 a quest log round-trips through the messages, split into parts that fit an
   for i = #msgs, 2, -1 do H.eq(inbox:Add("Nivia", msgs[i]), nil, "part " .. i .. " alone is not a log") end
   H.eq(inbox:Add("Nivia", msgs[1]), "log", "the last part completes it")
   local got = inbox.logs.Nivia
-  H.eq(got[10003], true, "ready to turn in"); H.eq(got[10001], false, "in progress")
+  H.eq(got[10003], true, "ready to turn in")
+  H.eq(got[10001], false, "in progress")
   local n = 0
   for _ in pairs(got) do n = n + 1 end
   H.eq(n, 40, "every quest")
@@ -35,7 +36,8 @@ T("P3 shared quests name who has them; members who left are forgotten", function
   inbox:Add("Sabrine", TG.Encode({ { id = 1 }, { id = 2 } }, 1)[1])
   inbox:Add("Nivia", TG.Encode({ { id = 2 } }, 1)[1])
   local sh = TG.Shared(inbox.logs)
-  H.deepEq(sh[2], { "Nivia", "Sabrine" }); H.deepEq(sh[1], { "Sabrine" })
+  H.deepEq(sh[2], { "Nivia", "Sabrine" })
+  H.deepEq(sh[1], { "Sabrine" })
   H.eq(TG.Names({ "Nivia", "Sabrine" }), "Nivia and Sabrine")
   H.eq(TG.Names({ "A", "B", "C" }), "A, B and C")
   H.eq(inbox:Keep({ Nivia = true }), true, "Sabrine left")
@@ -72,7 +74,8 @@ T("C1 cues: finished objectives and quests ready to turn in, not new quests", fu
                 { id = 2, complete = true, objectives = { { finished = true } } },
                 { id = 3, complete = true, objectives = { { finished = true } } } }
   local d = Cues.Diff(prev, now)
-  H.eq(d.objectives, 1, "one objective on quest 1"); H.deepEq(d.ready, { 2 })
+  H.eq(d.objectives, 1, "one objective on quest 1")
+  H.deepEq(d.ready, { 2 })
   H.eq(Cues.Diff(nil, now).objectives, 0, "the first read is no progress")
   local talk = { { id = 4, complete = true, noObjectives = true, objectives = {} } }
   H.eq(#Cues.Diff({ { id = 4, complete = true, objectives = {} } }, talk).ready, 0, "a talk-to quest was always ready")

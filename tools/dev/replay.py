@@ -28,7 +28,12 @@ def main(argv):
         print(__doc__)
         return 2
     src = argv[0]
-    text = sys.stdin.read() if src == "-" else (Path(src).read_text(encoding="utf-8") if Path(src).exists() else src)
+    if src == "-":
+        text = sys.stdin.read()
+    elif Path(src).exists():
+        text = Path(src).read_text(encoding="utf-8")
+    else:
+        text = src
     steps, why = 30, None
     if "--steps" in argv:
         steps = int(argv[argv.index("--steps") + 1])

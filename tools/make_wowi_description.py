@@ -40,7 +40,11 @@ def convert(md: str) -> str:
         m_img = re.match(r"!\[[^\]]*\]\((\S+)\)", line)
         m_ul = re.match(r"- (.*)", line)
         m_ol = re.match(r"\d+\. (.*)", line)
-        kind = "ul" if m_ul else "ol" if m_ol else None
+        kind = None
+        if m_ul:
+            kind = "ul"
+        elif m_ol:
+            kind = "ol"
         if lst and kind != lst:
             out.append("[/list]")
             lst = None

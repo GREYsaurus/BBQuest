@@ -50,7 +50,8 @@ end)
 
 T("U3 a cap on the shown entries keeps the total", function()
   local out, _, total = list({ pos = { map = 1, x = 25, y = 25 }, max = 1 })
-  H.eq(#out, 1, "one shown"); H.eq(total, 3, "three found")
+  H.eq(#out, 1, "one shown")
+  H.eq(total, 3, "three found")
 end)
 
 T("U4 without a position every continent counts and no distance is invented", function()
@@ -62,7 +63,10 @@ end)
 T("U5 quests that open once you turn in one in your log come first, with what they wait for", function()
   local out, m = list({ pos = { map = 1, x = 25, y = 25 }, log = { H.Log(1, false, {}) } })
   local names, by = {}, {}
-  for i, e in ipairs(out) do names[i] = e.name; by[e.name] = e end
+  for i, e in ipairs(out) do
+    names[i] = e.name
+    by[e.name] = e
+  end
   -- after a turn-in first (nearer first: Either One and Follow Up Later at the Near Elder, Follow Up far), then by level
   H.eq(table.concat(names, ","), "Either One,Follow Up,Follow Up Later,Next Near,Next Far,In Two", "order")
   H.ok(BBQ.Upcoming.Text(m, by["Follow Up"]):find("After Now: Follow Up - Far Elder", 1, true), BBQ.Upcoming.Text(m, by["Follow Up"]))
@@ -76,7 +80,9 @@ end)
 T("U6 ready to turn in counts as in your log; without it, nothing waits", function()
   local out = list({ pos = { map = 1, x = 25, y = 25 }, log = { H.Log(1, true, {}) } })
   local found = false
-  for _, e in ipairs(out) do if e.name == "Follow Up" then found = true end end
+  for _, e in ipairs(out) do
+    if e.name == "Follow Up" then found = true end
+  end
   H.ok(found, "ready quest's follow-up listed")
   out = list({ pos = { map = 1, x = 25, y = 25 } })
   for _, e in ipairs(out) do H.ok(not e.after, "nothing after a turn-in without the quest: " .. e.name) end

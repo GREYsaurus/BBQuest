@@ -38,7 +38,8 @@ T("F3 a short trip is walked even with flight points nearby", function()
   local a, b = { map = 1, x = 10, y = 10 }, { map = 1, x = 20, y = 20 }
   local walk = travel(nil):Cost(a, b)
   local y, label = travel({ [1] = true, [2] = true, [3] = true }):Cost(a, b)
-  H.eq(y, walk, "walking wins"); H.ok(not label:find("fly"), label)
+  H.eq(y, walk, "walking wins")
+  H.ok(not label:find("fly"), label)
 end)
 
 T("F4 flights only pass discovered points", function()
@@ -60,11 +61,14 @@ T("F5 the planner's route reports the flight", function()
   H.Npc(d, 10, "Far Elder", { [2] = { { 95, 95 } } })
   H.Quest(d, 1, { name = "Far Errand", level = 5, startNpcs = { 10 }, endNpcs = { 10 } })
   local m = H.Model(d)
-  local p = H.Progress({}); p:SetLog({})
+  local p = H.Progress({})
+  p:SetLog({})
   local r = H.Plan(m, p, { pos = FAR_A, flights = FLIGHTS, known = { [1] = true, [2] = true } })
   local i = H.StepIndex(r, "pickup", 1)
   H.ok(i, "pickup planned")
   local found
-  for _, line in ipairs(r.steps[i].why) do if line:find("fly West Roost to East Roost", 1, true) then found = true end end
+  for _, line in ipairs(r.steps[i].why) do
+    if line:find("fly West Roost to East Roost", 1, true) then found = true end
+  end
   H.ok(found, "the step's reasons name the flight")
 end)

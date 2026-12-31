@@ -1,13 +1,10 @@
 -- BB Quest: the dungeon-run offer
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- A small popup from 2 levels below a dungeon's top level until that level (Core/DungeonRun.lua), only while
--- dungeon quests are switched on in Settings and no run is going:
---   Route it   - the route follows that dungeon's quests and the quests leading to them, on any map (R.StartRun);
---   Not now    - asks again after your next level-up or login;
---   No thanks  - never asks about this dungeon again on this character (`/bbq dungeon <name>` still starts a run).
--- The X is "Not now".
--- It never shows in combat; the next route update after combat shows it.
+-- popup from 2 levels below a dungeon's top level (Core/DungeonRun.lua), only with dungeon quests on and no run going
+--   Route it   that dungeon's quests and the ones leading to them, on any map (R.StartRun)
+--   Not now    asks again after the next level-up or login. the X does the same
+--   No thanks  never again for this dungeon on this character (`/bbq dungeon <name>` still starts a run)
+-- never in combat, the next route update after combat shows it
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L

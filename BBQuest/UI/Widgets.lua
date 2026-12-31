@@ -3,10 +3,8 @@
 -- Copyright (C) 2026 BB Quest contributors. Theme and widgets adapted from Questwarden's UI/Widgets.lua
 -- (C) 2026 GREYsaurus, GPL-3.0-only, so BB Quest looks like Questwarden.
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Stock client fonts and textures, plus BB's Tour Guide's own pictures in BBQuest/Media (the stamp is drawn by
--- tools/make_journal_media.py); nothing proprietary is shipped. UI/Themes.lua is the one place to change colours,
--- W.FONT_* the one place to change fonts.
+-- the game's own fonts and textures, plus my pictures in BBQuest/Media (the stamp is from tools/make_journal_media.py).
+-- change colours only in UI/Themes.lua, and fonts only in W.FONT_*
 local _, ns = ...
 local UI = ns.UI
 
@@ -60,9 +58,16 @@ end
 -- GAME_PAD_ACTIVE_CHANGED.
 function W.PadState()
   local G = C_GamePad
-  local function call(f) if not f then return "none" end local ok, v = pcall(f) return ok and tostring(v) or "error" end
+  local function call(f)
+    if not f then return "none" end
+    local ok, v = pcall(f)
+    return ok and tostring(v) or "error"
+  end
   local cvar = "none"
-  if GetCVar then local ok, v = pcall(GetCVar, "GamePadEnable"); cvar = ok and tostring(v) or "error" end
+  if GetCVar then
+    local ok, v = pcall(GetCVar, "GamePadEnable")
+    cvar = ok and tostring(v) or "error"
+  end
   return string.format("controller in use %s (IsEnabled %s, GamePadEnable %s, active device %s, active event %s, cursor %s)",
     W.GamePad() and "yes" or "no", call(G and G.IsEnabled), cvar, call(G and G.GetActiveDeviceID), tostring(W.padActive),
     call(IsGamePadCursorControlEnabled))
@@ -73,10 +78,9 @@ if CreateFrame then
   pad:SetScript("OnEvent", function(_, _, active) W.padActive = active and true or false end)
 end
 
--- A read-only text box to copy from (the Discord link, a problem report): selected and focused for Ctrl+C. Not in
--- gamepad mode: a focused text box takes every key and controller button, and a controller has no Escape to let go of
--- it, so players had to reload. There it takes no focus and no clicks (the virtual cursor would
--- give it focus); the text stays readable.
+-- a read-only text box to copy from: selected and focused for Ctrl+C
+-- not in gamepad mode: a focused box takes every controller button and there's no Escape to get out, so players had to
+-- reload. there it takes no focus and no clicks (the virtual cursor would focus it), the text is still readable
 function W.CopyFocus(edit)
   local pad = W.GamePad()
   edit:EnableMouse(not pad)
@@ -137,12 +141,21 @@ function W.FadeIn(f, seconds)
   if fades[f] == nil then
     local g = f.CreateAnimationGroup and f:CreateAnimationGroup()
     local a = g and g.CreateAnimation and g:CreateAnimation("Alpha")
-    if not a then fades[f] = false return end
-    if a.SetFromAlpha then a:SetFromAlpha(0); a:SetToAlpha(1) end
+    if not a then
+      fades[f] = false
+      return
+    end
+    if a.SetFromAlpha then
+      a:SetFromAlpha(0)
+      a:SetToAlpha(1)
+    end
     if a.SetDuration then a:SetDuration(seconds or 0.2) end
     fades[f] = g
   end
-  if fades[f] then fades[f]:Stop(); fades[f]:Play() end
+  if fades[f] then
+    fades[f]:Stop()
+    fades[f]:Play()
+  end
 end
 
 -- A dashed rule (a journal's ruled line): short dashes along the frame's width, redrawn when it is resized.
@@ -159,13 +172,19 @@ function W.Dashes(parent, c, alpha)
     for i = 1, math.max(n, #self.dashes) do
       local t = self.dashes[i]
       if i <= n then
-        if not t then t = self:CreateTexture(nil, "ARTWORK"); color(t, c, alpha or 1); self.dashes[i] = t end
+        if not t then
+          t = self:CreateTexture(nil, "ARTWORK")
+          color(t, c, alpha or 1)
+          self.dashes[i] = t
+        end
         t:ClearAllPoints()
         t:SetPoint("TOPLEFT", (i - 1) * (W.DASH + W.GAP), 0)
         t:SetPoint("BOTTOMLEFT", (i - 1) * (W.DASH + W.GAP), 0)
         t:SetWidth(W.DASH)
         t:Show()
-      elseif t then t:Hide() end
+      elseif t then
+        t:Hide()
+      end
     end
   end
   d:SetScript("OnSizeChanged", layout)
@@ -173,16 +192,17 @@ function W.Dashes(parent, c, alpha)
   return d
 end
 
--- A passport stamp: a dark disc (Media\stamp_disc, so the text reads over any ground), the ink ring (Media\stamp,
--- tilted a little), and inside it a big line, a small line and an optional third line, in the accent colour. Each line
--- is shrunk until it fits inside the ring; a small line still too long at its smallest wraps onto two lines.
--- st:Set(big, small[, colour[, third]]).
+-- a passport stamp: dark disc (Media\stamp_disc, so the text reads over anything), the tilted ink ring (Media\stamp), and
+-- a big line, a small line and maybe a third in the accent colour. lines shrink until they fit in the ring, a small line
+-- that's still too long wraps onto two
+-- st:Set(big, small[, colour[, third]])
 W.STAMP_TILT = -12
 W.STAMP_INNER = 0.68 -- the widest a line may be, as a share of the stamp (the inner ring is at 0.77)
 
 -- Sets fs to `kind` at `size`, smaller (down to minSize) while it is wider than maxW; then wraps at maxW if allowed.
 function W.FitText(fs, kind, size, maxW, minSize, wrap)
-  fs:SetWidth(0); fs:SetWordWrap(false)
+  fs:SetWidth(0)
+  fs:SetWordWrap(false)
   local function width()
     return (fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()) or fs:GetStringWidth() or 0
   end
@@ -191,7 +211,10 @@ function W.FitText(fs, kind, size, maxW, minSize, wrap)
     size = size - 1
     W.Font(fs, kind, size)
   end
-  if wrap and width() > maxW then fs:SetWidth(maxW); fs:SetWordWrap(true) end
+  if wrap and width() > maxW then
+    fs:SetWidth(maxW)
+    fs:SetWordWrap(true)
+  end
   return size
 end
 
@@ -218,7 +241,9 @@ function W.Stamp(parent, size)
     local sz = self.size
     local maxW = sz * W.STAMP_INNER
     W.Tint(self.ring, c, 0.95)
-    self.big:SetText(big or ""); self.small:SetText(small or ""); self.third:SetText(third or "")
+    self.big:SetText(big or "")
+    self.small:SetText(small or "")
+    self.third:SetText(third or "")
     W.FitText(self.big, "head", math.floor(sz * 0.22 + 0.5), maxW, 8)
     -- the small line may run a little wider (to the inner ring) and smaller: a one-word name cannot wrap
     W.FitText(self.small, "note", math.max(8, math.floor(sz * 0.13 + 0.5)), sz * 0.75, math.max(7, math.floor(sz * 0.08)), true)
@@ -228,9 +253,12 @@ function W.Stamp(parent, size)
     local h1, h2 = self.big:GetStringHeight() or 0, (small and small ~= "") and (self.small:GetStringHeight() or 0) or 0
     local h3 = (third and third ~= "") and (self.third:GetStringHeight() or 0) or 0
     local total = h1 + (h2 > 0 and gap + h2 or 0) + (h3 > 0 and gap * 2 + h3 or 0)
-    self.big:ClearAllPoints(); self.big:SetPoint("TOP", self, "CENTER", 0, total / 2)
-    self.small:ClearAllPoints(); self.small:SetPoint("TOP", self.big, "BOTTOM", 0, -gap)
-    self.third:ClearAllPoints(); self.third:SetPoint("TOP", self.small, "BOTTOM", 0, -gap * 2)
+    self.big:ClearAllPoints()
+    self.big:SetPoint("TOP", self, "CENTER", 0, total / 2)
+    self.small:ClearAllPoints()
+    self.small:SetPoint("TOP", self.big, "BOTTOM", 0, -gap)
+    self.third:ClearAllPoints()
+    self.third:SetPoint("TOP", self.small, "BOTTOM", 0, -gap * 2)
     for _, fs in ipairs({ self.big, self.small, self.third }) do W.TextColor(fs, c) end
   end
   st:Set("", "")
@@ -295,7 +323,11 @@ local function fontObject(name, base, c)
   if not CreateFont then return base end
   local fo = _G[name] or CreateFont(name)
   if fo.SetFontObject and _G[base] then fo:SetFontObject(_G[base]) end
-  if fo.SetTextColor then W.TextColor(fo, c); W.fontObjects[fo] = c end -- kept: a font object is in use for good
+  -- kept: a font object is in use for good
+  if fo.SetTextColor then
+    W.TextColor(fo, c)
+    W.fontObjects[fo] = c
+  end
   return name
 end
 function W.ButtonFonts()
@@ -349,7 +381,10 @@ function W.Confirm(text, onYes)
       if fn then fn() end
     end)
     f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -6, 14)
-    f.no = W.Button(f, NO or "No", 110, 24, function() f.onYes = nil; f:Hide() end)
+    f.no = W.Button(f, NO or "No", 110, 24, function()
+      f.onYes = nil
+      f:Hide()
+    end)
     f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 6, 14)
     W.confirm = f
   end
@@ -418,8 +453,15 @@ function W.NavItem(parent, text, w, h)
   color(hl, T.hover, 0.5)
   function b:SetSelected(on)
     self.selected = on and true or false
-    if self.selected then self.bar:Show(); self.bg:Show(); W.TextColor(self.label, T.text)
-    else self.bar:Hide(); self.bg:Hide(); W.TextColor(self.label, T.muted) end
+    if self.selected then
+      self.bar:Show()
+      self.bg:Show()
+      W.TextColor(self.label, T.text)
+    else
+      self.bar:Hide()
+      self.bg:Hide()
+      W.TextColor(self.label, T.muted)
+    end
   end
   b:SetSelected(false)
   return b
@@ -450,9 +492,14 @@ function W.Choice(parent, w)
   box:SetSize(w or 190, 16)
   W.Skin(box, "raised")
   local arrow = box:CreateTexture(nil, "OVERLAY")
-  arrow:SetSize(16, 16); arrow:SetPoint("RIGHT", 0, 0); arrow:SetTexture(W.ARROW_DOWN)
+  arrow:SetSize(16, 16)
+  arrow:SetPoint("RIGHT", 0, 0)
+  arrow:SetTexture(W.ARROW_DOWN)
   local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  fs:SetPoint("LEFT", 6, 0); fs:SetPoint("RIGHT", arrow, "LEFT", -2, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
+  fs:SetPoint("LEFT", 6, 0)
+  fs:SetPoint("RIGHT", arrow, "LEFT", -2, 0)
+  fs:SetJustifyH("LEFT")
+  fs:SetWordWrap(false)
   W.TextColor(fs, T.text)
   box.label = fs
   function box:Set(text) fs:SetText(text or "") end
@@ -476,11 +523,16 @@ function W.Slider(parent, w, onChange)
   color(thumb, T.accent)
   sl:SetThumbTexture(thumb)
   local fs = sl:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  fs:SetPoint("LEFT", sl, "RIGHT", 6, 0); fs:SetWidth(38); fs:SetJustifyH("RIGHT")
+  fs:SetPoint("LEFT", sl, "RIGHT", 6, 0)
+  fs:SetWidth(38)
+  fs:SetJustifyH("RIGHT")
   W.TextColor(fs, T.text)
   sl.label = fs
   local function show(v) fs:SetText(string.format("%d%%", v)) end
-  function sl:Set(v) self:SetValue(v); show(v) end
+  function sl:Set(v)
+    self:SetValue(v)
+    show(v)
+  end
   sl:SetScript("OnValueChanged", function(_, v, user)
     if not user then return end -- set by sl:Set, not dragged
     v = math.floor(v / W.SLIDER_STEP + 0.5) * W.SLIDER_STEP
@@ -511,21 +563,35 @@ function W.Menu(anchor, items, current, onPick)
     end)
     -- a click elsewhere closes it (pcall: a client without the event still closes it with Escape or its row)
     menu:SetScript("OnShow", function(self) pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
-    menu:SetScript("OnHide", function(self) pcall(self.UnregisterEvent, self, "GLOBAL_MOUSE_DOWN"); self.anchor = nil end)
+    menu:SetScript("OnHide", function(self)
+      pcall(self.UnregisterEvent, self, "GLOBAL_MOUSE_DOWN")
+      self.anchor = nil
+    end)
     menu:Hide()
   end
-  if menu:IsShown() and menu.anchor == anchor then menu:Hide() return end
+  if menu:IsShown() and menu.anchor == anchor then
+    menu:Hide()
+    return
+  end
   local width = math.max(anchor:GetWidth() or 0, 160)
   for i, it in ipairs(items) do
     local b = menu.buttons[i]
     if not b then
       b = CreateFrame("Button", nil, menu)
       b:SetHeight(MENU_ROW)
-      local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); color(hl, T.hover, 0.8)
-      b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetPoint("TOPLEFT"); b.bar:SetPoint("BOTTOMLEFT"); b.bar:SetWidth(3)
+      local hl = b:CreateTexture(nil, "HIGHLIGHT")
+      hl:SetAllPoints()
+      color(hl, T.hover, 0.8)
+      b.bar = b:CreateTexture(nil, "ARTWORK")
+      b.bar:SetPoint("TOPLEFT")
+      b.bar:SetPoint("BOTTOMLEFT")
+      b.bar:SetWidth(3)
       color(b.bar, T.accent)
       b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      b.label:SetPoint("LEFT", 10, 0); b.label:SetPoint("RIGHT", -6, 0); b.label:SetJustifyH("LEFT"); b.label:SetWordWrap(false)
+      b.label:SetPoint("LEFT", 10, 0)
+      b.label:SetPoint("RIGHT", -6, 0)
+      b.label:SetJustifyH("LEFT")
+      b.label:SetWordWrap(false)
       b:SetScript("OnEnter", function(self)
         if not self.tip then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -534,14 +600,25 @@ function W.Menu(anchor, items, current, onPick)
         GameTooltip:Show()
       end)
       b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-      b:SetScript("OnClick", function(self) local pick = menu.onPick; menu:Hide(); if pick then pick(self.value) end end)
+      b:SetScript("OnClick", function(self)
+        local pick = menu.onPick
+        menu:Hide()
+        if pick then pick(self.value) end
+      end)
       menu.buttons[i] = b
     end
     b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", 1, -1 - (i - 1) * MENU_ROW); b:SetPoint("RIGHT", menu, "RIGHT", -1, 0)
+    b:SetPoint("TOPLEFT", 1, -1 - (i - 1) * MENU_ROW)
+    b:SetPoint("RIGHT", menu, "RIGHT", -1, 0)
     b.value, b.tip, b.text = it.value, it.tip, it.text
     b.label:SetText(it.text)
-    if it.value == current then b.bar:Show(); W.TextColor(b.label, T.accent) else b.bar:Hide(); W.TextColor(b.label, T.text) end
+    if it.value == current then
+      b.bar:Show()
+      W.TextColor(b.label, T.accent)
+    else
+      b.bar:Hide()
+      W.TextColor(b.label, T.text)
+    end
     b:Show()
   end
   for i = #items + 1, #menu.buttons do menu.buttons[i]:Hide() end
@@ -552,7 +629,9 @@ function W.Menu(anchor, items, current, onPick)
   -- the list goes with the window: closed when its box is hidden
   if not anchor.bbqMenuHooked and anchor.HookScript then
     anchor.bbqMenuHooked = true
-    anchor:HookScript("OnHide", function(self) if menu.anchor == self then menu:Hide() end end)
+    anchor:HookScript("OnHide", function(self)
+      if menu.anchor == self then menu:Hide() end
+    end)
   end
   menu:Show()
   return menu
@@ -596,12 +675,11 @@ W.BUG = W.MEDIA .. "bug"
 W.STAMP = W.MEDIA .. "stamp"
 W.STAMP_DISC = W.MEDIA .. "stamp_disc"
 
--- Size grip ------------------------------------------------------------------------------------------------------
+-- Size grip
 
--- A grip in a frame's bottom-right corner that scales the whole frame, text and buttons included (for big screens and
--- TVs): drag it to grow or shrink, right-click for normal size. The frame keeps its top-left corner while it scales.
--- get() returns the saved scale (nil = normal); set(scale) saves it (nil for normal); moved(frame) runs after each
--- change so the caller can save the new position. The scale never makes the frame larger than the screen.
+-- a grip in the bottom-right corner that scales the whole frame, text and buttons too (for big screens and TVs). drag to
+-- scale, right-click for normal size. the top-left corner stays put, and it never gets bigger than the screen
+-- get() gives the saved scale (nil = normal), set(scale) saves it, moved(frame) runs after each change to save the position
 W.SCALE_MIN, W.SCALE_MAX = 0.6, 2.0
 W.GRIP = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-"
 
@@ -683,7 +761,7 @@ function W.ScaleGrip(f, get, set, moved)
   return g
 end
 
--- Older helpers, kept for callers -------------------------------------------------------------------------------
+-- Older helpers, kept for callers
 
 -- A flat button.
 function UI.makeButton(parent, text, w, h)
@@ -702,7 +780,11 @@ function UI.AutoHideScrollBar(sf)
   if not bar then return end
   local function update()
     local range = sf:GetVerticalScrollRange() or 0
-    if range > 0 then bar:Show() else bar:Hide() end
+    if range > 0 then
+      bar:Show()
+    else
+      bar:Hide()
+    end
   end
   sf:HookScript("OnScrollRangeChanged", update)
   update()

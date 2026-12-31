@@ -80,7 +80,11 @@ T("I4 rare and elite droppers are marked; only those near the spot are named", f
   local src = BBQ.Objectives.ItemSource(m, 500, 5)
   src.droppers = { 900, 902, 903 }
   local names = BBQ.Objectives.SourceNames(m, src, { map = 1, x = 70, y = 70 })
-  local d = { (function() local x = {} for _, n in ipairs(names.npcs) do x[#x + 1] = n.name end return table.concat(x, ",") end)() }
+  local d = { (function()
+    local x = {}
+    for _, n in ipairs(names.npcs) do x[#x + 1] = n.name end
+    return table.concat(x, ",")
+  end)() }
   H.eq(d[1], "Gnoll Scout,Gnoll Brute,Old Fang")
   local notes = BBQ.Planner.ItemNotes(m, { starter = 500, quests = { 10 }, source = names })
   H.ok(notes[1]:find("Gnoll Scout, Gnoll Brute (elite) or Old Fang (rare)", 1, true), notes[1])
@@ -89,7 +93,10 @@ end)
 T("I5 a random world drop, an unknown source, or a source outside the zones: a note, no step", function()
   local route = plan(world(function(d)
     local ids = {}
-    for k = 1, 25 do H.Npc(d, 1000 + k, "Mob " .. k, { [1] = { { 10 + k, 60 } } }); ids[k] = 1000 + k end
+    for k = 1, 25 do
+      H.Npc(d, 1000 + k, "Mob " .. k, { [1] = { { 10 + k, 60 } } })
+      ids[k] = 1000 + k
+    end
     H.Item(d, 500, "Torn Letter", ids)
   end))
   H.eq(H.StepIndex(route, "getitem", 10), nil, "not routed")
@@ -159,7 +166,10 @@ end)
 T("I11 a container that drops at random gives no place to go", function()
   local d = world(function(d)
     local many = {}
-    for i = 1, BBQ.Objectives.WORLD_DROP + 1 do H.Npc(d, 2000 + i, "Mob " .. i, { [1] = { { 40, 40 } } }); many[i] = 2000 + i end
+    for i = 1, BBQ.Objectives.WORLD_DROP + 1 do
+      H.Npc(d, 2000 + i, "Mob " .. i, { [1] = { { 40, 40 } } })
+      many[i] = 2000 + i
+    end
     H.Item(d, 501, "Common Crate", many)
     H.Item(d, 500, "Torn Letter", {})
     d.items[500][7] = { 501 }
@@ -184,16 +194,19 @@ T("I-buy a quest item only sold by vendors: the route goes to the nearest vendor
   d.items[601][BBQ.Schema.ITEM.vendors] = { 102 }
   local m = H.Model(d)
   local src = BBQ.Objectives.ItemSource(m, 600, 5)
-  H.ok(src.bought, "bought"); H.eq(#src.vendors, 2)
+  H.ok(src.bought, "bought")
+  H.eq(#src.vendors, 2)
   local tail = BBQ.Objectives.ItemSource(m, 601, 5)
-  H.no(tail.bought, "a drop is not bought"); H.eq(#tail.vendors, 0)
+  H.no(tail.bought, "a drop is not bought")
+  H.eq(#tail.vendors, 0)
   local p = H.Progress({})
   p:SetLog({ H.Log(20, false, { { text = "Toxic Cap: 0/1", finished = false } }) })
   local route = H.Plan(m, p, { level = 5, pos = { map = 1, x = 22, y = 22 } })
   local i = H.StepIndex(route, "work", 20)
   H.ok(i, "a work step for it: " .. H.Describe(m, route))
   local s = route.steps[i]
-  H.eq(s.loc.map, 1, "at the near vendor"); H.eq(s.loc.x, 40)
+  H.eq(s.loc.map, 1, "at the near vendor")
+  H.eq(s.loc.x, 40)
   local t = BBQ.Planner.WorkTargets(s, m)
   H.eq(t[1].label, "buy Toxic Cap from Near Herbalist")
   H.deepEq(t[1].counts, { { 0, 1 } })
@@ -204,7 +217,8 @@ T("I9 items a quest needs first (bought): the buy comes before the object they a
   H.Npc(d, 101, "Turn-in Keeper", { [1] = { { 20, 20 } } })
   H.Npc(d, 950, "Herb Seller", { [1] = { { 90, 90 } } })
   H.Object(d, 760, "Incense Burner", { [1] = { { 52, 50 } } })
-  H.Item(d, 510, "Bundle of Herbs"); d.items[510][5] = { 950 }
+  H.Item(d, 510, "Bundle of Herbs")
+  d.items[510][5] = { 950 }
   H.Item(d, 511, "Prepared Incense")
   H.Quest(d, 20, { name = "Traditions", level = 5, startNpcs = { 101 }, endNpcs = { 101 },
     objectives = { o = { 760 }, i = { 511 } }, reqSource = { 510 } })
@@ -214,7 +228,9 @@ T("I9 items a quest needs first (bought): the buy comes before the object they a
     p:SetLog({ H.Log(20, false, { { text = "Incense Burner used: 0/1", finished = false } }) })
     local route = H.Plan(m, p, { level = 5, pos = { map = 1, x = 50, y = 50 }, hasItem = function(id) return bags[id] == true end })
     local work = {}
-    for _, s in ipairs(route.steps) do if s.kind == "work" then work[#work + 1] = BBQ.Planner.StepText(m, s) end end
+    for _, s in ipairs(route.steps) do
+      if s.kind == "work" then work[#work + 1] = BBQ.Planner.StepText(m, s) end
+    end
     return work, m
   end
   local work = run({})

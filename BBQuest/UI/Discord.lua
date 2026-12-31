@@ -1,15 +1,9 @@
--- BB Quest: "Join our Discord" - the server's invite link, ready to copy
+-- BB Quest: "Join our Discord", the invite link ready to copy
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- The game cannot open a web page, and addons cannot write to the clipboard, so the link is shown selected in an edit
--- box: Ctrl+C copies it, then it goes into a web browser or Discord's "Join a Server". The button is Discord's own
--- blurple so it stands out on the page; it sits at the top right of the quest window's Settings page, and
--- /bbq discord opens the same window.
---
--- Once per account, at a login, the same window opens by itself to announce the Discord (also for players who already
--- use the addon). Closing it in any way (Got it, the X, Escape) remembers that in
--- the account record (discordSeen), so it never comes back. Not while the setup wizard is due (it waits for a later
--- login), not in combat (it waits for combat to end).
+-- addons can't open a web page or write to the clipboard, so the link sits selected in an edit box for Ctrl+C
+-- opens from the button on the Settings page or /bbq discord
+-- also opens by itself once per account at a login, to announce the Discord. closing it any way sets discordSeen so it never
+-- comes back. not while the setup wizard is due (waits for a later login), and not in combat
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L
@@ -28,7 +22,8 @@ local popup
 function Wg.DiscordButton(parent, text, w, h, onClick)
   local b = Wg.Button(parent, "", w or 130, h or 20, onClick or function() UI.ShowDiscord() end)
   local c, hv = Wg.BLURPLE, Wg.BLURPLE_HOVER
-  Wg.Fill(b, c); Wg.Border(b, hv)
+  Wg.Fill(b, c)
+  Wg.Border(b, hv)
   b.restBorder = hv
   local icon = b:CreateTexture(nil, "OVERLAY")
   icon:SetSize(14, 14)
@@ -61,20 +56,28 @@ local function create()
   Wg.TitleBar(f, L["Join our Discord"], Wg.CHAT_ICON)
   Wg.CloseButton(f, function() f:Hide() end)
   local hint = Wg.Text(f, "GameFontHighlightSmall")
-  hint:SetPoint("TOPLEFT", 12, -(Wg.TITLE_H + 10)); hint:SetPoint("RIGHT", -12, 0)
+  hint:SetPoint("TOPLEFT", 12, -(Wg.TITLE_H + 10))
+  hint:SetPoint("RIGHT", -12, 0)
   Wg.TextColor(hint, TH.text)
   f.hint = hint
   local box = Wg.Box(f)
-  box:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", -2, -10); box:SetPoint("RIGHT", -10, 0)
+  box:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", -2, -10)
+  box:SetPoint("RIGHT", -10, 0)
   box:SetHeight(28)
   local edit = CreateFrame("EditBox", nil, box)
-  edit:SetPoint("TOPLEFT", 8, -4); edit:SetPoint("BOTTOMRIGHT", -8, 4)
+  edit:SetPoint("TOPLEFT", 8, -4)
+  edit:SetPoint("BOTTOMRIGHT", -8, 4)
   edit:SetAutoFocus(false)
   edit:SetFontObject(ChatFontNormal or "GameFontHighlight")
   Wg.TextColor(edit, TH.plain)
   edit:SetScript("OnEscapePressed", function() f:Hide() end)
   -- keep the link as written: typing is undone
-  edit:SetScript("OnTextChanged", function(self, user) if user then self:SetText(ns.DISCORD); self:HighlightText() end end)
+  edit:SetScript("OnTextChanged", function(self, user)
+    if user then
+      self:SetText(ns.DISCORD)
+      self:HighlightText()
+    end
+  end)
   edit:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
   f.edit = edit
   local done = UI.makeButton(f, L["Close"], 90, 22)
@@ -109,7 +112,7 @@ function UI.ShowDiscord(announce)
   return popup
 end
 
--- The one-time announcement ------------------------------------------------------------------------------------------
+-- The one-time announcement
 
 function UI.DiscordAnnounceDue()
   local a = BBQ.Store and BBQ.Store.account

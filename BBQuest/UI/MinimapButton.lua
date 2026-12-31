@@ -91,7 +91,13 @@ function UI.SetMinimapButton(show)
   BBQuestDB.ui.minimap = BBQuestDB.ui.minimap or { angle = 200 }
   BBQuestDB.ui.minimap.hide = not show
   create()
-  if UI.minimapButton then if show then UI.minimapButton:Show() else UI.minimapButton:Hide() end end
+  if UI.minimapButton then
+    if show then
+      UI.minimapButton:Show()
+    else
+      UI.minimapButton:Hide()
+    end
+  end
 end
 
 local f = CreateFrame("Frame")

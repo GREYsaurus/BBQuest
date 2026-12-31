@@ -1,17 +1,11 @@
 -- BB Quest: auto accept and turn in
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- With the setting on (off by default), talking to a quest giver:
---   * turns in the quests in your log that are ready there, and picks the quests the guide would do there (the route's,
---     or any your settings, level and prerequisites allow; a quest that closes another branch only when the route has
---     it; other quests the giver offers are left for you);
---   * accepts a quest whose details window opens, unless you have ignored it in the guide, or it is an escort, a
---     timed quest or one that flags you for PvP (those you accept yourself, when you are ready: their window stays open);
---   * completes a turn-in and takes the reward when there is nothing to choose; with a choice of rewards it stops and
---     lets you pick.
--- Hold Shift while talking to the giver to do it all by hand. It only presses the quest window's own buttons, the way you
--- would; it never moves you or picks a reward for you.
--- Setting: "autoQuest" (Settings view).
+-- off by default ("autoQuest"). when talking to a quest giver it:
+--   turns in what's ready, and picks the quests the guide would do. one that closes another branch only when the route has
+--     it, other offers are left alone
+--   accepts a quest whose window opens. not ignored ones, escorts, timed ones or ones that flag for PvP, those stay open
+--   takes the reward when there's nothing to choose, else it stops
+-- hold Shift to do it by hand. only presses the quest window's own buttons
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L
@@ -47,10 +41,10 @@ function A.RoutePickups()
   return { ids = ids, names = names }
 end
 
--- A quest to pick at the giver: one the route picks up, or any the guide would do (available in its evaluation: your
--- settings, level and prerequisites allow it), not only the route's next 30 steps (with only those, Aid For The
--- Refugees and The Fate of a Loved One were left). A quest that closes another branch only when the route has it;
--- other versions of the same quest (the same name: one per race) close no branch.
+-- a quest to pick at the giver: one the route picks up, or any the guide would do (available in its evaluation)
+-- just the next 30 steps wasn't enough, Aid For The Refugees and The Fate of a Loved One got left behind
+-- one that closes another branch only when the route has it. other versions of the same quest (same name, one per race)
+-- don't close a branch
 function A.Wanted(id, want)
   if not id then return false end
   if want.ids[id] then return true end
@@ -102,7 +96,8 @@ function A.Gossip()
   local G = C_GossipInfo
   for _, q in ipairs((G.GetActiveQuests and G.GetActiveQuests()) or {}) do
     if q.isComplete and q.questID and fresh("active:" .. q.questID) then
-      G.SelectActiveQuest(q.questID); return "turnin", q.questID
+      G.SelectActiveQuest(q.questID)
+      return "turnin", q.questID
     end
   end
   local want = A.RoutePickups()
@@ -110,13 +105,18 @@ function A.Gossip()
     local id = q.questID
     if A.Wanted(id, want) and not ignored(id)
       and fresh("available:" .. id) then
-      G.SelectAvailableQuest(id); return "pickup", id
+      G.SelectAvailableQuest(id)
+      return "pickup", id
     end
   end
   -- a quest of yours has you talk to this NPC: its dialogue option
   local opt = A.TalkOption(G)
   -- noted before the option is picked: picking it may close the window (the talk is noted once, Progress keeps a set)
-  if opt and fresh("option:" .. tostring(opt)) then A.NoteTalk(); G.SelectOption(opt); return "option", opt end
+  if opt and fresh("option:" .. tostring(opt)) then
+    A.NoteTalk()
+    G.SelectOption(opt)
+    return "option", opt
+  end
   return nil
 end
 
@@ -133,12 +133,10 @@ function A.NpcId()
   return tonumber(id)
 end
 
--- Is there an open "talk to" objective for this NPC in your log (the data marks it, or the guide words it "talk
--- to" / "listen to"), or an item it gives through its dialogue? The Strange Hermit (93159): its dialogue was left to
--- the player.
--- npcName: the NPC's name as the game shows it; matches too, for a copy of the NPC under another creature id than the
--- data's (Desperate Times: Elaadrin Evengale in the sanctum was not known by id).
--- Returns true/false, the quest ids, and for each the objective's NPC id (as the data has it).
+-- is there an open "talk to" objective for this NPC (the data marks it, or the guide words it "talk to" / "listen to"),
+-- or an item it gives through its dialogue? The Strange Hermit (93159) was left to the player without this
+-- npcName also matches, for a copy of the NPC under another id (Desperate Times: Elaadrin Evengale in the sanctum)
+-- gives true/false, the quest ids, and each objective's NPC id as the data has it
 function A.TalkWanted(npcId, npcName)
   local model, progress = R.model, R.progress
   if not ((npcId or npcName) and model and progress) then return false end
@@ -154,10 +152,16 @@ function A.TalkWanted(npcId, npcName)
         if not here and o.kind == "item" and npcId then
           local n = model:Npc(npcId)
           if n and type(n.friendly) == "string" and n.friendly ~= "" then
-            for _, d in ipairs(o.droppers or {}) do if d == npcId then here = true end end
+            for _, d in ipairs(o.droppers or {}) do
+              if d == npcId then here = true end
+            end
           end
         end
-        if here and BBQ.Objectives.Done(progress, id, o) ~= true then ids[#ids + 1] = id; objIds[#ids] = o.id; break end
+        if here and BBQ.Objectives.Done(progress, id, o) ~= true then
+          ids[#ids + 1] = id
+          objIds[#ids] = o.id
+          break
+        end
       end
     end
   end
@@ -184,15 +188,17 @@ function A.TalkOption(G)
   return nil
 end
 
--- The older greeting window (an NPC with several quests): the same, by line number.
--- A title in the greeting window, which may give no quest id: the quests of that name this giver starts
--- (Model:OfferedNamed), one the guide would do; not the same title from another giver (Camping 101: Cooking has one
--- for each race). A giver the data does not know: the route's pick-ups by title.
+-- the older greeting window (an NPC with several quests): the same, by line number
+-- it may give no quest id, only a title: then the quests of that name this giver starts (Model:OfferedNamed), if the guide
+-- would do one. not the same title from another giver (Camping 101: Cooking has one per race). for a giver the data doesn't
+-- know: the route's pick-ups by title
 function A.TitleWanted(title, want)
   local name = title and (BBQ.QuestGiver and BBQ.QuestGiver.Clean(title) or title)
   if not name then return false end
   local ids = R.model and R.model:OfferedNamed(name, A.NpcId(), A.NpcName()) or {}
-  for _, id in ipairs(ids) do if A.Wanted(id, want) then return true end end
+  for _, id in ipairs(ids) do
+    if A.Wanted(id, want) then return true end
+  end
   return #ids == 0 and want.names[name] == true
 end
 
@@ -201,7 +207,10 @@ function A.Greeting()
   for i = 1, (GetNumActiveQuests and GetNumActiveQuests() or 0) do
     local title, complete = GetActiveTitle(i)
     local id = GetActiveQuestID and GetActiveQuestID(i)
-    if complete and fresh("active:" .. tostring(id or title)) then SelectActiveQuest(i); return "turnin", id or title end
+    if complete and fresh("active:" .. tostring(id or title)) then
+      SelectActiveQuest(i)
+      return "turnin", id or title
+    end
   end
   local want = A.RoutePickups()
   for i = 1, (GetNumAvailableQuests and GetNumAvailableQuests() or 0) do
@@ -210,7 +219,8 @@ function A.Greeting()
     id = tonumber(id)
     if ((id and A.Wanted(id, want)) or (not id and A.TitleWanted(title, want)))
       and not ignored(id) and fresh("available:" .. tostring(id or title)) then
-      SelectAvailableQuest(i); return "pickup", id or title
+      SelectAvailableQuest(i)
+      return "pickup", id or title
     end
   end
   return nil
@@ -225,7 +235,10 @@ function A.Kept(id)
   local _, flags = model:Special(q, R.Faction and R.Faction() or nil)
   -- an escort by its objective's words (Model:IsEscort), not the game's "party accept" flag, which also marks scripted
   -- events: Hidden Enemies (5727, speak to Neeru Fireblade) was left to you
-  return model:IsEscort(q) and "escort" or flags.timed and "timed" or model:FlagsPvp(q) and "pvp" or nil
+  if model:IsEscort(q) then return "escort" end
+  if flags.timed then return "timed" end
+  if model:FlagsPvp(q) then return "pvp" end
+  return nil
 end
 
 -- A quest's details window: accept it, unless it is ignored in the guide, or an escort or a timed quest.
@@ -294,7 +307,10 @@ end
 -- The turn-in's "what you still need" page: continue when the quest can be completed.
 function A.Progress()
   if not A.On() then return false end
-  if IsQuestCompletable and IsQuestCompletable() then CompleteQuest(); return true end
+  if IsQuestCompletable and IsQuestCompletable() then
+    CompleteQuest()
+    return true
+  end
   return false
 end
 

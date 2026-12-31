@@ -1,10 +1,8 @@
--- BB Quest: "report a problem" - a copyable text about one quest, ready to paste into a CurseForge comment
+-- BB Quest: "report a problem", text about one quest to paste into a CurseForge comment
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- WoW addons cannot write to the clipboard, so the text is shown selected in an edit box: Ctrl+C copies it.
--- The text names the quest, the step, where you stand and your level, race and class; never your name or realm. It ends
--- with the quest state as numbers (Core/Snapshot.lua: completed quests, quest log counts, settings), so the route
--- can be planned again offline.
+-- addons can't write to the clipboard, so it's selected in an edit box for Ctrl+C
+-- quest, step, place, level, race and class, never a name or realm. ends with the Core/Snapshot.lua line so I can plan the
+-- route again offline
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L
@@ -22,13 +20,16 @@ local function create()
   Wg.TitleBar(f, L["Report a problem"], Wg.BUG)
   Wg.CloseButton(f, function() f:Hide() end)
   local hint = Wg.Text(f, "GameFontHighlightSmall")
-  hint:SetPoint("TOPLEFT", 12, -(Wg.TITLE_H + 10)); hint:SetPoint("RIGHT", -12, 0)
+  hint:SetPoint("TOPLEFT", 12, -(Wg.TITLE_H + 10))
+  hint:SetPoint("RIGHT", -12, 0)
   hint:SetText(L["Press Ctrl+C to copy, then paste it into #bug-reports on the guide's Discord (discord.gg/2e2tkJx5k5), a CurseForge comment or a GitHub issue (GREYsaurus/BBQuest), and add what looks wrong."])
   Wg.TextColor(hint, TH.muted)
   local box = Wg.Box(f)
-  box:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", -2, -8); box:SetPoint("BOTTOMRIGHT", -10, 40)
+  box:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", -2, -8)
+  box:SetPoint("BOTTOMRIGHT", -10, 40)
   local scroll = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", 6, -6); scroll:SetPoint("BOTTOMRIGHT", -26, 6)
+  scroll:SetPoint("TOPLEFT", 6, -6)
+  scroll:SetPoint("BOTTOMRIGHT", -26, 6)
   local edit = CreateFrame("EditBox", nil, scroll)
   edit:SetMultiLine(true)
   edit:SetAutoFocus(false)
@@ -38,7 +39,12 @@ local function create()
   edit:SetWidth(400)
   edit:SetScript("OnEscapePressed", function() f:Hide() end)
   -- keep the text as written: typing is undone, so a stray key cannot spoil the report
-  edit:SetScript("OnTextChanged", function(self, user) if user and f.text then self:SetText(f.text); self:HighlightText() end end)
+  edit:SetScript("OnTextChanged", function(self, user)
+    if user and f.text then
+      self:SetText(f.text)
+      self:HighlightText()
+    end
+  end)
   scroll:SetScrollChild(edit)
   f.edit = edit
   local done = UI.makeButton(f, L["Close"], 90, 22)

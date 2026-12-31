@@ -1,33 +1,24 @@
--- BB Quest: zone by level - one zone at a time, for your level, and when to move on
+-- BB Quest: zone by level, one zone at a time and when to move on
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Routes to zones by level: after Durotar the Barrens, then whichever nearby zone is the next level bracket. On
--- reaching the low end of the next zone's bracket, a popup offers to move on; once accepted, the guide routes the
--- remaining turn-ins of the current zone and no pick-ups except breadcrumbs needed for the next zone. A zone with a
--- large bracket may get a suggestion halfway through, and later one to go back to it (the northern Barrens are lower
--- than the southern Barrens, so players usually do a zone in between). Pure functions (no WoW API):
---   * LevelZones.RANGES: each zone's level range. The classic ranges, and Wowhead's Forever zones guide for the new
---     ones (Zephras Isle 1-12, Riverglades 35-45, Mount Hyjal 55-60); Shen'dralas from its quests' levels (40-45).
---   * A zone's work for you: its quests (by where they are given) open to you now or later (available, waiting for a
---     level or an earlier quest), not grey (at most GREY levels below you), at most AHEAD levels above you, and not
---     class quests (they have their own popup). A zone is worth going to with MIN_WORK of
---     them, so a faction's zones pick themselves (no Westfall for the Horde, no Durotar for the Alliance).
---   * Its start: the higher of its range's low end and the level of its third-lowest work quest. A zone you left half
---     done starts at the quests you left: the southern Barrens after the northern Barrens.
---   * LevelZones.Offer: whether to suggest moving on now, and where:
---       done     - the zone has less than MIN_WORK left: anywhere for your level;
---       halfway  - a large range (LARGE levels or more) at its middle level, if you came in below it: anywhere for your
---                  level, a zone in between or one you left;
---       next     - a zone of a higher range whose low end you reached.
---     Never within STAY levels of arriving (no back and forth), unless the zone is done. Zones are ranked by their
---     start plus their distance (TRAVEL_LEVELS levels for each TRAVEL_YARDS yards), so the nearby zone wins a tie.
---   * LevelZones.Pick: the zone to begin with when the mode is switched on.
---   * LevelZones.ChainMaps: places nearby the route may go to while it stays in a zone, to finish quest
---     chains (Durotar has quests that go into Orgrimmar): the cities on the same continent where the next quest of a
---     chain from this zone is given or turned in. Only cities: a chain into the next zone (Conscript of the Horde, to
---     the Barrens) waits for moving on.
---   * LevelZones.WrapFocus: moving on: this zone's quests in your log, and quests to pick up here that are turned in
---     in the next zone (breadcrumbs); nothing else.
+-- after Durotar the Barrens, then whichever nearby zone is the next bracket. a popup offers to move on, then only the
+-- zone's remaining turn-ins and the breadcrumbs for the next zone get routed. no WoW API here
+--   RANGES     level range per zone. classic ones, plus Wowhead's Forever zones guide for the new zones (Zephras Isle
+--              1-12, Riverglades 35-45, Mount Hyjal 55-60). Shen'dralas is from its quests' levels (40-45)
+--   work       a zone's quests open to me now or later, at most GREY levels below and AHEAD above me, no class quests.
+--              it needs MIN_WORK of them, which also keeps the Horde out of Westfall without a faction rule
+--   start      the higher of the range's low end and the third-lowest work quest's level. so a half done zone starts at
+--              what's left: southern Barrens after northern Barrens
+--   Offer      whether to move on now, and where:
+--                done     less than MIN_WORK left: anywhere for my level
+--                halfway  at the middle of a big range (LARGE levels or more) if I came in below it: a zone in between, or
+--                         one I left. the Barrens need this, the north is much lower than the south
+--                next     reached the low end of a higher zone
+--              never within STAY levels of arriving unless the zone is done, else it goes back and forth. ranked by
+--              start plus distance (TRAVEL_LEVELS levels per TRAVEL_YARDS yards), so the closer one wins a tie
+--   Pick       the zone to begin with when the mode is switched on
+--   ChainMaps  cities on the same continent a chain from this zone goes into (Durotar into Orgrimmar). only cities, a
+--              chain into the next zone (Conscript of the Horde) waits for moving on
+--   WrapFocus  moving on: this zone's quests in the log, and pick-ups here that turn in in the next zone
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -119,7 +110,8 @@ local function given(model)
           if p.map and LZ.RANGES[p.map] and not seen[p.map] then
             seen[p.map] = true
             by[p.map] = by[p.map] or {}
-            local t = by[p.map]; t[#t + 1] = id
+            local t = by[p.map]
+            t[#t + 1] = id
           end
         end
       end
@@ -228,7 +220,9 @@ end
 function LZ.WrapFocus(model, eval, cur, nxt)
   local set = {}
   local function has(points, map)
-    for _, p in ipairs(points) do if p.map == map then return true end end
+    for _, p in ipairs(points) do
+      if p.map == map then return true end
+    end
     return false
   end
   for id, st in pairs(eval.state) do
@@ -250,8 +244,12 @@ function LZ.ChainMaps(model, eval, map)
   local home = model:Map(map)
   local cont = home and home.continent
   local function here(q)
-    for _, p in ipairs(model:StartPoints(q)) do if p.map == map then return true end end
-    for _, p in ipairs(model:EndPoints(q)) do if p.map == map then return true end end
+    for _, p in ipairs(model:StartPoints(q)) do
+      if p.map == map then return true end
+    end
+    for _, p in ipairs(model:EndPoints(q)) do
+      if p.map == map then return true end
+    end
     return false
   end
   local function add(points)
@@ -270,8 +268,12 @@ function LZ.ChainMaps(model, eval, map)
           if pq and here(pq) then follows = true end
         end
       end
-      if follows then add(model:StartPoints(q)); add(model:EndPoints(q))
-      elseif q and here(q) then add(model:EndPoints(q)) end -- given here, turned in in a city (Neeru Fireblade)
+      if follows then
+        add(model:StartPoints(q))
+        add(model:EndPoints(q))
+      elseif q and here(q) then -- given here, turned in in a city (Neeru Fireblade)
+        add(model:EndPoints(q))
+      end
     end
   end
   return out

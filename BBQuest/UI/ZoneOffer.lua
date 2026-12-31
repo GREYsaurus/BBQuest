@@ -1,13 +1,10 @@
 -- BB Quest: the "next zone" offer (zone by level)
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- With the "Zone by level" scope (Core/LevelZones.lua), a small popup when it is time to move on: you
--- reached the next zone's level, you are halfway through a zone with a large level range, or the zone is nearly done.
--- Same place and look as the class quest offer (UI/ClassOffer.lua), which comes first; the dungeon offer waits for it.
---   Move on  - the route finishes this zone's quests in your log and picks up the quests that lead to the next zone,
---              then takes you there (R.MoveOnZone);
---   Not now  - asks again after your next level-up or login.
--- The X is "Not now". It never shows in combat; the next route update after combat shows it.
+-- popup when it's time to move on (Core/LevelZones.lua): reached the next zone's level, halfway through a big one, or nearly
+-- done here. the class quest offer comes first, the dungeon offer waits for this one
+--   Move on  finishes this zone's quests in the log, picks up the ones that lead on, then goes there (R.MoveOnZone)
+--   Not now  asks again after the next level-up or login. the X does the same
+-- never in combat, the next route update after combat shows it
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L

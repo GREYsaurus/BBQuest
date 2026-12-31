@@ -24,7 +24,9 @@ local function world()
 end
 local function setup(level, done)
   local dq = {}
-  for _, e in ipairs(DUNGEONS) do for _, id in ipairs(e[4]) do dq[id] = { name = e[1], raid = e[2], min = e[3] } end end
+  for _, e in ipairs(DUNGEONS) do
+    for _, id in ipairs(e[4]) do dq[id] = { name = e[1], raid = e[2], min = e[3] } end
+  end
   local m = H.Model(world(), nil, { dungeonQuests = dq })
   local p = H.Progress(done or {})
   local o = { level = level, include = { dungeon = true }, pos = { map = 1, x = 21, y = 21 }, scope = { [1] = true } }
@@ -46,7 +48,9 @@ T("DR1 suggested from 2 levels below the top of the range, never a raid, not whe
   local list = suggest(m, eval, 18)
   H.eq(#list, 1, "level 18: one suggestion (the raid is never suggested)")
   local e = list[1]
-  H.eq(e.name, "Fixture Deeps", "the dungeon"); H.eq(e.max, 20, "top level 20"); H.ok(e.offer, "offered")
+  H.eq(e.name, "Fixture Deeps", "the dungeon")
+  H.eq(e.max, 20, "top level 20")
+  H.ok(e.offer, "offered")
   H.deepEq(e.quests, { 101, 102 }, "its open quests: not the other faction's")
   H.eq(e.chain, 4, "with the two quests leading to Deep One")
   H.ok(e.why[2]:find("2 levels until its top level"), "says when: " .. e.why[2])
@@ -55,7 +59,8 @@ T("DR1 suggested from 2 levels below the top of the range, never a raid, not whe
   H.ok(suggest(m, eval, 20)[1].offer, "level 20: still offered at the top level")
   m, _, eval = setup(21)
   e = suggest(m, eval, 21)[1]
-  H.ok(e and not e.offer, "level 21: listed, but no popup"); H.ok(e.why[2]:find("past its range"), e.why[2])
+  H.ok(e and not e.offer, "level 21: listed, but no popup")
+  H.ok(e.why[2]:find("past its range"), e.why[2])
   H.eq(#DR.Suggestions(m, eval, { level = 21, dungeons = DUNGEONS }), 0, "no level range: never suggested")
 end)
 
@@ -89,7 +94,8 @@ T("DR3 nothing left: no suggestion; a chain that cannot be done is not counted",
   local m2 = H.Model(d, nil, { dungeonQuests = dq })
   local ctx = H.Ctx(m2, H.Progress({}), { level = 19, include = { dungeon = true } })
   local set, own = DR.Chain(m2, BBQ.Eligibility.New(ctx):Evaluate(), { 101, 102 })
-  H.deepEq(own, { 102 }, "only Deep Two"); H.no(set[2], "no part of a broken chain")
+  H.deepEq(own, { 102 }, "only Deep Two")
+  H.no(set[2], "no part of a broken chain")
 end)
 
 T("DR4 a run routes the chain on any map and nothing else", function()
@@ -122,10 +128,14 @@ T("DR5 inside the dungeon: the log's objectives, done ones with their turn-in, q
   local ids = { 101, 102, 103, 106, 107 }
   local items = DR.Inside(m, eval(), p, ids)
   H.eq(#items, 3, "the three in the log; Deep Alliance and Return Satchel (not yet) left out")
-  H.eq(items[1].id, 101); H.ok(items[1].done and items[1].who == "Vale Elder" and items[1].map == 1, "done: turned in outside")
-  H.eq(items[2].id, 102); H.eq(#items[2].objectives, 2, "objectives from the log")
-  H.eq(items[2].objectives[1].text, "Deep Thing slain: 3/8"); H.ok(items[2].objectives[2].finished, "finished flag kept")
-  H.eq(items[3].id, 106); H.ok(items[3].inside, "no turn-in outside: turned in in here")
+  H.eq(items[1].id, 101)
+  H.ok(items[1].done and items[1].who == "Vale Elder" and items[1].map == 1, "done: turned in outside")
+  H.eq(items[2].id, 102)
+  H.eq(#items[2].objectives, 2, "objectives from the log")
+  H.eq(items[2].objectives[1].text, "Deep Thing slain: 3/8")
+  H.ok(items[2].objectives[2].finished, "finished flag kept")
+  H.eq(items[3].id, 106)
+  H.ok(items[3].inside, "no turn-in outside: turned in in here")
   -- turned in inside: its follow-up is picked up in there
   p = H.Progress({ [1] = true, [2] = true, [106] = true })
   p:SetLog({ H.Log(102, false) })
@@ -148,8 +158,12 @@ T("DR6 inside the dungeon: quests that start from an item found in there (a head
   local eval = BBQ.Eligibility.New(H.Ctx(m, p, { level = 19, include = { dungeon = true } })):Evaluate()
   local items = DR.Inside(m, eval, p, { 108, 109 }, function() return false end)
   H.eq(#items, 2, "both listed")
-  H.eq(items[1].starter.name, "Deep Head"); H.deepEq(items[1].starter.from, { "Deep Thing" }); H.eq(items[1].starter.kind, "npc")
-  H.eq(items[2].starter.name, "Deep Crest"); H.deepEq(items[2].starter.from, { "Old Banner" }); H.eq(items[2].starter.kind, "object")
+  H.eq(items[1].starter.name, "Deep Head")
+  H.deepEq(items[1].starter.from, { "Deep Thing" })
+  H.eq(items[1].starter.kind, "npc")
+  H.eq(items[2].starter.name, "Deep Crest")
+  H.deepEq(items[2].starter.from, { "Old Banner" })
+  H.eq(items[2].starter.kind, "object")
   H.no(items[1].starter.have, "not in the bags")
   items = DR.Inside(m, eval, p, { 108, 109 }, function(id) return id == 50 end)
   H.ok(items[1].starter.have and not items[2].starter.have, "the head in the bags")
@@ -242,7 +256,8 @@ T("DR9 a run picks up all of the dungeon's quests before working any of them; ch
   local ctx = H.Ctx(m2, p2, { level = 16, include = { dungeon = true }, pos = { map = 1, x = 21, y = 21 } })
   local ev = BBQ.Eligibility.New(ctx):Evaluate()
   local set, own = DR.Chain(m2, ev, { 101, 102, 103 })
-  ctx.focus = set; ctx.runOwn = {}
+  ctx.focus = set
+  ctx.runOwn = {}
   for _, id in ipairs(own) do ctx.runOwn[id] = true end
   route = BBQ.Planner.Plan(m2, ctx)
   local w1, pick = H.StepIndex(route, "work", 1), H.StepIndex(route, "pickup", 101)

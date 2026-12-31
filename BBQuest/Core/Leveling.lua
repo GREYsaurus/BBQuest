@@ -1,17 +1,12 @@
 -- BB Quest: quest experience, for the Leveling (beta) route preset
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- An optimized route, closer to a leveling guide, for players who want to use the addon and still level efficiently
--- from 1 to 60. Listed as beta: tuned offline, and being tried on a new character with the Zone by level scope.
---
--- Pure functions (no WoW API). Rewards come from the installed QuestieDB's QuestXP support table for WoW Forever
--- (`model.xp`, [quest] = { quest level, experience }: classic values updated from players' traces, read at runtime like
--- the quest data, never bundled). A quest below you gives less, as in the classic game: all of it up to 5 levels
--- below, then 80, 60, 40, 20% and 10% from 10 levels below. With the preset (Score.PRESETS.leveling), the planner
---   * skips pickups of quests LOW_DIFF or more levels below you (60% of their experience or less), unless one of their
---     follow-ups is worth doing (LeadsOn); a run (class quest, dungeon, zone move) still takes its whole chain;
---   * gives each step a bonus for the experience it brings (Value: the reward against a typical quest of your level).
--- Not modelled: the time a quest takes (kill counts, drop chances), mob experience on the way, rested experience.
+-- closer to a leveling guide than the other presets. beta: tuned offline, still being tried on a new character
+-- rewards are QuestieDB's QuestXP table (`model.xp`, [quest] = { quest level, experience }), read at runtime. full xp up
+-- to 5 levels below me, then 80, 60, 40, 20% and 10% from 10 levels below. with Score.PRESETS.leveling the planner:
+--   skips pickups LOW_DIFF or more levels below me, unless a follow-up is worth it (LeadsOn). runs still take their
+--     whole chain
+--   gives each step a bonus for its xp (Value: the reward against a typical quest of my level)
+-- not in here: how long a quest takes, mob xp on the way, rested xp
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -71,11 +66,16 @@ function LV.Ref(model, level)
     end
     by = {}
     for l, list in pairs(lists) do
-      if #list >= 5 then table.sort(list); by[l] = list[math.floor((#list + 1) / 2)] end
+      if #list >= 5 then
+        table.sort(list)
+        by[l] = list[math.floor((#list + 1) / 2)]
+      end
     end
     model._xpRef = by
   end
-  for l = level, 1, -1 do if by[l] then return by[l] end end
+  for l = level, 1, -1 do
+    if by[l] then return by[l] end
+  end
   return nil
 end
 
@@ -83,9 +83,15 @@ end
 -- the cache, a little stutter running around with the preset): { value = {}, skip = {} }, false for "nil".
 local function cache(model, level)
   local c = model._lvCache
-  if not c then c = {}; model._lvCache = c end
+  if not c then
+    c = {}
+    model._lvCache = c
+  end
   local l = c[level]
-  if not l then l = { value = {}, skip = {} }; c[level] = l end
+  if not l then
+    l = { value = {}, skip = {} }
+    c[level] = l
+  end
   return l
 end
 
@@ -106,7 +112,10 @@ end
 -- kept on the model (it does not depend on where you are).
 function LV.Footprint(model, id)
   local cache = model._lvFoot
-  if not cache then cache = {}; model._lvFoot = cache end
+  if not cache then
+    cache = {}
+    model._lvFoot = cache
+  end
   local v = cache[id]
   if v ~= nil then return v or nil end
   local q = model:Quest(id)
@@ -127,7 +136,10 @@ function LV.Footprint(model, id)
       local pts = o.points and O.CampPoints(model, o) or nil
       if pts and #pts > 0 then
         local p, d = nearest(pts)
-        if not p then total = nil break end
+        if not p then
+          total = nil
+          break
+        end
         total, at = total + d, p
       end
     end
@@ -232,7 +244,9 @@ function LV.ZoneLead(model, id)
   local starts, ends = model:StartPoints(q) or {}, model:EndPoints(q) or {}
   if #starts == 0 or #ends == 0 then return false end
   local from = {}
-  for _, p in ipairs(starts) do if p.map then from[p.map] = true end end
+  for _, p in ipairs(starts) do
+    if p.map then from[p.map] = true end
+  end
   local caps = BBQ.Model and BBQ.Model.CAPITALS or {}
   local elsewhere = false
   for _, p in ipairs(ends) do
@@ -242,10 +256,9 @@ function LV.ZoneLead(model, id)
   return elsewhere
 end
 
--- Not worth having at `level`: ABANDON_DIFF or more levels below you (grey), with no follow-up down its chain that is
--- not grey (to CHAIN_DEPTH), not in a chain to a dungeon or class quest, and no lead into a new zone. The abandon
--- suggestion (AbandonList) and the pickup skip (Skip) both use it, so the route never picks up what it then asks you
--- to abandon.
+-- not worth having at `level`: ABANDON_DIFF or more below me (grey), no follow-up that isn't grey (to CHAIN_DEPTH), not
+-- in a chain to a dungeon or class quest, no lead into a new zone
+-- AbandonList and Skip both use this, else the route would pick up what it then asks me to abandon
 function LV.Drop(model, id, level, dungeon)
   local ql = questLevel(model, id)
   return ql ~= nil and level - ql >= LV.ABANDON_DIFF
@@ -253,12 +266,12 @@ function LV.Drop(model, id, level, dungeon)
     and not LV.InSpecialChain(model, id, dungeon) and not LV.ZoneLead(model, id)
 end
 
--- Quests in your log the leveling route suggests abandoning: low-level quests not worked at all. ABANDON_DIFF or more
--- levels below you (grey), nothing of them done yet, no follow-up anywhere down its chain that is not grey (LeadsOn to
--- CHAIN_DEPTH: a chain that leads to higher-level quests is kept for when you come back to the zone), not kept
--- (opts.keep: { [id] = true }), not part of a run (opts.skip), and not in a chain to a dungeon or class quest
--- (opts.dungeon: { [id] = true }; it will be done eventually), and not a lead into a new zone (ZoneLead). Advisory:
--- the guide never abandons a quest by itself. Returns { { id, name, level, share } }, the least worth first.
+-- low quests in the log worth abandoning: grey with nothing done yet, and nothing further down the chain that isn't
+-- grey either (LeadsOn to CHAIN_DEPTH). never:
+--   kept ones (opts.keep: { [id] = true }) or quests of a run (opts.skip)
+--   a chain to a dungeon or class quest (opts.dungeon: { [id] = true }), I'll do those eventually
+--   a lead into a new zone (ZoneLead)
+-- only a suggestion. gives { { id, name, level, share } }, least worth first
 function LV.AbandonList(model, progress, level, opts)
   opts = opts or {}
   local out = {}

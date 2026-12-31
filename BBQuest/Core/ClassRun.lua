@@ -1,20 +1,12 @@
--- BB Quest: class quest runs - "a class quest for you: route only it until it's done"
+-- BB Quest: class quest runs, "a class quest for you: route only it until it's done"
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Class quest runs work like dungeon runs: when a class quest becomes available, or is already in the log, a popup
--- offers to route only that quest until it is done. Pure functions (no WoW API):
---   * ClassRun.IsClass: a class quest (a class QuestSort: Schema.SORT_CLASS, or a requiredClasses mask of at most
---     MAX_CLASSES classes).
---   * ClassRun.Offers: the class quests to offer a run for: open for this character now (available, in the log or
---     ready to turn in), not declined. In your log first, then the lowest level.
---   * ClassRun.Focus: what a run of a class quest routes: that quest, or once it is turned in the next class quest of
---     its chain that is open now, with every prerequisite still to do (DungeonRun.Chain: on any map). Empty when the
---     chain has nothing open now (done, or the next one needs a higher level): the run is over, and that next quest is
---     offered on its own once it opens.
---   * ClassRun.CHAINS: quest chains offered the same way, though none of their quests is a class quest (the
---     sleeping bag chain, offered around level 16 to players who want the sleeping bag early for its extra
---     experience). Offered from the chain's level, or whatever your level once one of its
---     quests is in your log; a run follows the chain as it follows a class quest's.
+-- works like dungeon runs. a popup offers the run when a class quest opens or is already in the log. no WoW API here
+--   IsClass  a class QuestSort (Schema.SORT_CLASS), or a requiredClasses mask of at most MAX_CLASSES classes
+--   Offers   class quests open right now and not declined. ones in the log first, then lowest level
+--   Focus    what the run routes: that quest, then the next open one in its chain, with every prerequisite still
+--            to do. empty = the chain has nothing open right now, so the run is over
+--   CHAINS   chains that aren't class quests but get offered the same way (the sleeping bag one, around level 16).
+--            offered from the chain's level, or at any level once one of its quests is in the log
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -34,14 +26,18 @@ CR.CHAINS = {
     ids = { 79007, 79008, 79192, 79980, 79974, 79975, 79976 } },
 }
 CR.chainOf = {}
-for _, c in ipairs(CR.CHAINS) do for _, id in ipairs(c.ids) do CR.chainOf[id] = c end end
+for _, c in ipairs(CR.CHAINS) do
+  for _, id in ipairs(c.ids) do CR.chainOf[id] = c end
+end
 
 CR.MAX_CLASSES = 3 -- a mask allowing more classes is an ordinary quest with an exception, not a class quest
 
 -- How many classes a class mask allows (bits 1 to 11).
 local function classCount(mask)
   local n = 0
-  for c = 1, 11 do if U.HasBit(mask, c) then n = n + 1 end end
+  for c = 1, 11 do
+    if U.HasBit(mask, c) then n = n + 1 end
+  end
   return n
 end
 
@@ -100,7 +96,10 @@ function CR.Line(model, eval, id)
   local function walk(x, depth)
     if seen[x] or depth > 30 then return end
     seen[x] = true
-    if eval.state[x] ~= "completed" then ids[#ids + 1] = x return end
+    if eval.state[x] ~= "completed" then
+      ids[#ids + 1] = x
+      return
+    end
     for _, f in ipairs(model:RequiredBy(x) or EMPTY) do
       if CR.IsClass(model:Quest(f)) or CR.chainOf[x] and CR.chainOf[f] == CR.chainOf[x] then walk(f, depth + 1) end
     end

@@ -1,13 +1,11 @@
--- BB Quest: play together (the quest logs of group members who also run BB's Tour Guide)
+-- BB Quest: play together, the message format and what's shared
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Pure Lua: the message format and what is shared. The client side (sending, receiving, the group roster) is in
--- Group.lua. Group members running the guide send each other their quest log (quest ids, and which are ready to
--- turn in) as addon messages: nothing but those ids is sent, never a position, a name or a message of yours.
+-- group members with the guide send each other their quest ids and which are ready, nothing else. sending and receiving is
+-- in Group.lua
 --   "L<v>:<seq>:<i>/<n>:<ids>"  part i of n of a log; ids "123,456c" (c: ready to turn in); an empty log is one
 --                               part with no ids
---   "R<v>"                      "send me your log" (sent when you join a group or log in)
--- The route then prefers the quests a partner has too (Planner: ctx.together), so you do them at the same time.
+--   "R<v>"                      "send me your log" (sent on joining a group or logging in)
+-- the route then prefers quests a partner has too (Planner: ctx.together)
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -31,7 +29,10 @@ function T.Encode(log, seq)
   local chunks, cur = {}, {}
   local len = 0
   for _, it in ipairs(items) do
-    if #cur > 0 and len + 1 + #it > room then chunks[#chunks + 1] = table.concat(cur, ","); cur, len = {}, 0 end
+    if #cur > 0 and len + 1 + #it > room then
+      chunks[#chunks + 1] = table.concat(cur, ",")
+      cur, len = {}, 0
+    end
     cur[#cur + 1] = it
     len = len + #it + (#cur > 1 and 1 or 0)
   end
@@ -65,11 +66,19 @@ function Inbox:Add(sender, text)
   if not m or not sender then return nil end
   if m.kind == "request" then return "request" end
   local p = self.parts[sender]
-  if not p or p.seq ~= m.seq then p = { seq = m.seq, got = {}, count = 0 }; self.parts[sender] = p end
-  if not p.got[m.part] then p.got[m.part] = m.ids; p.count = p.count + 1 end
+  if not p or p.seq ~= m.seq then
+    p = { seq = m.seq, got = {}, count = 0 }
+    self.parts[sender] = p
+  end
+  if not p.got[m.part] then
+    p.got[m.part] = m.ids
+    p.count = p.count + 1
+  end
   if p.count < m.parts then return nil end
   local log = {}
-  for _, ids in pairs(p.got) do for id, ready in pairs(ids) do log[id] = ready end end
+  for _, ids in pairs(p.got) do
+    for id, ready in pairs(ids) do log[id] = ready end
+  end
   self.logs[sender], self.parts[sender] = log, nil
   return "log"
 end
@@ -78,9 +87,14 @@ end
 function Inbox:Keep(members)
   local gone = false
   for name in pairs(self.logs) do
-    if not (members and members[name]) then self.logs[name] = nil; gone = true end
+    if not (members and members[name]) then
+      self.logs[name] = nil
+      gone = true
+    end
   end
-  for name in pairs(self.parts) do if not (members and members[name]) then self.parts[name] = nil end end
+  for name in pairs(self.parts) do
+    if not (members and members[name]) then self.parts[name] = nil end
+  end
   return gone
 end
 

@@ -1,9 +1,7 @@
 -- BB Quest: the "next step" frame
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- A small movable frame with the first route step and short notes, and buttons: Map, Ignore (or Go there / Stop run),
--- Settings, plus link in chat, report a problem and Use item. Shown or hidden by the setting; in combat, showing,
--- hiding and resizing wait until combat ends. It never acts on its own.
+-- small movable frame with the first step, short notes and buttons: Map, Ignore (or Go there / Stop run), Settings, link in
+-- chat, report a problem, Use item. showing, hiding and resizing wait until combat ends
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -37,10 +35,19 @@ function NA.Create()
     local p, _, rp, x, y = self:GetPoint()
     Store.account.settings.nextPos = { p, rp, x, y }
   end
-  f:SetScript("OnDragStart", function(self) if not Wg.Locked(self) then self:StartMoving() end end)
-  f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos(self) end)
+  f:SetScript("OnDragStart", function(self)
+    if not Wg.Locked(self) then self:StartMoving() end
+  end)
+  f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    savePos(self)
+  end)
   local pos = Store.account.settings.nextPos
-  if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("TOP", UIParent, "TOP", 0, -120) end
+  if pos then
+    f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+  else
+    f:SetPoint("TOP", UIParent, "TOP", 0, -120)
+  end
   -- size grip (bottom-right corner; the Use item button sits left of it)
   Wg.ScaleGrip(f, function() return Store.account.settings.nextScale end,
     function(sc) Store.account.settings.nextScale = sc end,
@@ -51,21 +58,30 @@ function NA.Create()
 
   -- a journal page: the header is a note at the top ("BB's Tour Guide  pick up"), a dashed rule under it
   local strip = f:CreateTexture(nil, "BORDER")
-  strip:SetPoint("TOPLEFT", 1, -1); strip:SetPoint("TOPRIGHT", -1, -1); strip:SetHeight(HEAD_H)
+  strip:SetPoint("TOPLEFT", 1, -1)
+  strip:SetPoint("TOPRIGHT", -1, -1)
+  strip:SetHeight(HEAD_H)
   Wg.Color(strip, TH.bg, 0)
   local line = Wg.Dashes(f, TH.border)
-  line:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", PAD, 0); line:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT", -PAD, 0)
+  line:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", PAD, 0)
+  line:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT", -PAD, 0)
   local logo = f:CreateTexture(nil, "ARTWORK")
-  logo:SetSize(14, 14); logo:SetPoint("LEFT", strip, "LEFT", 6, 0); logo:SetTexture(Wg.ICON)
+  logo:SetSize(14, 14)
+  logo:SetPoint("LEFT", strip, "LEFT", 6, 0)
+  logo:SetTexture(Wg.ICON)
   f.head = Wg.Font(Wg.Text(f, "GameFontNormalSmall"), "note", 12)
-  f.head:SetPoint("LEFT", logo, "RIGHT", 6, 0); f.head:SetPoint("RIGHT", strip, "RIGHT", -8, 0); f.head:SetJustifyV("MIDDLE")
+  f.head:SetPoint("LEFT", logo, "RIGHT", 6, 0)
+  f.head:SetPoint("RIGHT", strip, "RIGHT", -8, 0)
+  f.head:SetJustifyV("MIDDLE")
   f.head:SetWordWrap(false)
   Wg.TextColor(f.head, TH.text)
 
   -- the step: icon and text in the heading font, a dashed rule, then the notes in the note font; a terracotta margin
   -- rule on the left, and the zone's passport stamp in the top-right corner
   local bar = f:CreateTexture(nil, "BORDER")
-  bar:SetPoint("TOPLEFT", 4, -(HEAD_H + 4)); bar:SetPoint("BOTTOMLEFT", 4, 34); bar:SetWidth(1)
+  bar:SetPoint("TOPLEFT", 4, -(HEAD_H + 4))
+  bar:SetPoint("BOTTOMLEFT", 4, 34)
+  bar:SetWidth(1)
   Wg.Color(bar, TH.accent, 0.8)
   f.stamp = Wg.Stamp(f, NA.STAMP)
   f.stamp:SetPoint("TOPRIGHT", -PAD + 2, -(HEAD_H + 3))
@@ -79,14 +95,18 @@ function NA.Create()
   f.stamp:SetScript("OnLeave", function() GameTooltip:Hide() end)
   f.stamp:Hide()
   f.icon = f:CreateTexture(nil, "ARTWORK")
-  f.icon:SetSize(16, 16); f.icon:SetPoint("TOPLEFT", PAD + 2, -(HEAD_H + PAD))
+  f.icon:SetSize(16, 16)
+  f.icon:SetPoint("TOPLEFT", PAD + 2, -(HEAD_H + PAD))
   f.text = Wg.Font(Wg.Text(f, "GameFontHighlight"), "head", 14)
-  f.text:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 6, 0); f.text:SetPoint("RIGHT", -(PAD + NA.STAMP_ROOM), 0)
+  f.text:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 6, 0)
+  f.text:SetPoint("RIGHT", -(PAD + NA.STAMP_ROOM), 0)
   Wg.TextColor(f.text, TH.text)
   f.rule = Wg.Dashes(f, TH.border)
-  f.rule:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -6); f.rule:SetPoint("RIGHT", -(PAD + NA.STAMP_ROOM), 0)
+  f.rule:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -6)
+  f.rule:SetPoint("RIGHT", -(PAD + NA.STAMP_ROOM), 0)
   f.why = Wg.Font(Wg.Text(f, "GameFontHighlightSmall"), "note", 13)
-  f.why:SetPoint("TOPLEFT", f.rule, "BOTTOMLEFT", 0, -6); f.why:SetPoint("RIGHT", -(PAD + NA.STAMP_ROOM), 0)
+  f.why:SetPoint("TOPLEFT", f.rule, "BOTTOMLEFT", 0, -6)
+  f.why:SetPoint("RIGHT", -(PAD + NA.STAMP_ROOM), 0)
   Wg.TextColor(f.why, TH.muted)
 
   f.report = Wg.IconButton(f, Wg.BUG, 14, L["Report a problem with this step"],
@@ -96,28 +116,48 @@ function NA.Create()
   f.link = Wg.IconButton(f, NA.LINK_ICON, 16, L["Link this quest in chat"], function() NA.LinkInChat(NA.cur.linkIds) end)
   f.link:SetPoint("RIGHT", f.report, "LEFT", -6, 0)
   f.head:SetPoint("RIGHT", f.link, "LEFT", -6, 0)
-  f.map = button(f, L["Map"], 64); f.map:SetPoint("BOTTOMLEFT", PAD, PAD)
-  f.skip = button(f, L["Ignore"], 64); f.skip:SetPoint("LEFT", f.map, "RIGHT", 4, 0)
-  f.open = button(f, L["Settings"], 64); f.open:SetPoint("LEFT", f.skip, "RIGHT", 4, 0)
+  f.map = button(f, L["Map"], 64)
+  f.map:SetPoint("BOTTOMLEFT", PAD, PAD)
+  f.skip = button(f, L["Ignore"], 64)
+  f.skip:SetPoint("LEFT", f.map, "RIGHT", 4, 0)
+  f.open = button(f, L["Settings"], 64)
+  f.open:SetPoint("LEFT", f.skip, "RIGHT", 4, 0)
   f.map:SetScript("OnClick", function()
     -- a leftover quest item: the button throws it away (after the game's question)
-    if NA.cur.junk and not NA.cur.step then BBQ.LeftoverUI.ThrowAway(NA.cur.junk.item) return end
+    if NA.cur.junk and not NA.cur.step then
+      BBQ.LeftoverUI.ThrowAway(NA.cur.junk.item)
+      return
+    end
     -- Leveling (beta): a low quest with nothing done; the button abandons it (after the game's question)
-    if NA.cur.abandon and not NA.cur.step then R.AskAbandon(NA.cur.abandon) return end
+    if NA.cur.abandon and not NA.cur.step then
+      R.AskAbandon(NA.cur.abandon)
+      return
+    end
     local s, z = NA.cur.step, NA.cur.zone
-    if s and s.loc and s.loc.x then ns.ShowOnMap({ mapID = s.loc.map, x = s.loc.x, y = s.loc.y, name = BBQ.Planner.StepText(R.model, s) })
-    elseif z and z.point then ns.ShowOnMap({ mapID = z.point.map, x = z.point.x, y = z.point.y, name = z.name .. " - " .. (z.point.who or "") }) end
+    if s and s.loc and s.loc.x then
+      ns.ShowOnMap({ mapID = s.loc.map, x = s.loc.x, y = s.loc.y, name = BBQ.Planner.StepText(R.model, s) })
+    elseif z and z.point then
+      ns.ShowOnMap({ mapID = z.point.map, x = z.point.x, y = z.point.y, name = z.name .. " - " .. (z.point.who or "") })
+    end
   end)
   -- "Ignore" for a step; "Go there" when the frame suggests the next zone
   f.skip:SetScript("OnClick", function()
     local s, z = NA.cur.step, NA.cur.zone
-    if NA.cur.junk and not s then R.KeepItem(NA.cur.junk.item, true)
-    elseif NA.cur.abandon and not s then R.KeepQuest(NA.cur.abandon.id, true)
-    elseif s and (s.kind == "flight" or s.kind == "sethearth") then R.DeclineErrand(s.key)
-    elseif s then R.SetIgnored(s.quests[1], true)
-    elseif z then R.SetTargetZone(z.map)
-    elseif NA.cur.run then R.StopRun()
-    elseif NA.cur.classRun then R.StopClassRun() end
+    if NA.cur.junk and not s then
+      R.KeepItem(NA.cur.junk.item, true)
+    elseif NA.cur.abandon and not s then
+      R.KeepQuest(NA.cur.abandon.id, true)
+    elseif s and (s.kind == "flight" or s.kind == "sethearth") then
+      R.DeclineErrand(s.key)
+    elseif s then
+      R.SetIgnored(s.quests[1], true)
+    elseif z then
+      R.SetTargetZone(z.map)
+    elseif NA.cur.run then
+      R.StopRun()
+    elseif NA.cur.classRun then
+      R.StopClassRun()
+    end
   end)
   f.skip:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -142,19 +182,23 @@ function NA.Create()
   -- the item (the game allows that only for a click by you, and it cannot be changed during combat).
   local tpl = "SecureActionButtonTemplate" .. (Wg.BACKDROP_TEMPLATE and (", " .. Wg.BACKDROP_TEMPLATE) or "")
   local use = CreateFrame("Button", "BBQuestUseItem", f, tpl)
-  use:SetSize(88, 20); use:SetPoint("BOTTOMRIGHT", -20, PAD)
+  use:SetSize(88, 20)
+  use:SetPoint("BOTTOMRIGHT", -20, PAD)
   Wg.Skin(use, "raised")
   Wg.Border(use, TH.accent)
   use:RegisterForClicks("AnyUp", "AnyDown")
   use:SetAttribute("type", "item")
   use.icon = use:CreateTexture(nil, "ARTWORK")
-  use.icon:SetSize(14, 14); use.icon:SetPoint("LEFT", 4, 0)
+  use.icon:SetSize(14, 14)
+  use.icon:SetPoint("LEFT", 4, 0)
   use.label = use:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  use.label:SetPoint("LEFT", use.icon, "RIGHT", 4, 0); use.label:SetPoint("RIGHT", -4, 0)
+  use.label:SetPoint("LEFT", use.icon, "RIGHT", 4, 0)
+  use.label:SetPoint("RIGHT", -4, 0)
   use.label:SetText(L["Use item"])
   Wg.TextColor(use.label, TH.plain)
   local hl = use:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetPoint("TOPLEFT", 1, -1); hl:SetPoint("BOTTOMRIGHT", -1, 1)
+  hl:SetPoint("TOPLEFT", 1, -1)
+  hl:SetPoint("BOTTOMRIGHT", -1, 1)
   Wg.Color(hl, TH.hover, 0.6)
   use:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -170,8 +214,15 @@ function NA.Create()
   local wait = CreateFrame("Frame")
   wait:SetScript("OnEvent", function(self)
     self:UnregisterEvent("PLAYER_REGEN_ENABLED")
-    if NA.pendingUse ~= nil then local id = NA.pendingUse; NA.pendingUse = nil; NA.SetUseItem(id or nil) end
-    if NA.pendingLayout then NA.pendingLayout = nil; NA.Layout(f) end
+    if NA.pendingUse ~= nil then
+      local id = NA.pendingUse
+      NA.pendingUse = nil
+      NA.SetUseItem(id or nil)
+    end
+    if NA.pendingLayout then
+      NA.pendingLayout = nil
+      NA.Layout(f)
+    end
   end)
   f.useWait = wait
   -- an item taken out of the bank changes no route (you had it either way): redraw the step so its bank line goes
@@ -218,7 +269,9 @@ function NA.StepText(step)
     if e.drop then line = line .. " " .. Wg.Hex(Wg.THEME.muted) .. "(" .. e.drop .. ")|r" end
     if #e.counts > 0 then
       local done = true
-      for _, c in ipairs(e.counts) do if c[1] < c[2] then done = false end end
+      for _, c in ipairs(e.counts) do
+        if c[1] < c[2] then done = false end
+      end
       line = line .. "   " .. Wg.Hex(done and Wg.THEME.good or Wg.THEME.accent) .. Pl.CountText(e.counts) .. "|r"
     end
     lines[#lines + 1] = line
@@ -251,7 +304,10 @@ function NA.StepText(step)
         local miss
         for _, item in ipairs(BBQ.Objectives.HandIns(R.model, o)) do
           local n = R.ItemCount and R.ItemCount(item)
-          if not (n and n > 0) and not BBQ.Objectives.Placeable(R.model, item) then miss = item break end
+          if not (n and n > 0) and not BBQ.Objectives.Placeable(R.model, item) then
+            miss = item
+            break
+          end
         end
         if miss and R.progress and BBQ.Objectives.Done(R.progress, t.quest, o) ~= true then
           local giver = R.model:Npc((o.vendors or {})[1] or 0)
@@ -293,14 +349,25 @@ end
 function NA.BankItems(step)
   if not (step and R.model and R.BankCount) then return nil end
   local ids, seen = {}, {}
-  local function want(id) if id and not seen[id] then seen[id] = true; ids[#ids + 1] = id end end
-  want(step.item); want(step.starter)
-  for _, t in ipairs(step.cluster and step.cluster.tasks or {}) do want(t.obj.useItem); if t.obj.kind == "item" then want(t.obj.id) end end
+  local function want(id)
+    if id and not seen[id] then
+      seen[id] = true
+      ids[#ids + 1] = id
+    end
+  end
+  want(step.item)
+  want(step.starter)
+  for _, t in ipairs(step.cluster and step.cluster.tasks or {}) do
+    want(t.obj.useItem)
+    if t.obj.kind == "item" then want(t.obj.id) end
+  end
   if step.kind == "work" or step.kind == "turnin" then
     for _, id in ipairs(step.quests or {}) do
       local q = R.model:Quest(id)
       want(q and q.sourceItem)
-      if step.kind == "turnin" then for _, i in ipairs(q and q.objectives and q.objectives.i or {}) do want(i) end end
+      if step.kind == "turnin" then
+        for _, i in ipairs(q and q.objectives and q.objectives.i or {}) do want(i) end
+      end
     end
   end
   -- a quest offered while you carry a library book: one of them, when none is in your bags
@@ -338,11 +405,11 @@ function NA.BankLine(step)
   return Wg.Hex(Wg.THEME.warn) .. string.format(L["In your bank: %s. Take it out first."], table.concat(names, ", ")) .. "|r"
 end
 
--- The items of a work step's quests that can be bought on the auction house (e.g. Nogg's Ring Redo):
--- their names, nil when none. Only items still short of the count asked for; the client says whether an item can be
--- sold (Runtime.Sellable), so an item it has not loaded yet is left out until it has (GET_ITEM_INFO_RECEIVED).
--- With the quest in your log, only items an open line of it names: the data may list more (Beasts of Thunder Ridge,
--- 96875: Cured Light Hide besides the Rough Lizard Hide the log asks for).
+-- items of a work step I could buy on the auction house (Nogg's Ring Redo): their names, nil when none
+-- only ones still short of the count, and only once the client has loaded the item (Runtime.Sellable, then
+-- GET_ITEM_INFO_RECEIVED)
+-- with the quest in the log, only items an open line names. the data can list more: Beasts of Thunder Ridge (96875) has
+-- Cured Light Hide besides the Rough Lizard Hide the log asks for
 local function logAsks(entry, name)
   if not (entry and entry.objectives and #entry.objectives > 0) then return true end
   local lname = name:lower()
@@ -413,7 +480,10 @@ function NA.OutsideLines(step)
     local q = R.model:Quest(id)
     if q and O.OutsideDungeon(R.model, q) then
       local d = R.model.dungeonQuests[id].name
-      if not seen[d] then seen[d] = true; dungeons[#dungeons + 1] = d end
+      if not seen[d] then
+        seen[d] = true
+        dungeons[#dungeons + 1] = d
+      end
       if O.OutsideElite(R.model, q, R.Faction()) then elite = true end
     end
   end
@@ -484,7 +554,10 @@ function NA.TimedLines(step)
   local lines, ticking = {}, false
   -- the step's quests, and the timed quest it serves (Finding the Antidote runs on Need for a Cure's clock)
   local ids, seen = {}, {}
-  for _, id in ipairs(step.quests or {}) do ids[#ids + 1] = id; seen[id] = true end
+  for _, id in ipairs(step.quests or {}) do
+    ids[#ids + 1] = id
+    seen[id] = true
+  end
   if step.timed and not seen[step.timed] then ids[#ids + 1] = step.timed end
   for _, id in ipairs(ids) do
     local q = R.model:Quest(id)
@@ -559,7 +632,10 @@ end
 -- zone has nothing to count.
 function NA.SetStamp(f, t, name)
   if not f.stamp then return end
-  if not t then f.stamp:Hide() return end
+  if not t then
+    f.stamp:Hide()
+    return
+  end
   local TH = ns.UI.W.THEME
   local done = t.done >= t.countable
   f.stamp:Set(done and L["DONE"] or (t.done .. "/" .. t.countable), NA.StampName(name), done and TH.good or TH.accent)
@@ -617,7 +693,10 @@ function NA.UsableItem(step)
   if step and step.kind == "work" and step.cluster then
     for _, t in ipairs(step.cluster.tasks or {}) do
       local u = t.obj and t.obj.useItem
-      if u then local n = R.ItemCount(u); if n and n > 0 then return u end end
+      if u then
+        local n = R.ItemCount(u)
+        if n and n > 0 then return u end
+      end
     end
     -- an item the quest giver handed you, in your bags, that the game says has a "Use:" effect (an item with no use,
     -- like a letter, gets no button), or that this step's items come out of: open it (the Bundle of Reports of The
@@ -627,7 +706,8 @@ function NA.UsableItem(step)
       local q = R.model:Quest(t.quest)
       local u = q and q.sourceItem
       if u and ((itemSpell and itemSpell(u)) or BBQ.Objectives.ComesOutOf(R.model, t.obj, u)) then
-        local n = R.ItemCount(u); if n and n > 0 then return u end
+        local n = R.ItemCount(u)
+        if n and n > 0 then return u end
       end
     end
     -- an item the quest has you get first, in your bags, that the game says has a "Use:" effect: used here to make
@@ -636,7 +716,8 @@ function NA.UsableItem(step)
       local q = R.model:Quest(t.quest)
       for _, o in ipairs(q and BBQ.Objectives.For(R.model, q) or {}) do
         if o.source and o.id and itemSpell and itemSpell(o.id) then
-          local n = R.ItemCount(o.id); if n and n > 0 then return o.id end
+          local n = R.ItemCount(o.id)
+          if n and n > 0 then return o.id end
         end
       end
     end
@@ -647,10 +728,10 @@ function NA.UsableItem(step)
   return n and n > 0 and id or nil
 end
 
--- Height to fit the step text and the notes above the buttons. The texts get an explicit width first, so their
--- wrapped height is known when measured (anchors alone may not be resolved yet).
--- The frame holds the secure Use item button, so in combat the game blocks sizing, showing and hiding it (a re-plan
--- during a fight did that: ADDON_ACTION_BLOCKED). Those wait for the end of combat; the text still updates.
+-- height to fit the step text and notes. set the width first, else the wrapped height isn't known yet (anchors alone may
+-- not be resolved)
+-- careful: this frame holds the secure Use item button, so sizing, showing and hiding it in combat gets blocked
+-- (ADDON_ACTION_BLOCKED). those wait for combat to end, the text still updates
 local Wg_Locked = ns.UI.W.Locked
 function NA.Defer(f)
   NA.pendingLayout = true
@@ -658,8 +739,16 @@ function NA.Defer(f)
 end
 -- Shows (sized to fit) or hides the frame as NA.want says, now or after combat.
 function NA.Layout(f)
-  if Wg_Locked(f) then NA.Defer(f) return end
-  if NA.want then NA.Fit(f); f:Show() else f:Hide() end
+  if Wg_Locked(f) then
+    NA.Defer(f)
+    return
+  end
+  if NA.want then
+    NA.Fit(f)
+    f:Show()
+  else
+    f:Hide()
+  end
 end
 
 NA.MAX_H = 480
@@ -670,7 +759,10 @@ local INNER = PAD + 2 + 16 + 6 + PAD + NA.STAMP_ROOM
 function NA.WantWidth(f)
   local m = NA.measure
   if not m then
-    m = f:CreateFontString(nil, "OVERLAY"); m:Hide(); m:SetWordWrap(false); NA.measure = m
+    m = f:CreateFontString(nil, "OVERLAY")
+    m:Hide()
+    m:SetWordWrap(false)
+    NA.measure = m
   end
   local want = NA.MIN_W
   for _, fs in ipairs({ f.text, f.why }) do
@@ -690,10 +782,14 @@ function NA.WantWidth(f)
   return math.min(NA.MAX_W, math.ceil(want))
 end
 function NA.Fit(f)
-  if Wg_Locked(f) then NA.Defer(f) return end
+  if Wg_Locked(f) then
+    NA.Defer(f)
+    return
+  end
   f:SetWidth(NA.WantWidth(f))
   local w = (f:GetWidth() or 320) - INNER
-  f.text:SetWidth(w); f.why:SetWidth(w)
+  f.text:SetWidth(w)
+  f.why:SetWidth(w)
   local h = HEAD_H + PAD + f.text:GetStringHeight() + 13 + f.why:GetStringHeight() + PAD + 34
   f:SetHeight(math.max(HEAD_H + NA.STAMP + 40, math.min(NA.MAX_H, math.ceil(h))))
 end
@@ -746,7 +842,7 @@ function NA.InsideText(items)
   return table.concat(out, "\n")
 end
 
--- Link in chat ------------------------------------------------------------------------------------------------------
+-- Link in chat
 
 NA.LINK_ICON = "Interface\\AddOns\\BBQuest\\Media\\chat"
 NA.LINK_MAX = 3 -- quest links per message (a chat line holds 255 characters)
@@ -780,7 +876,10 @@ function NA.LinkInChat(ids)
   if #links == 0 then return false end
   local text = table.concat(links, " ") .. " "
   if ChatEdit_InsertLink and ChatEdit_InsertLink(text) then return true end
-  if ChatFrame_OpenChat then ChatFrame_OpenChat(text) return true end
+  if ChatFrame_OpenChat then
+    ChatFrame_OpenChat(text)
+    return true
+  end
   return false
 end
 
@@ -799,13 +898,16 @@ function NA.Refresh(route)
   NA.cur = { step = step }
   NA.ticking = false
   f.skip:SetText(L["Ignore"])
-  f.map:SetText(L["Map"]); f.map:SetWidth(64)
+  f.map:SetText(L["Map"])
+  f.map:SetWidth(64)
   local icon = Wg.STEP_ICON.none
   local inside = R.model and R.Inside()
   local run = R.model and R.RunFocus()
   local first = run and R.RunFirst()
   if not R.model then
-    f.head:SetText("BB's Tour Guide"); f.text:SetText(R.dataError or L["Quest data not loaded."]); f.why:SetText("")
+    f.head:SetText("BB's Tour Guide")
+    f.text:SetText(R.dataError or L["Quest data not loaded."])
+    f.why:SetText("")
   elseif inside then
     -- inside a dungeon: its quests from the log (nothing inside a dungeon has a place in the data)
     NA.cur.run, NA.cur.step, step = run, nil, nil
@@ -847,7 +949,8 @@ function NA.Refresh(route)
     NA.cur.junk, NA.cur.step, step = e, nil, nil
     icon = Wg.STEP_ICON.discard
     f.skip:SetText(L["Keep"])
-    f.map:SetText(L["Throw Away"]); f.map:SetWidth(84)
+    f.map:SetText(L["Throw Away"])
+    f.map:SetWidth(84)
     f.head:SetText("BB's Tour Guide  " .. muted .. L["bag space"] .. "|r")
     f.text:SetText(string.format(L["Throw away %s (%d)"], e.name, e.count))
     local lines = { string.format(L["No quest of yours needs it: %s."], R.LeftoverReason(e)),
@@ -864,7 +967,8 @@ function NA.Refresh(route)
     NA.cur.abandon, NA.cur.step, step = e, nil, nil
     icon = Wg.STEP_ICON.discard
     f.skip:SetText(L["Keep"])
-    f.map:SetText(L["Abandon"]); f.map:SetWidth(84)
+    f.map:SetText(L["Abandon"])
+    f.map:SetWidth(84)
     f.head:SetText("BB's Tour Guide  " .. muted .. L["quest log"] .. "|r")
     f.text:SetText(string.format(L["Abandon %s"], e.name))
     local lines = { string.format(L["Level %d, nothing done yet: %d%% of its experience at your level."],
@@ -912,8 +1016,15 @@ function NA.Refresh(route)
     icon = Wg.STEP_ICON[step.kind] or icon
     local run = R.RunFocus()
     local crun = not run and R.ClassFocus()
-    f.head:SetText(string.format("BB's Tour Guide  %s%s%s%s|r", muted, L[KIND[step.kind]], step.now and "" or (" " .. L["(after earlier steps)"]),
-      run and ("  -  " .. run.dungeon[1]) or crun and ("  -  " .. L["class quest run"]) or ""))
+    local later = ""
+    if not step.now then later = " " .. L["(after earlier steps)"] end
+    local runText = ""
+    if run then
+      runText = "  -  " .. run.dungeon[1]
+    elseif crun then
+      runText = "  -  " .. L["class quest run"]
+    end
+    f.head:SetText(string.format("BB's Tour Guide  %s%s%s%s|r", muted, L[KIND[step.kind]], later, runText))
     f.text:SetText(NA.StepText(step))
     f.why:SetText(NA.WhyText(step))
     NA.cur.linkIds = step.quests

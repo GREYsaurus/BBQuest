@@ -16,9 +16,12 @@ end
 
 local function workText(log)
   local m = H.Model(world())
-  local p = H.Progress({}); p:SetLog(log)
+  local p = H.Progress({})
+  p:SetLog(log)
   local r = H.Plan(m, p, { pos = { map = 1, x = 60, y = 60 } })
-  for _, s in ipairs(r.steps) do if s.kind == "work" then return BBQ.Planner.StepText(m, s), s end end
+  for _, s in ipairs(r.steps) do
+    if s.kind == "work" then return BBQ.Planner.StepText(m, s), s end
+  end
   return ""
 end
 
@@ -43,7 +46,8 @@ T("C4 progress reading: have/need, text, nothing", function()
   local p = H.Progress({})
   p:SetLog({ H.Log(1, false, { { text = "Mottled Boar slain: 5/8" } }), H.Log(2, false, { { text = "Boar Tusk", have = 0, need = 0 } }) })
   local h, n = p:ObjectiveCount(1, "Mottled Boar")
-  H.eq(h, 5); H.eq(n, 8)
+  H.eq(h, 5)
+  H.eq(n, 8)
   H.eq(p:ObjectiveCount(2, "Boar Tusk"), nil, "need 0 is no count")
   H.eq(p:ObjectiveCount(1, "Kobold"), nil, "no matching line")
   H.eq(p:ObjectiveCount(9, "Mottled Boar"), nil, "not in the log")
@@ -55,9 +59,11 @@ T("C4b a name inside another's line: the line that is about it (Night Web's Holl
   p:SetLog({ H.Log(380, false, { { text = "Young Night Web Spider slain: 3/10", finished = false },
     { text = "Night Web Spider slain: 0/8", finished = false } }) })
   local h, n = p:ObjectiveCount(380, "Night Web Spider")
-  H.eq(h, 0); H.eq(n, 8, "the grown spiders' own line")
+  H.eq(h, 0)
+  H.eq(n, 8, "the grown spiders' own line")
   h, n = p:ObjectiveCount(380, "Young Night Web Spider")
-  H.eq(h, 3); H.eq(n, 10, "the young ones'")
+  H.eq(h, 3)
+  H.eq(n, 10, "the young ones'")
   -- the other order in the log too
   p:SetLog({ H.Log(380, false, { { text = "Night Web Spider slain: 1/8", finished = false },
     { text = "Young Night Web Spider slain: 10/10", finished = true } }) })
@@ -89,7 +95,8 @@ T("C7 a creature to talk to reads 'talk to', with its count", function()
   H.Npc(d, 110, "Jorin Croge", { [1] = { { 60, 60 } } })
   H.Quest(d, 1, { name = "Touring", level = 5, startNpcs = { 10 }, endNpcs = { 10 }, objectives = { c = { 110 }, cv = { [110] = "talk" } } })
   local m = H.Model(d)
-  local p = H.Progress({}); p:SetLog({ H.Log(1, false, { { text = "Jorin Croge: 0/1" } }) })
+  local p = H.Progress({})
+  p:SetLog({ H.Log(1, false, { { text = "Jorin Croge: 0/1" } }) })
   local r = H.Plan(m, p, { pos = { map = 1, x = 60, y = 60 } })
   local t = BBQ.Planner.StepText(m, r.steps[1])
   H.ok(t:find("talk to Jorin Croge 0/1", 1, true), t)
@@ -105,7 +112,8 @@ T("C8 an objective the game's quest does not list is left out, only when every l
     objectives = { c = { 110, 111, 112 }, cv = { [110] = "talk", [111] = "talk", [112] = "talk" } } })
   local m = H.Model(d)
   local function text(lines)
-    local p = H.Progress({}); p:SetLog({ H.Log(1, false, lines) })
+    local p = H.Progress({})
+    p:SetLog({ H.Log(1, false, lines) })
     local r = H.Plan(m, p, { pos = { map = 1, x = 60, y = 60 } })
     return BBQ.Planner.StepText(m, r.steps[1])
   end
@@ -123,7 +131,8 @@ T("C9 one count per quest, even when two of its objectives match the same log li
   -- the same NPC twice (kill credit: credited list and root)
   H.Quest(d, 1, { name = "The Tarnished", level = 5, startNpcs = { 10 }, endNpcs = { 10 }, objectives = { k = { 120, 120 } } })
   local m = H.Model(d)
-  local p = H.Progress({}); p:SetLog({ H.Log(1, false, { { text = "Tarnished Drudge slain: 0/8" } }) })
+  local p = H.Progress({})
+  p:SetLog({ H.Log(1, false, { { text = "Tarnished Drudge slain: 0/8" } }) })
   local r = H.Plan(m, p, { pos = { map = 1, x = 60, y = 60 } })
   local t = BBQ.Planner.StepText(m, r.steps[1])
   H.ok(t:find("kill Tarnished Drudge 0/8", 1, true) and not t:find("+", 1, true), t)
@@ -144,9 +153,12 @@ T("C11 the quest's own giver as its objective is not killed: the log's own line 
   H.Quest(d, 1, { name = "Orders", level = 5, startNpcs = { 10 }, endNpcs = { 10 }, objectives = { c = { 10 } } })
   local m = H.Model(d)
   local function text(log)
-    local p = H.Progress({}); p:SetLog(log)
+    local p = H.Progress({})
+    p:SetLog(log)
     local r = H.Plan(m, p, { pos = { map = 1, x = 60, y = 60 } })
-    for _, s in ipairs(r.steps) do if s.kind == "work" then return BBQ.Planner.StepText(m, s) end end
+    for _, s in ipairs(r.steps) do
+      if s.kind == "work" then return BBQ.Planner.StepText(m, s) end
+    end
     return ""
   end
   local t = text({ H.Log(1, false, { { text = "Keep Piznik safe while he mines the mysterious ore", have = 0, need = 1 } }) })
@@ -166,17 +178,21 @@ T("C12 the reward of an NPC's own quest is not bought: get it from them, for wha
   H.Item(d, 600, "Warsong Scout Update", {})
   H.Item(d, 601, "Warsong Report", {})
   H.Item(d, 602, "Bundle of Reports", {})
-  d.items[600][5] = { 20 }; d.items[600][6] = { 2 } -- vendors, questRewards
+  d.items[600][5] = { 20 }
+  d.items[600][6] = { 2 } -- vendors, questRewards
   d.items[601][7] = { 602 } -- itemDrops: out of the bundle
   H.Quest(d, 1, { name = "The Warsong Reports", level = 5, startNpcs = { 10 }, endNpcs = { 10 }, sourceItem = 602,
     objectives = { i = { 600 } } })
   -- not offered here (as in the game, where the guide showed the objective): the work step is what is tested
   H.Quest(d, 2, { name = "Warsong Scout Update", level = 60, reqLevel = 60, startNpcs = { 20 }, endNpcs = { 20 }, objectives = { i = { 601 } } })
   local m = H.Model(d)
-  local p = H.Progress({}); p:SetLog({ H.Log(1, false, { { text = "Warsong Scout Update: 0/1" } }) })
+  local p = H.Progress({})
+  p:SetLog({ H.Log(1, false, { { text = "Warsong Scout Update: 0/1" } }) })
   local r = H.Plan(m, p, { pos = { map = 1, x = 60, y = 60 } })
   local t
-  for _, s in ipairs(r.steps) do if s.kind == "work" then t = BBQ.Planner.StepText(m, s) end end
+  for _, s in ipairs(r.steps) do
+    if s.kind == "work" then t = BBQ.Planner.StepText(m, s) end
+  end
   H.ok(t and t:find("get Warsong Scout Update from Warsong Scout (hand in Warsong Report, from your Bundle of Reports) 0/1", 1, true)
     and not t:find("buy", 1, true), tostring(t))
 end)

@@ -15,12 +15,15 @@ end
 
 local function plan(o)
   local m = H.Model(o.data or world())
-  local p = H.Progress({}); p:SetLog({})
+  local p = H.Progress({})
+  p:SetLog({})
   return H.Plan(m, p, { pos = o.pos, hearth = o.hearth }), m
 end
 
 local function label(step)
-  for _, line in ipairs(step.why) do if line:find("yards,", 1, true) then return line end end
+  for _, line in ipairs(step.why) do
+    if line:find("yards,", 1, true) then return line end
+  end
   return ""
 end
 
@@ -63,7 +66,9 @@ end)
 T("H2 one hearth per plan", function()
   local r = plan({ pos = { map = 2, x = 95, y = 95 }, hearth = INN })
   local n = 0
-  for _, s in ipairs(r.steps) do if label(s):find("hearth to", 1, true) then n = n + 1 end end
+  for _, s in ipairs(r.steps) do
+    if label(s):find("hearth to", 1, true) then n = n + 1 end
+  end
   H.eq(n, 1, "hearthed once")
 end)
 

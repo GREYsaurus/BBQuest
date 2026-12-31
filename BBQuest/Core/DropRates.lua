@@ -1,15 +1,12 @@
 -- BB Quest: item drop chances from the installed QuestieDB's drop tables
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- QuestieDB ships Questie's drop tables as support modules (not bundled with BB Quest, read at runtime like the quest
--- data): "QuestieClassicItemDrops" with `cmangosData` (cMaNGOS: items that drop only while on the quest) and
--- `wowheadData` (Wowhead's crowd-sourced rates), both as Lua source text `return { [item] = { [npc] = percent } }`,
--- and "QuestieItemDropCorrections" (Questie's manual corrections; -1 / -2 point to the Wowhead / cMaNGOS value).
--- The order is Questie's own: correction, then cMaNGOS, then Wowhead.
---
--- The tables are ~570 KB of text, so they are never loaded whole (that would stall a frame): each item's block is
--- found with a plain text search when a step first needs it and kept. Rates are classic data, as Questie shows them;
--- WoW Forever may differ.
+-- two support modules, both read at runtime:
+--   "QuestieClassicItemDrops": `cmangosData` (items that only drop while on the quest) and `wowheadData`, both Lua
+--     source text like `return { [item] = { [npc] = percent } }`
+--   "QuestieItemDropCorrections": manual fixes. -1 / -2 mean use the Wowhead / cMaNGOS value
+-- same order as Questie: correction, cMaNGOS, Wowhead
+-- the tables are ~570 KB of text, loading them whole would stall a frame. so I search the text for one item when a step
+-- needs it, and keep that. these are classic rates, Forever may differ
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -87,7 +84,10 @@ function DR:Range(itemId, npcIds)
   local lo, hi
   for _, n in ipairs(npcIds or {}) do
     local r = self:Rate(itemId, n)
-    if r then lo = math.min(lo or r, r); hi = math.max(hi or r, r) end
+    if r then
+      lo = math.min(lo or r, r)
+      hi = math.max(hi or r, r)
+    end
   end
   return lo, hi
 end

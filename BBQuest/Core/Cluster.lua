@@ -1,15 +1,12 @@
 -- BB Quest: shared work between quests
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Groups open objectives into work areas from actual data relationships, never from similar titles:
---   * shared kill   - two kill objectives on the same NPC: one kill counts for every quest that needs that NPC
---                     (how quest kill credit works); "confirmed shared progress";
---   * shared mobs   - item objectives dropped by the same NPCs, or a kill target that also drops another quest's
---                     item: the same farming spot, but each item drops on its own roll - progress is NOT guaranteed
---                     to come together;
---   * same object   - the same game object is used or looted for both;
---   * nearby        - different targets whose chosen spots are close (simple geographic proximity).
--- Objectives on different maps, or on an instance map and an outdoor map, are never grouped.
+-- groups open objectives into work areas by what the data says, never by similar titles:
+--   shared kill   same NPC for both, so one kill counts for every quest that needs it
+--   shared mobs   items from the same NPCs, or a kill target that also drops another quest's item. same farming spot,
+--                 but every item is its own roll, so they won't always come together
+--   same object   the same game object is used or looted for both
+--   nearby        different targets, spots close together
+-- different maps never get grouped, and neither does an instance with an outdoor map
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -32,7 +29,12 @@ local STRENGTH = { kill = 4, object = 3, mobs = 2, nearby = 1 }
 -- How two objective tasks relate: "kill" | "mobs" | "object" | nil (no shared targets).
 function C.Relation(a, b)
   local shared = false
-  for t in pairs(a.obj.targets) do if b.obj.targets[t] then shared = t break end end
+  for t in pairs(a.obj.targets) do
+    if b.obj.targets[t] then
+      shared = t
+      break
+    end
+  end
   if not shared then return nil end
   if shared:find("^object:") then return "object" end
   if a.obj.kind == "kill" and b.obj.kind == "kill" then return "kill" end
@@ -49,7 +51,13 @@ function C.Build(model, tasks)
   end)
   local parent = {}
   for i = 1, #tasks do parent[i] = i end
-  local function find(i) while parent[i] ~= i do parent[i] = parent[parent[i]]; i = parent[i] end return i end
+  local function find(i)
+    while parent[i] ~= i do
+      parent[i] = parent[parent[i]]
+      i = parent[i]
+    end
+    return i
+  end
   local rel = {}
   for i = 1, #tasks do
     for j = i + 1, #tasks do
@@ -59,15 +67,24 @@ function C.Build(model, tasks)
         local linked, kind = false, nil
         if a.quest ~= b.quest then
           kind = C.Relation(a, b)
-          if kind and d and d <= C.SHARED_NEAR then linked = true
-          elseif d and d <= C.NEAR then linked, kind = true, kind or "nearby" end
+          if kind and d and d <= C.SHARED_NEAR then
+            linked = true
+          elseif d and d <= C.NEAR then
+            linked, kind = true, kind or "nearby"
+          end
         elseif d and d <= C.NEAR then
           -- the same quest's objectives in one place are one piece of work (never described as shared)
           linked, kind = true, "nearby"
         end
         if linked then
           local ri, rj = find(i), find(j)
-          if ri ~= rj then if ri < rj then parent[rj] = ri else parent[ri] = rj end end
+          if ri ~= rj then
+            if ri < rj then
+              parent[rj] = ri
+            else
+              parent[ri] = rj
+            end
+          end
           rel[#rel + 1] = { i, j, kind }
         end
       end
@@ -76,7 +93,10 @@ function C.Build(model, tasks)
   local byRoot, order = {}, {}
   for i, t in ipairs(tasks) do
     local r = find(i)
-    if not byRoot[r] then byRoot[r] = { tasks = {}, relations = {}, map = t.spot.map }; order[#order + 1] = r end
+    if not byRoot[r] then
+      byRoot[r] = { tasks = {}, relations = {}, map = t.spot.map }
+      order[#order + 1] = r
+    end
     table.insert(byRoot[r].tasks, t)
   end
   for _, e in ipairs(rel) do
@@ -91,7 +111,10 @@ function C.Build(model, tasks)
     c.quests = {}
     for _, t in ipairs(c.tasks) do
       sx, sy = sx + t.spot.x, sy + t.spot.y
-      if not seen[t.quest] then seen[t.quest] = true; c.quests[#c.quests + 1] = t.quest end
+      if not seen[t.quest] then
+        seen[t.quest] = true
+        c.quests[#c.quests + 1] = t.quest
+      end
     end
     table.sort(c.quests)
     c.x, c.y = sx / #c.tasks, sy / #c.tasks

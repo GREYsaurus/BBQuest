@@ -45,7 +45,8 @@ T("H2 world-event quests: only while their event runs, whatever the seasonal / e
   H.eq(BBQ.Eligibility.Explain(m, ev.state[4], ev.info[4]), "Its world event is not running now (test list)")
   -- Questie's live answer wins over the list
   local function eval(state, include)
-    local p = H.Progress({}); p:SetLog({})
+    local p = H.Progress({})
+    p:SetLog({})
     local _, ctx = H.Plan(m, p, { level = 5, pos = { map = 1, x = 50, y = 50 }, include = include })
     ctx.eventState = function(id) return state[id] end
     return BBQ.Eligibility.New(ctx):Evaluate()
@@ -54,7 +55,8 @@ T("H2 world-event quests: only while their event runs, whatever the seasonal / e
   H.eq(eval({ [4] = "active" }).state[4], "excluded", "event running, events off: still off")
   H.eq(eval({ [3] = "inactive" }, on).state[3], "unavailable", "an event quest not on the list: closed while not running")
   H.eq(eval({}, on).state[3], "available", "an ordinary quest untouched")
-  local p = H.Progress({}); p:SetLog({ H.Log(4, false) })
+  local p = H.Progress({})
+  p:SetLog({ H.Log(4, false) })
   local _, ctx = H.Plan(m, p, { level = 5, pos = { map = 1, x = 50, y = 50 }, include = on })
   ctx.eventState = function() return "inactive" end
   H.eq(BBQ.Eligibility.New(ctx):Evaluate().state[4], "inprogress", "a quest in the log is always routed")
@@ -87,7 +89,8 @@ T("H5 a running world event's quest goes first (events on), even when an ordinar
   H.KillQuest(d, 3, 101, 900, { name = "Ordinary", level = 5 })
   H.KillQuest(d, 4, 102, 901, { name = "Festival", level = 5, sort = next(S.SORT_SEASONAL) })
   local m = H.Model(d)
-  local p = H.Progress({}); p:SetLog({})
+  local p = H.Progress({})
+  p:SetLog({})
   local route = H.Plan(m, p, { level = 5, pos = { map = 1, x = 50, y = 50 }, include = { seasonal = true, event = true } })
   H.eq(H.StepIndex(route, "pickup", 4), 1, "the festival first: " .. H.Describe(m, route))
   local why = table.concat(route.steps[1].why, " / ")
@@ -103,7 +106,8 @@ T("H6 a holiday errand rated 60 (Treats for Great-father Winter) is routed at it
   H.Npc(d, 101, "Winter", { [1] = { { 50, 50 } } })
   H.Npc(d, 102, "Elder", { [4] = { { 50, 50 } } })
   H.Npc(d, 900, "Mob", { [1] = { { 55, 55 } } })
-  H.Item(d, 500, "Cookie"); H.Item(d, 501, "Stolen Treats", { 900 })
+  H.Item(d, 500, "Cookie")
+  H.Item(d, 501, "Stolen Treats", { 900 })
   local function q(id, f)
     f.level, f.startNpcs, f.endNpcs = 60, f.startNpcs or { 101 }, f.startNpcs or { 101 }
     f.reqLevel, f.sort = f.reqLevel or 10, f.sort or -22
@@ -117,7 +121,8 @@ T("H6 a holiday errand rated 60 (Treats for Great-father Winter) is routed at it
   q(6, { name = "Later", reqLevel = 30 })
   H.KillQuest(d, 7, 101, 900, { name = "Boars", level = 20, reqLevel = 10 })
   local m = H.Model(d)
-  local p = H.Progress({}); p:SetLog({})
+  local p = H.Progress({})
+  p:SetLog({})
   local route, ctx = H.Plan(m, p, { level = 20, pos = { map = 1, x = 50, y = 50 }, scope = { [1] = true },
     include = { seasonal = true, event = true } })
   local st = BBQ.Eligibility.New(ctx):Evaluate().state

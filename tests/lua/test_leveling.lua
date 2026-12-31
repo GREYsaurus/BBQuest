@@ -1,8 +1,6 @@
 -- needs: QuestieDB
--- The Leveling (beta) route preset (Core/Leveling.lua): experience from QuestieDB's Forever quest XP table (QuestXP,
--- with the game's reduction for quests below you), pickups of quests far below you skipped, more experience for the
--- walk first. Real data: an Orc in Durotar and the Barrens. These check properties of the preset, not that it is the
--- fastest way to level in WoW Forever.
+-- the Leveling (beta) preset (Core/Leveling.lua) on real data, an Orc in Durotar and the Barrens: xp with the reduction for
+-- low quests, pickups far below me skipped, more xp for the walk first. doesn't prove it's the fastest way to level
 local BBQ = NS.BBQ
 local LV = BBQ.Leveling
 local data = LiveData()
@@ -27,15 +25,22 @@ end
 local function pickups(route)
   local out = {}
   for _, s in ipairs(route.steps) do
-    if s.kind == "pickup" then for _, id in ipairs(s.quests) do out[#out + 1] = id end end
+    if s.kind == "pickup" then
+      for _, id in ipairs(s.quests) do out[#out + 1] = id end
+    end
   end
   return out
 end
 
 T("leveling: the game's experience reduction, and real rewards from the Forever XP table", function()
-  H.eq(LV.Mult(0), 1, "your level"); H.eq(LV.Mult(5), 1, "5 below: all of it")
-  H.eq(LV.Mult(6), 0.8, "6 below"); H.eq(LV.Mult(7), 0.6, "7 below"); H.eq(LV.Mult(8), 0.4, "8 below")
-  H.eq(LV.Mult(9), 0.2, "9 below"); H.eq(LV.Mult(10), 0.1, "10 below"); H.eq(LV.Mult(-3), 1, "above you: all of it")
+  H.eq(LV.Mult(0), 1, "your level")
+  H.eq(LV.Mult(5), 1, "5 below: all of it")
+  H.eq(LV.Mult(6), 0.8, "6 below")
+  H.eq(LV.Mult(7), 0.6, "7 below")
+  H.eq(LV.Mult(8), 0.4, "8 below")
+  H.eq(LV.Mult(9), 0.2, "9 below")
+  H.eq(LV.Mult(10), 0.1, "10 below")
+  H.eq(LV.Mult(-3), 1, "above you: all of it")
   local base, ql = LV.Base(model, 790) -- Sarkoth: {level 3, 450} in the table
   H.ok(base and base > 0 and ql, "Sarkoth has a reward: " .. tostring(base))
   H.eq(LV.Reward(model, 790, ql), base, "at its level: all of it")
@@ -56,8 +61,10 @@ T("leveling: a level 12 Orc in Durotar skips its low quests; the balanced route 
   for _, id in ipairs(pickups(lv)) do
     local _, ql = LV.Base(model, id)
     ql = ql or model:Quest(id).level
-    if ql and 12 - ql >= LV.LOW_DIFF and not LV.LeadsOn(model, id, 12) then low = low + 1
-      H.ok(false, "low quest picked up: " .. model:Quest(id).name .. " (" .. ql .. ")") end
+    if ql and 12 - ql >= LV.LOW_DIFF and not LV.LeadsOn(model, id, 12) then
+      low = low + 1
+      H.ok(false, "low quest picked up: " .. model:Quest(id).name .. " (" .. ql .. ")")
+    end
   end
   H.eq(low, 0, "no pickup 7+ levels below")
   local balLow = 0
@@ -68,7 +75,12 @@ T("leveling: a level 12 Orc in Durotar skips its low quests; the balanced route 
   H.ok(balLow > 0, "the balanced route does pick them up: " .. balLow)
   H.ok(#lv.steps > 0, "still a route: " .. H.Describe(model, lv))
   local skipped
-  for id, note in pairs(lv.notes) do if note:find("leveling route", 1, true) then skipped = id break end end
+  for id, note in pairs(lv.notes) do
+    if note:find("leveling route", 1, true) then
+      skipped = id
+      break
+    end
+  end
   H.ok(skipped, "a skipped quest says why")
 end)
 
@@ -77,7 +89,9 @@ T("leveling: Orcs in Durotar and the Barrens; more experience, and more per yard
     local total, yards = 0, 0
     for _, s in ipairs(route.steps) do
       yards = yards + (s.yards or 0)
-      if s.kind == "turnin" then for _, id in ipairs(s.quests) do total = total + (LV.Reward(model, id, level) or 0) end end
+      if s.kind == "turnin" then
+        for _, id in ipairs(s.quests) do total = total + (LV.Reward(model, id, level) or 0) end
+      end
     end
     return total, yards
   end
@@ -97,7 +111,10 @@ T("leveling: low quests in the log with nothing done are suggested for abandonin
   -- the leveling preset suggests abandoning low quests in the log that have not been worked on at all
   local near
   for id, x in pairs(model.xp) do
-    if type(x) == "table" and x[1] == 17 and model:Quest(id) then near = id break end
+    if type(x) == "table" and x[1] == 17 and model:Quest(id) then
+      near = id
+      break
+    end
   end
   H.ok(near, "a level 17 quest in the data")
   local p = H.Progress({})
@@ -169,7 +186,9 @@ T("leveling: a low quest that leads to a dungeon or class quest, or into a new z
   -- log: The Forgotten Pools (13) leads on to Leaders of the Fang (Wailing Caverns).
   LoadAddonFile("Data/Dungeons.lua")
   local dungeon = {}
-  for _, d in ipairs(NS.DUNGEON_QUESTS) do for _, id in ipairs(d[4]) do dungeon[id] = true end end
+  for _, d in ipairs(NS.DUNGEON_QUESTS) do
+    for _, id in ipairs(d[4]) do dungeon[id] = true end
+  end
   local function log(ids)
     local p = H.Progress({})
     local t = {}
@@ -177,7 +196,12 @@ T("leveling: a low quest that leads to a dungeon or class quest, or into a new z
     p:SetLog(t)
     return p
   end
-  local function has(list, id) for _, e in ipairs(list) do if e.id == id then return true end end return false end
+  local function has(list, id)
+    for _, e in ipairs(list) do
+      if e.id == id then return true end
+    end
+    return false
+  end
   H.ok(LV.InSpecialChain(model, 870, dungeon), "The Forgotten Pools leads to Leaders of the Fang")
   H.no(has(LV.AbandonList(model, log({ 870 }), 30, { dungeon = dungeon }), 870), "The Forgotten Pools: kept even at 30")
   H.no(has(LV.AbandonList(model, log({ 1100 }), 45, { dungeon = dungeon }), 1100), "Lonebrow's Journal (to Razorfen Kraul): kept")
@@ -232,12 +256,18 @@ T("leveling: the same quest experience for fewer yards than the 0.9.12 weights (
     local c, x, y = {}, 0, 0
     for _, s in ipairs(r.steps) do
       y = y + (s.yards or 0)
-      if s.kind == "turnin" then for _, id in ipairs(s.quests) do x = x + (LV.Reward(model, id, level) or 0) end end
+      if s.kind == "turnin" then
+        for _, id in ipairs(s.quests) do x = x + (LV.Reward(model, id, level) or 0) end
+      end
       c[#c + 1] = { x, y }
     end
     return c
   end
-  local function yardsTo(c, target) for _, v in ipairs(c) do if v[1] >= target then return v[2] end end end
+  local function yardsTo(c, target)
+    for _, v in ipairs(c) do
+      if v[1] >= target then return v[2] end
+    end
+  end
   local sumNew, sumOld = 0, 0
   for _, sc in ipairs({ { 6, RAZOR, 1411 }, { 12, RAZOR, 1411 }, { 14, CROSSROADS, 1413 }, { 18, CROSSROADS, 1413 } }) do
     local a = curve(sc[1], sc[2], { [sc[3]] = true })
@@ -266,7 +296,11 @@ T("leveling: a level 4 Human in the Northshire vineyard finishes the quests in t
   H.eq(r.steps[1].key, "work:3904@1429", "Milly's Harvest first, right where you stand")
   local leave
   for i, s in ipairs(r.steps) do
-    if s.loc and s.loc.map == 1429 and s.loc.y > 52 then leave = i break end -- south of Northshire Valley
+    -- south of Northshire Valley
+    if s.loc and s.loc.map == 1429 and s.loc.y > 52 then
+      leave = i
+      break
+    end
   end
   H.ok(leave, "the route goes on to Goldshire")
   for _, key in ipairs({ "turnin:3904", "turnin:6", "turnin:15" }) do
@@ -305,7 +339,9 @@ T("Cyclonian (warrior): 8 of each charm for the Essence of the Exile, made at th
   held = { [4479] = 8, [4480] = 8, [4481] = 8 }
   r = BBQ.Planner.Plan(model, ctx)
   for _, s in ipairs(r.steps) do
-    for _, t in ipairs(s.cluster and s.cluster.tasks or {}) do if t.obj and t.obj.combine then cauldron = t.spot end end
+    for _, t in ipairs(s.cluster and s.cluster.tasks or {}) do
+      if t.obj and t.obj.combine then cauldron = t.spot end
+    end
   end
   H.ok(cauldron and cauldron.map == 1416, "made at the cauldron in Alterac Mountains: " .. H.Describe(model, r))
   H.ok(H.Describe(model, r):find("to the", 1, true), "says to bring them there")

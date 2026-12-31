@@ -1,11 +1,9 @@
 -- BB Quest: the color themes and the background opacity
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- A theme is one table of colors by role (bg, text, accent, ...). W.THEME holds the colors in use: its tables stay the
--- same tables and only their numbers change with the theme, so any file may keep a reference to W.THEME or to one of
--- its colors. The painters below (W.Color, W.TextColor, W.Border, W.Fill, W.Tint, W.Skin) remember which of these colors
--- each texture, text and frame was given, and W.Repaint paints them all again after a change. Text with a color written
--- into it (W.Hex) is set again by the refresh that follows (R.SetSetting).
+-- a theme is one table of colors by role (bg, text, accent, ...). W.THEME has the ones in use. switching only changes the
+-- numbers inside, the tables stay the same, so any file can hold on to W.THEME or one of its colors
+-- the painters (W.Color, W.TextColor, W.Border, W.Fill, W.Tint, W.Skin) remember what they painted and W.Repaint does it all
+-- again. text with a color written into it (W.Hex) waits for the refresh after that (R.SetSetting)
 local _, ns = ...
 local UI = ns.UI
 
@@ -14,12 +12,12 @@ UI.W = W
 
 W.FLAT = "Interface\\Buttons\\WHITE8x8"
 
--- Roles:
---   bg the page; panel inner boxes; raised buttons, inputs, the selected sidebar entry; hover; border hairlines and
---   dashed rules; accent stamps, the margin rule, buttons' text, switches; text; plain text given no color of its own;
---   muted notes and secondary text; disabled; disc the ground of a stamp; knob a switch's knob while on.
---   Meaning: good (done, turn-ins), gold (quest names, pick-ups; the game's quest yellow), warn, bad.
---   light = true: dark ink on a light page (no text shadow, darker quest state colors).
+-- roles:
+--   bg the page. panel inner boxes. raised buttons, inputs, the selected sidebar entry. hover. border hairlines and
+--   dashed rules. accent stamps, the margin rule, button text, switches. text plain text with no color of its own.
+--   muted notes and secondary text. disabled. disc the ground of a stamp. knob a switch's knob while on
+--   good (done, turn-ins), gold (quest names, pick-ups, the game's quest yellow), warn, bad
+--   light = true: dark ink on a light page (no text shadow, darker quest state colors)
 W.THEMES = {
   -- the travel journal: deep ink green, cream ink, terracotta
   journal = {
@@ -135,8 +133,11 @@ local texts, borders, fills, fades, shadows, shadowless = memory(), memory(), me
 
 -- A flat color on a texture; alpha: the color's own when unset.
 local function paintTexture(t, c, a)
-  if t.SetColorTexture then t:SetColorTexture(c[1], c[2], c[3], a or c[4] or 1)
-  else t:SetTexture(c[1], c[2], c[3], a or c[4] or 1) end
+  if t.SetColorTexture then
+    t:SetColorTexture(c[1], c[2], c[3], a or c[4] or 1)
+  else
+    t:SetTexture(c[1], c[2], c[3], a or c[4] or 1)
+  end
 end
 function W.Color(t, c, a)
   textures[t], textureAlpha[t] = known[c] and c or nil, a
@@ -153,8 +154,13 @@ local function paintText(fs, c)
   fs:SetTextColor(c[1], c[2], c[3])
   -- the fonts' black shadow smears dark ink on a light page
   if not fs.SetShadowColor then return end
-  if W.light and known[c] then fs:SetShadowColor(0, 0, 0, 0); shadowless[fs] = true
-  elseif shadowless[fs] then fs:SetShadowColor(0, 0, 0, 1); shadowless[fs] = nil end
+  if W.light and known[c] then
+    fs:SetShadowColor(0, 0, 0, 0)
+    shadowless[fs] = true
+  elseif shadowless[fs] then
+    fs:SetShadowColor(0, 0, 0, 1)
+    shadowless[fs] = nil
+  end
 end
 function W.TextColor(fs, c)
   texts[fs] = known[c] and c or nil

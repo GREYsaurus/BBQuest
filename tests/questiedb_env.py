@@ -28,7 +28,7 @@ def find_questiedb():
     return None
 
 
-# --- CBOR (RFC 8949), the subset QuestieDB writes ---------------------------------------------------------------
+# CBOR (RFC 8949), just the subset QuestieDB writes
 class _Undef:
     pass
 
@@ -38,18 +38,23 @@ def cbor_decode(buf):
 
     def head():
         nonlocal pos
-        ib = buf[pos]; pos += 1
+        ib = buf[pos]
+        pos += 1
         major, info = ib >> 5, ib & 31
         if info < 24:
             return major, info, info
         if info == 24:
-            v = buf[pos]; pos += 1
+            v = buf[pos]
+            pos += 1
         elif info == 25:
-            v = struct.unpack(">H", buf[pos:pos + 2])[0]; pos += 2
+            v = struct.unpack(">H", buf[pos:pos + 2])[0]
+            pos += 2
         elif info == 26:
-            v = struct.unpack(">I", buf[pos:pos + 4])[0]; pos += 4
+            v = struct.unpack(">I", buf[pos:pos + 4])[0]
+            pos += 4
         elif info == 27:
-            v = struct.unpack(">Q", buf[pos:pos + 8])[0]; pos += 8
+            v = struct.unpack(">Q", buf[pos:pos + 8])[0]
+            pos += 8
         elif info == 31:
             v = None  # indefinite length
         else:
@@ -70,7 +75,8 @@ def cbor_decode(buf):
                     parts.append(item())
                 pos += 1
                 return "".join(parts) if major == 3 else b"".join(parts)
-            data = bytes(buf[pos:pos + v]); pos += v
+            data = bytes(buf[pos:pos + v])
+            pos += v
             # every string goes to Lua as its raw bytes (latin-1 maps bytes 1:1; UTF-8 text stays UTF-8 inside Lua)
             return data.decode("latin-1")
         if major == 4:
@@ -87,7 +93,9 @@ def cbor_decode(buf):
             out = {}
             n = 0
             while (v is None and buf[pos] != 0xFF) or (v is not None and n < v):
-                k = item(); out[k] = item(); n += 1
+                k = item()
+                out[k] = item()
+                n += 1
             if v is None:
                 pos += 1
             return out

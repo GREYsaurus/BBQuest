@@ -1,10 +1,8 @@
 -- BB Quest: data layout and shared constants
 -- Copyright (C) 2026 BB Quest contributors. Completionist logic adapted from Questwarden (C) 2026 GREYsaurus.
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Quest, NPC, object and item records are positional arrays (QuestieSource.lua converts QuestieDB's records into
--- them) to keep memory low. These constants name the positions.
--- Unknown is nil everywhere: a missing level, position or restriction is never replaced by a guess.
+-- records are plain arrays to save memory, these constants name the positions
+-- unknown is nil everywhere, never a guess
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ

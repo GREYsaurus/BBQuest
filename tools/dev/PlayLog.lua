@@ -1,11 +1,8 @@
--- BB Quest: play recorder (DEVELOPMENT ONLY - never part of a release)
+-- BB Quest: play recorder (development only, never in a release)
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Lives in tools/dev/, outside the BBQuest folder that releases zip up. tools/dev/sync_dev.py copies the add-on to
--- the developer's own game folder and adds this file to that copy's TOC only. On at every login there ("/bbq record
--- off" pauses it until the next one); it writes only into this character's saved variables (BBQuestCharDB.playLog) on
--- this PC: nothing is sent anywhere. tools/dev/playlog.py reads it offline.
---
+-- lives outside the BBQuest folder that gets zipped. tools/dev/sync_dev.py puts it into the test copy and that copy's TOC
+-- on at every login there, "/bbq record off" pauses it. only writes to BBQuestCharDB.playLog on this PC, nothing is sent
+-- anywhere. read it with tools/dev/playlog.py
 -- Lines: { time, code, ... }   (npc: the NPC's id, "o<id>" for an object; places are map, x, y in percent)
 --   S  session start  version, level, xp, xpMax, preset, scope, race, class, faction, rested xp
 --   G  settings       "key=value;..." (every setting this character uses, sorted; include=the quest kinds turned
@@ -19,8 +16,8 @@
 --   Q  offered        id, npc, onRoute, map, x, y   (the quest details window: offered, accepted or not)
 --   X  abandoned      id
 --   O  objective      id, line, count now, finished (1/0), map, x, y   (a count went up)
---   k  kill           name, xp, npc (when the dead creature is your target), map, x, y   (from the experience
---                     message: the combat log event is protected for add-ons in this client)
+--   k  kill           name, xp, npc (when the dead creature is my target), map, x, y   (from the xp message, the
+--                     combat log event is protected for addons in this client)
 --   C  combat         1 in, 0 out
 --   H  hearthstone    map, x, y (where it was used)
 --   K  other xp       amount since the last K (kills, exploring, rested bonus included), xp updates
@@ -60,7 +57,10 @@ local function log()
   if type(db.playLog) ~= "table" then return nil end
   return db.playLog
 end
-local function on() local l = log(); return l and l.on and l or nil end
+local function on()
+  local l = log()
+  return l and l.on and l or nil
+end
 
 function PL.Add(code, ...)
   local l = on()
@@ -102,7 +102,9 @@ local function onRoute(id, kind)
   if not (route and id) then return 0 end
   for i, s in ipairs(route.steps or {}) do
     if (not kind or s.kind == kind) then
-      for _, q in ipairs(s.quests or {}) do if q == id then return i == 1 and 1 or 2 end end
+      for _, q in ipairs(s.quests or {}) do
+        if q == id then return i == 1 and 1 or 2 end
+      end
     end
   end
   return 0
@@ -121,7 +123,9 @@ function PL.SettingsText()
     if v ~= nil and type(v) ~= "table" then parts[#parts + 1] = k .. "=" .. tostring(v) end
   end
   local kinds = {}
-  for k in pairs(Store.DEFAULT_INCLUDE or {}) do if s.include and s.include[k] then kinds[#kinds + 1] = k end end
+  for k in pairs(Store.DEFAULT_INCLUDE or {}) do
+    if s.include and s.include[k] then kinds[#kinds + 1] = k end
+  end
   table.sort(kinds)
   parts[#parts + 1] = "include=" .. table.concat(kinds, ",")
   table.sort(parts)
@@ -163,7 +167,9 @@ function PL.Snapshot()
   local ev, progress = R and R.eval, R and R.progress
   if not (ev and ev.state and progress) then return false end
   local done = {}
-  for id, st in pairs(ev.state) do if st == "completed" then done[#done + 1] = id end end
+  for id, st in pairs(ev.state) do
+    if st == "completed" then done[#done + 1] = id end
+  end
   table.sort(done)
   local log = {}
   for id, e in pairs(progress.log or {}) do
@@ -185,7 +191,10 @@ function PL.Route(route)
   if key == lastStep then return end
   lastStep = key
   local preset, scope = settings()
-  if not s then PL.Add("R", "none", "", 0, nil, nil, nil, 0, preset, scope) return end
+  if not s then
+    PL.Add("R", "none", "", 0, nil, nil, nil, 0, preset, scope)
+    return
+  end
   local ids = {}
   for _, q in ipairs(s.quests or {}) do ids[#ids + 1] = tostring(q) end
   local loc = s.loc or {}
@@ -245,7 +254,9 @@ function PL.Objectives()
       prev[i] = have
     end
   end
-  for id in pairs(seenObj) do if not p.log[id] then seenObj[id] = nil end end
+  for id in pairs(seenObj) do
+    if not p.log[id] then seenObj[id] = nil end
+  end
 end
 
 function PL.Tick()
@@ -274,7 +285,12 @@ function PL.Tick()
   local last = errs[#errs]
   if last and last ~= lastErr then
     local from = 1
-    for i = #errs, 1, -1 do if errs[i] == lastErr then from = i + 1 break end end
+    for i = #errs, 1, -1 do
+      if errs[i] == lastErr then
+        from = i + 1
+        break
+      end
+    end
     for i = from, #errs do PL.Add("!", errs[i].tag, tostring(errs[i].err):sub(1, 300)) end
     lastErr = last
   end
@@ -284,7 +300,9 @@ function PL.Tick()
     local e = perf[i]
     if e ~= lastPerf and (e.gap or 0) >= PL.SLOW_MS then
       local seen = false
-      for j = i + 1, #perf do if perf[j] == lastPerf then seen = true end end
+      for j = i + 1, #perf do
+        if perf[j] == lastPerf then seen = true end
+      end
       if not seen or lastPerf == nil then
         PL.Add("W", e.why, math.floor(e.gap), e.plan and math.floor(e.plan) or -1, e.frames or -1, e.size and e.size.steps or -1)
       end
@@ -346,7 +364,9 @@ local function followUp(id)
   if not lastTurnIn or now() - (lastTurnInAt or 0) > 60 then return false end
   local q = R.model and R.model:Quest(id)
   for _, list in ipairs({ q and q.preAll or {}, q and q.preAny or {} }) do
-    for _, p in ipairs(list) do if p == lastTurnIn then return true end end
+    for _, p in ipairs(list) do
+      if p == lastTurnIn then return true end
+    end
   end
   return now() - lastTurnInAt <= 10 and lastTurnInNpc ~= nil and giver() == lastTurnInNpc
 end
@@ -361,7 +381,10 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
     if C_Timer and C_Timer.NewTicker then PL.ticker = C_Timer.NewTicker(PL.TICK, function() ns.SafeCall("bbq-dev-record", PL.Tick) end) end
     if R.OnUpdate then
       R.OnUpdate(function(route)
-        if on() then PL.Route(route); PL.Objectives() end
+        if on() then
+          PL.Route(route)
+          PL.Objectives()
+        end
       end)
     end
     return
@@ -433,10 +456,17 @@ BBQ.Command = function(cmd)
     if R.route then PL.Route(R.route) end
     ns.Msg("Recording play (development copy): /bbq record off to stop.")
   elseif w2 == "off" then
-    if db.playLog then flushXp(); PL.Add("E", UnitLevel("player"), (readXp())); db.playLog.on = false end
+    if db.playLog then
+      flushXp()
+      PL.Add("E", UnitLevel("player"), (readXp()))
+      db.playLog.on = false
+    end
     ns.Msg("Recording paused until your next login.")
   elseif w2 == "clear" then
-    if db.playLog then db.playLog.entries = {}; db.playLog.maps = nil end
+    if db.playLog then
+      db.playLog.entries = {}
+      db.playLog.maps = nil
+    end
     ns.Msg("Recording cleared.")
   else
     local l = db.playLog

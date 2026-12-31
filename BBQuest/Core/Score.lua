@@ -1,9 +1,7 @@
 -- BB Quest: route scoring
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Each candidate action (pick up, work on an area, turn in) gets a COST; the planner takes the cheapest.
--- Every term is normalized to 0..1 before weighting, so weights compare like with like (yards and levels never
--- meet raw):
+-- every candidate gets a cost and the planner takes the cheapest. terms are scaled to 0..1 before weighting, so yards and
+-- levels never mix raw:
 --   level      L = (action level - lowest open level) / LEVEL_SPAN, clamped        (lower-level first)
 --   travel     T = yards / (yards + TRAVEL_HALF, or the preset's half); 1 when the route is unknown   (nearby first)
 --   difficulty D = (level above the character) / DIFF_SPAN + 0.5 for elite targets, clamped
@@ -11,10 +9,10 @@
 --   batch      B = 1 - 1/(1+k), k = other pickups / turn-ins at the same spot       (bonus)
 --   chain      C = min(1, unlocked follow-ups / 2)                                  (bonus)
 --   stability  St = 1 for the action the previous route had here, 0.5 if it was in that route (bonus)
---   experience X = v / 2, clamped; v = the quests' experience against a typical quest of your level (Leveling.lua);
---                0.5 when not known. Only the Leveling (beta) preset weighs it (wX)                  (bonus)
+--   experience X = v / 2, clamped; v = the quests' xp against a typical quest of my level (Leveling.lua);
+--                0.5 when not known. only the Leveling (beta) preset weighs it (wX)                  (bonus)
 --   cost = wL*L + wT*T + wD*D + UNKNOWN*(route unknown) - wS*S - wB*B - wC*C - wSt*St - wX*X
--- Presets change the weights and the level band (how far above the lowest open level work may be considered).
+-- presets change the weights and the level band (how far above the lowest open level it may go)
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -36,12 +34,11 @@ Score.PRESETS = {
   balanced = { band = 5, wL = 1.5, wT = 1.5, wD = 1.0, wS = 1.0, wB = 0.6, wC = 0.5, wSt = 0.15 },
   -- Travel-efficient within the difficulty limits: wide band, distance dominates.
   travel = { band = 8, wL = 0.6, wT = 2.5, wD = 1.0, wS = 1.2, wB = 0.8, wC = 0.5, wSt = 0.15 },
-  -- Leveling (beta): experience for the walk. Quests far below you are not picked up (Leveling.lua), quests that give
-  -- more experience win, travel weighs most, level least. Weights first picked offline from the experience per yard
-  -- of 60-step routes: an Orc at 6 and 12 in Durotar, at 14 and 18 from the Crossroads. Since retuned
-  -- over 28 zones from 6 to 59, both factions: the walk to earn the same quest experience. Travel keeps growing with
-  -- the distance (half 1000 yards, not 500: a 5,000-yard trip to Thunder Bluff for one delivery cost hardly more than
-  -- a 2,000-yard one) and a pickup counts the walk its quest takes (Leveling.Efficiency).
+  -- Leveling (beta): xp for the walk. travel weighs most, level least, and quests far below me aren't picked up
+  -- first tuned offline on xp per yard of 60-step routes (an Orc at 6 and 12 in Durotar, 14 and 18 from the Crossroads), then
+  -- on 28 zones from 6 to 59 for both factions
+  -- half is 1000 yards, not 500: with 500 a 5,000-yard trip to Thunder Bluff for one delivery cost hardly more than 2,000. a
+  -- pickup also counts the walk its quest takes (Leveling.Efficiency)
   leveling = { band = 8, wL = 0.5, wT = 5.0, half = 1000, wD = 1.2, wS = 1.2, wB = 0.8, wC = 0.5, wSt = 0.15, wX = 3.0,
     leveling = true },
 }
@@ -69,7 +66,10 @@ end
 function Score.Shared(n) return (n and n > 1) and (1 - 1 / n) or 0 end
 function Score.Batch(k) return (k and k > 0) and (1 - 1 / (1 + k)) or 0 end
 function Score.Chain(k) return U.Clamp((k or 0) / 2, 0, 1) end
-function Score.XP(v) if v == nil then return 0.5 end return U.Clamp(v / 2, 0, 1) end
+function Score.XP(v)
+  if v == nil then return 0.5 end
+  return U.Clamp(v / 2, 0, 1)
+end
 
 -- terms = { L, T, D, S, B, C, St, unknown = bool } -> cost (rounded: deterministic comparisons)
 function Score.Combine(terms, w)

@@ -1,10 +1,8 @@
--- BB Quest: leftover quest items marked in your bags
+-- BB Quest: leftover quest items marked in the bags
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- A quest item no quest of yours needs any more (R.leftovers, BBQ.Leftovers) gets a red tint and a red X on its bag
--- slot, in the game's own bags, in Baganator (an icon corner widget, "BB's Tour Guide: throw away", in its Icons
--- settings) and in Bagnon (its item buttons), and a red line in its tooltip. Read-only: it never deletes an item; the
--- next-step frame asks you to throw it away, or to keep it.
+-- items no quest needs any more (R.leftovers, BBQ.Leftovers) get a red tint, a red X and a red tooltip line. works in the
+-- game's bags, Baganator (the corner widget "BB's Tour Guide: throw away" in its Icons settings) and Bagnon
+-- never deletes anything, the next-step frame asks to throw it away or keep it
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L
@@ -43,7 +41,7 @@ function LU.Mark(button, on)
   m.x:SetShown(on and true or false)
 end
 
--- The game's own bags -------------------------------------------------------------------------------------------------
+-- The game's own bags
 
 function LU.StockFrames()
   local out = {}
@@ -76,7 +74,10 @@ end
 
 function LU.ButtonItem(b)
   local bag = call(b, "GetBagID")
-  if bag == nil then local p = b.GetParent and b:GetParent(); bag = p and call(p, "GetID") end
+  if bag == nil then
+    local p = b.GetParent and b:GetParent()
+    bag = p and call(p, "GetID")
+  end
   local slot = call(b, "GetID")
   local C = C_Container or {}
   local get = C.GetContainerItemID or GetContainerItemID
@@ -92,7 +93,7 @@ function LU.UpdateStock()
   end
 end
 
--- Baganator: an icon corner widget (Baganator.API) ----------------------------------------------------------------------
+-- Baganator: an icon corner widget (Baganator.API)
 
 function LU.HookBaganator()
   local API = Baganator and Baganator.API
@@ -109,7 +110,7 @@ function LU.HookBaganator()
     { corner = "top_right", priority = 1 })
 end
 
--- Bagnon: its item buttons update their border; the mark follows ----------------------------------------------------------
+-- Bagnon: its item buttons update their border; the mark follows
 
 local function bagnonItem(b)
   local info = rawget(b, "info")
@@ -125,7 +126,7 @@ function LU.HookBagnon()
   end)
 end
 
--- Every marked button again (the list changed), then the bag addons -------------------------------------------------
+-- Every marked button again (the list changed), then the bag addons
 
 function LU.Refresh()
   for b in pairs(LU.marked) do
@@ -136,7 +137,7 @@ function LU.Refresh()
   if LU.baganator and API and API.RequestItemButtonsRefresh then pcall(API.RequestItemButtonsRefresh) end
 end
 
--- Tooltip: a red line on a leftover ---------------------------------------------------------------------------------------
+-- Tooltip: a red line on a leftover
 
 function LU.TooltipLine(tt, item)
   local e = item and R.leftoverSet and R.leftoverSet[item]
@@ -163,10 +164,9 @@ function LU.HookTooltip()
   end
 end
 
--- Throw away: the next-step frame's button puts the stack from the first bag slot holding the item on the cursor; the
--- player drops it outside the bags and the game asks (its own destroy question deletes it). Add-on code never calls
--- DeleteCursorItem: the game blocks it from add-ons (ADDON_ACTION_BLOCKED, even after a mouse click on a Yes button).
--- Never in combat.
+-- throw away: puts the first stack of the item on the cursor, the player drops it outside the bags and the game asks
+-- don't call DeleteCursorItem here, the game blocks it for addons (ADDON_ACTION_BLOCKED, even from a click on a Yes
+-- button). never in combat
 
 -- The first bag slot with this item: bag, slot.
 function LU.FindSlot(item)
@@ -198,7 +198,10 @@ end
 function LU.PickUp(item)
   local bag, slot = LU.FindSlot(item)
   if not bag then return false end
-  if GetCursorInfo and GetCursorInfo() then ns.Msg(L["Put down what you are holding first."]) return false end
+  if GetCursorInfo and GetCursorInfo() then
+    ns.Msg(L["Put down what you are holding first."])
+    return false
+  end
   local pickup = (C_Container and C_Container.PickupContainerItem) or PickupContainerItem
   if not (pickup and GetCursorInfo) then return false end
   pickup(bag, slot)
@@ -213,7 +216,10 @@ end
 function LU.ThrowAway(item)
   local e = item and R.leftoverSet and R.leftoverSet[item]
   if not e then return false end
-  if InCombatLockdown and InCombatLockdown() then ns.Msg(L["Not in combat: throw it away afterwards."]) return false end
+  if InCombatLockdown and InCombatLockdown() then
+    ns.Msg(L["Not in combat: throw it away afterwards."])
+    return false
+  end
   local bag, slot = LU.FindSlot(item)
   if not bag then return false end
   local n = stackIn(bag, slot)
@@ -227,7 +233,7 @@ function LU.ThrowAway(item)
   return true
 end
 
--- Wiring --------------------------------------------------------------------------------------------------------------
+-- Wiring
 
 local lastKey
 local function changed()
@@ -257,7 +263,8 @@ ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("BAG_UPDATE_DELAYED")
 ev:SetScript("OnEvent", function(_, event, name)
-  if event == "PLAYER_LOGIN" then ns.SafeCall("bbq-leftover-init", LU.Init)
+  if event == "PLAYER_LOGIN" then
+    ns.SafeCall("bbq-leftover-init", LU.Init)
   elseif event == "ADDON_LOADED" and (name == "Baganator" or name == "Bagnon") then
     ns.SafeCall("bbq-leftover-init", name == "Baganator" and LU.HookBaganator or LU.HookBagnon)
   elseif event == "BAG_UPDATE_DELAYED" then

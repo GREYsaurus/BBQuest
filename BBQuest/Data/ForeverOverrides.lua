@@ -1,19 +1,14 @@
 -- BB Quest: hand-maintained WoW Forever corrections (layer 2 of 3)
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Quest data comes from the installed QuestieDB addon (its Forever data, with its own corrections). Where WoW Forever
--- differs and the difference is VERIFIED, add an entry here. Never bulk-copy from a website: one entry per checked
--- fact, with where it was checked.
---
--- Entry format (Core/Model.lua compiles these; bad entries are reported by /bbq validate):
+-- only for things I checked where QuestieDB is wrong about Forever. one entry per fact with where it was checked, never
+-- bulk-copy from a website. bad entries show up in /bbq validate
 --   { kind = "quest"|"npc"|"object"|"item", id = <number>,
 --     field = "<name from Schema.lua>", value = <new value>,      -- one field, or
 --     record = { <positional record, Schema.lua layout> },         -- a whole new record (a Forever-only quest)
 --     source = "where this was verified (required; entries without it are ignored)",
 --     reason = "what was wrong",
 --     verified = "YYYY-MM-DD in game, character level/race" }      -- optional, but please
--- Use BBQ.Schema.NONE as `value` to clear a field (e.g. a prerequisite Forever removed).
--- Example (not active):
+-- BBQ.Schema.NONE as `value` clears a field (like a prerequisite Forever removed). example, not active:
 --   { kind = "quest", id = 788, field = "reqLevel", value = 1, source = "in game, Valley of Trials",
 --     reason = "example only", verified = "2026-11-21" },
 local _, ns = ...
@@ -64,10 +59,9 @@ ns.BBQ.FOREVER_NOT_OFFERED = {
 -- Quests a giver offers only while you carry an item (like the librarians' book quests, Model.NEEDS_A_BOOK):
 -- [questID] = { items = { item ids, any one }, note = what to bring and where it comes from, source = where checked }.
 ns.BBQ.FOREVER_NEEDS_ITEM = {
-  -- An Apple Treat asks for a Thunder Applejack, which only the Applejack Still (91736, a repeatable at the still at
-  -- Elwynn Forest 24.5, 58.0) gives, for a Shiny Red Apple from a general goods vendor. Sergeant De Vries did not
-  -- offer it to a level 8 Human Paladin without one. Carrying one also means the still was used, so this holds
-  -- whether he waits for the item or for the still.
+  -- An Apple Treat asks for a Thunder Applejack, which only comes from the Applejack Still (91736, a repeatable at the still
+  -- at Elwynn Forest 24.5, 58.0) for a Shiny Red Apple from a general goods vendor. Sergeant De Vries didn't offer it to a
+  -- level 8 Human Paladin without one. not sure if he waits for the item or the still, but carrying one covers both
   [91738] = {
     items = { 247824 },
     note = "offered only while you carry a Thunder Applejack: bring a Shiny Red Apple to the Applejack Still "

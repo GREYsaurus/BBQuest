@@ -1,8 +1,7 @@
 -- BB Quest: when to play a sound or flash the next-step frame
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Pure Lua: what changed between two reads of the quest log, whether the route moved on to a new step because the
--- old one is done, and whether a zone is finished. UI/Cues.lua plays the sound and the flash.
+-- compares two reads of the quest log: what changed, did the route move on because its old step got done, is the zone
+-- finished. UI/Cues.lua does the actual sound and flash
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -41,7 +40,9 @@ function Cues.StepDone(prevKeys, route)
   local old = prevKeys and prevKeys[1]
   local new = route and route.steps[1]
   if not old or not new or new.key == old then return false end
-  for _, k in ipairs(route.keys or {}) do if k == old then return false end end
+  for _, k in ipairs(route.keys or {}) do
+    if k == old then return false end
+  end
   return true
 end
 

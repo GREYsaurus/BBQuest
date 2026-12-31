@@ -1,18 +1,15 @@
 -- BB Quest: dungeon and raid quest membership
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- { name, raid, minLevel, { quest ids } }. Taken once from OneForAll_Forever 6.2.13's dungeon lists (Data/Dungeons,
--- GPL-3.0-or-later), whose quest ids come from QuestieDB Forever. minLevel is OneForAll's grouping level for the
--- dungeon, used here only to hold dungeon quests back until that level; it is not a verified entry requirement.
--- Used to classify quests as "dungeon" / "raid" (not routed unless switched on) - see Runtime.lua dungeonQuests().
--- Checked on 2026-11-24 against Wowhead's WoW Forever guide "Every Dungeon Quest" (quest ids per dungeon, read by
--- hand). Added from it, as their work is inside the dungeon (no place outside in the data): A Moon-Kissed Blade
--- (Deadmines; also Shadowfang Keep for its ingot, see DUNGEON_PARTS below), Gnogaine (Gnomeregan; its phials can be filled outside), Rituals of Power (SM Library), The Drowned
--- City / Take Two With Water / Magics of the Drowned City, both Krol'dok Moulding quests (started by Tunk's drop) and
--- Eye of the Emberseer (UBRS). Left as they are: quests the guide lists and these lists do not (chain steps and
--- follow-ups, already routed through the run's chains) and the other way round (chain starters kept here), except
--- Old Fire-Eye (95140), taken out of the Deadmines: an elite worgen near the gates of Gilneas in Silverpine Forest
--- (Wowhead's quest page), the end of A Moon-Kissed Blade's chain, not done in any dungeon.
+-- { name, raid, minLevel, { quest ids } }. taken once from OneForAll_Forever 6.2.13's dungeon lists (Data/Dungeons,
+-- GPL-3.0-or-later), whose quest ids come from QuestieDB Forever. minLevel is OneForAll's grouping level, only used to
+-- hold dungeon quests back, not a checked entry requirement
+-- marks quests as "dungeon" / "raid", see dungeonQuests() in Runtime.lua
+-- checked by hand on 2026-11-24 against Wowhead's Forever guide "Every Dungeon Quest". put in from there, their work is
+-- inside: A Moon-Kissed Blade (Deadmines, and Shadowfang Keep for its ingot, see DUNGEON_PARTS), Gnogaine (Gnomeregan,
+-- its phials can be filled outside), Rituals of Power (SM Library), The Drowned City / Take Two With Water / Magics of the
+-- Drowned City, both Krol'dok Moulding quests (started by Tunk's drop), Eye of the Emberseer (UBRS)
+-- left alone: chain steps the guide lists and these don't (the run's chains route them) and the other way round. except
+-- Old Fire-Eye (95140), taken out of the Deadmines: it's an elite worgen near the gates of Gilneas, not in any dungeon
 local _, ns = ...
 ns.DUNGEON_QUESTS = {
   { "Hall of Thanes", false, 13, { 96393, 96394, 96395, 96403, 98423 } },
@@ -54,12 +51,11 @@ ns.DUNGEON_QUESTS = {
   { "Onyxia's Lair", true, 60, { 7490, 7495, 7635 } },
 }
 
--- Level ranges { min, max } for dungeon suggestions (Core/DungeonRun.lua) and for holding dungeon quests back
--- until `min`. From Wowhead's WoW Forever dungeon guides (2026-11-24, each dungeon's own "...-dungeon-overview-
--- location-rewards" page): min = its "Hard" level, max = its "Easy" level. The level-60 dungeons give no "Easy" level
--- and end at 60; Ragefire Chasm's "Easy" (19) is from the guide "Every Dungeon Quest"; Shaper's Terrace has no guide
--- yet and keeps Wowhead's dungeon level table (58-60). A dungeon is offered from 2 levels below `max` (DR.WINDOW).
--- No faction here: a dungeon is offered to whoever still has quests in it. Raids have no entry: never suggested.
+-- level ranges { min, max } for dungeon suggestions (Core/DungeonRun.lua), and `min` holds dungeon quests back
+-- from Wowhead's Forever dungeon guides (2026-11-24, each "...-dungeon-overview-location-rewards" page): min = "Hard",
+-- max = "Easy". level-60 dungeons have no "Easy" and end at 60. Ragefire Chasm's 19 is from "Every Dungeon Quest".
+-- Shaper's Terrace has no guide yet, that's Wowhead's level table (58-60)
+-- offered from 2 levels below `max` (DR.WINDOW). raids have no entry, so they're never suggested
 ns.DUNGEON_LEVELS = {
   ["Ragefire Chasm"] = { 9, 19 },
   ["Hall of Thanes"] = { 11, 19 },
@@ -97,13 +93,12 @@ ns.DUNGEON_LEVELS = {
   ["Shaper's Terrace"] = { 58, 60 },
 }
 
--- Quests whose items come from different places: which item comes from which dungeon, so a run lists only the
--- objectives done in its dungeon, and a quest whose part in there is done is not "finish these inside first".
--- { [quest id] = { { item id, dungeon name or nil, quest id it comes from (outside) or nil } } }. An objective that
--- names none of these items is done elsewhere. A Moon-Kissed Blade (Undead paladin), from the comments on Wowhead's
--- quest page (2026-11-24): the lumber from the goblins in the Deadmines, the ingot on the table next to Arugal in
--- Shadowfang Keep, the gem the reward of Seeking the Kor Gem (Zoram Strand, Ashenvale; the naga outside Blackfathom
--- Deeps); Trevan's note is given outside.
+-- quests whose items come from different places, so a run only lists what's done in its own dungeon
+-- { [quest id] = { { item id, dungeon name or nil, quest id it comes from (outside) or nil } } }. an objective with none
+-- of these items is done elsewhere
+-- A Moon-Kissed Blade (Undead paladin), from the comments on Wowhead's quest page (2026-11-24): lumber from the goblins in
+-- the Deadmines, ingot on the table next to Arugal in Shadowfang Keep, gem from Seeking the Kor Gem (Zoram Strand, the naga
+-- outside Blackfathom Deeps). Trevan's note is given outside
 ns.DUNGEON_PARTS = {
   [95036] = { { 6994, "The Deadmines" }, { 267361, "Shadowfang Keep" }, { 272448, nil, 95042 } },
 }

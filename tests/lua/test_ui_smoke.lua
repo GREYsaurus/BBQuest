@@ -1,11 +1,10 @@
 -- needs: QuestieDB
--- Smoke test of the in-game files (every file of BBQuest.toc: Init, Runtime, the window, quest panel, next-step frame,
--- map pins, minimap button) against a MOCK client: every frame method exists and does nothing. It proves the files load
--- in TOC order, wire up and run their code paths without Lua errors; it proves NOTHING about layout, real API
--- behaviour or the game. Real checks need the client (docs/BBQUEST_TESTING.md).
+-- loads every file of BBQuest.toc in order against a mock client where every frame method exists and does nothing. shows
+-- they load, wire up and run without Lua errors. says nothing about layout or the real API, that needs the game
+-- (docs/BBQUEST_TESTING.md)
 local BBQ = NS.BBQ
 
--- mock client ------------------------------------------------------------------------------------------------------
+-- mock client
 local NUM = { GetWidth = 400, GetHeight = 300, GetStringHeight = 12, GetStringWidth = 50, GetVerticalScrollRange = 0,
               GetEffectiveScale = 1, GetCanvasScale = 1, GetFrameLevel = 5 }
 local frames = {}
@@ -13,10 +12,15 @@ local function mock(kind)
   local obj = { _kind = kind, _scripts = {}, _shown = true, _events = {} }
   return setmetatable(obj, { __index = function(t, k)
     if k == "SetScript" then return function(self, ev, fn) self._scripts[ev] = fn end end
-    if k == "HookScript" then return function(self, ev, fn)
-      local old = self._scripts[ev]
-      self._scripts[ev] = old and function(...) old(...); fn(...) end or fn
-    end end
+    if k == "HookScript" then
+      return function(self, ev, fn)
+        local old = self._scripts[ev]
+        self._scripts[ev] = old and function(...)
+          old(...)
+          fn(...)
+        end or fn
+      end
+    end
     if k == "SetBackdropBorderColor" then return function(self, r, g, b) rawset(self, "_border", { r, g, b }) end end
     if k == "SetBackdropColor" then return function(self, r, g, b, a) rawset(self, "_back", { r, g, b, a }) end end
     if k == "SetTextColor" then return function(self, r, g, b) rawset(self, "_color", { r, g, b }) end end
@@ -24,14 +28,30 @@ local function mock(kind)
     if k == "GetScript" then return function(self, ev) return self._scripts[ev] end end
     if k == "RegisterEvent" then return function(self, ev) self._events[ev] = true end end
     if k == "UnregisterEvent" then return function(self, ev) self._events[ev] = nil end end
-    if k == "Show" then return function(self) self._shown = true; if self._scripts.OnShow then self._scripts.OnShow(self) end end end
+    if k == "Show" then return function(self)
+      self._shown = true
+      if self._scripts.OnShow then self._scripts.OnShow(self) end
+    end end
     if k == "Hide" then return function(self) self._shown = false end end
-    if k == "SetShown" then return function(self, v) if v then self:Show() else self:Hide() end end end
+    if k == "SetShown" then return function(self, v)
+      if v then
+        self:Show()
+      else
+        self:Hide()
+      end
+    end end
     if k == "IsShown" or k == "IsVisible" or k == "IsEnabled" then return function(self) return self._shown end end
     if k == "SetText" then return function(self, s) self._text = s end end
     if k == "GetText" then return function(self) return self._text end end
-    if k == "SetAttribute" then return function(self, a, v) local t = rawget(self, "_attr") or {}; rawset(self, "_attr", t); t[a] = v end end
-    if k == "GetAttribute" then return function(self, a) local t = rawget(self, "_attr"); return t and t[a] end end
+    if k == "SetAttribute" then return function(self, a, v)
+      local t = rawget(self, "_attr") or {}
+      rawset(self, "_attr", t)
+      t[a] = v
+    end end
+    if k == "GetAttribute" then return function(self, a)
+      local t = rawget(self, "_attr")
+      return t and t[a]
+    end end
     if k == "GetPoint" then return function() return "TOP", nil, "TOP", 0, 0 end end
     if k == "GetCenter" then return function() return 100, 100 end end
     if k == "GetFont" then return function() return nil end end
@@ -49,7 +69,9 @@ function CreateFrame(kind, name, parent, template)
   return f
 end
 UIParent, Minimap, GameTooltip = mock("Frame"), mock("Frame"), mock("GameTooltip")
-WorldMapFrame = mock("Frame"); WorldMapFrame.ScrollContainer = mock("Frame"); WorldMapFrame.ScrollContainer.Child = mock("Frame")
+WorldMapFrame = mock("Frame")
+WorldMapFrame.ScrollContainer = mock("Frame")
+WorldMapFrame.ScrollContainer.Child = mock("Frame")
 WorldMapFrame:Hide()
 local shownMap = 1411
 WorldMapFrame.GetMapID = function() return shownMap end
@@ -72,14 +94,23 @@ function GetItemCount() return 0 end
 local SKILLS = { { "Professions", true, true }, { "Mining", false, false, 75 }, { "Secondary Skills", true, true },
                  { "Fishing", false, false, 10 }, { "Weapon Skills", true, true }, { "Axes", false, false, 12 } }
 function GetNumSkillLines() return #SKILLS end
-function GetSkillLineInfo(i) local l = SKILLS[i]; return l[1], l[2], l[3], l[4] end
+function GetSkillLineInfo(i)
+  local l = SKILLS[i]
+  return l[1], l[2], l[3], l[4]
+end
 function debugprofilestop() return os.clock() * 1000 end
 MAX_QUESTLOG_QUESTS = 20
 local LOG = {}
 function GetNumQuestLogEntries() return #LOG end
-function GetQuestLogTitle(i) local e = LOG[i]; return e.title, 1, e.group, false, false, e.failed and -1 or e.complete and 1 or nil, nil, e.id end
+function GetQuestLogTitle(i)
+  local e = LOG[i]
+  return e.title, 1, e.group, false, false, e.failed and -1 or e.complete and 1 or nil, nil, e.id
+end
 function GetNumQuestLeaderBoards(i) return #LOG[i].obj end
-function GetQuestLogLeaderBoard(j, i) local o = LOG[i].obj[j]; return o[1], "monster", o[2] end
+function GetQuestLogLeaderBoard(j, i)
+  local o = LOG[i].obj[j]
+  return o[1], "monster", o[2]
+end
 local flagged = {}
 C_QuestLog = { IsQuestFlaggedCompleted = function(id) return flagged[id] == true end }
 -- the installed QuestieDB is loaded offline (tests/questiedb_env.py, which also provides its C_AddOns metadata);
@@ -139,13 +170,15 @@ T("login creates saved variables, reads QuestieDB and plans a route", function()
   H.eq(BBQuestDB.window.height, 500, "0.1.0 keys left alone")
   -- QuestieDB comes from GetLibQuestieDB (contract 6, by name), not the LibQuestieDB global, which is going away
   H.ok(realGetLib ~= nil, "the installed QuestieDB has GetLibQuestieDB")
-  H.eq(#qdbAsked, 1, "asked once"); H.eq(qdbAsked[1] and qdbAsked[1][1], 6, "contract 6")
+  H.eq(#qdbAsked, 1, "asked once")
+  H.eq(qdbAsked[1] and qdbAsked[1][1], 6, "contract 6")
   H.eq(qdbAsked[1] and qdbAsked[1][2], "BBQuest", "by the addon's name")
   local global = LibQuestieDB
   LibQuestieDB = nil
   fire("PLAYER_LOGIN")
   LibQuestieDB = global
-  H.ok(R.model, "model built: " .. tostring(R.dataError)); H.eq(R.source, "questiedb", "quest records from QuestieDB")
+  H.ok(R.model, "model built: " .. tostring(R.dataError))
+  H.eq(R.source, "questiedb", "quest records from QuestieDB")
   H.ok(R.route and #R.route.steps > 0, "route planned")
   H.eq(R.route.steps[1].key, "pickup:4641", "first step: Your Place In The World")
   H.ok(BBQ.NextAction.frame and BBQ.NextAction.frame.text._text:find("Your Place"), "next-step frame shows it")
@@ -156,7 +189,9 @@ T("quest events update the route", function()
   LOG = { { id = 4641, title = "Your Place In The World", complete = true, obj = {} } }
   fire("QUEST_ACCEPTED", 4641)
   H.eq(R.route.steps[1].key, "turnin:4641", "after accepting: turn in")
-  fire("QUEST_TURNED_IN", 4641); flagged[4641] = true; LOG = {}
+  fire("QUEST_TURNED_IN", 4641)
+  flagged[4641] = true
+  LOG = {}
   fire("QUEST_REMOVED", 4641)
   H.eq(BBQuestCharDB.completionist.observed[4641] ~= nil, true, "turn-in observed")
   H.eq(BBQuestCharDB.completionist.abandoned[4641], nil, "a turn-in is not an abandon")
@@ -188,22 +223,28 @@ end)
 
 T("map pins place markers only for the shown map", function()
   BBQ.Store.account.settings.pins = true
-  WorldMapFrame:Show(); shownMap = 1411
+  WorldMapFrame:Show()
+  shownMap = 1411
   BBQ.MapPins.Refresh()
   local shown = 0
-  for _, p in ipairs(BBQ.MapPins.pool) do if p._shown then shown = shown + 1 end end
+  for _, p in ipairs(BBQ.MapPins.pool) do
+    if p._shown then shown = shown + 1 end
+  end
   H.ok(shown > 0, "markers on Durotar")
   shownMap = 1429
   BBQ.MapPins.Refresh()
   shown = 0
-  for _, p in ipairs(BBQ.MapPins.pool) do if p._shown then shown = shown + 1 end end
+  for _, p in ipairs(BBQ.MapPins.pool) do
+    if p._shown then shown = shown + 1 end
+  end
   H.eq(shown, 0, "none on Elwynn Forest")
 end)
 
 T("show on map opens the map there with one target marker", function()
   WorldMapFrame:Hide()
   NS.ShowOnMap({ mapID = 1411, x = 42.1, y = 67.3, name = "Kaltunk" })
-  H.ok(WorldMapFrame._shown, "world map opened"); H.eq(shownMap, 1411, "on the target's map")
+  H.ok(WorldMapFrame._shown, "world map opened")
+  H.eq(shownMap, 1411, "on the target's map")
   H.ok(BBQ.MapPins.targetPin and BBQ.MapPins.targetPin._shown, "target marker shown")
   shownMap = 1429
   BBQ.MapPins.Refresh()
@@ -272,13 +313,18 @@ T("hidden quests: Questie's list replaces the snapshot once Questie finishes sta
   local savedTimer = C_Timer.NewTicker
   -- at login Questie is loaded but its startup stage has not filled the list yet
   local qc = { hiddenQuests = {} }
-  QuestieLoader = { ImportModule = function(_, name) if name == "QuestieCorrections" then return qc end end }
+  QuestieLoader = { ImportModule = function(_, name)
+    if name == "QuestieCorrections" then return qc end
+  end }
   local _, src0 = R.HiddenQuests()
   model.hidden, model.hiddenSource, model.hiddenLive, R.hiddenSource = R.HiddenQuests()
   model.hiddenLive = false
   H.ok(src0:find("snapshot") and model:IsHidden(60860), "the snapshot stands in at first: " .. src0)
   local tick
-  C_Timer.NewTicker = function(_, fn) tick = fn; return { Cancel = function() tick = nil end } end
+  C_Timer.NewTicker = function(_, fn)
+    tick = fn
+    return { Cancel = function() tick = nil end }
+  end
   R.hiddenTicker = nil
   R.WatchHidden()
   H.ok(tick, "a check is scheduled while Questie is still starting")
@@ -328,7 +374,10 @@ T("a quest started from an item: details say where the item comes from, and the 
     local item = R.model:StarterItem(rec)
     if item then
       local src = BBQ.Objectives.ItemSource(R.model, item, rec.level)
-      if #src.droppers > 0 and #src.points > 0 and src.allDroppers <= BBQ.Objectives.WORLD_DROP then q = rec break end
+      if #src.droppers > 0 and #src.points > 0 and src.allDroppers <= BBQ.Objectives.WORLD_DROP then
+        q = rec
+        break
+      end
     end
   end
   H.ok(q, "fallback data has an item-started quest with a known dropper")
@@ -366,10 +415,12 @@ T("a flight master's map records discovered flight points, and travel then flies
   -- switching flights off falls back to walking
   R.SetSetting("flights", false)
   local y2, l2 = R.Travel():Cost({ map = 1413, x = 51.5, y = 30.5 }, { map = 1454, x = 50, y = 60 })
-  H.ok(not l2:find("fly"), "flights off: " .. tostring(l2)); H.ok(not y2 or y2 > y, "walking costs more")
+  H.ok(not l2:find("fly"), "flights off: " .. tostring(l2))
+  H.ok(not y2 or y2 > y, "walking costs more")
   -- and the route has no flying (walking everywhere); the reminders to pick up flight points you pass are their own
   -- switch and stay on (a player who walks everywhere to save the gold still collects them)
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   for _, s in ipairs(R.route.steps) do
     local text = BBQ.Planner.StepText(R.model, s)
     H.ok(not text:lower():find("fly ", 1, true), "flights off, no flying: " .. text)
@@ -383,7 +434,8 @@ T("a flight master's map records discovered flight points, and travel then flies
   H.no(R.FlightErrands(), "reminders off with flying on: still none")
   R.SetSetting("flightPoints", true)
   H.ok(R.FlightErrands(), "both on")
-  NS.UI.Open(); BBQ.QuestPanel.SetView("settings")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("settings")
   local row
   for _, f in ipairs(frames) do
     local l = rawget(f, "left")
@@ -414,7 +466,9 @@ T("report a problem: a text about the quest, without the character's name", func
   local snap = BBQ.Snapshot.Decode(text)
   H.ok(snap, "a quest state line:\n" .. text)
   local done = 0
-  for _, st in pairs(R.eval.state) do if st == "completed" then done = done + 1 end end
+  for _, st in pairs(R.eval.state) do
+    if st == "completed" then done = done + 1 end
+  end
   H.eq(#snap.done, done, "every completed quest")
   local inLog = 0
   for _ in pairs(R.progress.log or {}) do inLog = inLog + 1 end
@@ -429,20 +483,28 @@ T("report a problem: a text about the quest, without the character's name", func
   H.ok(t2:find("(60860)", 1, true) and (t2:find("Not offered in this game", 1, true)
     or t2:find("Its world event is not running now", 1, true)), "any quest, with its state:\n" .. t2)
   local texts, mkText = {}, NS.UI.W.Text
-  NS.UI.W.Text = function(...) local t = mkText(...); texts[#texts + 1] = t; return t end
+  NS.UI.W.Text = function(...)
+    local t = mkText(...)
+    texts[#texts + 1] = t
+    return t
+  end
   BBQ.Command("report")
   NS.UI.W.Text = mkText
   H.ok(_G.BBQuestReport and _G.BBQuestReport:IsShown(), "the popup opens")
   -- where to paste it: the Discord first (the main place for reports since 2026-12-02)
   local hint
-  for _, t in ipairs(texts) do local s = rawget(t, "_text"); if s and s:find("Ctrl+C", 1, true) then hint = s end end
+  for _, t in ipairs(texts) do
+    local s = rawget(t, "_text")
+    if s and s:find("Ctrl+C", 1, true) then hint = s end
+  end
   H.ok(hint and hint:find("#bug-reports on the guide's Discord (discord.gg/2e2tkJx5k5)", 1, true), "hint names the Discord:\n" .. tostring(hint))
   BBQ.Command("report 60860")
   H.note(t2)
 end)
 
 T("Join our Discord: a blurple button on the Settings page only, a window with the link to copy, /bbq discord", function()
-  NS.UI.Open(); BBQ.QuestPanel.SetView("route")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("route")
   local d = NS.UI.panel.discord
   H.ok(d, "the Settings page has a Discord button")
   H.no(d:IsShown(), "not on the route page")
@@ -479,7 +541,9 @@ T("Discord announcement: once per account at login, never again once closed; aft
   InCombatLockdown = function() return true end
   H.no(UI.MaybeAnnounceDiscord(), "not in combat")
   local waiter
-  for _, f in ipairs(frames) do if f._events and f._events.PLAYER_REGEN_ENABLED and f._scripts.OnEvent then waiter = f end end
+  for _, f in ipairs(frames) do
+    if f._events and f._events.PLAYER_REGEN_ENABLED and f._scripts.OnEvent then waiter = f end
+  end
   H.ok(waiter, "waits for combat to end")
   InCombatLockdown = function() return false end
   waiter._scripts.OnEvent(waiter, "PLAYER_REGEN_ENABLED")
@@ -515,38 +579,49 @@ T("gamepad mode: the Discord and report windows do not take the keyboard focus, 
     show()
     return focused, mouse
   end
-  UI.ShowDiscord(); local w = _G.BBQuestDiscord; w:Hide()
+  UI.ShowDiscord()
+  local w = _G.BBQuestDiscord
+  w:Hide()
   C_GamePad = { IsEnabled = function() return false end }
   local focused, mouse = opened(function() UI.ShowDiscord() end, w.edit)
-  H.ok(focused, "keyboard and mouse: the link is selected for Ctrl+C"); H.ok(mouse ~= false, "and can be clicked")
+  H.ok(focused, "keyboard and mouse: the link is selected for Ctrl+C")
+  H.ok(mouse ~= false, "and can be clicked")
   w:Hide()
   -- gamepad mode on, but no controller connected: mouse and keyboard, so selected for Ctrl+C (the report text used to
   -- be left unselected with gamepad mode on)
   C_GamePad = { IsEnabled = function() return true end, GetActiveDeviceID = function() return nil end }
   focused = opened(function() UI.ShowDiscord() end, w.edit)
-  H.ok(focused, "gamepad mode on, no controller: selected"); w:Hide()
+  H.ok(focused, "gamepad mode on, no controller: selected")
+  w:Hide()
   -- a device connected but no controller input since the reload (seen in game: device 5, no event): selected
   C_GamePad.GetActiveDeviceID = function() return 5 end
   focused = opened(function() UI.ShowDiscord() end, w.edit)
-  H.ok(focused, "a device but no controller input: selected"); w:Hide()
+  H.ok(focused, "a device but no controller input: selected")
+  w:Hide()
   -- the controller's virtual cursor on: in use
   local savedCursor = IsGamePadCursorControlEnabled
   IsGamePadCursorControlEnabled = function() return true end
   focused = opened(function() UI.ShowDiscord() end, w.edit)
-  H.no(focused, "the virtual cursor on: no focus"); w:Hide()
+  H.no(focused, "the virtual cursor on: no focus")
+  w:Hide()
   IsGamePadCursorControlEnabled = savedCursor
   -- a controller connected, then the mouse used: the game says the controller is not the active input
   C_GamePad.GetActiveDeviceID = function() return 1 end
   fire("GAME_PAD_ACTIVE_CHANGED", false)
   focused = opened(function() UI.ShowDiscord() end, w.edit)
-  H.ok(focused, "controller connected but the mouse in use: selected"); w:Hide()
+  H.ok(focused, "controller connected but the mouse in use: selected")
+  w:Hide()
   fire("GAME_PAD_ACTIVE_CHANGED", true)
   focused, mouse = opened(function() UI.ShowDiscord() end, w.edit)
-  H.no(focused, "gamepad: no focus"); H.eq(mouse, false, "and the virtual cursor cannot give it one")
+  H.no(focused, "gamepad: no focus")
+  H.eq(mouse, false, "and the virtual cursor cannot give it one")
   w:Hide()
-  UI.ShowReport(); local r = _G.BBQuestReport; r:Hide()
+  UI.ShowReport()
+  local r = _G.BBQuestReport
+  r:Hide()
   focused, mouse = opened(function() UI.ShowReport() end, r.edit)
-  H.no(focused, "the report window too"); H.eq(mouse, false)
+  H.no(focused, "the report window too")
+  H.eq(mouse, false)
   r:Hide()
   -- the report says what the game told us, so a wrong guess can be seen in the next report
   local text = R.ReportText(R.route.steps[1] and R.route.steps[1].quests[1] or 1)
@@ -559,7 +634,10 @@ T("hearthstone: the inn recorded at the innkeeper, else the town's flight point;
   GetBindLocation = function() return "Crossroads" end
   GetItemCount = function(id) return id == 6948 and 1 or 0 end
   local cooling = false
-  GetItemCooldown = function() if cooling then return 100, 3600, 1 end return 0, 0, 1 end
+  GetItemCooldown = function()
+    if cooling then return 100, 3600, 1 end
+    return 0, 0, 1
+  end
   GetTime = function() return 200 end
   BBQ.Store.char.inn, BBQ.Store.char.pendingInn = nil, nil
   local h = R.Hearth()
@@ -570,19 +648,23 @@ T("hearthstone: the inn recorded at the innkeeper, else the town's flight point;
   H.eq(BBQ.Store.char.inn.name, "Crossroads", "kept")
   cooling = true
   local ready, home = R.Hearth()
-  H.eq(ready, nil, "on cooldown: no hearth"); H.eq(home.name, "Crossroads", "but the home is still known")
+  H.eq(ready, nil, "on cooldown: no hearth")
+  H.eq(home.name, "Crossroads", "but the home is still known")
   cooling = false
   R.SetSetting("hearth", false)
   H.eq(R.Hearth(), nil, "switched off")
   R.SetSetting("hearth", true)
-  NS.UI.Open(); BBQ.QuestPanel.SetView("settings"); BBQ.QuestPanel.SetView("route")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("settings")
+  BBQ.QuestPanel.SetView("route")
   GetBindLocation, GetItemCount, GetItemCooldown = nil, nil, nil
 end)
 
 T("settings: route preset and scope are dropdowns; picking an entry sets it", function()
   local st = BBQ.Store.Settings()
   local oldPreset, oldScope = st.preset, st.scope
-  NS.UI.Open(); BBQ.QuestPanel.SetView("settings")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("settings")
   -- the rows with a dropdown box, by their label
   local function rowOf(label)
     for _, f in ipairs(frames) do
@@ -607,17 +689,21 @@ T("settings: route preset and scope are dropdowns; picking an entry sets it", fu
   H.no(menu._shown, "clicking the row again closes it")
   scopeRow._scripts.OnClick(scopeRow, "LeftButton")
   local zone
-  for _, b in ipairs(menu.buttons) do if b._shown and b.value == "zone" then zone = b end end
+  for _, b in ipairs(menu.buttons) do
+    if b._shown and b.value == "zone" then zone = b end
+  end
   zone._scripts.OnClick(zone)
   H.eq(st.scope, "zone", "scope picked")
-  R.SetSetting("preset", oldPreset); R.SetSetting("scope", oldScope)
+  R.SetSetting("preset", oldPreset)
+  R.SetSetting("scope", oldScope)
   BBQ.QuestPanel.SetView("route")
 end)
 
 T("books page: books only mode switch and the hand-in count dropdown (10 to 15)", function()
   local st = BBQ.Store.Settings()
   local oldOn, oldAt = st.booksOnly, st.booksAt
-  NS.UI.Open(); BBQ.QuestPanel.SetView("books")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("books")
   local function rowOf(label)
     for _, f in ipairs(frames) do
       local l = rawget(f, "left")
@@ -634,11 +720,17 @@ T("books page: books only mode switch and the hand-in count dropdown (10 to 15)"
   at._scripts.OnClick(at, "LeftButton")
   local menu = _G.BBQuestMenu
   local n, pick = 0, nil
-  for _, b in ipairs(menu.buttons) do if b._shown then n = n + 1; if b.value == 13 then pick = b end end end
+  for _, b in ipairs(menu.buttons) do
+    if b._shown then
+      n = n + 1
+      if b.value == 13 then pick = b end
+    end
+  end
   H.eq(n, 6, "10 to 15")
   pick._scripts.OnClick(pick)
   H.eq(st.booksAt, 13, "picked 13")
-  R.SetSetting("booksOnly", oldOn); R.SetSetting("booksAt", oldAt)
+  R.SetSetting("booksOnly", oldOn)
+  R.SetSetting("booksAt", oldAt)
   BBQ.QuestPanel.SetView("route")
 end)
 
@@ -650,15 +742,21 @@ T("quests under a collapsed quest-log header still count as in the log", functio
                     { header = true, title = "Durotar" },
                     { id = 4641, title = "Your Place In The World" } }
   GetNumQuestLogEntries = function() return #visible, 2 end
-  GetQuestLogTitle = function(i) local e = visible[i]
-    return e.title, 1, nil, e.header or false, e.collapsed or false, nil, nil, e.id or 0 end
+  GetQuestLogTitle = function(i)
+    local e = visible[i]
+    return e.title, 1, nil, e.header or false, e.collapsed or false, nil, nil, e.id or 0
+  end
   GetNumQuestLeaderBoards = function() return 1 end
   local oldLB = GetQuestLogLeaderBoard
   GetQuestLogLeaderBoard = function() return "Something slain: 0/1", "monster", false end
   local asked = 0
-  C_QuestLog.IsOnQuest = function(id) asked = asked + 1; return id == 374 end
+  C_QuestLog.IsOnQuest = function(id)
+    asked = asked + 1
+    return id == 374
+  end
   C_QuestLog.GetQuestObjectives = function(id)
-    return { { text = "Scarlet Warrior slain: 3/10", type = "monster", finished = false } } end
+    return { { text = "Scarlet Warrior slain: 3/10", type = "monster", finished = false } }
+  end
   local log = R.ReadLog()
   local byId = {}
   for _, e in ipairs(log) do byId[e.id] = e end
@@ -671,12 +769,14 @@ T("quests under a collapsed quest-log header still count as in the log", functio
   H.eq(asked, n, "nothing hidden: no lookups")
   -- the route no longer asks to pick it up
   GetNumQuestLogEntries = function() return #visible, 2 end
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   for _, s in ipairs(R.route.steps) do H.ok(s.key ~= "pickup:374", "no pickup for a quest in the log") end
   H.ok(R.Progress():InLog(374), "in the log")
   GetNumQuestLogEntries, GetQuestLogTitle, GetNumQuestLeaderBoards, GetQuestLogLeaderBoard = oldNum, oldTitle, oldBoards, oldLB
   C_QuestLog.IsOnQuest, C_QuestLog.GetQuestObjectives = nil, nil
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("the quest log through C_QuestLog only (no classic calls), and by quest ID with no listing at all", function()
@@ -699,7 +799,8 @@ T("the quest log through C_QuestLog only (no classic calls), and by quest ID wit
   for _, e in ipairs(log) do byId[e.id] = e end
   H.ok(byId[374] and not byId[374].complete and #byId[374].objectives == 1, "Proof of Demise open, 1 objective")
   H.ok(byId[4641] and byId[4641].complete, "a quest without objectives can be turned in")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(R.Progress():InLog(374), "in the log")
   for _, s in ipairs(R.route.steps) do H.ok(s.key ~= "pickup:374", "no pickup for a quest in the log") end
   BBQ.Command("log")
@@ -724,7 +825,8 @@ T("the quest log through C_QuestLog only (no classic calls), and by quest ID wit
   H.ok(#log == 1 and log[1].id == 374 and log[1].byId, "found by ID")
   GetNumQuestLogEntries, GetQuestLogTitle, GetNumQuestLeaderBoards, GetQuestLogLeaderBoard = oldNum, oldTitle, oldBoards, oldLB
   C_QuestLog.IsOnQuest, C_QuestLog.GetQuestObjectives, C_QuestLog.IsComplete = nil, nil, nil
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("use item: the next-step frame offers the quest-starting item in your bags, never changed during combat", function()
@@ -739,7 +841,8 @@ T("use item: the next-step frame offers the quest-starting item in your bags, ne
   count = 1
   BBQ.NextAction.Refresh(route)
   H.ok(use:IsShown(), "in the bags: the button shows")
-  H.eq(use:GetAttribute("type"), "item"); H.eq(use:GetAttribute("item"), "item:4881", "uses that item")
+  H.eq(use:GetAttribute("type"), "item")
+  H.eq(use:GetAttribute("item"), "item:4881", "uses that item")
   H.eq(R.ItemCount(4881), 1, "bag count through C_Item")
   combat, count = true, 0
   -- the frame holds a secure button, so in combat it is protected: sizing, showing or hiding it is blocked by the game
@@ -749,7 +852,10 @@ T("use item: the next-step frame offers the quest-starting item in your bags, ne
   f.IsProtected = function() return true end
   for _, m in ipairs({ "SetHeight", "Show", "Hide", "SetScale", "StartMoving" }) do
     local orig = f[m]
-    f[m] = function(self, ...) if combat then blocked[#blocked + 1] = m end return orig(self, ...) end
+    f[m] = function(self, ...)
+      if combat then blocked[#blocked + 1] = m end
+      return orig(self, ...)
+    end
   end
   BBQ.NextAction.Refresh(route)
   BBQ.NextAction.Refresh({ steps = { { kind = "work", quests = { 4641 }, key = "w2", why = { "a much longer note" }, cluster = { tasks = {} } } }, keys = { "w2" } })
@@ -763,7 +869,8 @@ T("use item: the next-step frame offers the quest-starting item in your bags, ne
   BBQ.NextAction.Refresh({ steps = { { kind = "work", quests = { 4641 }, key = "w", why = {}, cluster = { tasks = {} } } }, keys = { "w" } })
   H.ok(not use:IsShown(), "other steps: no button")
   C_Item, InCombatLockdown = nil, nil
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("TomTom is optional: only QuestieDB is required in the TOC; TomTom (or an add-on with its API) loads first when present; without it nothing breaks", function()
@@ -783,7 +890,10 @@ end)
 
 T("TomTom: the waypoint follows the step when its place moves but its key stays", function()
   local added, removed = {}, 0
-  TomTom = { AddWaypoint = function(_, map, x, y, o) added[#added + 1] = { map, x, y, o.title }; return #added end,
+  TomTom = { AddWaypoint = function(_, map, x, y, o)
+    added[#added + 1] = { map, x, y, o.title }
+    return #added
+  end,
              RemoveWaypoint = function() removed = removed + 1 end }
   local saved, savedPos = R.route, R.pos
   R.pos = { map = 1420, x = 50, y = 50 } -- on the step's map: the arrow points straight at it
@@ -797,7 +907,8 @@ T("TomTom: the waypoint follows the step when its place moves but its key stays"
   step.loc = { map = 1420, x = 30.0, y = 52.0 }
   BBQ.MapPins.TomTom()
   H.eq(#added, 2, "same key, new place: a new point")
-  H.eq(added[2][2], 0.30, "at the new place"); H.eq(removed, 1, "the old point removed")
+  H.eq(added[2][2], 0.30, "at the new place")
+  H.eq(removed, 1, "the old point removed")
   -- on another map: the arrow leads to the next hop first, with a label saying where, and stays until the zone changes
   local hopTo
   local realHop = BBQ.MapPins.Hop
@@ -805,26 +916,32 @@ T("TomTom: the waypoint follows the step when its place moves but its key stays"
   R.pos = { map = 1411, x = 50, y = 50 }
   hopTo = { map = 1411, x = 34.0, y = 42.0, kind = "border", to = 1413 }
   BBQ.MapPins.TomTom()
-  H.eq(#added, 3, "a hop: a new point"); H.eq(added[3][1], 1411, "on your map"); H.eq(added[3][2], 0.34, "at the border")
+  H.eq(#added, 3, "a hop: a new point")
+  H.eq(added[3][1], 1411, "on your map")
+  H.eq(added[3][2], 0.34, "at the border")
   H.ok(added[3][4]:find("^To ") and added[3][4]:find("then: ", 1, true), "labelled: " .. tostring(added[3][4]))
   -- nothing left here: the arrow leads to the suggested next zone
   hopTo = nil
   R.route = { steps = {}, keys = {}, waitingForRoom = 0,
               suggestions = { { map = 1420, name = "Tirisfal Glades", point = { map = 1420, x = 61.0, y = 52.0 } } } }
   BBQ.MapPins.TomTom()
-  H.eq(#added, 4, "a point for the next zone"); H.eq(added[4][1], 1420); H.eq(added[4][2], 0.61)
+  H.eq(#added, 4, "a point for the next zone")
+  H.eq(added[4][1], 1420)
+  H.eq(added[4][2], 0.61)
   H.eq(added[4][4], "Next zone: Tirisfal Glades")
   -- a dungeon run with nothing left outside: the frame says "Run <dungeon>", so no next-zone arrow
   local realRun = R.RunFocus
   R.RunFocus = function() return { dungeon = { "Ruins of Lordaeron" }, own = { 1 }, set = {} } end
   BBQ.MapPins.TomTom()
-  H.eq(#added, 4, "dungeon run: no next zone"); H.eq(removed, 4, "the zone's point removed")
+  H.eq(#added, 4, "dungeon run: no next zone")
+  H.eq(removed, 4, "the zone's point removed")
   R.RunFocus = realRun
   BBQ.MapPins.TomTom()
   H.eq(#added, 5, "run over: the next zone again")
   R.route.waitingForRoom = 2
   BBQ.MapPins.TomTom()
-  H.eq(#added, 5, "the log is just full: no next zone"); H.eq(removed, 5, "the zone's point removed")
+  H.eq(#added, 5, "the log is just full: no next zone")
+  H.eq(removed, 5, "the zone's point removed")
   BBQ.MapPins.Hop = realHop
   R.route, R.pos, TomTom = saved, savedPos, nil
   BBQ.MapPins.TomTom()
@@ -833,32 +950,45 @@ end)
 T("setup wizard: opens once on a new character, choices are this character's, Finish marks it done", function()
   local Setup, f = BBQ.Setup, BBQ.Setup.frame
   H.ok(f and f._shown, "opened at login on a character without setup")
-  H.eq(f.page, 1, "on the first page"); H.eq(f.step._text, "Step 1 of 5", "step shown")
+  H.eq(f.page, 1, "on the first page")
+  H.eq(f.step._text, "Step 1 of 5", "step shown")
   H.ok(f.pages[1].text._text:find("Thank you", 1, true) and f.pages[1].body._text:find("not a speed-leveling guide", 1, true)
     and f.pages[1].body._text:find("my wife", 1, true), "the welcome page: why it exists, and thanks")
   H.ok(f.pages[1].body._text:find("Leveling (beta)", 1, true), "and points to the Leveling (beta) route")
-  f.next._scripts.OnClick(); H.eq(f.page, 2, "then the settings")
+  f.next._scripts.OnClick()
+  H.eq(f.page, 2, "then the settings")
   local c = BBQuestCharDB.completionist
   local before = { preset = c.settings.preset, flights = c.settings.flights, dungeon = c.settings.include.dungeon }
   f.pages[2].choices.travel._scripts.OnClick()
   H.eq(c.settings.preset, "travel", "preset written for this character")
   f.pages[2].plus._scripts.OnClick()
   H.eq(c.settings.ahead, (BBQuestDB.completionist.settings.ahead), "levels above written to both")
-  f.next._scripts.OnClick(); H.eq(f.page, 3, "next page")
-  f.pages[3].choices.continent._scripts.OnClick(); H.eq(c.settings.scope, "continent", "scope")
   f.next._scripts.OnClick()
-  f.pages[4].toggles.dungeon._scripts.OnClick(); H.eq(c.settings.include.dungeon, not before.dungeon, "kind switched")
-  f.next._scripts.OnClick(); H.eq(f.next._text, "Finish", "last page says Finish")
-  f.pages[5].flights._scripts.OnClick(); H.eq(c.settings.flights, not (before.flights ~= false), "flights switched")
-  f.back._scripts.OnClick(); H.eq(f.page, 4, "back")
-  f.next._scripts.OnClick(); f.next._scripts.OnClick()
+  H.eq(f.page, 3, "next page")
+  f.pages[3].choices.continent._scripts.OnClick()
+  H.eq(c.settings.scope, "continent", "scope")
+  f.next._scripts.OnClick()
+  f.pages[4].toggles.dungeon._scripts.OnClick()
+  H.eq(c.settings.include.dungeon, not before.dungeon, "kind switched")
+  f.next._scripts.OnClick()
+  H.eq(f.next._text, "Finish", "last page says Finish")
+  f.pages[5].flights._scripts.OnClick()
+  H.eq(c.settings.flights, not (before.flights ~= false), "flights switched")
+  f.back._scripts.OnClick()
+  H.eq(f.page, 4, "back")
+  f.next._scripts.OnClick()
+  f.next._scripts.OnClick()
   H.ok(c.setup and not f._shown and not Setup.Pending(), "Finish marks this character and closes")
   slash("setup")
   H.ok(f._shown and f.page == 1, "/bbq setup opens it again")
-  f.skip._scripts.OnClick(); H.ok(not f._shown, "Skip closes")
-  R.SetSetting("preset", before.preset); R.SetSetting("scope", "zone"); R.SetSetting("flights", before.flights)
+  f.skip._scripts.OnClick()
+  H.ok(not f._shown, "Skip closes")
+  R.SetSetting("preset", before.preset)
+  R.SetSetting("scope", "zone")
+  R.SetSetting("flights", before.flights)
   R.SetInclude("dungeon", before.dungeon)
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("inside Ragefire Chasm: the next-step frame lists its quests from the log, not 'Run Ragefire Chasm'", function()
@@ -867,7 +997,8 @@ T("inside Ragefire Chasm: the next-step frame lists its quests from the log, not
           { id = 5728, title = "Hidden Enemies", complete = true, obj = {} } }
   IsInInstance = function() return true, "party" end
   GetInstanceInfo = function() return "Ragefire Chasm", "party" end
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local f = BBQ.NextAction.frame
   H.eq(f.text._text, "In Ragefire Chasm", "titled by the dungeon")
   H.ok(f.head._text:find("inside the dungeon", 1, true), f.head._text)
@@ -875,10 +1006,12 @@ T("inside Ragefire Chasm: the next-step frame lists its quests from the log, not
   H.ok(why:find("Testing an Enemy's Strength", 1, true) and why:find("Ragefire Trogg slain: 3/8", 1, true), "objectives with counts: " .. why)
   H.ok(why:find("Hidden Enemies", 1, true) and why:find("turn in to Thrall in Orgrimmar", 1, true), "done one: where to turn it in: " .. why)
   IsInInstance = function() return false end
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(f.text._text ~= "In Ragefire Chasm", "outside again: the route")
   IsInInstance, GetInstanceInfo, LOG = nil, nil, savedLog
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("link in chat: the step's quest goes into the chat box, the game's link when it is in the log", function()
@@ -888,7 +1021,8 @@ T("link in chat: the step's quest goes into the chat box, the game's link when i
   ChatFrame_OpenChat = function(text) opened = text end
   ChatEdit_InsertLink = function() return false end -- no chat box open
   GetQuestLink = function(i) return "|cffffff00|Hquest:" .. LOG[i].id .. ":1|h[" .. LOG[i].title .. "]|h|r" end
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local f = NA.frame
   local step = R.route.steps[1]
   H.ok(f.link:IsShown(), "shown with a quest step")
@@ -903,7 +1037,10 @@ T("link in chat: the step's quest goes into the chat box, the game's link when i
   LOG = savedLog
   -- an open chat box: inserted there
   local inserted
-  ChatEdit_InsertLink = function(text) inserted = text; return true end
+  ChatEdit_InsertLink = function(text)
+    inserted = text
+    return true
+  end
   opened = nil
   H.ok(NA.LinkInChat({ step.quests[1] }) and inserted and not opened, "inserted into the open chat box")
   H.ok(not NA.LinkInChat({}), "nothing to link")
@@ -913,7 +1050,8 @@ end)
 T("In Search of Thaelrid (1198) is Alliance only: the Forever correction gives it the chain's race mask", function()
   local wasOn = BBQ.Store.Settings().include.dungeon
   R.SetInclude("dungeon", true)
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local q = R.model:Quest(1198)
   H.ok(tostring(q.src.races):find("^forever"), "race mask from the Forever corrections")
   local st, info = R.eval.state[1198], R.eval.info[1198] or {}
@@ -922,7 +1060,8 @@ T("In Search of Thaelrid (1198) is Alliance only: the Forever correction gives i
     if e.name == "Blackfathom Deeps" then H.note("Blackfathom Deeps quests for an orc: " .. e.quests) end
   end
   R.SetInclude("dungeon", wasOn)
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("route view: the dungeon coming up next, after the ones you will soon outlevel", function()
@@ -930,7 +1069,8 @@ T("route view: the dungeon coming up next, after the ones you will soon outlevel
   local wasOn = BBQ.Store.Settings().include.dungeon
   R.SetInclude("dungeon", true)
   UnitLevel = function() return 18 end
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local nextUp = R.NextDungeon()
   local names = {}
   for _, e in ipairs(nextUp) do names[#names + 1] = string.format("%s %d-%d (%d, %d open)", e.name, e.min, e.max, e.quests, e.open) end
@@ -948,33 +1088,42 @@ T("route view: the dungeon coming up next, after the ones you will soon outlevel
   H.ok(byName["Wailing Caverns"], "Wailing Caverns comes up next")
   H.no(byName["The Deadmines"], "The Deadmines: no quests for an orc")
   -- the route view lists it under its own header
-  NS.UI.Open(); BBQ.QuestPanel.SetView("route")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("route")
   local header, row
   for _, r in ipairs(BBQ.QuestPanel.Rows()) do
     local t = r.left._text or ""
-    if t == "Dungeon coming up next" then header = true
-    elseif header and not row and t:find("Wailing Caverns", 1, true) then row = r end
+    if t == "Dungeon coming up next" then
+      header = true
+    elseif header and not row and t:find("Wailing Caverns", 1, true) then
+      row = r
+    end
   end
-  H.ok(header, "section shown"); H.ok(row and row.left._text:find("level 15-24", 1, true), "row names the level range")
+  H.ok(header, "section shown")
+  H.ok(row and row.left._text:find("level 15-24", 1, true), "row names the level range")
   -- at level 5 it is a dungeon still a few levels away
   UnitLevel = function() return 5 end
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local low = R.NextDungeon()
   H.ok(low[1] and low[1].opensIn > 0, "level 5: opens in " .. tostring(low[1] and low[1].opensIn) .. " levels (" .. tostring(low[1] and low[1].name) .. ")")
   -- dungeon quests off: nothing
   R.SetInclude("dungeon", false)
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(#R.NextDungeon(), 0, "dungeon quests off: nothing")
   R.SetInclude("dungeon", wasOn)
   UnitLevel = level
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   NS.UI.frame:Hide()
 end)
 
 T("class quest run: offered for a class quest, Route it routes only it, stop ends it; it holds the dungeon popup back", function()
   local level = UnitLevel
   UnitLevel = function() return 10 end
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local offers = R.ClassOffers()
   local names = {}
   for _, e in ipairs(offers) do names[#names + 1] = e.name .. " (" .. tostring(e.level) .. ")" end
@@ -989,11 +1138,13 @@ T("class quest run: offered for a class quest, Route it routes only it, stop end
   f.later._scripts.OnClick()
   H.ok(not f:IsShown() or f.entry.id ~= id, "Not now hides it")
   R.classSnoozed = {}
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(f:IsShown() and f.entry.id == id, "offered again (next level / login)")
   f.go._scripts.OnClick()
   H.eq(BBQuestCharDB.completionist.classRun, id, "run started")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local run = R.ClassFocus()
   H.ok(run and run.set[id], "the run routes the quest")
   for _, s in ipairs(R.route.steps) do
@@ -1008,12 +1159,14 @@ T("class quest run: offered for a class quest, Route it routes only it, stop end
   BBQ.ClassOffer.frame.no._scripts.OnClick()
   H.ok(BBQuestCharDB.completionist.classDeclined[id], "No thanks remembered for this character")
   slash("class off")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(#R.ClassOffers(), 0, "/bbq class off: no popup")
   slash("class on")
   BBQuestCharDB.completionist.classDeclined = nil
   UnitLevel = level
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("zone by level: stays in Durotar, offers the Barrens at 10, moving on picks up only breadcrumbs, then the Barrens", function()
@@ -1024,26 +1177,31 @@ T("zone by level: stays in Durotar, offers the Barrens at 10, moving on picks up
   BBQuestCharDB.completionist.levelZone = nil
   UnitLevel = function() return 10 end
   slash("scope level")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local lz = BBQuestCharDB.completionist.levelZone
   H.eq(lz and lz.map, 1411, "begins in Durotar, where you are")
   H.ok(R.scopeMaps and R.scopeMaps[1411] and not R.scopeMaps[1413], "the route stays in Durotar")
   H.eq(R.ZoneOffer(), nil, "just begun at level 10: no popup for two levels")
   lz.since = 1 -- as if you began Durotar at level 1
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local f = _G.BBQuestZoneOffer
   H.ok(f and f:IsShown() and f.entry and f.entry.map == 1413, "level 10: the Barrens offered")
   H.ok(f.text._text:find("The Barrens", 1, true), f.text._text)
   H.eq(R.DungeonOffer(), nil, "one popup at a time")
   f.later._scripts.OnClick()
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(not f:IsShown(), "Not now: not again at this level")
   R.zoneSnoozed = nil
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(f:IsShown(), "next level (or login): offered again")
   f.go._scripts.OnClick()
   H.eq(lz.next, 1413, "moving on to the Barrens")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local wrap = LZ.WrapFocus(R.model, R.eval, 1411, 1413)
   H.ok(#R.route.steps > 0, "something to do first")
   for _, st in ipairs(R.route.steps) do
@@ -1054,13 +1212,19 @@ T("zone by level: stays in Durotar, offers the Barrens at 10, moving on picks up
   H.ok(not f:IsShown(), "no popup while moving on")
   -- the breadcrumbs done: on to the Barrens
   local was = {}
-  for id in pairs(wrap) do was[id] = flagged[id]; flagged[id] = true end
-  R.dirty = true; R.Update()
+  for id in pairs(wrap) do
+    was[id] = flagged[id]
+    flagged[id] = true
+  end
+  R.dirty = true
+  R.Update()
   H.eq(lz.map, 1413, "in the Barrens now")
   H.eq(lz.next, nil, "no longer moving on")
   H.ok(R.scopeMaps[1413], "the route covers the Barrens")
   local said = false
-  for _, m in ipairs(messages) do if m:find("on to The Barrens", 1, true) then said = true end end
+  for _, m in ipairs(messages) do
+    if m:find("on to The Barrens", 1, true) then said = true end
+  end
   H.ok(said, "said in chat")
   for id in pairs(wrap) do flagged[id] = was[id] end
   -- a dungeon quest in the log waits for its dungeon's run (Blueleaf Tubers, Razorfen Kraul): it is not something to
@@ -1069,14 +1233,17 @@ T("zone by level: stays in Durotar, offers the Barrens at 10, moving on picks up
   LZ.WrapFocus = function() return { [1221] = true } end
   R.HoldForRun = function() return { [1221] = "Razorfen Kraul" } end
   lz.map, lz.next = 1411, 1413
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(lz.map, 1413, "held for its dungeon: on to the Barrens")
   R.HoldForRun = savedHold
   -- anything else the route cannot place (no step for it): the route is empty, so moving on ends too
   LZ.WrapFocus = function() return { [999999] = true } end
   lz.map, lz.next = 1411, 1413
-  R.dirty = true; R.Update()
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(lz.map, 1413, "nothing to do for it: on to the Barrens")
   H.eq(lz.next, nil, "no longer moving on")
   H.ok(#R.route.steps > 0, "a route in the Barrens")
@@ -1085,24 +1252,34 @@ T("zone by level: stays in Durotar, offers the Barrens at 10, moving on picks up
   BBQuestCharDB.completionist.levelZone = nil
   BBQ.Store.Settings().classRuns = nil
   UnitLevel = level
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("sleeping bag popup: from level 16, Route it follows the Cozy Sleeping Bag chain from the Barrens", function()
   -- around level 16 a pop-up offers to route the sleeping bag quest chain
   local level = UnitLevel
-  local function bagOffer() for _, e in ipairs(R.ClassOffers()) do if e.bag then return e end end end
+  local function bagOffer()
+    for _, e in ipairs(R.ClassOffers()) do
+      if e.bag then return e end
+    end
+  end
   UnitLevel = function() return 15 end
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.no(bagOffer(), "level 15: not offered")
   UnitLevel = function() return 16 end
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(bagOffer(), "level 16: offered")
   -- class quests come first: say no thanks to them so the bag's popup shows
   BBQuestCharDB.completionist.classDeclined = {}
-  for _, e in ipairs(R.ClassOffers()) do if not e.bag then BBQuestCharDB.completionist.classDeclined[e.id] = true end end
+  for _, e in ipairs(R.ClassOffers()) do
+    if not e.bag then BBQuestCharDB.completionist.classDeclined[e.id] = true end
+  end
   R.eval.classOffers = nil
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local f = _G.BBQuestClassOffer
   H.ok(f and f:IsShown() and f.entry and f.entry.bag, "the sleeping bag popup")
   H.eq(f.title._text, "Sleeping bag", "its title")
@@ -1111,17 +1288,20 @@ T("sleeping bag popup: from level 16, Route it follows the Cozy Sleeping Bag cha
   f.go._scripts.OnClick()
   H.eq(BBQuestCharDB.completionist.classRun, 79007, "run started at the Barrens note")
   H.ok(messages[#messages]:find("Cozy Sleeping Bag", 1, true), messages[#messages])
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(R.route.steps[1] and R.route.steps[1].key, "pickup:79007",
     "routed first: " .. (R.route.steps[1] and BBQ.Planner.StepText(R.model, R.route.steps[1]) or "no step"))
   slash("class stop")
   H.ok(messages[#messages]:find("Cozy Sleeping Bag", 1, true), messages[#messages])
   BBQ.ClassOffer.frame.no._scripts.OnClick()
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.no(bagOffer(), "No thanks: not offered again")
   BBQuestCharDB.completionist.classDeclined = nil
   UnitLevel = level
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("dungeon run: offered only with dungeons on, Route it follows the chain, stop ends it", function()
@@ -1130,11 +1310,13 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   UnitLevel = function() return 18 end
   local wasOn = BBQ.Store.Settings().include.dungeon
   R.SetInclude("dungeon", false)
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(#R.DungeonSuggestions(), 0, "dungeon quests off: nothing offered")
   H.ok(not (_G.BBQuestDungeonOffer and _G.BBQuestDungeonOffer:IsShown()), "no popup")
   R.SetInclude("dungeon", true)
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local list = R.DungeonSuggestions()
   local names = {}
   for _, e in ipairs(list) do names[#names + 1] = e.name .. " (" .. table.concat(e.why, "; ") .. ")" end
@@ -1145,9 +1327,8 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
     byName[e.name] = e
     H.ok(18 >= e.max - 2, "within 2 levels of the top: " .. e.name)
   end
-  -- offered by the quests this character has there, not by faction: An Ancient Grudge (given inside, both factions)
-  -- puts the Hall of Thanes on the list for the Horde, its Alliance-only quests do not; Ragefire Chasm (more quests,
-  -- same top level) comes first
+  -- offered by the quests I have there, not by faction: An Ancient Grudge (given inside, both factions) puts the Hall of
+  -- Thanes on the list for the Horde, its Alliance-only quests don't. Ragefire Chasm comes first (more quests, same top level)
   -- (QuestieDB 1.1.8 lists Important Heirlooms, 96403, for both factions too)
   local thanes = byName["Hall of Thanes"] and byName["Hall of Thanes"].quests or {}
   H.ok(H.contains(thanes, 96395), "Hall of Thanes: An Ancient Grudge: " .. table.concat(thanes, ","))
@@ -1168,15 +1349,18 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   local accent, tipShown = NS.UI.W.THEME.accent, false
   local oldShow = GameTooltip.Show
   GameTooltip.Show = function() tipShown = true end
-  f.go._scripts.OnEnter(f.go); f.go._scripts.OnLeave(f.go)
+  f.go._scripts.OnEnter(f.go)
+  f.go._scripts.OnLeave(f.go)
   GameTooltip.Show = oldShow
   H.ok(tipShown, "Route it shows its tooltip")
   H.ok(f.go._border and f.go._border[1] == accent[1] and f.go._border[3] == accent[3], "Route it keeps its accent border after the mouse leaves")
   f.later._scripts.OnClick()
   -- Not now: this one goes; the next one waiting (Hall of Thanes) may take its place
-  H.ok(not f:IsShown() or f.entry.name ~= name, "Not now hides it"); H.ok(R.DungeonOffer() == nil or R.DungeonOffer().name ~= name, "not offered again at this level")
+  H.ok(not f:IsShown() or f.entry.name ~= name, "Not now hides it")
+  H.ok(R.DungeonOffer() == nil or R.DungeonOffer().name ~= name, "not offered again at this level")
   R.snoozed = {}
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(f:IsShown() and f.entry.name == name, "offered again (next level / login)")
   f.go._scripts.OnClick()
   H.eq(BBQuestCharDB.completionist.dungeonRun, name, "run started")
@@ -1197,7 +1381,8 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   R.StopRun(true)
   -- a Horde run of the Hall of Thanes, nothing left outside: the frame names An Ancient Grudge, picked up inside
   R.StartRun("Hall of Thanes")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local full = R.route
   BBQ.NextAction.Refresh({ steps = {}, notes = {} })
   local why = tostring(BBQ.NextAction.frame.why._text)
@@ -1211,7 +1396,8 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
   BBQ.Store.Settings().classRuns = nil
   R.SetInclude("dungeon", wasOn)
   UnitLevel = level
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("dungeon quests done outside: Serpentbloom and Deviate Hides in the cave in front of Wailing Caverns, with a note", function()
@@ -1253,22 +1439,29 @@ T("next-step frame: the Settings button opens the window on Settings", function(
   NS.UI.frame:Hide()
   BBQ.QuestPanel.SetView("route")
   f.open._scripts.OnClick()
-  H.ok(NS.UI.frame._shown, "window open"); H.eq(BBQ.QuestPanel.GetView(), "settings", "on the Settings view")
-  BBQ.QuestPanel.SetView("route"); NS.UI.frame:Hide()
+  H.ok(NS.UI.frame._shown, "window open")
+  H.eq(BBQ.QuestPanel.GetView(), "settings", "on the Settings view")
+  BBQ.QuestPanel.SetView("route")
+  NS.UI.frame:Hide()
 end)
 
 T("walking re-plan runs in slices over several frames; a full update replaces it", function()
   local slice = R.SLICE_MS
   R.SLICE_MS = 0.2
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local before = R.route
   R.ReplanSoon()
   local d = R.replanDriver
   H.ok(d and d:IsShown() and R.job, "running in the background")
   H.ok(R.route == before, "the old route stays until the new one is done")
   local n = 0
-  while R.job and n < 10000 do d._scripts.OnUpdate(d); n = n + 1 end
-  H.no(R.job, "finished"); H.no(d:IsShown(), "driver stops")
+  while R.job and n < 10000 do
+    d._scripts.OnUpdate(d)
+    n = n + 1
+  end
+  H.no(R.job, "finished")
+  H.no(d:IsShown(), "driver stops")
   H.ok(R.route ~= before and #R.route.steps == #before.steps, "new route, same plan")
   H.ok((R.planFrames or 1) > 1, "spread over frames: " .. tostring(R.planFrames))
   H.eq(R.route.keys[1], before.keys[1], "same first step")
@@ -1276,7 +1469,8 @@ T("walking re-plan runs in slices over several frames; a full update replaces it
   d._scripts.OnUpdate(d)
   R.Update()
   H.no(R.job, "a full update cancels the running re-plan")
-  d._scripts.OnUpdate(d); H.no(d:IsShown(), "driver stops")
+  d._scripts.OnUpdate(d)
+  H.no(d:IsShown(), "driver stops")
   R.SLICE_MS = slice
 end)
 
@@ -1284,7 +1478,8 @@ T("/bbq perf names the longest route stretch without a pause and where it was", 
   -- /bbq perf showed "route 194 over 11 frames" in game while offline no stretch was over 4 ms
   local slice, plan = R.SLICE_MS, BBQ.Planner.Plan
   R.SLICE_MS = 0.2
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   BBQ.Planner.Plan = function(model, ctx)
     ctx.yield()
     local t = os.clock() + 0.003
@@ -1294,7 +1489,10 @@ T("/bbq perf names the longest route stretch without a pause and where it was", 
   end
   R.ReplanSoon()
   local d, n = R.replanDriver, 0
-  while R.job and n < 10000 do d._scripts.OnUpdate(d); n = n + 1 end
+  while R.job and n < 10000 do
+    d._scripts.OnUpdate(d)
+    n = n + 1
+  end
   BBQ.Planner.Plan = plan
   local e = R.perf[#R.perf]
   H.ok(e.gap and e.gap >= 2.5, "the stretch is measured: " .. tostring(e.gap))
@@ -1316,13 +1514,17 @@ T("getting the first route ready pauses too: the list of world-event quests is b
   local slice, ids, scope = R.SLICE_MS, R.model.index.eventIds, Store.Settings().scope
   R.SLICE_MS = 0.2
   Store.Settings().scope = "zone"
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   R.model.index.eventIds = nil -- cold, as after logging in
   R.ReplanSoon()
   local d, n = R.replanDriver, 0
   d._scripts.OnUpdate(d)
   H.ok(R.job and not R.model.index.eventIds, "the first frame paused while building the list")
-  while R.job and n < 100000 do d._scripts.OnUpdate(d); n = n + 1 end
+  while R.job and n < 100000 do
+    d._scripts.OnUpdate(d)
+    n = n + 1
+  end
   local e = R.perf[#R.perf]
   H.ok(R.model.index.eventIds and #R.model.index.eventIds == #ids, "the list is built, the same: " .. #(R.model.index.eventIds or {}))
   H.ok(e.prep and e.prep < 10, "no long frame getting ready: " .. tostring(e.prep))
@@ -1336,7 +1538,8 @@ T("an event's evaluation runs in slices over several frames too, then the route 
   -- after logging in (offline: 653 ms cold, 40 ms after) ran in one frame
   local slice = R.SLICE_MS
   R.SLICE_MS = 0.2
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local before, beforeEval = R.route, R.eval
   local inLog = beforeEval.state[747]
   R.Schedule(true, "bags") -- C_Timer.After runs at once here: R.Update(true)
@@ -1344,7 +1547,10 @@ T("an event's evaluation runs in slices over several frames too, then the route 
   H.ok(d and d:IsShown() and R.job, "evaluating in the background")
   H.ok(R.eval == beforeEval, "the old evaluation stays until the new one is done")
   local n = 0
-  while R.job and n < 100000 do d._scripts.OnUpdate(d); n = n + 1 end
+  while R.job and n < 100000 do
+    d._scripts.OnUpdate(d)
+    n = n + 1
+  end
   H.no(R.job, "finished")
   H.ok(R.eval ~= beforeEval and R.eval.state[747] == inLog, "a new evaluation, same states")
   H.ok(R.route ~= before and R.route.keys[1] == before.keys[1], "then the route, same first step")
@@ -1355,25 +1561,36 @@ T("an event's evaluation runs in slices over several frames too, then the route 
   d._scripts.OnUpdate(d)
   R.Schedule(true, "accepted")
   n = 0
-  while R.job and n < 100000 do d._scripts.OnUpdate(d); n = n + 1 end
+  while R.job and n < 100000 do
+    d._scripts.OnUpdate(d)
+    n = n + 1
+  end
   H.no(R.dirty, "evaluated by the newer job")
   H.no(R.job, "finished")
   local found
-  for _, e in ipairs(R.perf) do if e.why == "bags" and not e.eval and not e.plan then found = true end end
+  for _, e in ipairs(R.perf) do
+    if e.why == "bags" and not e.eval and not e.plan then found = true end
+  end
   H.ok(found, "the replaced update is in /bbq perf")
   slash("perf")
   local said
-  for _, m in ipairs(messages) do if m:find("bags: replaced by a newer update before it finished", 1, true) then said = true end end
+  for _, m in ipairs(messages) do
+    if m:find("bags: replaced by a newer update before it finished", 1, true) then said = true end
+  end
   H.ok(said, "/bbq perf says it was replaced, not dashes")
   -- the first evaluation after logging in (no evaluation yet): sliced too
   R.eval = nil
   R.Schedule(true)
   H.ok(R.job, "the first evaluation runs in the background")
   n = 0
-  while R.job and n < 100000 do d._scripts.OnUpdate(d); n = n + 1 end
+  while R.job and n < 100000 do
+    d._scripts.OnUpdate(d)
+    n = n + 1
+  end
   H.ok(R.eval and R.eval.state[747] == inLog and (R.perf[#R.perf].evalFrames or 1) > 1, "first evaluation over frames: " .. tostring(R.perf[#R.perf].evalFrames))
   R.SLICE_MS = slice
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("a quest accepted while an evaluation runs is not lost (walking, or the accept landing mid-evaluation)", function()
@@ -1381,7 +1598,8 @@ T("a quest accepted while an evaluation runs is not lost (walking, or the accept
   -- Available
   local slice, after = R.SLICE_MS, C_Timer.After
   R.SLICE_MS = 0.2
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local id
   for qid, st in pairs(R.eval.state) do
     if st == "available" and (not id or qid < id) and R.model:Quest(qid) and R.model:Quest(qid).name then id = qid end
@@ -1390,7 +1608,10 @@ T("a quest accepted while an evaluation runs is not lost (walking, or the accept
   local d = R.replanDriver or (R.StartDriver() or R.replanDriver)
   local function run()
     local n = 0
-    while R.job and n < 100000 do d._scripts.OnUpdate(d); n = n + 1 end
+    while R.job and n < 100000 do
+      d._scripts.OnUpdate(d)
+      n = n + 1
+    end
   end
   -- 1. accepted, and you walk on while its evaluation runs: the walking re-plan must not throw the evaluation away
   LOG[#LOG + 1] = { id = id, title = "Accepted", obj = { { "Thing: 0/1", false } } }
@@ -1402,7 +1623,8 @@ T("a quest accepted while an evaluation runs is not lost (walking, or the accept
   H.eq(R.eval.state[id], "inprogress", "accepted quest seen after walking during its evaluation")
   -- the next quest-log event finds it too, even when the evaluation was thrown away by a full re-plan
   LOG[#LOG] = nil
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(R.eval.state[id], "available", "dropped again")
   LOG[#LOG + 1] = { id = id, title = "Accepted", obj = { { "Thing: 0/1", false } } }
   R.Schedule(true, "accepted")
@@ -1411,33 +1633,41 @@ T("a quest accepted while an evaluation runs is not lost (walking, or the accept
   run()
   H.eq(R.eval.state[id], "inprogress", "accepted quest seen after a full re-plan during its evaluation")
   LOG[#LOG] = nil
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   -- 2. accepted while another evaluation runs, the update waiting out its debounce (C_Timer.After not at once)
   local timers = {}
   C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
   R.pending = false
   R.Schedule(true, "bags")
-  local fn = table.remove(timers, 1); fn() -- the bags update starts its evaluation
+  local fn = table.remove(timers, 1)
+  fn() -- the bags update starts its evaluation
   H.ok(R.job, "bags evaluation running")
   d._scripts.OnUpdate(d)
   LOG[#LOG + 1] = { id = id, title = "Accepted", obj = { { "Thing: 0/1", false } } }
   R.Schedule(true, "accepted") -- waits for its debounce
   run() -- the bags evaluation finishes first (it read the log before the accept)
-  while #timers > 0 do table.remove(timers, 1)() run() end
+  while #timers > 0 do
+    table.remove(timers, 1)()
+    run()
+  end
   H.eq(R.eval.state[id], "inprogress", "accepted quest seen after its update waited for a running evaluation")
   C_Timer.After = after
   LOG[#LOG] = nil
   R.SLICE_MS = slice
   R.pending = false
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("quest log and bag events that change nothing are skipped; /bbq perf lists updates", function()
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local eval, route = R.eval, R.route
   fire("QUEST_LOG_UPDATE")
   local last = R.perf[#R.perf]
-  H.eq(last.why, "quest log", "recorded as a quest-log update"); H.ok(last.skipped, "log unchanged: skipped")
+  H.eq(last.why, "quest log", "recorded as a quest-log update")
+  H.ok(last.skipped, "log unchanged: skipped")
   H.ok(R.eval == eval and R.route == route, "no new evaluation or route")
   fire("BAG_UPDATE_DELAYED")
   H.ok(R.perf[#R.perf].skipped and R.route == route, "no quest item came or went: skipped")
@@ -1448,24 +1678,28 @@ T("quest log and bag events that change nothing are skipped; /bbq perf lists upd
   -- an objective count goes up (a quest item looted): the route follows, but no quest's state can change, so no new
   -- evaluation of every quest in one frame (that was a stutter after every quest item picked up)
   LOG[#LOG + 1] = { id = 4641, title = "Your Place In The World", obj = { { "Item looted: 1/3", false } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   eval, route = R.eval, R.route
   LOG[#LOG].obj[1] = { "Item looted: 2/3", false }
   fire("QUEST_LOG_UPDATE")
-  H.ok(R.eval == eval, "a count changed: no new evaluation"); H.no(R.perf[#R.perf].skipped, "but not skipped")
+  H.ok(R.eval == eval, "a count changed: no new evaluation")
+  H.no(R.perf[#R.perf].skipped, "but not skipped")
   H.ok(R.route ~= route, "the route follows")
   H.eq(R.Progress():OnlyCount(4641), 2, "the log is read again")
   LOG[#LOG].complete, LOG[#LOG].obj[1] = true, { "Item looted: 3/3", true }
   fire("QUEST_LOG_UPDATE")
   H.ok(R.eval ~= eval, "the quest complete: evaluated again")
   LOG[#LOG] = nil
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   slash("perf")
 end)
 
 T("professions read from the skill list; a weapon skill-up does not evaluate again", function()
   H.deepEq(R.ReadSkills(), { [186] = 75, [356] = 10 }, "Mining and Fishing, not Axes")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local eval = R.eval
   SKILLS[6][4] = 13
   fire("SKILL_LINES_CHANGED")
@@ -1474,7 +1708,8 @@ T("professions read from the skill list; a weapon skill-up does not evaluate aga
   fire("SKILL_LINES_CHANGED")
   H.ok(R.eval ~= eval, "mining went up: evaluated again")
   SKILLS[1][3] = false
-  H.eq(R.ReadSkills(), nil, "a collapsed header: not known"); H.ok(R.skillsNote:find("collapsed"), R.skillsNote)
+  H.eq(R.ReadSkills(), nil, "a collapsed header: not known")
+  H.ok(R.skillsNote:find("collapsed"), R.skillsNote)
   SKILLS[1][3] = true
   H.ok(R.ReportText(R.route.steps[1] and R.route.steps[1].quests[1] or 1):find("Professions: Fishing 10, Mining 76", 1, true), "in the report")
 
@@ -1490,7 +1725,8 @@ T("professions read from the skill list; a weapon skill-up does not evaluate aga
 end)
 
 T("drop chances: read from QuestieDB's drop tables and shown in gray on collect targets", function()
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(R.model.dropRates, "drop tables found")
   H.eq(R.model.dropRates:Rate(4892, 3121), 35, "Durotar Tiger Fur from Durotar Tiger")
   local step = { kind = "work", quests = { 1 }, cluster = { tasks = { {
@@ -1525,26 +1761,34 @@ T("size grip: dragging scales the next-step frame from its top-left corner; righ
   H.eq(math.floor(pt[3] * sc + 0.5) .. " " .. math.floor(pt[4] * sc + 0.5), "100 500", "corner stays put")
   H.eq(st.nextPos[1], "TOPLEFT", "position saved with it")
   GetCursorPosition = function() return 5000, 300 end
-  g._scripts.OnMouseDown(g, "LeftButton"); g._scripts.OnUpdate(g); g._scripts.OnMouseUp(g, "LeftButton")
+  g._scripts.OnMouseDown(g, "LeftButton")
+  g._scripts.OnUpdate(g)
+  g._scripts.OnMouseUp(g, "LeftButton")
   H.eq(sc, 2, "never more than twice")
   g._scripts.OnClick(g, "RightButton")
-  H.eq(sc, 1, "right-click: normal size"); H.eq(st.nextScale, nil, "normal size not saved")
+  H.eq(sc, 1, "right-click: normal size")
+  H.eq(st.nextScale, nil, "normal size not saved")
 
   local main, msc = NS.UI.Create(), 1
   main.SetScale = function(_, s) msc = s end
   main.GetScale = function() return msc end
   slash("size 1.5")
   H.eq(msc, 1.5, "main window scaled")
-  H.eq(sc, 1.5, "/bbq size 1.5"); H.eq(st.nextScale, 1.5); H.eq(st.windowScale, 1.5, "the main window too")
+  H.eq(sc, 1.5, "/bbq size 1.5")
+  H.eq(st.nextScale, 1.5)
+  H.eq(st.windowScale, 1.5, "the main window too")
   H.ok(messages[#messages]:find("150%", 1, true), messages[#messages])
   slash("size reset")
-  H.eq(sc, 1, "/bbq size reset"); H.eq(st.nextScale, nil); H.eq(st.windowScale, nil)
+  H.eq(sc, 1, "/bbq size reset")
+  H.eq(st.nextScale, nil)
+  H.eq(st.windowScale, nil)
   GetCursorPosition = cursor
   UIParent.GetWidth, UIParent.GetHeight = nil, nil
 end)
 
 T("escort quests: a red warning on their pickup and work steps, none on the turn-in or other quests", function()
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(R.model:IsEscort(R.model:Quest(99123)), "Lost in the Shadows: \"Escort Pal'juh out of Kolkar Crag.\"")
   H.ok(R.model:IsEscort(R.model:Quest(4322)), "Jail Break! by id")
   H.ok(not R.model:IsEscort(R.model:Quest(28)), "Trial of the Lake: party-accept flag only, no escort")
@@ -1555,15 +1799,21 @@ T("escort quests: a red warning on their pickup and work steps, none on the turn
 end)
 
 T("elite and group quests: an orange warning to find a group if it is too hard alone", function()
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local NA = BBQ.NextAction
   -- an elite quest from the data: its targets include an elite hostile to the Horde, outside any dungeon
   local elite
   for _, id in ipairs(R.model:QuestIds()) do
     local q = R.model:Quest(id)
     local killsElite = false
-    for _, n in ipairs((q.objectives or {}).c or {}) do if R.model:IsHostileElite(n, "Horde") then killsElite = true end end
-    if killsElite and R.model:IsEliteQuest(q, "Horde") and not R.model:IsEscort(q) then elite = q break end
+    for _, n in ipairs((q.objectives or {}).c or {}) do
+      if R.model:IsHostileElite(n, "Horde") then killsElite = true end
+    end
+    if killsElite and R.model:IsEliteQuest(q, "Horde") and not R.model:IsEscort(q) then
+      elite = q
+      break
+    end
   end
   H.ok(elite, "an elite quest exists in the data")
   -- a quest item only an elite drops: Assault on Fenris Isle, Thule's Head from Thule Ravenclaw
@@ -1593,11 +1843,19 @@ T("elite and group quests: an orange warning to find a group if it is too hard a
   BBQ.Store.char.groupSize = nil
   -- a quest-starting item that only elites drop
   local eliteNpc, normalNpc
-  for _, n in ipairs(elite.objectives.c or {}) do if R.model:IsHostileElite(n, "Horde") then eliteNpc = n break end end
+  for _, n in ipairs(elite.objectives.c or {}) do
+    if R.model:IsHostileElite(n, "Horde") then
+      eliteNpc = n
+      break
+    end
+  end
   for _, id in ipairs(R.model:QuestIds()) do
     for _, n in ipairs((R.model:Quest(id).objectives or {}).c or {}) do
       local x = R.model:Npc(n)
-      if x and (x.rank or 0) == 0 then normalNpc = n break end
+      if x and (x.rank or 0) == 0 then
+        normalNpc = n
+        break
+      end
     end
     if normalNpc then break end
   end
@@ -1618,8 +1876,11 @@ T("world events: Questie's live answer closes quests of events that are not runn
   function QE.IsEventQuest(id) return id == 7 or id == 8 end
   function QE.IsEventActiveForQuest(id) return QE.activeQuests[id] == true end
   _G.QuestieLoader = { ImportModule = function(_, name) return name == "QuestieEvent" and QE or {} end }
-  R.dirty = true; R.Update()
-  H.eq(R.EventState(7), "active"); H.eq(R.EventState(8), "inactive"); H.eq(R.EventState(1), nil, "not an event quest")
+  R.dirty = true
+  R.Update()
+  H.eq(R.EventState(7), "active")
+  H.eq(R.EventState(8), "inactive")
+  H.eq(R.EventState(1), nil, "not an event quest")
   H.eq(R.eventsKey, "loading:1", "Questie still working out the events")
   QE.eventQuests = nil
   H.eq(R.EventsKey(), "loaded:1", "done: the key changes, so the next check evaluates again")
@@ -1664,10 +1925,12 @@ T("BB's Tour Guide's own pictures: the logo, its round cut and the bug are 32-bi
     local f = io.open(ROOT .. "/BBQuest/Media/" .. tostring(name) .. ".tga", "rb")
     H.ok(f, "file exists: " .. tostring(name))
     if f then
-      local h = f:read(18); f:close()
+      local h = f:read(18)
+      f:close()
       local w, ht = h:byte(13) + 256 * h:byte(14), h:byte(15) + 256 * h:byte(16)
       local pow2 = function(n) return n > 0 and n <= 1024 and math.floor(math.log(n) / math.log(2) + 0.5) == math.log(n) / math.log(2) end
-      H.eq(h:byte(3), 2, name .. ": uncompressed true-colour"); H.eq(h:byte(17), 32, name .. ": 32 bits with alpha")
+      H.eq(h:byte(3), 2, name .. ": uncompressed true-colour")
+      H.eq(h:byte(17), 32, name .. ": 32 bits with alpha")
       H.ok(pow2(w) and pow2(ht), name .. ": power-of-two size " .. w .. "x" .. ht)
     end
   end
@@ -1678,25 +1941,33 @@ end)
 T("cues: a sound and a flash for a finished objective, a quest ready to turn in, a finished zone; the zone's progress shows", function()
   local played, clock = {}, 0
   PlaySound = function(id) played[#played + 1] = id end
-  GetTime = function() clock = clock + 5; return clock end
+  GetTime = function()
+    clock = clock + 5
+    return clock
+  end
   local UC, NA = BBQ.UICues, BBQ.NextAction
   local saved = LOG
   local function last() return played[#played] end
   LOG = { { id = 788, title = "Cutting Teeth", complete = false, obj = { { "Mottled Boar slain: 9/10", false }, { "Other: 0/1", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local n, flashes = #played, UC.flashed or 0
   LOG[1].obj[1] = { "Mottled Boar slain: 10/10", true }
   fire("QUEST_LOG_UPDATE")
-  H.eq(last(), UC.SOUND.objective, "objective finished: a ping"); H.eq(#played, n + 1, "one sound")
+  H.eq(last(), UC.SOUND.objective, "objective finished: a ping")
+  H.eq(#played, n + 1, "one sound")
   H.ok((UC.flashed or 0) > flashes, "and a flash")
-  LOG[1].obj[2] = { "Other: 1/1", true }; LOG[1].complete = true
+  LOG[1].obj[2] = { "Other: 1/1", true }
+  LOG[1].complete = true
   fire("QUEST_LOG_UPDATE")
   H.eq(last(), UC.SOUND.ready, "ready to turn in: the quest-complete sound")
   -- a turn-in that finishes its zone
   local zp = R.ZoneProgress
   R.ZoneProgress = function() return { done = 3, open = 0, unknown = 0, excluded = 1, countable = 4 } end
   local before = #messages
-  R.turnedIn[788] = true; R.dirty = true; R.Update()
+  R.turnedIn[788] = true
+  R.dirty = true
+  R.Update()
   H.eq(last(), UC.SOUND.zone, "the fanfare")
   H.ok(messages[#messages]:find("complete! All 3 quests you can do there are done. (1 switched off or ignored)", 1, true), tostring(messages[#messages]))
   H.ok(#messages > before, "a line in chat")
@@ -1704,15 +1975,21 @@ T("cues: a sound and a flash for a finished objective, a quest ready to turn in,
   H.ok(st and st._shown and st.stamp.big._text == "COMPLETE" and st.stamp.small._text == "DUROTAR",
     "the zone's stamp in the middle of the screen: " .. tostring(st and st.stamp.small._text))
   H.ok(st.stamp.third._text:find("^3 quests"), "the quests done (and the day) inside the ring: " .. tostring(st.stamp.third._text))
-  st._scripts.OnUpdate(st, 10); H.no(st._shown, "gone after a few seconds")
+  st._scripts.OnUpdate(st, 10)
+  H.no(st._shown, "gone after a few seconds")
   R.ZoneProgress = zp
   -- sounds off: the flash only
   R.SetSetting("sounds", false)
   n, flashes = #played, UC.flashed
-  LOG[1].complete = false; LOG[1].obj[2] = { "Other: 0/1", false }; R.dirty = true; R.Update()
-  LOG[1].obj[2] = { "Other: 1/1", true }; LOG[1].complete = true
+  LOG[1].complete = false
+  LOG[1].obj[2] = { "Other: 0/1", false }
+  R.dirty = true
+  R.Update()
+  LOG[1].obj[2] = { "Other: 1/1", true }
+  LOG[1].complete = true
   fire("QUEST_LOG_UPDATE")
-  H.eq(#played, n, "no sound"); H.ok(UC.flashed > flashes, "still a flash")
+  H.eq(#played, n, "no sound")
+  H.ok(UC.flashed > flashes, "still a flash")
   R.SetSetting("sounds", true)
   -- the zone's progress is the passport stamp in the frame's corner (its tooltip has the full line), not a note
   local why = NA.frame.why._text
@@ -1720,10 +1997,15 @@ T("cues: a sound and a flash for a finished objective, a quest ready to turn in,
   H.ok(NA.frame.stamp.big._text:find("^%d+/%d+$"), "the count: " .. tostring(NA.frame.stamp.big._text))
   H.ok(NA.progress:find("Durotar: ", 1, true) and NA.progress:find("quests done", 1, true), NA.progress)
   H.no(why:find("quests done", 1, true), "not in the notes: " .. why)
-  H.eq(NA.StampName("Stonetalon Mountains"), "STONETALON"); H.eq(NA.StampName("Hillsbrad Foothills"), "HILLSBRAD"); H.eq(NA.StampName("Durotar"), "DUROTAR"); H.eq(NA.StampName("The Barrens"), "BARRENS")
+  H.eq(NA.StampName("Stonetalon Mountains"), "STONETALON")
+  H.eq(NA.StampName("Hillsbrad Foothills"), "HILLSBRAD")
+  H.eq(NA.StampName("Durotar"), "DUROTAR")
+  H.eq(NA.StampName("The Barrens"), "BARRENS")
   H.no(why:find("yards", 1, true) or why:find("level %d"), "no distance or reasons in the step box: " .. why)
-  LOG = saved; PlaySound, GetTime = nil, nil
-  R.dirty = true; R.Update()
+  LOG = saved
+  PlaySound, GetTime = nil, nil
+  R.dirty = true
+  R.Update()
 end)
 
 T("play together: the log goes to the group, a member's log puts shared quests first, leaving forgets it", function()
@@ -1733,17 +2015,26 @@ T("play together: the log goes to the group, a member's log puts shared quests f
   C_ChatInfo = { SendAddonMessage = function(p, text, ch) sent[#sent + 1] = { p, text, ch } end }
   IsInGroup = function() return inGroup end
   IsInRaid = function() return false end
-  UnitName = function(u) if u == "party1" then return inGroup and "Nivia" or nil end return "Tester" end
+  UnitName = function(u)
+    if u == "party1" then return inGroup and "Nivia" or nil end
+    return "Tester"
+  end
   local G, TG = BBQ.Group, BBQ.Together
   G.SendLog(true)
   H.eq(#sent, 0, "not in a group: nothing sent")
   inGroup = true
   fire("GROUP_ROSTER_UPDATE")
-  H.eq(sent[1] and sent[1][2], "R1", "joining asks the others for their logs"); H.eq(sent[1][3], "PARTY")
+  H.eq(sent[1] and sent[1][2], "R1", "joining asks the others for their logs")
+  H.eq(sent[1][3], "PARTY")
   H.ok(sent[2] and sent[2][2]:find("^L1:%d+:1/1:"), "and sends this log: " .. tostring(sent[2] and sent[2][2]))
   -- Nivia has a quest of this route that is not first
   local idx, id
-  for i, s in ipairs(R.route.steps) do if i > 1 and s.kind == "pickup" then idx, id = i, s.quests[1] break end end
+  for i, s in ipairs(R.route.steps) do
+    if i > 1 and s.kind == "pickup" then
+      idx, id = i, s.quests[1]
+      break
+    end
+  end
   H.ok(id, "a later pickup in the route")
   fire("CHAT_MSG_ADDON", "BBQuest", TG.Encode({ { id = id } }, 1)[1], "PARTY", "Nivia-Realm")
   H.deepEq(G.Partners(), { "Nivia" })
@@ -1765,14 +2056,17 @@ T("play together: the log goes to the group, a member's log puts shared quests f
   fire("CHAT_MSG_ADDON", "BBQuest", TG.Encode({ { id = 1 } }, 1)[1], "PARTY", "Testerella")
   H.ok(G.inbox.logs.Testerella, "a member whose name only starts like yours is a partner")
   G.inbox.logs.Testerella = nil
-  NS.UI.Open(); BBQ.QuestPanel.SetView("settings")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("settings")
   inGroup = false
   fire("GROUP_ROSTER_UPDATE")
   H.deepEq(G.Partners(), {}, "out of the group: forgotten")
   for _, s in ipairs(R.route.steps) do H.no(s.together, "no shared steps left") end
   R.SetSetting("together", false)
-  inGroup = true; count = #sent
-  G.LogChanged(); G.SendLog()
+  inGroup = true
+  count = #sent
+  G.LogChanged()
+  G.SendLog()
   H.eq(#sent, count, "switched off: nothing sent")
   R.SetSetting("together", true)
   inGroup = false
@@ -1799,7 +2093,10 @@ end)
 
 T("TomTom: dead or a ghost, the corpse arrow is left alone; alive again, the arrow points to the step", function()
   local added, removed = {}, 0
-  TomTom = { AddWaypoint = function(_, map, x, y, o) added[#added + 1] = { map, x, y, o.title }; return #added end,
+  TomTom = { AddWaypoint = function(_, map, x, y, o)
+    added[#added + 1] = { map, x, y, o.title }
+    return #added
+  end,
              RemoveWaypoint = function() removed = removed + 1 end }
   local saved, savedPos = R.route, R.pos
   R.pos = { map = 1420, x = 50, y = 50 }
@@ -1812,10 +2109,12 @@ T("TomTom: dead or a ghost, the corpse arrow is left alone; alive again, the arr
   UnitIsDeadOrGhost = function(u) return u == "player" and dead end
   step.loc = { map = 1420, x = 30, y = 52 } -- the route moves on while you run back
   BBQ.MapPins.TomTom()
-  H.eq(#added, 1, "a ghost: nothing added (TomTom's corpse arrow stays)"); H.eq(removed, 0, "nothing removed")
+  H.eq(#added, 1, "a ghost: nothing added (TomTom's corpse arrow stays)")
+  H.eq(removed, 0, "nothing removed")
   dead = false
   fire("PLAYER_UNGHOST")
-  H.eq(#added, 2, "back in your body: the arrow points to the step again"); H.eq(added[2][2], 0.30, "at its new place")
+  H.eq(#added, 2, "back in your body: the arrow points to the step again")
+  H.eq(added[2][2], 0.30, "at its new place")
   UnitIsDeadOrGhost = nil
   R.route, R.pos, TomTom = saved, savedPos, nil
   BBQ.MapPins.TomTom()
@@ -1831,7 +2130,8 @@ T("trainer reminder: at level 4, 8, 12, ...; fades on its own; never in combat; 
   H.no(f:IsShown(), "level 5: nothing")
   fire("PLAYER_LEVEL_UP", 8)
   H.ok(f:IsShown(), "level 8: shown")
-  H.eq(f.title._text, "Level 8!"); H.eq(f.text._text, "Visit your Warrior trainer to learn new spells.")
+  H.eq(f.title._text, "Level 8!")
+  H.eq(f.text._text, "Visit your Warrior trainer to learn new spells.")
   f._scripts.OnUpdate(f, TR.FADE_IN + TR.HOLD + TR.FADE_OUT + 0.1)
   H.no(f:IsShown(), "gone on its own")
   -- a level-up in combat: shown once combat ends
@@ -1839,14 +2139,18 @@ T("trainer reminder: at level 4, 8, 12, ...; fades on its own; never in combat; 
   InCombatLockdown = function() return combat end
   fire("PLAYER_LEVEL_UP", 12)
   H.no(f:IsShown(), "not in combat")
-  combat = false; fire("PLAYER_REGEN_ENABLED")
+  combat = false
+  fire("PLAYER_REGEN_ENABLED")
   H.ok(f:IsShown() and f.title._text == "Level 12!", "after combat")
   -- combat starting while it shows: hidden, back after combat
-  combat = true; fire("PLAYER_REGEN_DISABLED")
+  combat = true
+  fire("PLAYER_REGEN_DISABLED")
   H.no(f:IsShown(), "hidden when combat starts")
-  combat = false; fire("PLAYER_REGEN_ENABLED")
+  combat = false
+  fire("PLAYER_REGEN_ENABLED")
   H.ok(f:IsShown(), "back after combat")
-  f:Hide(); InCombatLockdown = nil
+  f:Hide()
+  InCombatLockdown = nil
   -- switched off
   R.SetSetting("trainer", false)
   fire("PLAYER_LEVEL_UP", 16)
@@ -1861,7 +2165,8 @@ T("inside Ruins of Lordaeron: the quests that start from the Abominable Head and
   GetItemCount = function(id) return bags[id] or 0 end
   IsInInstance = function() return true, "party" end
   GetInstanceInfo = function() return "Ruins of Lordaeron", "party" end
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local NA = BBQ.NextAction
   local why = NA.frame.why._text
   H.ok(why:find("Unending Torment", 1, true) and why:find("Starts from Abominable Head: dropped by ", 1, true), "the head: " .. why)
@@ -1872,7 +2177,8 @@ T("inside Ruins of Lordaeron: the quests that start from the Abominable Head and
   H.ok(why:find("Use Abominable Head to start it.", 1, true), "looted: use it: " .. why)
   H.eq(NA.cur.insideUse, 280438, "the Use item button gets the head")
   IsInInstance, GetInstanceInfo, UnitLevel, GetItemCount = nil, nil, savedLevel, savedCount
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("dungeon run: a quest of the dungeon still to finish inside comes after the chains, before its own turn-ins elsewhere", function()
@@ -1884,7 +2190,8 @@ T("dungeon run: a quest of the dungeon still to finish inside comes after the ch
             { "Essence of Agony: 0/1", false } } },
           { id = 92401, title = "A Frightened Request", complete = true, obj = {} } }
   R.StartRun("Ruins of Lordaeron")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(R.route.steps[1], "the route itself has an outside step: " .. tostring(R.route.steps[1] and R.route.steps[1].key))
   -- the run still gathers the dungeon's quests (Rear Guard Patrol, A Recipe For Death ... lead to them): the route first
   local f = BBQ.NextAction.frame
@@ -1893,7 +2200,9 @@ T("dungeon run: a quest of the dungeon still to finish inside comes after the ch
   -- only the dungeon's own quests left outside (the turn-in of A Frightened Request): run the dungeon first
   local full = R.route
   local own = {}
-  for _, st in ipairs(full.steps) do if st.kind == "turnin" and st.quests[1] == 92401 then own[1] = st end end
+  for _, st in ipairs(full.steps) do
+    if st.kind == "turnin" and st.quests[1] == 92401 then own[1] = st end
+  end
   H.ok(own[1], "the turn-in of A Frightened Request is in the route")
   R.route = { steps = own, notes = {} }
   H.deepEq(R.RunFirst(), { 97288 }, "Unending Torment is left inside")
@@ -1905,19 +2214,26 @@ T("dungeon run: a quest of the dungeon still to finish inside comes after the ch
   H.no(why:find("Frightened", 1, true), "not the turn-in")
   -- the arrow leaves the turn-in alone too
   local added = {}
-  TomTom = { AddWaypoint = function(_, m, x, y, o) added[#added + 1] = o.title; return #added end, RemoveWaypoint = function() end }
-  BBQ.MapPins.uidKey = nil; BBQ.MapPins.TomTom()
+  TomTom = { AddWaypoint = function(_, m, x, y, o)
+    added[#added + 1] = o.title
+    return #added
+  end, RemoveWaypoint = function() end }
+  BBQ.MapPins.uidKey = nil
+  BBQ.MapPins.TomTom()
   H.eq(#added, 0, "no arrow to the turn-in: " .. tostring(added[1]))
   -- done inside: the turn-ins again
-  LOG[1].complete = true; for _, o in ipairs(LOG[1].obj) do o[2] = true end
-  R.dirty = true; R.Update()
+  LOG[1].complete = true
+  for _, o in ipairs(LOG[1].obj) do o[2] = true end
+  R.dirty = true
+  R.Update()
   H.eq(R.RunFirst(), nil, "nothing left inside")
   H.ok(f.text._text ~= "Run Ruins of Lordaeron", "the outside steps again: " .. f.text._text)
   TomTom = nil
   R.StopRun(true)
   R.SetInclude("dungeon", include)
   UnitLevel, LOG = savedLevel, savedLog
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("Wailing Caverns run with Deviate Eradication in the log: the chains and pick-ups outside come first", function()
@@ -1928,7 +2244,8 @@ T("Wailing Caverns run with Deviate Eradication in the log: the chains and pick-
   LOG = { { id = 1487, title = "Deviate Eradication", obj = { { "Deviate Ravager slain: 0/7", false },
             { "Deviate Viper slain: 0/7", false }, { "Deviate Shambler slain: 0/7", false }, { "Deviate Dreadfang slain: 0/7", false } } } }
   R.StartRun("Wailing Caverns")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   for _, id in ipairs({ 962, 959, 914, 870 }) do
     H.ok(H.StepIndex(R.route, "pickup", id), "the run picks up " .. R.model:Quest(id).name)
   end
@@ -1936,7 +2253,8 @@ T("Wailing Caverns run with Deviate Eradication in the log: the chains and pick-
   H.ok(BBQ.NextAction.frame.text._text ~= "Run Wailing Caverns", "the frame shows the route: " .. tostring(BBQ.NextAction.frame.text._text))
   -- Deviate Hides in the log: done in the dungeon on the run, not in the cave in front of it
   LOG[#LOG + 1] = { id = 1486, title = "Deviate Hides", obj = { { "Deviate Hide: 0/20", false } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.no(H.StepIndex(R.route, "work", 1486), "no outside work for the hides before the dungeon")
   H.ok(R.route.notes[1486] and R.route.notes[1486]:find("done inside Wailing Caverns first", 1, true), tostring(R.route.notes[1486]))
   -- only the dungeon's own quests left: the hides are listed with what to finish inside
@@ -1950,47 +2268,60 @@ T("Wailing Caverns run with Deviate Eradication in the log: the chains and pick-
   -- in the dungeon, then out again with hides still missing: now the cave outside
   IsInInstance = function() return true, "party" end
   GetInstanceInfo = function() return "Wailing Caverns", "party" end
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(BBQ.Store.char.dungeonRunEntered, "Wailing Caverns", "been inside on this run")
   IsInInstance, GetInstanceInfo = nil, nil
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(H.StepIndex(R.route, "work", 1486), "after the dungeon: the hides left are routed outside")
   R.StopRun(true)
   H.eq(BBQ.Store.char.dungeonRunEntered, nil, "a new run starts outside again")
   R.SetInclude("dungeon", include)
   UnitLevel, LOG = savedLevel, savedLog
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("Skyborne: race ids 95/96 are the race masks' bits 33/34, so Reading the Leylines (92597) is for a High Order Skyborne", function()
   local E = BBQ.Eligibility
-  H.eq(E.RaceBit(95), 33, "High Order"); H.eq(E.RaceBit(96), 34, "Windshaper"); H.eq(E.RaceBit(2), 2, "Orc"); H.eq(E.RaceBit(nil), nil, "unknown")
+  H.eq(E.RaceBit(95), 33, "High Order")
+  H.eq(E.RaceBit(96), 34, "Windshaper")
+  H.eq(E.RaceBit(2), 2, "Orc")
+  H.eq(E.RaceBit(nil), nil, "unknown")
   local savedRace, savedFaction, savedFlagged = UnitRace, UnitFactionGroup, flagged[92461]
   -- the case: a High Order Skyborne (Alliance) who has done Harmony in Balance (92461)
   UnitRace = function() return "High Order Skyborne", "Skyborne", 95 end
   UnitFactionGroup = function() return "Alliance" end
   flagged[92461] = true
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local st, info = R.eval.state[92597], R.eval.info[92597] or {}
   H.ok(st ~= "ineligible" and st ~= "unknown", "High Order: " .. tostring(st) .. " " .. tostring(info.reason))
   -- a Windshaper Skyborne (Horde) does not get it
   UnitRace = function() return "Windshaper Skyborne", "Skyborne", 96 end
   UnitFactionGroup = function() return "Horde" end
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(R.eval.state[92597], "ineligible", "Windshaper: not for them")
   UnitRace, UnitFactionGroup, flagged[92461] = savedRace, savedFaction, savedFlagged
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("The Ancient Hilt (93161) only shows with the Night Watchman's Torch: left out of the route until it is in your bags", function()
   local savedCount, savedC = GetItemCount, C_Item
   local torch = false
-  GetItemCount = function(id, ...) if id == 280612 then return torch and 1 or 0 end return savedCount and savedCount(id, ...) or 0 end
+  GetItemCount = function(id, ...)
+    if id == 280612 then return torch and 1 or 0 end
+    return savedCount and savedCount(id, ...) or 0
+  end
   C_Item = nil
   -- its record counts as an event quest (its QuestSort): on, as in the case
   local wasEvent = BBQ.Store.Settings().include.event
   R.SetInclude("event", true)
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.note("93161 for the orc: " .. tostring(R.eval.state[93161]) .. " " .. tostring(R.eval.info[93161].reason) .. " " .. tostring(R.eval.info[93161].kind))
   H.eq(R.eval.state[93161], "blocked_prereq", "no torch: waits")
   H.eq(R.eval.info[93161].item, 280612, "for the torch")
@@ -2001,12 +2332,14 @@ T("The Ancient Hilt (93161) only shows with the Night Watchman's Torch: left out
   end
   -- the torch comes into the bags: the bag update evaluates again, and the quest opens
   torch = true
-  fire("BAG_UPDATE_DELAYED"); R.Update()
+  fire("BAG_UPDATE_DELAYED")
+  R.Update()
   H.ok(R.eval.state[93161] ~= "blocked_prereq", "with the torch: " .. tostring(R.eval.state[93161]))
   torch = false
   GetItemCount, C_Item = savedCount, savedC
   R.SetInclude("event", wasEvent)
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("A Moon-Kissed Blade: each dungeon run lists only its own part (lumber: Deadmines, ingot: Shadowfang Keep, gem: a quest outside)", function()
@@ -2027,7 +2360,8 @@ T("A Moon-Kissed Blade: each dungeon run lists only its own part (lumber: Deadmi
   -- the test character (an orc warrior) has nothing there of its own, so an update ends the run: set it after each
   local function update(log)
     LOG = log
-    R.dirty = true; R.Update()
+    R.dirty = true
+    R.Update()
     BBQ.Store.char.dungeonRun = "The Deadmines"
   end
   update({ blade(false) })
@@ -2059,7 +2393,8 @@ T("A Moon-Kissed Blade: each dungeon run lists only its own part (lumber: Deadmi
   end
   -- so the run ends by itself on the next update: no need to go back in
   BBQ.Store.char.dungeonRun = "The Deadmines"
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(BBQ.Store.char.dungeonRun, nil, "the Deadmines run is done")
   BBQ.Store.char.dungeonRun = "The Deadmines"
   -- in Shadowfang Keep: the ingot, and the gem from its quest outside
@@ -2072,7 +2407,8 @@ T("A Moon-Kissed Blade: each dungeon run lists only its own part (lumber: Deadmi
   BBQ.Store.char.dungeonRun = nil
   R.SetInclude("dungeon", include)
   UnitLevel, LOG, UnitRace, UnitClass = savedLevel, savedLog, savedRace, savedClass
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("Unending Torment's items in Undercity: buy the Toxic Skullcap from Tawny Grisette, the Essence of Agony from a vendor", function()
@@ -2081,10 +2417,15 @@ T("Unending Torment's items in Undercity: buy the Toxic Skullcap from Tawny Gris
   C_Map.GetBestMapForUnit = function() return 1458 end
   LOG = { { id = 97291, title = "Unending Torment", obj = { { "Toxic Skullcap: 0/1", false }, { "Blisterweed: 1/1", true },
             { "Essence of Agony: 0/1", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local text = {}
   for _, st in ipairs(R.route.steps) do
-    if st.kind == "work" then for _, q in ipairs(st.quests) do if q == 97291 then text[#text + 1] = BBQ.NextAction.StepText(st) end end end
+    if st.kind == "work" then
+      for _, q in ipairs(st.quests) do
+        if q == 97291 then text[#text + 1] = BBQ.NextAction.StepText(st) end
+      end
+    end
   end
   local all = table.concat(text, " / ")
   H.ok(all:find("Buy Toxic Skullcap from Tawny Grisette", 1, true), "the skullcap: " .. all)
@@ -2092,7 +2433,8 @@ T("Unending Torment's items in Undercity: buy the Toxic Skullcap from Tawny Gris
   H.no(all:find("Blisterweed", 1, true), "Blisterweed is done: " .. all)
   H.eq(R.RunFirst(), nil, "nothing left 'inside'")
   UnitLevel, LOG, C_Map.GetBestMapForUnit = savedLevel, savedLog, savedMap
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("Beer Basted Boar Ribs (384): buy the Rhapsody Malt from an innkeeper, though the data also says he drops it", function()
@@ -2106,7 +2448,8 @@ T("Beer Basted Boar Ribs (384): buy the Rhapsody Malt from an innkeeper, though 
   C_Map.GetBestMapForUnit = function() return 1426 end
   C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.453, 0.641 end } end
   LOG = { { id = 384, title = "Beer Basted Boar Ribs", obj = { { "Crag Boar Rib: 6/6", true }, { "Rhapsody Malt: 0/1", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local text = {}
   for _, st in ipairs(R.route.steps) do
     if st.kind == "work" and H.contains(st.quests, 384) then text[#text + 1] = BBQ.NextAction.StepText(st) end
@@ -2116,7 +2459,8 @@ T("Beer Basted Boar Ribs (384): buy the Rhapsody Malt from an innkeeper, though 
   H.no(all:find("Collect Rhapsody Malt", 1, true), "not 'collect': " .. all)
   UnitLevel, LOG, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition = savedLevel, savedLog, savedMap, savedPos
   UnitRace, UnitFactionGroup = savedRace, savedFaction
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("next-step frame: wide enough for its longest line (360 to 560), so a target and its count stay on one line", function()
@@ -2148,7 +2492,8 @@ T("vendor window: the items a quest in the log still needs glow, a chat line say
   local savedLog = LOG
   LOG = { { id = 97291, title = "Unending Torment", obj = { { "Toxic Skullcap: 0/1", false }, { "Blisterweed: 1/1", true },
             { "Essence of Agony: 0/1", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local Mer = BBQ.Merchant
   local w = Mer.Wanted()
   H.ok(w[281246] and w[8923], "the skullcap and the essence are wanted")
@@ -2168,7 +2513,8 @@ T("vendor window: the items a quest in the log still needs glow, a chat line say
     tostring(messages[#messages]))
   -- bought the skullcap: the log says 1/1, the next update leaves only the essence
   LOG[1].obj[1] = { "Toxic Skullcap: 1/1", true }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   fire("MERCHANT_SHOW")
   H.eq(Mer.shown, 1, "only the essence now")
   H.no(Mer.glows[_G.MerchantItem2ItemButton]:IsShown(), "the skullcap's glow is off")
@@ -2177,14 +2523,17 @@ T("vendor window: the items a quest in the log still needs glow, a chat line say
   fire("MERCHANT_UPDATE")
   H.eq(Mer.shown, 0, "buyback: no glow")
   -- a vendor with nothing wanted: no chat line
-  stock = { 159 }; MerchantFrame.selectedTab = 1
+  stock = { 159 }
+  MerchantFrame.selectedTab = 1
   before = #messages
   fire("MERCHANT_SHOW")
-  H.eq(#messages, before, "nothing to buy here: no line"); H.eq(Mer.shown, 0)
+  H.eq(#messages, before, "nothing to buy here: no line")
+  H.eq(Mer.shown, 0)
   GetMerchantNumItems, GetMerchantItemLink, MerchantFrame = nil, nil, nil
   for i = 1, 10 do _G["MerchantItem" .. i .. "ItemButton"] = nil end
   LOG = savedLog
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("Unending Torment (97292): use the Hissing Serum at Othmar's Head, with the Use item button", function()
@@ -2193,19 +2542,27 @@ T("Unending Torment (97292): use the Hissing Serum at Othmar's Head, with the Us
   C_Map.GetBestMapForUnit = function() return 1458 end
   GetItemCount = function(id) return id == 281327 and 1 or 0 end
   LOG = { { id = 97292, title = "Unending Torment", obj = { { "Hissing Serum administered: 0/1", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local step
-  for _, s in ipairs(R.route.steps) do if s.kind == "work" and s.quests[1] == 97292 then step = s break end end
+  for _, s in ipairs(R.route.steps) do
+    if s.kind == "work" and s.quests[1] == 97292 then
+      step = s
+      break
+    end
+  end
   H.ok(step, "a work step")
   local text = BBQ.NextAction.StepText(step)
   H.ok(text:find("Use Hissing Serum at Othmar's Head", 1, true), text)
   H.ok(text:find("0/1", 1, true), "the count from the log line: " .. text)
   H.eq(BBQ.NextAction.UsableItem(step), 281327, "the Use item button gets the serum")
   LOG[1].obj[1] = { "Hissing Serum administered: 1/1", true }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   for _, s in ipairs(R.route.steps) do H.no(s.kind == "work" and s.quests[1] == 97292, "done: no more work step") end
   UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount = savedLevel, savedLog, savedMap, savedCount
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("Traditions of the Bluff (97485): buy the four items, then combine them and use the incense at the burner", function()
@@ -2216,8 +2573,11 @@ T("Traditions of the Bluff (97485): buy the four items, then combine them and us
   GetItemCount = function(id) return bags[id] or 0 end
   LOG = { { id = 97485, title = "Traditions of the Bluff", obj = { { "Incense Burner used: 0/1", false } } } }
   local function first()
-    R.dirty = true; R.Update()
-    for _, s in ipairs(R.route.steps) do if s.kind == "work" and s.quests[1] == 97485 then return s end end
+    R.dirty = true
+    R.Update()
+    for _, s in ipairs(R.route.steps) do
+      if s.kind == "work" and s.quests[1] == 97485 then return s end
+    end
   end
   local text = BBQ.NextAction.StepText(first())
   H.ok(text:find("Buy Bundle of Herbs from Nida Winterhoof", 1, true) and text:find("Buy Ceremonial Flint and Tinder", 1, true), text)
@@ -2235,7 +2595,8 @@ T("Traditions of the Bluff (97485): buy the four items, then combine them and us
   -- the vendor window: the items still to buy glow, the ones in your bags do not
   local Mer = BBQ.Merchant
   bags = { [278079] = 1 }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local w = Mer.Wanted()
   H.ok(w[278080] and w[278081] and w[278083], "the three not bought are wanted")
   H.no(w[278079], "the herbs are in the bags")
@@ -2243,7 +2604,9 @@ T("Traditions of the Bluff (97485): buy the four items, then combine them and us
   function GetMerchantNumItems() return #stock end
   function GetMerchantItemLink(i) return stock[i] and ("|Hitem:" .. stock[i] .. "::::|h[x]|h") end
   MERCHANT_ITEMS_PER_PAGE = 10
-  MerchantFrame = CreateFrame("Frame"); MerchantFrame.page, MerchantFrame.selectedTab = 1, 1; MerchantFrame:Show()
+  MerchantFrame = CreateFrame("Frame")
+  MerchantFrame.page, MerchantFrame.selectedTab = 1, 1
+  MerchantFrame:Show()
   for i = 1, 10 do _G["MerchantItem" .. i .. "ItemButton"] = CreateFrame("Button") end
   local before = #messages
   fire("MERCHANT_SHOW")
@@ -2258,7 +2621,8 @@ T("Traditions of the Bluff (97485): buy the four items, then combine them and us
   GetMerchantNumItems, GetMerchantItemLink, MerchantFrame = nil, nil, nil
   for i = 1, 10 do _G["MerchantItem" .. i .. "ItemButton"] = nil end
   UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount = savedLevel, savedLog, savedMap, savedCount
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("Kyle's Gone Missing! (99411): get the Tender Strider Meat, then use it on Kyle (not kill him), with the Use item button", function()
@@ -2269,8 +2633,11 @@ T("Kyle's Gone Missing! (99411): get the Tender Strider Meat, then use it on Kyl
   GetItemCount = function(id) return bags[id] or 0 end
   LOG = { { id = 99411, title = "Kyle's Gone Missing!", obj = { { "Kyle Fed: 0/1", false } } } }
   local function work()
-    R.dirty = true; R.Update()
-    for _, s in ipairs(R.route.steps) do if s.kind == "work" and H.contains(s.quests, 99411) then return s end end
+    R.dirty = true
+    R.Update()
+    for _, s in ipairs(R.route.steps) do
+      if s.kind == "work" and H.contains(s.quests, 99411) then return s end
+    end
   end
   local text = BBQ.NextAction.StepText(work())
   H.ok(text:find("Collect Tender Strider Meat", 1, true), "the meat first: " .. text)
@@ -2282,7 +2649,8 @@ T("Kyle's Gone Missing! (99411): get the Tender Strider Meat, then use it on Kyl
   H.no(text:find("Kill", 1, true), "Kyle is fed, not killed: " .. text)
   H.eq(BBQ.NextAction.UsableItem(step), 287505, "the Use item button gets the meat")
   UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount = savedLevel, savedLog, savedMap, savedCount
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("Lazy Peons (5441) and Hidden Enemies (5727): items the giver hands you get the Use item button", function()
@@ -2291,9 +2659,15 @@ T("Lazy Peons (5441) and Hidden Enemies (5727): items the giver hands you get th
   C_Map.GetBestMapForUnit = function() return 1411 end
   GetItemCount = function(id) return id == 16114 and 1 or 0 end
   LOG = { { id = 5441, title = "Lazy Peons", obj = { { "Peons Awoken: 0/5", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local step
-  for _, s in ipairs(R.route.steps) do if s.kind == "work" and H.contains(s.quests, 5441) then step = s break end end
+  for _, s in ipairs(R.route.steps) do
+    if s.kind == "work" and H.contains(s.quests, 5441) then
+      step = s
+      break
+    end
+  end
   H.ok(step, "a work step")
   H.ok(BBQ.NextAction.StepText(step):find("Use Foreman's Blackjack on Lazy Peon", 1, true), BBQ.NextAction.StepText(step))
   H.eq(BBQ.NextAction.UsableItem(step), 16114, "the Foreman's Blackjack, used on a friendly peon")
@@ -2303,16 +2677,23 @@ T("Lazy Peons (5441) and Hidden Enemies (5727): items the giver hands you get th
   UnitLevel = function() return 16 end
   GetItemCount = function(id) return id == 14544 and 1 or 0 end
   LOG = { { id = 5727, title = "Hidden Enemies", obj = { { "Gossip Thrall: 0/1", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   step = nil
-  for _, s in ipairs(R.route.steps) do if s.kind == "work" and H.contains(s.quests, 5727) then step = s break end end
+  for _, s in ipairs(R.route.steps) do
+    if s.kind == "work" and H.contains(s.quests, 5727) then
+      step = s
+      break
+    end
+  end
   H.ok(step, "a work step for Hidden Enemies")
   GetItemSpell = function(id) return id == 14544 and "Use" or nil end
   H.eq(BBQ.NextAction.UsableItem(step), 14544, "the Lieutenant's Insignia")
   GetItemSpell = function() return nil end
   H.eq(BBQ.NextAction.UsableItem(step), nil, "an item with no use: no button")
   UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell = savedLevel, savedLog, savedMap, savedCount, savedSpell
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("The Warsong Reports (6543): the Bundle of Reports gets the Use item button until it is opened", function()
@@ -2323,9 +2704,15 @@ T("The Warsong Reports (6543): the Bundle of Reports gets the Use item button un
   GetItemCount = function(id) return id == 16783 and 1 or 0 end
   LOG = { { id = 6543, title = "The Warsong Reports", obj = { { "Warsong Runner Update: 0/1", false },
     { "Warsong Scout Update: 0/1", false }, { "Warsong Outrider Update: 0/1", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local step
-  for _, s in ipairs(R.route.steps) do if s.kind == "work" and H.contains(s.quests, 6543) then step = s break end end
+  for _, s in ipairs(R.route.steps) do
+    if s.kind == "work" and H.contains(s.quests, 6543) then
+      step = s
+      break
+    end
+  end
   H.ok(step, "a work step")
   local text = BBQ.NextAction.StepText(step)
   H.ok(text:find("hand in Warsong Report, from your Bundle of Reports", 1, true) and not text:find("buy", 1, true), text)
@@ -2333,7 +2720,8 @@ T("The Warsong Reports (6543): the Bundle of Reports gets the Use item button un
   GetItemCount = function(id) return id == 16746 and 3 or 0 end
   H.eq(BBQ.NextAction.UsableItem(step), nil, "opened: no button")
   UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell = savedLevel, savedLog, savedMap, savedCount, savedSpell
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("Warsong Supplies (6571): Pixel's saw blades are a trade for a Deadly Blunderbuss, said in the frame until you carry one", function()
@@ -2347,12 +2735,15 @@ T("Warsong Supplies (6571): Pixel's saw blades are a trade for a Deadly Blunderb
   LOG = { { id = 6571, title = "Warsong Supplies", obj = { { "Warsong Saw Blades: 0/1", false }, { "Warsong Axe Shipment: 0/1", false },
     { "Warsong Oil: 0/1", false }, { "Logging Rope: 0/1", false } } } }
   local function sawStep()
-    R.dirty = true; R.Update()
+    R.dirty = true
+    R.Update()
     local any, saw
     for _, s in ipairs(R.route.steps) do
       if s.kind == "work" and H.contains(s.quests, 6571) then
         any = any or s
-        for _, t in ipairs(s.cluster.tasks) do if t.obj.id == 16742 then saw = s end end
+        for _, t in ipairs(s.cluster.tasks) do
+          if t.obj.id == 16742 then saw = s end
+        end
       end
     end
     return saw, any
@@ -2367,7 +2758,8 @@ T("Warsong Supplies (6571): Pixel's saw blades are a trade for a Deadly Blunderb
   H.ok(not tostring((R.route.notes or {})[6571]):find("Blunderbuss", 1, true), "with a blunderbuss: no note (the planner test has the trip)")
   C_Map.GetPlayerMapPosition = savedPos
   UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell = savedLevel, savedLog, savedMap, savedCount, savedSpell
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("Digging for Answers (94727) flags you for PvP: a red note on its pickup and work steps, kept from auto accept", function()
@@ -2390,7 +2782,8 @@ T("The Sacred Flame (1195): the Etched Phial gets the Use item button at the fla
   GetItemSpell = function(id) return id == 5867 and "Fill Phial" or nil end
   GetItemCount = function(id) return id == 5867 and 1 or 0 end
   LOG = { { id = 1195, title = "The Sacred Flame", obj = { { "Filled Etched Phial: 0/1", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local step = { kind = "work", quests = { 1195 }, cluster = { tasks = {} } }
   for _, o in ipairs(BBQ.Objectives.For(R.model, R.model:Quest(1195))) do
     if o.id == 5868 then step.cluster.tasks[1] = { quest = 1195, obj = o } end
@@ -2400,7 +2793,8 @@ T("The Sacred Flame (1195): the Etched Phial gets the Use item button at the fla
   GetItemSpell = function() return nil end
   H.eq(BBQ.NextAction.UsableItem(step), nil, "an item with no use: no button")
   UnitLevel, LOG, C_Map.GetBestMapForUnit, GetItemCount, GetItemSpell = savedLevel, savedLog, savedMap, savedCount, savedSpell
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("a library book in the bank: not collected again; the step says to take it out of the bank", function()
@@ -2409,8 +2803,12 @@ T("a library book in the bank: not collected again; the step says to take it out
   C_Map.GetBestMapForUnit = function() return 1458 end
   C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.734, 0.33 end, x = 0.734, y = 0.33 } end
   local inBank = true
-  GetItemCount = function(id, bank) if id ~= 215824 then return 0 end return (bank or not inBank) and 1 or 0 end
-  R.dirty = true; R.Update()
+  GetItemCount = function(id, bank)
+    if id ~= 215824 then return 0 end
+    return (bank or not inBank) and 1 or 0
+  end
+  R.dirty = true
+  R.Update()
   local step
   for _, s in ipairs(R.route.steps) do
     H.no(s.kind == "getitem" and s.item == 215824, "not sent to the Swamp of Sorrows for it")
@@ -2422,7 +2820,8 @@ T("a library book in the bank: not collected again; the step says to take it out
   inBank = false
   H.eq(BBQ.NextAction.BankLine(step), nil, "in your bags: no line")
   UnitLevel, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition, GetItemCount = savedLevel, savedMap, savedPos, savedCount
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("Nogg's Ring Redo (2950): a work step names its items that can be bought on the auction house", function()
@@ -2537,27 +2936,38 @@ T("quest giver window: the current step's quest gets a highlight, a later step's
   H.ok(QG.Wanted().ids[id], "the step's quest is wanted")
   -- the modern gossip list: lines carry their quest id
   local function line(data, text)
-    local b = CreateFrame("Button"); b.GetElementData = function() return data end; b:SetText(text); return b
+    local b = CreateFrame("Button")
+    b.GetElementData = function() return data end
+    b:SetText(text)
+    return b
   end
   local lines = { line({ info = { questID = id, title = name } }, name),
                   line({ info = { questID = later, title = R.model:Quest(later).name } }, R.model:Quest(later).name),
                   line({ info = { name = "Let me browse your goods." } }, "Let me browse your goods.") }
-  GossipFrame = CreateFrame("Frame"); GossipFrame:Show()
+  GossipFrame = CreateFrame("Frame")
+  GossipFrame:Show()
   GossipFrame.GreetingPanel = { ScrollBox = { GetFrames = function() return lines end } }
   fire("GOSSIP_SHOW")
   H.eq(QG.shown, 1, "one line highlighted")
   H.ok(QG.glows[lines[1]] and QG.glows[lines[1]]:IsShown(), "the route's quest")
-  H.no(QG.glows[lines[2]], "a quest of a later step"); H.no(QG.glows[lines[3]], "a dialogue option")
+  H.no(QG.glows[lines[2]], "a quest of a later step")
+  H.no(QG.glows[lines[3]], "a dialogue option")
   -- closed: the highlight goes away
-  GossipFrame:Hide(); fire("GOSSIP_CLOSED")
-  H.eq(QG.shown, 0); H.no(QG.glows[lines[1]]:IsShown(), "highlight off")
+  GossipFrame:Hide()
+  fire("GOSSIP_CLOSED")
+  H.eq(QG.shown, 0)
+  H.no(QG.glows[lines[1]]:IsShown(), "highlight off")
   GossipFrame = nil
   -- the older greeting window: numbered buttons with only their text
-  QuestFrameGreetingPanel = CreateFrame("Frame"); QuestFrameGreetingPanel:Show()
-  QuestTitleButton1 = CreateFrame("Button"); QuestTitleButton1:SetText("Some Other Quest")
-  QuestTitleButton2 = CreateFrame("Button"); QuestTitleButton2:SetText("[5] " .. name)
+  QuestFrameGreetingPanel = CreateFrame("Frame")
+  QuestFrameGreetingPanel:Show()
+  QuestTitleButton1 = CreateFrame("Button")
+  QuestTitleButton1:SetText("Some Other Quest")
+  QuestTitleButton2 = CreateFrame("Button")
+  QuestTitleButton2:SetText("[5] " .. name)
   fire("QUEST_GREETING")
-  H.eq(QG.shown, 1, "greeting: one line"); H.ok(QG.glows[QuestTitleButton2]:IsShown(), "matched by name")
+  H.eq(QG.shown, 1, "greeting: one line")
+  H.ok(QG.glows[QuestTitleButton2]:IsShown(), "matched by name")
   QuestFrameGreetingPanel, QuestTitleButton1, QuestTitleButton2 = nil, nil, nil
   R.route = savedRoute
 end)
@@ -2583,50 +2993,76 @@ T("auto accept and turn in: off by default; turns in, picks the route's quests, 
   -- off by default: nothing happens
   H.eq(Store.Settings().autoQuest, false, "off by default")
   active = { { questID = 788, title = "Cutting Teeth", isComplete = true } }
-  fire("GOSSIP_SHOW"); fire("QUEST_DETAIL"); fire("QUEST_PROGRESS"); fire("QUEST_COMPLETE")
+  fire("GOSSIP_SHOW")
+  fire("QUEST_DETAIL")
+  fire("QUEST_PROGRESS")
+  fire("QUEST_COMPLETE")
   H.eq(#calls, 0, "setting off: nothing pressed")
   R.SetSetting("autoQuest", true)
   -- the gossip window: the ready quest first
   available = { { questID = 4641, title = "Your Place In The World" }, { questID = 999999, title = "Not Routed" } }
   fire("GOSSIP_SHOW")
-  H.eq(calls[1][1], "SelectActiveQuest"); H.eq(calls[1][2], 788, "turns in the ready quest")
+  H.eq(calls[1][1], "SelectActiveQuest")
+  H.eq(calls[1][2], 788, "turns in the ready quest")
   -- turned in: the window shows again with the route's pickup, not the other quest
   active = { { questID = 1, title = "Not Ready", isComplete = false } }
   fire("GOSSIP_SHOW")
-  H.eq(calls[2][1], "SelectAvailableQuest"); H.eq(calls[2][2], 4641, "the route's pickup")
+  H.eq(calls[2][1], "SelectAvailableQuest")
+  H.eq(calls[2][2], 4641, "the route's pickup")
   fire("GOSSIP_SHOW")
   H.eq(#calls, 2, "not the unrouted quest, not the unfinished one, and not the same pick again at once")
   -- details: accept; ignored in the guide: left alone
-  fire("QUEST_DETAIL"); H.eq(calls[3][1], "AcceptQuest")
+  fire("QUEST_DETAIL")
+  H.eq(calls[3][1], "AcceptQuest")
   Store.char.ignored[4641] = true
-  fire("QUEST_DETAIL"); H.eq(#calls, 3, "an ignored quest is not accepted")
+  fire("QUEST_DETAIL")
+  H.eq(#calls, 3, "an ignored quest is not accepted")
   Store.char.ignored[4641] = nil
   -- an escort (The Defias Brotherhood, 155) and a timed quest (A Meal Served Cold, 212): accepted by hand
   local before = #messages
   -- Hidden Enemies (5727): the game's "party accept" flag, but no escort (speak to Neeru Fireblade)
   H.no(R.model:IsEscort(R.model:Quest(5727)), "5727 is no escort")
   local nCalls = #calls
-  questId = 5727; fire("QUEST_DETAIL")
-  H.eq(#calls, nCalls + 1, "Hidden Enemies is accepted"); H.eq(calls[#calls][1], "AcceptQuest")
+  questId = 5727
+  fire("QUEST_DETAIL")
+  H.eq(#calls, nCalls + 1, "Hidden Enemies is accepted")
+  H.eq(calls[#calls][1], "AcceptQuest")
   if #calls > nCalls then table.remove(calls) end
-  questId = 155; fire("QUEST_DETAIL"); H.eq(#calls, 3, "an escort quest is not accepted")
+  questId = 155
+  fire("QUEST_DETAIL")
+  H.eq(#calls, 3, "an escort quest is not accepted")
   H.ok(messages[#messages]:find("escort", 1, true), tostring(messages[#messages]))
-  questId = 212; fire("QUEST_DETAIL"); H.eq(#calls, 3, "a timed quest is not accepted")
+  questId = 212
+  fire("QUEST_DETAIL")
+  H.eq(#calls, 3, "a timed quest is not accepted")
   H.ok(messages[#messages]:find("timed", 1, true) and #messages == before + 2, tostring(messages[#messages]))
   questId = 4641
   -- the turn-in pages: complete, then the one reward
-  fire("QUEST_PROGRESS"); H.eq(calls[4][1], "CompleteQuest")
-  completable = false; fire("QUEST_PROGRESS"); H.eq(#calls, 4, "not completable: waits")
-  choices = 1; fire("QUEST_COMPLETE"); H.eq(calls[5][1], "GetQuestReward"); H.eq(calls[5][2], 1, "the only reward")
-  choices = 0; fire("QUEST_COMPLETE"); H.eq(calls[6][2], 0, "no reward to choose")
+  fire("QUEST_PROGRESS")
+  H.eq(calls[4][1], "CompleteQuest")
+  completable = false
+  fire("QUEST_PROGRESS")
+  H.eq(#calls, 4, "not completable: waits")
+  choices = 1
+  fire("QUEST_COMPLETE")
+  H.eq(calls[5][1], "GetQuestReward")
+  H.eq(calls[5][2], 1, "the only reward")
+  choices = 0
+  fire("QUEST_COMPLETE")
+  H.eq(calls[6][2], 0, "no reward to choose")
   before = #messages
-  choices = 3; fire("QUEST_COMPLETE")
-  H.eq(#calls, 6, "a choice of rewards: stops"); H.ok(#messages > before, "says to choose")
+  choices = 3
+  fire("QUEST_COMPLETE")
+  H.eq(#calls, 6, "a choice of rewards: stops")
+  H.ok(#messages > before, "says to choose")
   -- Shift held: all by hand
   IsShiftKeyDown = function() return true end
   A.picked = {}
   active = { { questID = 788, title = "Cutting Teeth", isComplete = true } }
-  fire("GOSSIP_SHOW"); fire("QUEST_DETAIL"); choices = 0; fire("QUEST_COMPLETE")
+  fire("GOSSIP_SHOW")
+  fire("QUEST_DETAIL")
+  choices = 0
+  fire("QUEST_COMPLETE")
   H.eq(#calls, 6, "Shift: nothing pressed")
   R.SetSetting("autoQuest", false)
   R.route, IsShiftKeyDown = savedRoute, savedShift
@@ -2644,12 +3080,17 @@ T("auto accept: a follow-up offered at a turn-in (The Grand Skyseer, 92700) is a
   C_QuestLog = setmetatable({ IsOnQuest = function() return onQuest end }, { __index = saved[4] })
   IsShiftKeyDown = function() return false end
   R.SetSetting("autoQuest", true)
-  H.ok(A.Retry(92700), "window still open, not in the log: pressed again"); H.eq(n, 1)
-  onQuest = true; H.no(A.Retry(92700), "in the log: not again")
-  onQuest, qid = false, 1; H.no(A.Retry(92700), "another quest's window: not")
-  qid, shown = 92700, false; H.no(A.Retry(92700), "window closed: not")
+  H.ok(A.Retry(92700), "window still open, not in the log: pressed again")
+  H.eq(n, 1)
+  onQuest = true
+  H.no(A.Retry(92700), "in the log: not again")
+  onQuest, qid = false, 1
+  H.no(A.Retry(92700), "another quest's window: not")
+  qid, shown = 92700, false
+  H.no(A.Retry(92700), "window closed: not")
   R.SetSetting("autoQuest", false)
-  shown = true; H.no(A.Retry(92700), "setting off: not")
+  shown = true
+  H.no(A.Retry(92700), "setting off: not")
   AcceptQuest, GetQuestID, QuestFrame, C_QuestLog, IsShiftKeyDown = saved[1], saved[2], saved[3], saved[4], saved[5]
 end)
 
@@ -2704,12 +3145,15 @@ T("auto accept: a quest offered at a turn-in during a run is left unless the run
   R.SetSetting("autoQuest", true)
   R.routeFocus = { [94484] = true }
   local before = #messages
-  H.no(A.Detail(), "not in the run: not accepted"); H.eq(n, 0)
+  H.no(A.Detail(), "not in the run: not accepted")
+  H.eq(n, 0)
   H.ok(#messages > before, "says why")
   qid = 94484
-  H.ok(A.Detail(), "in the run: accepted"); H.eq(n, 1)
+  H.ok(A.Detail(), "in the run: accepted")
+  H.eq(n, 1)
   R.routeFocus, qid = nil, 94896
-  H.ok(A.Detail(), "no focus: accepted as before"); H.eq(n, 2)
+  H.ok(A.Detail(), "no focus: accepted as before")
+  H.eq(n, 2)
   R.SetSetting("autoQuest", false)
   AcceptQuest, GetQuestID, IsShiftKeyDown, R.routeFocus, R.route, C_Timer =
     saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
@@ -2736,12 +3180,14 @@ T("auto accept, Leveling (beta): never takes a quest the route would then ask yo
   R.eval = { state = { [790] = "available" } }
   H.no(A.Wanted(790, want), "Sarkoth (level 3) at 18: not picked at the giver")
   local before = #messages
-  H.no(A.Detail(), "not accepted when its window opens (a follow-up offered at a turn-in)"); H.eq(n, 0)
+  H.no(A.Detail(), "not accepted when its window opens (a follow-up offered at a turn-in)")
+  H.eq(n, 0)
   H.ok(#messages > before and messages[#messages]:find("accept it yourself", 1, true), "says why: " .. tostring(messages[#messages]))
   want.ids[790] = true
   H.ok(A.Wanted(790, want), "the route's own pick-up: picked")
   R.route = { steps = { { kind = "pickup", quests = { 790 } } } }
-  H.ok(A.Detail(), "the route's own pick-up: accepted"); H.eq(n, 1)
+  H.ok(A.Detail(), "the route's own pick-up: accepted")
+  H.eq(n, 1)
   R.route = { steps = {} }
   want.ids[790] = nil
   BBQ.Store.char.keepQuests = { [790] = true }
@@ -2749,7 +3195,8 @@ T("auto accept, Leveling (beta): never takes a quest the route would then ask yo
   BBQ.Store.char.keepQuests = saved[10]
   R.SetSetting("preset", "balanced")
   H.ok(A.Wanted(790, want), "another preset: picked as before")
-  H.ok(A.Detail(), "another preset: accepted as before"); H.eq(n, 2)
+  H.ok(A.Detail(), "another preset: accepted as before")
+  H.eq(n, 2)
   R.SetSetting("autoQuest", false)
   R.SetSetting("preset", saved[9])
   UnitLevel, R.eval, AcceptQuest, GetQuestID, IsShiftKeyDown, R.route, C_Timer, R.routeFocus =
@@ -2761,7 +3208,8 @@ T("auto accept: the dialogue option for a talk objective in your log (The Strang
   local savedLog, savedGuid, savedLevel = LOG, UnitGUID, UnitLevel
   UnitLevel = function() return 12 end
   LOG = { { id = 93159, title = "The Strange Hermit", obj = { { "Strange Hermit: 0/1", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   UnitGUID = function() return "Creature-0-5250-0-1-251684-0000ABCDEF" end
   H.eq(A.NpcId(), 251684, "the hermit")
   -- inside a dungeon the game hands out the NPC's GUID as a secret string (indexing it errors): no id, no error
@@ -2783,15 +3231,18 @@ T("auto accept: the dialogue option for a talk objective in your log (The Strang
   H.eq(A.TalkOption(G), nil, "another NPC: nothing")
   -- an item a friendly NPC gives through its dialogue: Resaan's Heirloom (The Fate of a Loved One, 94897)
   LOG = { { id = 94897, title = "The Fate of a Loved One", obj = { { "Resaan's Heirloom: 0/1", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   UnitGUID = function() return "Creature-0-5250-0-1-259013-0000ABCDEF" end
   opts = { { gossipOptionID = 11, name = "Retrieve the heirloom." } }
   H.eq(A.TalkOption(G), 11, "Retrieve the heirloom.")
   LOG = { { id = 94897, title = "The Fate of a Loved One", obj = { { "Resaan's Heirloom: 1/1", true } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(A.TalkOption(G), nil, "got it: nothing")
   LOG, UnitGUID, UnitLevel = savedLog, savedGuid, savedLevel
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("Desperate Times (92640): each Windshaper has a log line that names neither; the dialogue option picked by name", function()
@@ -2803,14 +3254,16 @@ T("Desperate Times (92640): each Windshaper has a log line that names neither; t
   local function log(w, h)
     LOG = { { id = 92640, title = "Desperate Times", obj = { { "Speak with Valennia Stormfist: 1/1", true },
       { "Recruit the Windshapers: " .. (w and 1 or 0) .. "/1", w }, { "Recruit the High Order: " .. (h and 1 or 0) .. "/1", h } } } }
-    R.dirty = true; R.Update()
+    R.dirty = true
+    R.Update()
   end
   local function left()
     local out = {}
     for _, o in ipairs(BBQ.Objectives.For(R.model, R.model:Quest(92640))) do
       if BBQ.Objectives.Done(R.progress, 92640, o) ~= true then out[#out + 1] = o.name end
     end
-    table.sort(out); return table.concat(out, ", ")
+    table.sort(out)
+    return table.concat(out, ", ")
   end
   log(false, false)
   H.eq(left(), "Ayessa Dawnsinger, Elaadrin Evengale", "both, whatever your faction")
@@ -2818,7 +3271,10 @@ T("Desperate Times (92640): each Windshaper has a log line that names neither; t
   local savedG, savedOn, picked = C_GossipInfo, A.On, nil
   A.On = function() return false end
   UnitGUID = function() return "Creature-0-5250-0-1-999999-0000ABCDEF" end
-  UnitName = function(u) if u == "npc" then return "Elaadrin Evengale" end return savedName and savedName(u) end
+  UnitName = function(u)
+    if u == "npc" then return "Elaadrin Evengale" end
+    return savedName and savedName(u)
+  end
   local opts = { { gossipOptionID = 21, name = "Zephras Isle is in need of the High Order!" } }
   C_GossipInfo = { GetActiveQuests = function() return {} end, GetAvailableQuests = function() return {} end,
     GetOptions = function() return opts end, SelectOption = function(o) picked = o end }
@@ -2826,22 +3282,28 @@ T("Desperate Times (92640): each Windshaper has a log line that names neither; t
   H.no(R.progress:Talked(92640, 252475), "auto quest off, window only: not noted")
   -- auto quest on: his option, known by name (the sanctum's Elaadrin under another creature id than the data's)
   A.On = function() return true end
-  H.eq(A.Gossip(), "option", "his option"); H.eq(picked, 21)
+  H.eq(A.Gossip(), "option", "his option")
+  H.eq(picked, 21)
   -- his log line says what is done, not the note
   H.eq(left(), "Ayessa Dawnsinger, Elaadrin Evengale", "his line still 0/1: both left")
   log(false, true)
   H.eq(left(), "Ayessa Dawnsinger", "Recruit the High Order 1/1: Ayessa left")
   UnitGUID = function() return "Creature-0-5250-0-1-251968-0000ABCDEF" end
-  UnitName = function(u) if u == "npc" then return "Ayessa Dawnsinger" end return savedName and savedName(u) end
+  UnitName = function(u)
+    if u == "npc" then return "Ayessa Dawnsinger" end
+    return savedName and savedName(u)
+  end
   opts = { { gossipOptionID = 22, name = "Zephras Isle is in need of the Windshapers!" } }
-  H.eq(A.Gossip(), "option", "her option"); H.eq(picked, 22)
+  H.eq(A.Gossip(), "option", "her option")
+  H.eq(picked, 22)
   log(true, true)
   H.eq(left(), "", "both lines finished")
   C_GossipInfo, A.On, UnitName = savedG, savedOn, savedName
   R.progress:ObserveAbandon(92640)
   H.no(R.progress:Talked(92640, 252475), "abandoned: forgotten")
   LOG, UnitGUID, UnitLevel = savedLog, savedGuid, savedLevel
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("The Demon Seed (924): its Flawed Power Stone runs out (Duration: 30 min), so the quest goes first like a timed one", function()
@@ -2858,14 +3320,22 @@ T("The Demon Seed (924): its Flawed Power Stone runs out (Duration: 30 min), so 
                   GetContainerItemID = function(b, s) return b == 0 and bag[s] or nil end }
   C_TooltipInfo = { GetBagItem = function(b, s)
     return { lines = { { leftText = "Flawed Power Stone" }, { leftText = "Quest Item" }, { leftText = "Unique" },
-                       { leftText = "Use: Place upon the Altar of Fire" }, { leftText = "Duration: 30 min" } } } end }
-  GetItemCount = function(id) for _, v in pairs(bag) do if v == id then return 1 end end return 0 end
+                       { leftText = "Use: Place upon the Altar of Fire" }, { leftText = "Duration: 30 min" } } }
+  end }
+  GetItemCount = function(id)
+    for _, v in pairs(bag) do
+      if v == id then return 1 end
+    end
+    return 0
+  end
   -- no stone in the bags: an ordinary quest
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.no(R.itemTimers[924], "no stone: not hurried")
   -- the stone in the bags: the route does it first, the panel shows its clock
   bag[3] = 4986
-  R.Schedule("items"); R.Update()
+  R.Schedule("items")
+  R.Update()
   H.ok(R.itemTimers[924] and R.itemTimers[924].item == 4986, "the stone's quest is hurried")
   local left = R.ItemTimeLeft(924)
   H.ok(left and left > 1790 and left <= 1800, "about 30 minutes left: " .. tostring(left))
@@ -2877,11 +3347,13 @@ T("The Demon Seed (924): its Flawed Power Stone runs out (Duration: 30 min), so 
   H.ok(table.concat(step.why or {}, " | "):find("Flawed Power Stone runs out", 1, true), "the reason says so")
   -- used up or run out: gone from the bags, an ordinary quest again
   bag[3] = nil
-  R.Schedule("items"); R.Update()
+  R.Schedule("items")
+  R.Update()
   H.no(R.itemTimers[924], "the stone is gone")
   LOG, UnitLevel, GetItemCount, C_Map.GetBestMapForUnit = savedLog, savedLevel, savedCount, savedMap
   C_Container, C_TooltipInfo = savedC, savedTip
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("an escort you have taken (Protect Kaya, 6523) comes first, until it is done or failed", function()
@@ -2889,7 +3361,8 @@ T("an escort you have taken (Protect Kaya, 6523) comes first, until it is done o
   UnitLevel = function() return 18 end
   C_Map.GetBestMapForUnit = function() return 1442 end
   LOG = { { id = 6523, title = "Protect Kaya", obj = { { "Kaya Escorted to Camp Aparaje", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local s = R.route.steps[1]
   H.eq(s.key, "work:6523@1442", "the escort first, not a nearer pick-up: " .. tostring(s.key))
   H.ok(table.concat(s.why, " ; "):find("escort under way", 1, true), "why: " .. table.concat(s.why, " ; "))
@@ -2897,14 +3370,17 @@ T("an escort you have taken (Protect Kaya, 6523) comes first, until it is done o
   H.ok(text:find("Kaya Escorted to Camp Aparaje", 1, true) and not text:find("Explore", 1, true), "the log's line: " .. text)
   -- failed (Kaya died): no longer pinned first
   LOG[1].failed = true
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(R.route.steps[1].key ~= "work:6523@1442", "a failed escort does not lead: " .. tostring(R.route.steps[1].key))
   UnitLevel, LOG, C_Map.GetBestMapForUnit = savedLevel, savedLog, savedMap
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("on a flight path the step stays until you land; what you do still re-plans", function()
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(R.route, "a route")
   local oldTaxi = UnitOnTaxi
   UnitOnTaxi = function() return true end
@@ -2929,7 +3405,8 @@ end)
 
 T("dead or a ghost: the step stays until you are alive again; what you do still re-plans", function()
   -- the guide changing while you run back to your corpse is confusing
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(R.route, "a route")
   local old = UnitIsDeadOrGhost
   UnitIsDeadOrGhost = function() return true end
@@ -2963,7 +3440,8 @@ T("Shadowfang Keep run: Deathstalkers in Shadowfang (no objectives, turned in in
           { id = 1014, title = "Arugal Must Die", obj = { { "Head of Arugal: 0/1", false } } },
           { id = 1098, title = "Deathstalkers in Shadowfang", complete = true, obj = {} } }
   R.StartRun("Shadowfang Keep")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local full = R.route
   R.route = { steps = {}, notes = {} }
   local first = R.RunFirst() or {}
@@ -2975,7 +3453,8 @@ T("Shadowfang Keep run: Deathstalkers in Shadowfang (no objectives, turned in in
   R.StopRun(true)
   R.SetInclude("dungeon", include)
   UnitLevel, LOG, UnitRace = savedLevel, savedLog, savedRace
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("Camping 101: Blacksmithing done in Tirisfal: Brakk in Durotar doesn't offer 97900, so no version of it is routed", function()
@@ -2991,7 +3470,10 @@ T("Camping 101: Blacksmithing done in Tirisfal: Brakk in Durotar doesn't offer 9
     for _, p in ipairs(q.preAll or {}) do pre[p] = true end
     for _, p in ipairs(q.preAny or {}) do pre[p] = true end
   end
-  for p in pairs(pre) do wasFlagged[p] = flagged[p]; flagged[p] = true end
+  for p in pairs(pre) do
+    wasFlagged[p] = flagged[p]
+    flagged[p] = true
+  end
   local offered = { { questID = 12345, title = "Something Else" } }
   C_GossipInfo = { GetAvailableQuests = function() return offered end, GetActiveQuests = function() return {} end }
   R.route = { steps = { { kind = "pickup", quests = { 97900 } } } }
@@ -3006,7 +3488,8 @@ T("Camping 101: Blacksmithing done in Tirisfal: Brakk in Durotar doesn't offer 9
   H.ok(progress:NotOffered(97928), "and the Mulgore one")
   R.eval.state = savedState
   R.route = savedRoute
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   for _, step in ipairs(R.route.steps) do H.no(H.contains(step.quests or {}, 97900) or H.contains(step.quests or {}, 97928), "not routed") end
   H.eq(R.eval.state[97900], "unavailable", "97900 unavailable")
   H.eq(R.eval.info[97952].reason, "not offered", "97952: not offered")
@@ -3023,7 +3506,8 @@ T("Camping 101: Blacksmithing done in Tirisfal: Brakk in Durotar doesn't offer 9
   H.no(progress:NotOffered(97952), "and its other versions")
   for p in pairs(pre) do flagged[p] = wasFlagged[p] end
   C_GossipInfo, R.route = savedG, savedRoute
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("a giver not offering a quest the route takes later (after its prerequisites) is no note: A Recipe For Death", function()
@@ -3045,16 +3529,20 @@ T("a giver not offering a quest the route takes later (after its prerequisites) 
   -- a note made that way by an earlier version: dropped while 450 is not done, so the chain is routed again
   progress:ObserveNotOffered(451, renferrel)
   R.route = savedRoute
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.no(R.eval.state[451] == "unavailable" and (R.eval.info[451] or {}).reason == "not offered", "451 not taken for closed: " .. tostring(R.eval.state[451]))
   H.no(progress:NotOffered(451), "the note is dropped")
   C_GossipInfo = savedG
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 local function forgetOffers(progress, ...)
   for _, id in ipairs({ ... }) do
-    for _, k in ipairs({ "offered", "observed", "notOffered" }) do if progress.store[k] then progress.store[k][id] = nil end end
+    for _, k in ipairs({ "offered", "observed", "notOffered" }) do
+      if progress.store[k] then progress.store[k][id] = nil end
+    end
   end
 end
 
@@ -3093,7 +3581,8 @@ T("a giver's offered quests are noted as open: Brakk's Camping 101: Cooking with
   forgetOffers(progress, 96655, 97908)
   GetNumAvailableQuests, GetAvailableTitle, GetAvailableQuestInfo = savedN, savedT, savedI
   C_GossipInfo, R.route = savedG, savedRoute
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("auto accept: Brakk's Camping 101 quests are taken at the first talk, once the guide sees he offers them", function()
@@ -3113,34 +3602,42 @@ T("auto accept: Brakk's Camping 101 quests are taken at the first talk, once the
   GetNumActiveQuests = function() return 0 end
   SelectAvailableQuest = function(i) picked[#picked + 1] = i end
   UnitLevel = function() return 11 end
-  UnitGUID = function(u) if u == "npc" then return "Creature-0-1-2-3-" .. brakk .. "-0000" end end
-  QuestFrameGreetingPanel = CreateFrame("Frame"); QuestFrameGreetingPanel:Show()
+  UnitGUID = function(u)
+    if u == "npc" then return "Creature-0-1-2-3-" .. brakk .. "-0000" end
+  end
+  QuestFrameGreetingPanel = CreateFrame("Frame")
+  QuestFrameGreetingPanel:Show()
   R.SetSetting("autoQuest", true)
   BBQ.AutoQuest.picked = {}
   -- waiting for The Great Outdoors, the greeting window gives titles only: taken by its title, from this giver
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(R.eval.state[96655], "blocked_prereq", "Cooking held back")
   H.eq(BBQ.AutoQuest.Greeting(), "pickup", "taken: Brakk offers it, so what it needs is done")
-  H.eq(picked[1], 1, "Camping 101: Cooking"); picked = {}
+  H.eq(picked[1], 1, "Camping 101: Cooking")
+  picked = {}
   BBQ.AutoQuest.picked = {}
   -- a "not offered" note from 0.9.9 or earlier, made while The Great Outdoors was not flagged done: a giver can't
   -- offer a quest before its prerequisites, so the note is dropped (seen with A Recipe For Death)
   progress:ObserveNotOffered(96655, brakk)
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(R.eval.state[96655], "blocked_prereq", "Cooking not taken for closed")
   H.no(progress:NotOffered(96655), "the note is dropped")
   -- the guide notes the offer, re-plans, and auto accept looks again while the window is open
   BBQ.AutoQuest.picked = {}
   local _, fresh = QG.NoteOffers("QUEST_GREETING", brakk)
   H.ok(fresh, "held back: re-plan")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(picked[1], 1, "Camping 101: Cooking taken at the first talk")
   H.eq(QG.autoAgain, nil, "only once")
   R.SetSetting("autoQuest", false)
   GetNumAvailableQuests, GetAvailableTitle, GetAvailableQuestInfo, GetNumActiveQuests, SelectAvailableQuest,
     QuestFrameGreetingPanel, UnitLevel, UnitGUID, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition = unpack(saved, 1, 10)
   forgetOffers(progress, 96655, 97908)
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a step to throw it away, marked in the bags", function()
@@ -3159,17 +3656,20 @@ T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a ste
   H.eq(R.BagItems()[SAPPHIRE], 3, "three in the bags")
   -- the quest not done: nothing to throw away
   flagged[ESSENCE] = nil
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(#R.leftovers, 0, "The Essence of Aku'Mai still to do: kept")
   -- in the log: kept
   local savedLog = LOG
   LOG = { { id = ESSENCE, title = "The Essence of Aku'Mai", obj = { { "Sapphire of Aku'Mai: 3/20", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(#R.leftovers, 0, "in the log: kept")
   LOG = savedLog
   -- done: a leftover, the next-step frame asks to throw it away
   flagged[ESSENCE] = true
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(#R.leftovers, 1, "one leftover")
   H.eq(R.leftovers[1].item, SAPPHIRE)
   H.eq(R.leftovers[1].count, 3)
@@ -3183,8 +3683,10 @@ T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a ste
   local frame = CreateFrame("Frame", "ContainerFrame1")
   frame.GetName = function() return "ContainerFrame1" end
   local b1, b2 = CreateFrame("Button", "ContainerFrame1Item1", frame), CreateFrame("Button", "ContainerFrame1Item2", frame)
-  b1.GetBagID = function() return 0 end; b1.GetID = function() return 1 end
-  b2.GetBagID = function() return 0 end; b2.GetID = function() return 2 end
+  b1.GetBagID = function() return 0 end
+  b1.GetID = function() return 1 end
+  b2.GetBagID = function() return 0 end
+  b2.GetID = function() return 2 end
   LU.UpdateStock()
   H.ok(rawget(b1, "bbqLeftover") and rawget(b1, "bbqLeftover").x, "the sapphire's slot: a red X")
   H.no(rawget(b2, "bbqLeftover"), "the hearthstone's slot: nothing")
@@ -3192,7 +3694,8 @@ T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a ste
   local reg
   Baganator = { API = { RegisterCornerWidget = function(label, id, onUpdate, onInit, pos) reg = { label = label, id = id, onUpdate = onUpdate, onInit = onInit, pos = pos } end,
     RequestItemButtonsRefresh = function() end } }
-  LU.baganator = nil; LU.HookBaganator()
+  LU.baganator = nil
+  LU.HookBaganator()
   H.ok(reg and reg.id == "bbquest_leftover", "Baganator widget registered")
   H.eq(reg.onUpdate(nil, { itemID = SAPPHIRE }), true, "Baganator: shown on the sapphire")
   H.eq(reg.onUpdate(nil, { itemID = 6948 }), false, "Baganator: not on the hearthstone")
@@ -3200,12 +3703,16 @@ T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a ste
   -- Bagnon: its item class's UpdateBorder is hooked
   local hooked
   local savedHook = hooksecurefunc
-  hooksecurefunc = function(t, name, fn) if t == Bagnon.Item and name == "UpdateBorder" then hooked = fn end end
+  hooksecurefunc = function(t, name, fn)
+    if t == Bagnon.Item and name == "UpdateBorder" then hooked = fn end
+  end
   Bagnon = { Item = { UpdateBorder = function() end } }
-  LU.bagnon = nil; LU.HookBagnon()
+  LU.bagnon = nil
+  LU.HookBagnon()
   hooksecurefunc = savedHook
   H.ok(hooked, "Bagnon hooked")
-  local nb = CreateFrame("Button"); nb.info = { itemID = SAPPHIRE }
+  local nb = CreateFrame("Button")
+  nb.info = { itemID = SAPPHIRE }
   hooked(nb)
   H.ok(rawget(nb, "bbqLeftover") and rawget(nb, "bbqLeftover").x, "Bagnon button: a red X")
   -- tooltip line
@@ -3224,7 +3731,9 @@ T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a ste
   StaticPopupDialogs = {}
   StaticPopup_Show = function(which, a, b, data) shown = { which = which, text = a, data = data } end
   C_Container.PickupContainerItem = function(bag, slot) cursor = bags[bag][slot] end
-  GetCursorInfo = function() if cursor then return "item", cursor end end
+  GetCursorInfo = function()
+    if cursor then return "item", cursor end
+  end
   DeleteCursorItem = function() deleteCalls = deleteCalls + 1 end
   ClearCursor = function() cursor = nil end
   local nMsg0 = #messages
@@ -3247,17 +3756,20 @@ T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a ste
   NS.UI.W.GamePad = function() return true end
   local nMsg = #messages
   NA.frame.map._scripts.OnClick()
-  H.eq(cursor, nil, "controller: nothing picked up"); H.eq(deleteCalls, 0, "controller: nothing deleted")
+  H.eq(cursor, nil, "controller: nothing picked up")
+  H.eq(deleteCalls, 0, "controller: nothing deleted")
   H.ok(#messages > nMsg and messages[#messages]:find("from your bags", 1, true), "controller: says how: " .. tostring(messages[#messages]))
   NS.UI.W.GamePad = savedPad
   -- the player drops it and says Yes to the game: gone
   bags[0][1] = nil
-  R.Schedule("items", "bags"); R.Update()
+  R.Schedule("items", "bags")
+  R.Update()
   H.eq(#R.leftovers, 0, "nothing left to throw away")
   H.eq(NA.frame.map._text, "Map", "the button is Map again")
   bags[0][1] = SAPPHIRE
   StaticPopupDialogs, StaticPopup_Show, GetCursorInfo, DeleteCursorItem, ClearCursor = savedPopups, savedShow, savedCursor, savedDelete, savedClear
-  R.Schedule("items", "bags"); R.Update()
+  R.Schedule("items", "bags")
+  R.Update()
   -- Keep: not asked again on this character
   NA.frame.skip._scripts.OnClick()
   R.Update()
@@ -3265,14 +3777,17 @@ T("leftover quest items: Sapphire of Aku'Mai after The Essence of Aku'Mai, a ste
   slash("junk reset")
   R.Update()
   H.eq(#R.leftovers, 1, "/bbq junk reset: suggested again")
-  slash("junk off"); R.Update()
+  slash("junk off")
+  R.Update()
   H.eq(#R.leftovers, 0, "/bbq junk off: none")
-  slash("junk on"); R.Update()
+  slash("junk on")
+  R.Update()
   H.eq(#R.leftovers, 1, "/bbq junk on: back")
   LU.Mark(b1, false)
   flagged[ESSENCE] = nil
   C_Container, GetItemInfoInstant, Baganator, Bagnon, UnitLevel = savedC, savedInstant, savedBaganator, savedBagnon, savedLevel
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("zone by level popup: a zone name that begins with The reads right (not 'the The Barrens')", function()
@@ -3300,7 +3815,8 @@ end)
 T("leveling preset: listed as Leveling (beta) in the dropdown and the setup, /bbq preset leveling, the route still plans", function()
   local st = BBQ.Store.Settings()
   local old = st.preset
-  NS.UI.Open(); BBQ.QuestPanel.SetView("settings")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("settings")
   local row
   for _, f in ipairs(frames) do
     local c, l = rawget(f, "choice"), rawget(f, "left")
@@ -3309,18 +3825,22 @@ T("leveling preset: listed as Leveling (beta) in the dropdown and the setup, /bb
   row._scripts.OnClick(row, "LeftButton")
   local menu = _G.BBQuestMenu
   local b
-  for _, x in ipairs(menu.buttons) do if x._shown and x.value == "leveling" then b = x end end
+  for _, x in ipairs(menu.buttons) do
+    if x._shown and x.value == "leveling" then b = x end
+  end
   H.ok(b, "Leveling listed")
   b._scripts.OnClick(b)
   H.eq(st.preset, "leveling", "picked")
   H.eq(BBQ.Score.PRESET_TEXT.leveling, "Leveling (beta)", "named as beta")
-  BBQ.Setup.Show(); BBQ.Setup.Sync()
+  BBQ.Setup.Show()
+  BBQ.Setup.Sync()
   H.ok(BBQ.Setup.frame.pages[2].choices.leveling, "a setup choice")
   BBQ.Setup.frame:Hide()
   R.SetSetting("preset", "balanced")
   slash("preset leveling")
   H.eq(st.preset, "leveling", "slash command")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(R.route and R.route.preset == "leveling", "the route plans with it")
   R.SetSetting("preset", old)
   BBQ.QuestPanel.SetView("route")
@@ -3334,10 +3854,14 @@ T("leveling: a low quest in the log with nothing done: the next-step frame asks 
   UnitLevel = function() return 18 end
   LOG = { { id = 790, title = "Sarkoth", obj = { { "Sarkoth's Mangled Claw: 0/1", false } } } }
   local NA = BBQ.NextAction
-  R.SetSetting("preset", "balanced"); R.dirty = true; R.Update()
+  R.SetSetting("preset", "balanced")
+  R.dirty = true
+  R.Update()
   H.eq(#R.Abandons(), 0, "balanced route: never asked")
   H.no((NA.frame.text._text or ""):find("Abandon ", 1, true), "balanced: a route step")
-  R.SetSetting("preset", "leveling"); R.dirty = true; R.Update()
+  R.SetSetting("preset", "leveling")
+  R.dirty = true
+  R.Update()
   H.eq(#R.Abandons(), 1, "leveling: Sarkoth, level 3, nothing done")
   H.ok(NA.frame.text._text:find("Abandon Sarkoth", 1, true), "the step: " .. tostring(NA.frame.text._text))
   H.ok(NA.frame.why._text:find("10%", 1, true), "why: " .. tostring(NA.frame.why._text))
@@ -3366,15 +3890,19 @@ T("leveling: a low quest in the log with nothing done: the next-step frame asks 
   H.ok(messages[#messages]:find("Abandon Sarkoth", 1, true), messages[#messages])
   -- worked on: not asked
   LOG = { { id = 790, title = "Sarkoth", obj = { { "Sarkoth's Mangled Claw: 1/1", true } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(#R.Abandons(), 0, "objective done: not asked")
   LOG = { { id = 790, title = "Sarkoth", obj = { { "Sarkoth's Mangled Claw: 0/1", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   -- Keep: not asked again on this character; /bbq abandon reset asks again
-  NA.frame.skip._scripts.OnClick(); R.Update()
+  NA.frame.skip._scripts.OnClick()
+  R.Update()
   H.eq(#R.Abandons(), 0, "kept")
   H.no(NA.frame.text._text:find("Abandon ", 1, true), "kept: the route again")
-  slash("abandon reset"); R.Update()
+  slash("abandon reset")
+  R.Update()
   H.eq(#R.Abandons(), 1, "reset: asked again")
   -- a quest the route keeps to (on the way to the next zone, a run): not asked (Boulderslide Ravine was picked up
   -- and asked to abandon over and over)
@@ -3382,14 +3910,18 @@ T("leveling: a low quest in the log with nothing done: the next-step frame asks 
   R.routeFocus = { [790] = true }
   H.eq(#R.Abandons(), 0, "part of the route's focus: not asked")
   R.routeFocus = savedFocus
-  slash("abandon off"); R.Update()
+  slash("abandon off")
+  R.Update()
   H.eq(#R.Abandons(), 0, "/bbq abandon off")
-  slash("abandon on"); R.Update()
+  slash("abandon on")
+  R.Update()
   H.eq(#R.Abandons(), 1, "/bbq abandon on")
   StaticPopupDialogs, StaticPopup_Show = savedPopups, savedShow
   SelectQuestLogEntry, SetAbandonQuest, AbandonQuest = savedSel, savedSet, savedAb
   UnitLevel, LOG = savedLevel, savedLog
-  R.SetSetting("preset", oldPreset); R.dirty = true; R.Update()
+  R.SetSetting("preset", oldPreset)
+  R.dirty = true
+  R.Update()
 end)
 
 T("dungeon quests in the log wait for their dungeon's run: Smart Drinks is not worked in the cave before a Wailing Caverns run", function()
@@ -3406,45 +3938,53 @@ T("dungeon quests in the log wait for their dungeon's run: Smart Drinks is not w
   R.SetInclude("dungeon", true)
   R.StopRun()
   LOG = { { id = SMART, title = "Smart Drinks", obj = { { "Wailing Essence: 0/6", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.no(H.StepIndex(R.route, "work", SMART), "no run: not worked in the cave")
   local note = R.route.notes and R.route.notes[SMART] or ""
   H.ok(note:find("Wailing Caverns run", 1, true), "its note says why: " .. note)
   -- on the run it comes up
   R.StartRun("Wailing Caverns")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(R.RunFocus() and R.RunFocus().set[SMART], "part of the Wailing Caverns run")
   H.no((R.route.notes and R.route.notes[SMART] or ""):find("Wailing Caverns run", 1, true), "on the run: not held for it")
   R.StopRun()
   -- ready to turn in: the turn-in is routed without a run
   LOG = { { id = SMART, title = "Smart Drinks", complete = true, obj = { { "Wailing Essence: 6/6", true } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.no((R.HoldForRun(nil) or {})[SMART], "ready to turn in: not held")
   H.no((R.route.notes and R.route.notes[SMART] or ""):find("run", 1, true), "ready to turn in: no run note")
   -- with dungeon quests switched off there is no run to wait for: worked as before
   R.SetInclude("dungeon", false)
   LOG = { { id = SMART, title = "Smart Drinks", obj = { { "Wailing Essence: 0/6", false } } } }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(R.HoldForRun(nil), nil, "dungeon quests off: nothing held")
   H.no((R.route.notes and R.route.notes[SMART] or ""):find("run", 1, true), "dungeon quests off: no run note")
   R.SetInclude("dungeon", include)
   UnitLevel, LOG = savedLevel, savedLog
   C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition = savedMap, savedPos
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("ignored page: quest items you kept from throwing away, each suggested again on a click, or all reset", function()
   -- the Ignored page has a reset button for quest items kept from throwing away
   local savedKeep, savedInfo = BBQ.Store.char.keepItems, GetItemInfo
   BBQ.Store.char.keepItems = { [16784] = true, [5810] = true }
-  GetItemInfo = function(id) if id == 16784 then return "Sapphire of Aku'Mai" end end
+  GetItemInfo = function(id)
+    if id == 16784 then return "Sapphire of Aku'Mai" end
+  end
   local function rowOf(label)
     for _, f in ipairs(frames) do
       local l = rawget(f, "left")
       if f._shown and l and l._text == label then return f end
     end
   end
-  NS.UI.Open(); BBQ.QuestPanel.SetView("ignored")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("ignored")
   H.ok(rowOf("Quest items you kept"), "a section for them")
   local one = rowOf("Sapphire of Aku'Mai")
   H.ok(one, "listed by name")
@@ -3474,7 +4014,8 @@ T("ignored page: class quests and dungeon runs you said No thanks to, each offer
       if f._shown and l and l._text == label then return f end
     end
   end
-  NS.UI.Open(); BBQ.QuestPanel.SetView("ignored")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("ignored")
   H.ok(rowOf("Class quests you said No thanks to"), "a section for class quests")
   H.ok(rowOf("Dungeon runs you said No thanks to"), "a section for dungeon runs")
   local name = R.model:Quest(790).name
@@ -3524,7 +4065,8 @@ T("ignored page: low quests you kept from abandoning (Leveling (beta)), each ask
       if f._shown and l and l._text == label then return f end
     end
   end
-  NS.UI.Open(); BBQ.QuestPanel.SetView("ignored")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("ignored")
   H.ok(rowOf("Quests you kept from abandoning"), "a section for them")
   local name = R.model:Quest(790).name
   local one = rowOf(name .. " (790)")
@@ -3559,7 +4101,11 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   local log = BBQuestCharDB.playLog
   H.ok(log and log.on and #log.entries >= 1, "on at login in the development copy, saved per character")
   H.eq(log.entries[1][2], "S", "a session line first")
-  local function lastG() for i = #log.entries, 1, -1 do if log.entries[i][2] == "G" then return log.entries[i] end end end
+  local function lastG()
+    for i = #log.entries, 1, -1 do
+      if log.entries[i][2] == "G" then return log.entries[i] end
+    end
+  end
   local g0 = lastG()
   H.ok(g0 and g0[3]:find("preset=", 1, true) and g0[3]:find("scope=", 1, true) and g0[3]:find("autoQuest=", 1, true),
     "every setting at the session start: " .. tostring(g0 and g0[3]))
@@ -3572,7 +4118,9 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   H.ok(lastG() ~= g0 and #log.entries > nG, "a changed setting: a new line")
   BBQ.Store.Set("preset", savedPreset)
   local function last(code)
-    for i = #log.entries, 1, -1 do if log.entries[i][2] == code then return log.entries[i] end end
+    for i = #log.entries, 1, -1 do
+      if log.entries[i][2] == code then return log.entries[i] end
+    end
   end
   fire("QUEST_LOG_UPDATE")
   PL.Route(R.route)
@@ -3589,31 +4137,53 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   local j = last("J")
   H.ok(j, "a quest state line at the session's first route")
   local doneIds, nDone = {}, 0
-  for id in tostring(j and j[3]):gmatch("%d+") do doneIds[tonumber(id)] = true; nDone = nDone + 1 end
+  for id in tostring(j and j[3]):gmatch("%d+") do
+    doneIds[tonumber(id)] = true
+    nDone = nDone + 1
+  end
   local want = 0
   for id, st in pairs(R.eval.state) do
-    if st == "completed" then want = want + 1; H.ok(doneIds[id], "completed " .. id .. " listed") end
+    if st == "completed" then
+      want = want + 1
+      H.ok(doneIds[id], "completed " .. id .. " listed")
+    end
   end
   H.eq(nDone, want, "every completed quest, nothing else")
   H.eq(type(j and j[4]), "string", "the quest log")
   H.eq(j and j[6], 1411, "where you stood")
   local nJ = 0
-  PL.Route({ steps = {} }); PL.Route(R.route)
-  for _, e in ipairs(log.entries) do if e[2] == "J" then nJ = nJ + 1 end end
+  PL.Route({ steps = {} })
+  PL.Route(R.route)
+  for _, e in ipairs(log.entries) do
+    if e[2] == "J" then nJ = nJ + 1 end
+  end
   H.eq(nJ, 1, "once a session")
   local firstId, at
-  for i, s in ipairs(R.route.steps) do if s.kind == "pickup" then firstId, at = s.quests[1], i break end end
+  for i, s in ipairs(R.route.steps) do
+    if s.kind == "pickup" then
+      firstId, at = s.quests[1], i
+      break
+    end
+  end
   H.ok(firstId, "a pickup in the route")
   fire("QUEST_ACCEPTED", 2, firstId)
-  H.eq(last("A")[3], firstId, "accepted, with its id"); H.eq(last("A")[4], at == 1 and 1 or 2, "a step of the route")
+  H.eq(last("A")[3], firstId, "accepted, with its id")
+  H.eq(last("A")[4], at == 1 and 1 or 2, "a step of the route")
   fire("QUEST_ACCEPTED", 999999)
-  H.eq(last("A")[3], 999999, "the id alone works too"); H.eq(last("A")[4], 0, "not on the route")
+  H.eq(last("A")[3], 999999, "the id alone works too")
+  H.eq(last("A")[4], 0, "not on the route")
   fire("QUEST_TURNED_IN", 4641, 300, 25)
-  H.eq(last("T")[3], 4641, "turned in"); H.eq(last("T")[4], 300, "its experience")
-  xp = 300; fire("PLAYER_XP_UPDATE", "player")
-  xp = 345; fire("PLAYER_XP_UPDATE", "player")
-  xp = 390; fire("PLAYER_XP_UPDATE", "player")
-  xp, xpMax = 20, 900; fire("PLAYER_LEVEL_UP", 2); fire("PLAYER_XP_UPDATE", "player")
+  H.eq(last("T")[3], 4641, "turned in")
+  H.eq(last("T")[4], 300, "its experience")
+  xp = 300
+  fire("PLAYER_XP_UPDATE", "player")
+  xp = 345
+  fire("PLAYER_XP_UPDATE", "player")
+  xp = 390
+  fire("PLAYER_XP_UPDATE", "player")
+  xp, xpMax = 20, 900
+  fire("PLAYER_LEVEL_UP", 2)
+  fire("PLAYER_XP_UPDATE", "player")
   H.eq(last("L")[3], 2, "level up")
   PL.Tick()
   local k = last("K")
@@ -3629,34 +4199,45 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
     if u == "player" then return "Player-1-00000001" end
   end
   fire("QUEST_ACCEPTED", 3, 4641)
-  H.eq(last("A")[6], 3143, "the giver's NPC id"); H.eq(last("A")[7], 1411, "and where you stood")
+  H.eq(last("A")[6], 3143, "the giver's NPC id")
+  H.eq(last("A")[7], 1411, "and where you stood")
   GetQuestID = function() return 788 end
   fire("QUEST_DETAIL")
-  H.eq(last("Q")[3], 788, "a quest offered"); H.eq(last("Q")[4], 3143, "by whom")
+  H.eq(last("Q")[3], 788, "a quest offered")
+  H.eq(last("Q")[4], 3143, "by whom")
   -- the quest window is closed by the time an accept or turn-in registers: the giver comes from the last window
-  UnitGUID = function(u) if u == "player" then return "Player-1-00000001" end end
+  UnitGUID = function(u)
+    if u == "player" then return "Player-1-00000001" end
+  end
   fire("QUEST_ACCEPTED", 999998)
-  H.eq(last("A")[6], 3143, "the giver from the quest window, after it closed"); H.eq(last("A")[4], 0, "not on the route")
+  H.eq(last("A")[6], 3143, "the giver from the quest window, after it closed")
+  H.eq(last("A")[4], 0, "not on the route")
   fire("QUEST_TURNED_IN", 788, 200, 0)
   H.eq(last("T")[7], 3143, "the NPC handed in to, after the window closed")
   fire("QUEST_ACCEPTED", 999997)
   H.eq(last("A")[4], 3, "a follow-up offered at the turn-in, not off the route")
   H.no(PL.frame._events.COMBAT_LOG_EVENT_UNFILTERED, "never the combat log event (protected for add-ons in this client)")
   fire("CHAT_MSG_COMBAT_XP_GAIN", "Scorpid Worker dies, you gain 45 experience.")
-  H.eq(last("k")[3], "Scorpid Worker", "a kill, from the experience message"); H.eq(last("k")[4], 45, "and its experience")
+  H.eq(last("k")[3], "Scorpid Worker", "a kill, from the experience message")
+  H.eq(last("k")[4], 45, "and its experience")
   local savedName, savedDead = UnitName, UnitIsDead
   UnitName = function(u) return u == "target" and "Vile Familiar" or savedName(u) end
   UnitIsDead = function(u) return u == "target" end
-  UnitGUID = function(u) if u == "target" then return "Creature-0-1-2-3-3101-00000C" end end
+  UnitGUID = function(u)
+    if u == "target" then return "Creature-0-1-2-3-3101-00000C" end
+  end
   fire("CHAT_MSG_COMBAT_XP_GAIN", "Vile Familiar dies, you gain 60 experience. (+30 exp Rested bonus)")
-  H.eq(last("k")[3], "Vile Familiar", "with a rested bonus"); H.eq(last("k")[4], 60, "the kill's own experience")
+  H.eq(last("k")[3], "Vile Familiar", "with a rested bonus")
+  H.eq(last("k")[4], 60, "the kill's own experience")
   H.eq(last("k")[5], 3101, "the creature's id when it is your dead target")
   UnitName, UnitIsDead = savedName, savedDead
   local n1 = #log.entries
   fire("CHAT_MSG_COMBAT_XP_GAIN", "You gain 20 experience.")
   H.eq(#log.entries, n1, "other experience messages are not kills")
-  fire("PLAYER_REGEN_DISABLED"); H.eq(last("C")[3], 1, "combat")
-  fire("PLAYER_REGEN_ENABLED"); H.eq(last("C")[3], 0, "out of combat")
+  fire("PLAYER_REGEN_DISABLED")
+  H.eq(last("C")[3], 1, "combat")
+  fire("PLAYER_REGEN_ENABLED")
+  H.eq(last("C")[3], 0, "out of combat")
   fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 8690)
   H.eq(last("H")[3], 1411, "hearthstone, and from where")
   -- in a town (resting: an inn or a city) or not, at the session start and when it changes: playlog.py counts a long
@@ -3698,7 +4279,9 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   local savedProgress = R.progress
   local have = 2
   R.progress = { log = { [4641] = { objectives = { {} } } }, LineAt = function() return false, have end }
-  PL.Objectives(); have = 3; PL.Objectives()
+  PL.Objectives()
+  have = 3
+  PL.Objectives()
   local o = last("O")
   H.ok(o and o[3] == 4641 and o[5] == 3 and o[7] == 1411, "an objective count went up, and where")
   R.progress = savedProgress
@@ -3720,32 +4303,38 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   H.ok(#BBQuestCharDB.playLog.entries <= 50, "kept to the cap: " .. #BBQuestCharDB.playLog.entries)
   H.eq(BBQuestCharDB.playLog.entries[#BBQuestCharDB.playLog.entries][3], 80, "the newest kept")
   PL.CAP = cap
-  slash("record off"); slash("record clear")
+  slash("record off")
+  slash("record clear")
   UnitXP, UnitXPMax = savedXP, savedMax
 end)
 
 T("class quest run: when its giver did not offer the quest, the run stops and says so (not 'done')", function()
   local level = UnitLevel
   UnitLevel = function() return 10 end
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   local offers = R.ClassOffers()
   H.ok(#offers > 0, "a class quest to offer")
   local id = offers[1].id
   R.StartClassRun(id)
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(BBQuestCharDB.completionist.classRun, id, "run started")
   R.Progress():ObserveNotOffered(id, 3143)
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(BBQuestCharDB.completionist.classRun, nil, "the run ended")
   local said = messages[#messages] or ""
   H.ok(said:find("not offered", 1, true) and said:find(tostring(id), 1, true), "says the giver did not offer it: " .. said)
   H.no(said:find("done", 1, true), "not 'done'")
   R.Progress():ForgetNotOffered(id)
   BBQuestCharDB.completionist.classDeclined = { [id] = true }
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   BBQuestCharDB.completionist.classDeclined = nil
   UnitLevel = level
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
 end)
 
 T("zone ignore list (this character's): /bbq zone ignore and restore, the Zones page's right-click, the Ignored page", function()
@@ -3757,11 +4346,14 @@ T("zone ignore list (this character's): /bbq zone ignore and restore, the Zones 
   end
   local function pickupsIn(map)
     local n = 0
-    for _, s in ipairs(R.route.steps) do if s.kind == "pickup" and s.loc and s.loc.map == map then n = n + 1 end end
+    for _, s in ipairs(R.route.steps) do
+      if s.kind == "pickup" and s.loc and s.loc.map == map then n = n + 1 end
+    end
     return n
   end
   BBQ.Store.char.ignoredZones = nil
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(pickupsIn(1411) > 0, "Durotar's quests are picked up")
   H.eq(BBQ.LevelZones.Pick(R.model, R.eval, { level = UnitLevel("player"), pos = R.pos, travel = R.Travel() }), 1411,
     "Zone by level picks it while not ignored")
@@ -3769,7 +4361,8 @@ T("zone ignore list (this character's): /bbq zone ignore and restore, the Zones 
   slash("zone ignore")
   H.ok(BBQ.Store.char.ignoredZones and BBQ.Store.char.ignoredZones[1411], "the zone you are in, on this character")
   H.ok(messages[#messages] and messages[#messages]:find("Durotar", 1, true), "says which zone: " .. tostring(messages[#messages]))
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.eq(pickupsIn(1411), 0, "nothing picked up in an ignored zone")
   local lzo = { level = UnitLevel("player"), pos = R.pos, travel = R.Travel() }
   H.ok(BBQ.LevelZones.Pick(R.model, R.eval, lzo) ~= 1411, "Zone by level does not pick it")
@@ -3779,7 +4372,8 @@ T("zone ignore list (this character's): /bbq zone ignore and restore, the Zones 
   slash("zone list")
   local listed = table.concat(messages, "\n", before + 1)
   H.ok(listed:find("Durotar", 1, true) and listed:find("Mulgore", 1, true), "listed")
-  NS.UI.Open(); BBQ.QuestPanel.SetView("ignored")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("ignored")
   H.ok(rowOf("Zones you ignore"), "a section on the Ignored page")
   local mul = rowOf("Mulgore")
   H.ok(mul, "an ignored zone, by name")
@@ -3796,7 +4390,8 @@ T("zone ignore list (this character's): /bbq zone ignore and restore, the Zones 
   H.ok(BBQ.Store.char.ignoredZones[1411], "right-click again: ignored")
   slash("zone restore")
   H.no(BBQ.Store.char.ignoredZones, "/bbq zone restore: the zone you are in")
-  R.dirty = true; R.Update()
+  R.dirty = true
+  R.Update()
   H.ok(pickupsIn(1411) > 0, "routed again")
 end)
 
@@ -3838,7 +4433,8 @@ T("color themes: every theme is complete and readable, and choosing one repaints
     H.ok(got, what .. " painted")
     for i = 1, 3 do H.ok(math.abs(got[i] - want[i]) < 1e-6, what .. " in the theme's color") end
   end
-  NS.UI.Open(); BBQ.QuestPanel.SetView("settings")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("settings")
   local na = BBQ.NextAction.Create()
   local offer = BBQ.DungeonOffer.Create()
   local text = W.THEME.text
@@ -3846,9 +4442,12 @@ T("color themes: every theme is complete and readable, and choosing one repaints
   H.eq(BBQuestDB.completionist.settings.theme, "parchment", "saved for the account")
   H.ok(W.THEME.text == text, "the color tables stay the same tables")
   local P = W.THEMES.parchment
-  same(na._back, P.bg, "next-step frame"); same(na._border, P.border, "its border")
-  same(na.text._color, P.text, "the step"); same(na.why._color, P.muted, "its notes")
-  same(na.use.label._color, P.plain, "Use item"); same(na.map._back, P.raised, "a button")
+  same(na._back, P.bg, "next-step frame")
+  same(na._border, P.border, "its border")
+  same(na.text._color, P.text, "the step")
+  same(na.why._color, P.muted, "its notes")
+  same(na.use.label._color, P.plain, "Use item")
+  same(na.map._back, P.raised, "a button")
   same(NS.UI.frame._back, P.bg, "main window")
   same(offer.go._border, P.accent, "a popup's main button keeps its accent border")
   same(offer.text._color, P.plain, "text without a color of its own")
@@ -3876,9 +4475,12 @@ T("background opacity: only backgrounds fade, and the slider applies while it is
   slash("theme dark")
   H.ok(math.abs(na._back[4] - W.THEMES.dark.bg[4] * 0.4) < 1e-6, "kept when the theme changes")
   slash("theme journal")
-  slash("opacity 500"); H.eq(st.opacity, 100, "at most 100")
-  slash("opacity 0"); H.eq(na._back[4], 0, "0: clear")
-  NS.UI.Open(); BBQ.QuestPanel.SetView("looks")
+  slash("opacity 500")
+  H.eq(st.opacity, 100, "at most 100")
+  slash("opacity 0")
+  H.eq(na._back[4], 0, "0: clear")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("looks")
   local row
   for _, f in ipairs(frames) do
     local l = rawget(f, "left")
@@ -3889,9 +4491,11 @@ T("background opacity: only backgrounds fade, and the slider applies while it is
   row.slider._scripts.OnValueChanged(row.slider, 70, false)
   H.eq(st.opacity, 0, "a value set by the guide itself is not a change")
   row.slider._scripts.OnValueChanged(row.slider, 69.6, true)
-  H.eq(st.opacity, 70, "dragged: in steps of 5"); H.eq(row.slider.label._text, "70%")
+  H.eq(st.opacity, 70, "dragged: in steps of 5")
+  H.eq(row.slider.label._text, "70%")
   H.ok(math.abs(na._back[4] - full * 0.7) < 1e-6, "applied at once")
-  slash("opacity reset"); H.eq(st.opacity, 100, "reset")
+  slash("opacity reset")
+  H.eq(st.opacity, 100, "reset")
   BBQ.QuestPanel.SetView("route")
   H.ok(not (rawget(row, "slider") and row.slider._shown), "the slider goes with its row")
   -- the choice is applied at login, before any frame is drawn

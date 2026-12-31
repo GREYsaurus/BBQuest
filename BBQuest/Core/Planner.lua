@@ -3,21 +3,16 @@
 -- zone) with a scored, action-level planner; its rules for exclusive branches, log reserve and "never invent
 -- filler" are kept. (C) 2026 GREYsaurus for the parts adapted from Questwarden's Core/Completionist.lua.
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- A greedy simulation, deterministic and cheap enough for the game (no global optimisation):
---   repeat up to maxSteps times:
---     1. candidates: pick up (available quests within the level band, if the log has room), get item (a library
---        book, or the item that starts a quest), work (clusters of open objectives of quests in the - simulated -
---        log), turn in (quests whose objectives are done), errands (a flight point, an inn);
---     2. score each (Score.lua) from the simulated position; take the cheapest (deterministic tie-break); a full or
---        nearly full log favours turn-ins, and an errand suggested before goes first;
---     3. pickup-before-travel: if the choice is a work area and an available quest shares that work (same
---        targets or the same area) with a small detour, pick that quest up first;
---     4. apply it to the simulation: the log, objectives, turn-ins and newly unlocked follow-ups change.
--- Dependencies are hard rules: nothing is picked up before its prerequisites are turned in (for real or earlier
--- in the plan), no objective is worked before its quest is picked up, no follow-up before its prerequisite's
--- turn-in, no ineligible quest ever becomes a step, the quest log capacity is kept.
--- Steps say whether they can be done right now (`now`) or depend on earlier steps of the plan.
+-- greedy simulation, same input gives the same route, cheap enough to run in game. up to maxSteps times:
+--   1. candidates: pick up (in the level band, room in the log), get item (library book, quest starter), work (clusters
+--      of open objectives in the simulated log), turn in, errands (flight point, inn)
+--   2. score each from the simulated position (Score.lua), take the cheapest. a nearly full log favours turn-ins, and an
+--      errand suggested before goes first
+--   3. if that's a work area and an available quest shares the work with a small detour, pick that quest up first
+--   4. apply it: log, objectives, turn-ins, newly unlocked follow-ups
+-- hard rules: no pickup before its prerequisites are turned in (for real or earlier in the plan), no work before the
+-- pickup, nothing ineligible, never over the quest log's size
+-- steps say if they can be done right now (`now`) or need earlier steps first
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -42,11 +37,10 @@ P.BOOK_NEAR = 150     -- yards: a library book this close to where the route is 
                       -- farther away waits until nothing else is left in its zone
 P.BOOK_RUN = 5        -- library books carried (bags and bank) from which the route takes them to the librarian first
 P.BOOK_RUN_FIRST = 8  -- cost bonus for handing them in then: before everything but timed quests and escorts
--- Books only mode (ctx.booksOnly): the route has nothing but the library books, Friend of the
--- Library and errands. It goes to the nearest book anywhere (no zone or "near your quests" limits; the other
--- faction's towns still only once nothing else is left), and to the librarian once you carry ctx.bookRunAt books
--- (10 to 15, the Books page), when you are in his city, or when there is no book left to get. A book in a zone far
--- above you (P.BOOK_LEVEL_GAP) is routed too, with a warning on its step (step.highZone).
+-- books only mode (ctx.booksOnly): just the library books, Friend of the Library and errands
+-- goes to the nearest book anywhere, no zone limits. the other faction's towns only once nothing else is left. to the
+-- librarian with ctx.bookRunAt books (10 to 15, the Books page), when I'm in his city, or when there are no more to get
+-- a book in a zone far above me (P.BOOK_LEVEL_GAP) is still routed, with a warning (step.highZone)
 P.BOOKS_AT = 10       -- books carried before the run to the librarian, in books only mode (default of the setting)
 P.TIMED_FIRST = 10    -- cost bonus for the objectives and turn-in of a timed quest in the log: done before anything else
 P.FP_NEAR = 250       -- yards: an undiscovered flight point this close is worth the stop
@@ -74,7 +68,7 @@ local function routeLevel(model, q)
   return questLevel(q)
 end
 
--- Planning context ------------------------------------------------------------------------------------------------
+-- Planning context
 
 local Sim = {}
 P._Sim = Sim -- for the tests
@@ -162,17 +156,26 @@ end
 
 function Sim:Objs(id)
   local o = self.objectives[id]
-  if not o then o = O.For(self.model, self.model:Quest(id)); self.objectives[id] = o end
+  if not o then
+    o = O.For(self.model, self.model:Quest(id))
+    self.objectives[id] = o
+  end
   return o
 end
 function Sim:StartPoints(id)
   local p = self.points.start[id]
-  if not p then p = self.model:StartPoints(self.model:Quest(id)); self.points.start[id] = p end
+  if not p then
+    p = self.model:StartPoints(self.model:Quest(id))
+    self.points.start[id] = p
+  end
   return p
 end
 function Sim:EndPoints(id)
   local p = self.points.ends[id]
-  if not p then p = self.model:EndPoints(self.model:Quest(id)); self.points.ends[id] = p end
+  if not p then
+    p = self.model:EndPoints(self.model:Quest(id))
+    self.points.ends[id] = p
+  end
   return p
 end
 
@@ -185,32 +188,45 @@ function Sim:StarterSource(itemId, q)
   if e == nil then
     local level = questLevel(q)
     local kept = self.model._starterSources
-    if not kept then kept = {}; self.model._starterSources = kept end
+    if not kept then
+      kept = {}
+      self.model._starterSources = kept
+    end
     local mkey = itemId .. ":" .. tostring(level)
     e = kept[mkey]
-    if e then cache[itemId] = e; return e.src, e.why end
+    if e then
+      cache[itemId] = e
+      return e.src, e.why
+    end
     local src = O.ItemSource(self.model, itemId, level, true)
     -- a drop: farmed where its creatures stand together, not at a lone spawn
     if #src.droppers > 0 and #src.objects == 0 and #src.vendors == 0 then src.points = O.FarmPoints(self.model, src.points, self.ctx.yield) end
     local why
-    if O.RandomDrop(src) then why = "starts from an item that drops at random from many creatures"
+    if O.RandomDrop(src) then
+      why = "starts from an item that drops at random from many creatures"
     elseif #src.points == 0 and #src.rewards > 0 then
       local names = {}
-      for _, r in ipairs(src.rewards) do local rq = self.model:Quest(r); names[#names + 1] = rq and rq.name or ("quest " .. r) end
+      for _, r in ipairs(src.rewards) do
+        local rq = self.model:Quest(r)
+        names[#names + 1] = rq and rq.name or ("quest " .. r)
+      end
       why = "starts from an item that is the reward of " .. P.ShortList(names)
-    elseif #src.droppers == 0 and #src.objects == 0 and #src.vendors == 0 then why = "starts from an item you do not have yet; where it drops is not in the data"
-    elseif #src.points == 0 then why = "starts from an item; where its source is found is not in the data" end
+    elseif #src.droppers == 0 and #src.objects == 0 and #src.vendors == 0 then
+      why = "starts from an item you do not have yet; where it drops is not in the data"
+    elseif #src.points == 0 then
+      why = "starts from an item; where its source is found is not in the data"
+    end
     e = why and { why = why } or { src = src }
     cache[itemId], kept[mkey] = e, e
   end
   return e.src, e.why
 end
 
--- ctx.holdInside = { [questID] = dungeon name }: quests in the log whose work waits for the dungeon (Sim:Tasks).
--- ctx.holdForRun = { [questID] = dungeon name }: dungeon quests in the log whose work waits for that dungeon's run.
--- ctx.runOwn = { [questID] = true }: the run's dungeon's own quests, worked only once the gathering is done (Candidates).
--- During a dungeon run (ctx.focus = { [questID] = true }, DungeonRun.Chain) only the run's quests count, on any map;
--- otherwise the route's maps (ctx.scopeMaps; nil = everywhere).
+-- ctx.holdInside = { [questID] = dungeon name }: in the log, work waits for the dungeon (Sim:Tasks)
+-- ctx.holdForRun = { [questID] = dungeon name }: dungeon quests in the log that wait for that dungeon's run
+-- ctx.runOwn = { [questID] = true }: the run's own quests, only worked once the gathering is done (Candidates)
+-- ctx.focus = { [questID] = true }: during a run only these count, on any map (DungeonRun.Chain)
+-- ctx.scopeMaps: the route's maps when there's no run, nil = everywhere
 function Sim:InScope(map, id)
   -- a timed quest you have taken is finished wherever it leads, run or not
   if id and map ~= nil and self:Timed(id) then return true end
@@ -241,7 +257,9 @@ end
 -- one of them waits for room. Returns the candidates (the given ones when there is nothing better).
 function Sim:MakeRoom(cands)
   if self.logCount < self.cap or (self.ctx.focus and self.waitingForRoom == 0) then return cands end
-  for _, c in ipairs(cands) do if c.kind ~= "flight" and c.kind ~= "sethearth" then return cands end end
+  for _, c in ipairs(cands) do
+    if c.kind ~= "flight" and c.kind ~= "sethearth" then return cands end
+  end
   local waiting, lowest, lowestId = self.waitingForRoom, self.lowest, self.lowestId
   self.anywhere = true
   local wide = self:Candidates()
@@ -259,12 +277,16 @@ end
 -- Can the quest be picked up in the route's area (a giver there, or the item that starts it found there)?
 function Sim:Reachable(id)
   if self.ctx.scopeMaps == nil and not self.ctx.focus then return true end
-  for _, p in ipairs(self:StartPoints(id)) do if self:InScope(p.map, id) then return true end end
+  for _, p in ipairs(self:StartPoints(id)) do
+    if self:InScope(p.map, id) then return true end
+  end
   local q = self.model:Quest(id)
   local starter = q and self.model:StarterItem(q)
   if starter then
     local src = self:StarterSource(starter, q)
-    for _, p in ipairs(src and src.points or EMPTY) do if self:InScope(p.map, id) then return true end end
+    for _, p in ipairs(src and src.points or EMPTY) do
+      if self:InScope(p.map, id) then return true end
+    end
   end
   return false
 end
@@ -286,14 +308,16 @@ function Sim:LogWorkInScope(id)
     end
     if placed then return false end
   end
-  for _, p in ipairs(self:EndPoints(id)) do if self:InScope(p.map, id) then return true end end
+  for _, p in ipairs(self:EndPoints(id)) do
+    if self:InScope(p.map, id) then return true end
+  end
   return false
 end
 
--- Can the route do anything for this quest in the log: hand it in (complete, with a known turn-in), or reach one of
--- its open objectives? This Is Spinal Axe (96874, level 10) with only Rough Grinding Stone left (crafted, no place in
--- the data) has no step; it set the lowest open level to 10 all the same, so every quest of 20 and up scored as
--- equally high and a level-30 turn-in nearby beat the level-23 quests.
+-- can the route do anything for this quest: hand it in, or reach an open objective?
+-- This Is Spinal Axe (96874, level 10) with only Rough Grinding Stone left has no step (crafted, no place in the data), but
+-- still set the lowest open level to 10. then every quest of 20 and up scored the same, and a level-30 turn-in nearby
+-- beat the level-23 quests
 function Sim:LogRoutable(id)
   if self:Complete(id) then return #self:EndPoints(id) > 0 end
   for _, o in ipairs(self:Objs(id) or EMPTY) do
@@ -314,7 +338,9 @@ function Sim:TimedFor(id)
       local tq = model:Quest(tid)
       for _, item in ipairs(tq and tq.objectives and tq.objectives.i or EMPTY) do
         local it = model:Item(item)
-        for _, r in ipairs(it and it.questRewards or EMPTY) do if r == id then return tid end end
+        for _, r in ipairs(it and it.questRewards or EMPTY) do
+          if r == id then return tid end
+        end
       end
     end
   end
@@ -347,7 +373,10 @@ end
 -- it is on (Eligibility), so any such step is one you can do now.
 function Sim:IsEvent(id)
   local cache = self.model.index.eventKind
-  if not cache then cache = {}; self.model.index.eventKind = cache end
+  if not cache then
+    cache = {}
+    self.model.index.eventKind = cache
+  end
   local v = cache[id]
   if v == nil then
     local q = self.model:Quest(id)
@@ -379,10 +408,10 @@ function Sim:ItemCount(item)
   return self.ctx.itemCount and self.ctx.itemCount(item) or nil
 end
 
--- An item to get first, held in the amount it takes (o.need: five Samophlange Manual Pages), or collected earlier
--- in the plan. Without a count, one in your bags is enough.
--- How many of an item to get first the quest still needs: Model.SOURCE_COUNTS, and for one used a piece at a time
--- (Model.SOURCE_EACH: Dwarven Digging's picks) only what the quest's other objectives still lack in the log.
+-- do I have enough of an item to get first (o.need: five Samophlange Manual Pages), or collected earlier in the plan?
+-- without a count, one in the bags is enough
+-- how many are still needed: Model.SOURCE_COUNTS. for ones used a piece at a time (Model.SOURCE_EACH, Dwarven Digging's
+-- picks) only what the quest's other objectives still lack
 function Sim:SourceNeed(o)
   local need = o.need or 1
   local p = self.ctx.progress
@@ -461,7 +490,10 @@ function Sim:ObjectiveOpen(id, o)
   -- not part of the quest in this game (the log lists the rest, and not this one)
   self.unlisted = self.unlisted or {}
   local u = self.unlisted[id]
-  if u == nil then u = O.Unlisted(self.ctx.progress, id, self:Objs(id)) or false; self.unlisted[id] = u end
+  if u == nil then
+    u = O.Unlisted(self.ctx.progress, id, self:Objs(id)) or false
+    self.unlisted[id] = u
+  end
   if u and u[o.idx] then return false end
   return O.Done(self.ctx.progress, id, o) ~= true
 end
@@ -482,7 +514,7 @@ function Sim:Cost(loc)
   return self.travel:Cost(self.pos, loc)
 end
 
--- Candidates -------------------------------------------------------------------------------------------------------
+-- Candidates
 
 -- Is all that is left of a work area items that hardly ever drop (Objectives.RareDrop)? The best chance among them, or
 -- nil. Such work waits for everything else: a hundred kills for one of Chapter I's pages, which also drop while you do
@@ -494,7 +526,9 @@ function Sim:RareWork(cl)
     if not r then return nil end
     best = math.max(best or r, r)
   end
-  for _, id in ipairs(cl.quests) do if self:TimedFor(id) or self:EscortUnderway(id) then return nil end end
+  for _, id in ipairs(cl.quests) do
+    if self:TimedFor(id) or self:EscortUnderway(id) then return nil end
+  end
   return best
 end
 
@@ -523,7 +557,10 @@ function Sim:Tasks(notes)
       -- items to get first (Traditions of the Bluff's four): the rest of the quest waits until they are all got
       local buying = false
       for _, o in ipairs((q and not held) and self:Objs(id) or EMPTY) do
-        if o.source and self:ObjectiveOpen(id, o) then buying = true break end
+        if o.source and self:ObjectiveOpen(id, o) then
+          buying = true
+          break
+        end
       end
       for _, o in ipairs((q and not held) and self:Objs(id) or EMPTY) do
         local from = self:RewardFromLog(o)
@@ -614,7 +651,9 @@ function Sim:Candidates(notes)
   local tasks = self:Tasks(notes)
   if self.booksOnly then
     local kept = {}
-    for _, t in ipairs(tasks) do if self:BookQuest(t.quest) then kept[#kept + 1] = t end end
+    for _, t in ipairs(tasks) do
+      if self:BookQuest(t.quest) then kept[#kept + 1] = t end
+    end
     tasks = kept
   end
   self.tasks = tasks
@@ -705,7 +744,11 @@ function Sim:Candidates(notes)
           local here, elsewhere = {}, nil
           for _, fp in ipairs(model:FoundPoints(e.q)) do
             -- books only: wherever it lies, the nearest copy by travel
-            if self.booksOnly or (self.pos and fp.map == self.pos.map) then here[#here + 1] = fp else elsewhere = elsewhere or fp end
+            if self.booksOnly or (self.pos and fp.map == self.pos.map) then
+              here[#here + 1] = fp
+            else
+              elsewhere = elsewhere or fp
+            end
           end
           local p, y, label
           if #here > 0 and not ctx.focus then p, y, label = O.Nearest(self.travel, here, self.pos, pause) end
@@ -784,7 +827,11 @@ function Sim:Candidates(notes)
         end
       else
         local p, y, label
-        if starter then p, y, label = self.pos, 0, "use the item in your bags" else p, y, label = O.Nearest(self.travel, self:StartPoints(e.id), self.pos, pause) end
+        if starter then
+          p, y, label = self.pos, 0, "use the item in your bags"
+        else
+          p, y, label = O.Nearest(self.travel, self:StartPoints(e.id), self.pos, pause)
+        end
         if p and self:InScope(p.map, e.id) then
           cands[#cands + 1] = { kind = "pickup", key = "pickup:" .. e.id, quests = { e.id }, loc = p, who = p.who, yards = y, label = label, starter = starter }
         end
@@ -793,10 +840,17 @@ function Sim:Candidates(notes)
   end
   if waitBooks then
     local toGet = false
-    for _, c in ipairs(cands) do if c.kind == "getitem" and c.found and not c.rare then toGet = true break end end
+    for _, c in ipairs(cands) do
+      if c.kind == "getitem" and c.found and not c.rare then
+        toGet = true
+        break
+      end
+    end
     if toGet then
       local kept = {}
-      for _, c in ipairs(cands) do if not c.bookWait then kept[#kept + 1] = c end end
+      for _, c in ipairs(cands) do
+        if not c.bookWait then kept[#kept + 1] = c end
+      end
       cands = kept
     end
   end
@@ -807,15 +861,24 @@ function Sim:Candidates(notes)
   if own then
     local gathering = false
     for _, c in ipairs(cands) do
-      if c.kind == "pickup" or c.kind == "getitem" then gathering = true break end
-      for _, id in ipairs(c.quests or EMPTY) do if not own[id] then gathering = true end end
+      if c.kind == "pickup" or c.kind == "getitem" then
+        gathering = true
+        break
+      end
+      for _, id in ipairs(c.quests or EMPTY) do
+        if not own[id] then gathering = true end
+      end
       if gathering then break end
     end
     if gathering then
       local kept = {}
       for _, c in ipairs(cands) do
         local ownWork = c.kind == "work"
-        if ownWork then for _, id in ipairs(c.quests) do if not own[id] then ownWork = false end end end
+        if ownWork then
+          for _, id in ipairs(c.quests) do
+            if not own[id] then ownWork = false end
+          end
+        end
         if not ownWork then kept[#kept + 1] = c end
       end
       cands = kept
@@ -825,8 +888,11 @@ function Sim:Candidates(notes)
   -- nothing else, the book before any other zone
   local zoneLast, inZone = false, false
   for _, c in ipairs(cands) do
-    if c.zoneLast then zoneLast = true
-    elseif not c.rare and self.pos and c.loc and c.loc.map == self.pos.map then inZone = true end
+    if c.zoneLast then
+      zoneLast = true
+    elseif not c.rare and self.pos and c.loc and c.loc.map == self.pos.map then
+      inZone = true
+    end
   end
   if zoneLast then
     local kept = {}
@@ -838,11 +904,18 @@ function Sim:Candidates(notes)
   -- a rare quest-starting drop (Model.RARE_STARTERS), work with nothing but rare drops left (Sim:RareWork), or a library book in the other faction's capital: only when
   -- there is nothing else to do (Runtime also waits while another zone has quests)
   local other, rare = false, false
-  for _, c in ipairs(cands) do if c.rare then rare = true else other = true end end
+  for _, c in ipairs(cands) do
+    if c.rare then
+      rare = true
+    else
+      other = true
+    end
+  end
   if rare and other then
     local kept = {}
     for _, c in ipairs(cands) do
-      if not c.rare then kept[#kept + 1] = c
+      if not c.rare then
+        kept[#kept + 1] = c
       elseif c.rareDrop and notes then
         for _, id in ipairs(c.quests) do
           notes[id] = string.format("a rare drop (about %s of kills): it may drop while you do your other quests; routed when those are done",
@@ -856,13 +929,14 @@ function Sim:Candidates(notes)
   return cands
 end
 
--- Errands (no quest): a flight point not discovered yet close by, and making an inn your home when the route's work
--- has moved far from the inn your hearthstone is set to.
---   ctx.flightNodes: Data/Travel.lua flights { id, name, map, x, y, factions }; ctx.knownFlights: { [id] = true } (nil:
---   unknown, no flight point errands); ctx.inns: { {id, name, map, x, y} } of your faction; ctx.bind: { map, x, y,
---   name } where the hearthstone takes you (nil: unknown, no inn errands); ctx.declined: { [key] = true } skipped ones.
---   ctx.pinned: { [key] = true } errands suggested before: they stay candidates wherever you are (no distance, map
---   or work-around-the-inn limits) until done or skipped, and P.Plan puts them first (Sim:Pinned).
+-- errands: a flight point nearby I don't have yet, or a new inn when the work has moved far from my hearthstone's
+--   ctx.flightNodes: { id, name, map, x, y, factions } (Data/Travel.lua)
+--   ctx.knownFlights: { [id] = true }, nil = unknown, so no flight point errands
+--   ctx.inns: { {id, name, map, x, y} } of my faction
+--   ctx.bind: { map, x, y, name }, where the hearthstone goes. nil = unknown, so no inn errands
+--   ctx.declined: { [key] = true }, skipped ones
+--   ctx.pinned: { [key] = true }, suggested before. these stay whatever the distance or map until done or skipped, and
+--     P.Plan puts them first (Sim:Pinned)
 function Sim:Errands(cands)
   local ctx, model, pos = self.ctx, self.model, self.pos
   if not (pos and pos.map and pos.x) then return end
@@ -918,7 +992,7 @@ function Sim:Errands(cands)
   end
 end
 
--- Scoring ---------------------------------------------------------------------------------------------------------
+-- Scoring
 
 -- Number of open tasks in the current work areas that this (not yet accepted) quest's objectives share or sit next to.
 function Sim:SharedWithLog(id)
@@ -999,7 +1073,11 @@ function Sim:Score(c, cands, stepIndex)
   end
   local prev = ctx.prev
   if prev and prev.keys then
-    if prev.keys[stepIndex] == c.key then t.St = 1 elseif prev.set and prev.set[c.key] then t.St = 0.5 end
+    if prev.keys[stepIndex] == c.key then
+      t.St = 1
+    elseif prev.set and prev.set[c.key] then
+      t.St = 0.5
+    end
   end
   -- Leveling (beta): the experience the action's quests bring (Leveling.lua), against a typical quest of your level; a
   -- pickup's for the walk it commits you to (Leveling.Efficiency)
@@ -1026,17 +1104,28 @@ function Sim:Score(c, cands, stepIndex)
   if c.kind == "work" or c.kind == "turnin" then
     for _, id in ipairs(c.quests) do
       local tid = self:TimedFor(id)
-      if tid then c.cost = c.cost - P.TIMED_FIRST; c.timed, c.timedVia = tid, id break end
+      if tid then
+        c.cost = c.cost - P.TIMED_FIRST
+        c.timed, c.timedVia = tid, id
+        break
+      end
     end
   end
   -- an escort under way: its objective before anything else (the turn-in can wait; the escort cannot)
   if c.kind == "work" and not c.timed then
     for _, id in ipairs(c.quests) do
-      if self:EscortUnderway(id) then c.cost = c.cost - P.TIMED_FIRST; c.escort = id break end
+      if self:EscortUnderway(id) then
+        c.cost = c.cost - P.TIMED_FIRST
+        c.escort = id
+        break
+      end
     end
   end
   -- a book right where you stand is one click: take it now rather than walk away and come back
-  if c.found and c.kind == "getitem" and c.yards and c.yards <= P.HUB then c.cost = c.cost - P.FOUND_HERE; c.here = true end
+  if c.found and c.kind == "getitem" and c.yards and c.yards <= P.HUB then
+    c.cost = c.cost - P.FOUND_HERE
+    c.here = true
+  end
   -- P.BOOK_RUN books or more: hand them in first (timed quests and escorts still lead)
   if c.bookRun and c.kind == "pickup" and not c.timed and not c.escort then c.cost = c.cost - P.BOOK_RUN_FIRST end
   -- Friend of the Library before the book it needs is handed in (the librarian takes the book at once)
@@ -1045,21 +1134,33 @@ function Sim:Score(c, cands, stepIndex)
   -- rest, while it is up; timed quests and escorts still come first
   if c.kind ~= "flight" and c.kind ~= "sethearth" then
     for _, id in ipairs(c.quests or EMPTY) do
-      if self:IsEvent(id) then c.cost = c.cost - P.EVENT_FIRST; c.event = id break end
+      if self:IsEvent(id) then
+        c.cost = c.cost - P.EVENT_FIRST
+        c.event = id
+        break
+      end
     end
   end
   -- a class quest (ClassRun.IsClass: a class mask or a class QuestSort): a little ahead of the rest
   if c.kind ~= "flight" and c.kind ~= "sethearth" and BBQ.ClassRun then
     for _, id in ipairs(c.quests or EMPTY) do
       local q = model:Quest(id)
-      if BBQ.ClassRun.IsClass(q) then c.cost = c.cost - P.CLASS_FIRST; c.classQuest = id break end
+      if BBQ.ClassRun.IsClass(q) then
+        c.cost = c.cost - P.CLASS_FIRST
+        c.classQuest = id
+        break
+      end
     end
   end
   -- playing together: a quest a group member has too goes before the rest, so you do it at the same time
   local tg = ctx.together
   if tg then
     for _, id in ipairs(c.quests) do
-      if tg[id] then c.cost = c.cost - P.TOGETHER; c.together = { id = id, names = tg[id] } break end
+      if tg[id] then
+        c.cost = c.cost - P.TOGETHER
+        c.together = { id = id, names = tg[id] }
+        break
+      end
     end
   end
 end
@@ -1112,7 +1213,9 @@ function Sim:Why(c)
   elseif c.timed and self.ctx.itemTimers and self.ctx.itemTimers[c.timed] then
     local it = model:Item(self.ctx.itemTimers[c.timed].item)
     out[#out + 1] = string.format("%s runs out: finish it before it does", it and it.name or "its item")
-  elseif c.timed then out[#out + 1] = "timed quest: finish it before its time runs out" end
+  elseif c.timed then
+    out[#out + 1] = "timed quest: finish it before its time runs out"
+  end
   if c.escort then out[#out + 1] = "escort under way: stay with them until the end, or the quest fails" end
   if c.rareDrop then
     out[#out + 1] = string.format("a rare drop (about %s of kills), so after everything else", BBQ.DropRates.Text(c.rareDrop))
@@ -1120,8 +1223,11 @@ function Sim:Why(c)
   if c.event then out[#out + 1] = "a world event's quest: done first while the event is up" end
   if c.classQuest then out[#out + 1] = "a class quest: a little ahead of the rest (often a new ability or a strong reward)" end
   if c.level then
-    if self.lowest and c.level <= self.lowest then out[#out + 1] = string.format("lowest open level (%d)", c.level)
-    else out[#out + 1] = string.format("level %d (lowest open: %s)", c.level, tostring(self.lowest or "?")) end
+    if self.lowest and c.level <= self.lowest then
+      out[#out + 1] = string.format("lowest open level (%d)", c.level)
+    else
+      out[#out + 1] = string.format("level %d (lowest open: %s)", c.level, tostring(self.lowest or "?"))
+    end
   end
   if c.found and c.kind == "getitem" and self.booksOnly then
     out[#out + 1] = "books only: the nearest book you can still get"
@@ -1133,9 +1239,14 @@ function Sim:Why(c)
       or "a book (or other find) for any level, in the zone you are in"
   elseif c.bookRun then
     out[#out + 1] = string.format("you carry %d library books: they are handed in first", self.booksHeld or 0)
-  elseif c.found then out[#out + 1] = "it is in your bags: the quest is offered and handed in here, at any level" end
-  if c.yards then out[#out + 1] = string.format("about %d yards, %s", math.floor(c.yards + 0.5), c.label or "approx.")
-  elseif self.pos then out[#out + 1] = "route unknown: " .. (c.label or "no travel data") end
+  elseif c.found then
+    out[#out + 1] = "it is in your bags: the quest is offered and handed in here, at any level"
+  end
+  if c.yards then
+    out[#out + 1] = string.format("about %d yards, %s", math.floor(c.yards + 0.5), c.label or "approx.")
+  elseif self.pos then
+    out[#out + 1] = "route unknown: " .. (c.label or "no travel data")
+  end
   if c.kind == "work" then
     for _, line in ipairs(C.Describe(model, c.cluster)) do out[#out + 1] = line end
   elseif c.kind == "getitem" and c.found then
@@ -1147,13 +1258,19 @@ function Sim:Why(c)
   end
   if (c.kind == "pickup" or c.kind == "getitem") and c.sharedWith and next(c.sharedWith) then
     local names = {}
-    for _, id in ipairs(U.SortedKeys(c.sharedWith)) do local q = model:Quest(id); names[#names + 1] = q and q.name or id end
+    for _, id in ipairs(U.SortedKeys(c.sharedWith)) do
+      local q = model:Quest(id)
+      names[#names + 1] = q and q.name or id
+    end
     out[#out + 1] = "shares work with " .. table.concat(names, ", ")
   end
   if (c.batch or 0) > 0 then out[#out + 1] = string.format("%d more pick-up/turn-in here", c.batch) end
   if c.unlocks and #c.unlocks > 0 then
     local names = {}
-    for _, id in ipairs(c.unlocks) do local q = model:Quest(id); names[#names + 1] = q and q.name or id end
+    for _, id in ipairs(c.unlocks) do
+      local q = model:Quest(id)
+      names[#names + 1] = q and q.name or id
+    end
     out[#out + 1] = "unlocks " .. table.concat(names, ", ")
   end
   if c.kept then out[#out + 1] = "kept from the previous route (no clearly better step)" end
@@ -1198,7 +1315,10 @@ function Sim:Tips(c)
   if not flies and c.loc and c.loc.map and from and from.map and c.loc.map ~= from.map then
     travel[#travel + 1] = string.format(hearthed and "Then walk to %s." or "Walk to %s.", model:MapName(c.loc.map) or "the next zone")
   end
-  if c.kind == "flight" then table.insert(travel, 1, "Talk to the flight master to learn this flight point."); return out, travel end
+  if c.kind == "flight" then
+    table.insert(travel, 1, "Talk to the flight master to learn this flight point.")
+    return out, travel
+  end
   if c.kind == "sethearth" then
     table.insert(travel, 1, "Talk to the innkeeper: \"Make this inn your home\".")
     return out, travel
@@ -1207,8 +1327,11 @@ function Sim:Tips(c)
     out[#out + 1] = string.format("%s %s this quest too.", BBQ.Together.Names(c.together.names),
       #c.together.names > 1 and "have" or "has")
   end
-  if c.fullLog and c.fullLogFull then out[#out + 1] = "Your quest log is full: turn in quests to make room."
-  elseif c.nearlyFull then out[#out + 1] = "Your quest log is nearly full: turn-ins first." end
+  if c.fullLog and c.fullLogFull then
+    out[#out + 1] = "Your quest log is full: turn in quests to make room."
+  elseif c.nearlyFull then
+    out[#out + 1] = "Your quest log is nearly full: turn-ins first."
+  end
   if c.kind == "work" then
     for _, id in ipairs(c.quests or EMPTY) do
       local tip = model:QuestTip(id)
@@ -1218,7 +1341,12 @@ function Sim:Tips(c)
       local skills = self.ctx.skills
       if skill and not (skills and skills[skill]) then
         local who
-        for _, o in ipairs(self:Objs(id)) do if o.kind == "kill" and o.name then who = o.name break end end
+        for _, o in ipairs(self:Objs(id)) do
+          if o.kind == "kill" and o.name then
+            who = o.name
+            break
+          end
+        end
         out[#out + 1] = who and string.format("Learn %s from %s to finish this quest.", prof, who)
           or string.format("Learn %s from its trainer to finish this quest.", prof)
       end
@@ -1239,7 +1367,9 @@ end
 function Sim:FullLog(cands)
   local G, model = BBQ.Geo, self.model
   local ins = {}
-  for _, c in ipairs(cands) do if c.kind == "turnin" and c.loc then ins[#ins + 1] = c end end
+  for _, c in ipairs(cands) do
+    if c.kind == "turnin" and c.loc then ins[#ins + 1] = c end
+  end
   local function near(a, b)
     local d = a.map == b.map and G.Straight(model, a, b)
     return d and d <= P.TURNIN_AREA
@@ -1247,19 +1377,29 @@ function Sim:FullLog(cands)
   local area = self.turninArea
   if area then
     local any = false
-    for _, c in ipairs(ins) do if near(c.loc, area) then any = true break end end
+    for _, c in ipairs(ins) do
+      if near(c.loc, area) then
+        any = true
+        break
+      end
+    end
     if not any then area, self.turninArea = nil, nil end
   end
   local full = self.logCount >= self.cap
   -- nearly full (35 of 40): every ready turn-in is favoured over new pick-ups, before the log is full
   if not full and self.logMax - self.logCount <= P.NEARLY_FULL_FREE then
-    for _, c in ipairs(ins) do c.cost = c.cost - P.NEARLY_FULL; c.nearlyFull = self.logCount end
+    for _, c in ipairs(ins) do
+      c.cost = c.cost - P.NEARLY_FULL
+      c.nearlyFull = self.logCount
+    end
   end
   if not area and full and #ins > 0 then
     local bestN, bestY
     for _, c in ipairs(ins) do
       local n = 0
-      for _, o in ipairs(ins) do if near(o.loc, c.loc) then n = n + 1 end end
+      for _, o in ipairs(ins) do
+        if near(o.loc, c.loc) then n = n + 1 end
+      end
       local y = c.yards or math.huge
       if not bestN or n > bestN or (n == bestN and y < bestY) then
         bestN, bestY, area = n, y, { map = c.loc.map, x = c.loc.x, y = c.loc.y }
@@ -1269,9 +1409,14 @@ function Sim:FullLog(cands)
   end
   if area then
     local n = 0
-    for _, c in ipairs(ins) do if near(c.loc, area) then n = n + 1 end end
     for _, c in ipairs(ins) do
-      if near(c.loc, area) then c.cost = c.cost - P.FULL_LOG; c.fullLog, c.fullLogFull = n, full end
+      if near(c.loc, area) then n = n + 1 end
+    end
+    for _, c in ipairs(ins) do
+      if near(c.loc, area) then
+        c.cost = c.cost - P.FULL_LOG
+        c.fullLog, c.fullLogFull = n, full
+      end
     end
   end
   self:OnTheWay(cands)
@@ -1296,7 +1441,10 @@ function Sim:OnTheWay(cands)
         on = detour ~= nil and detour <= math.max(P.DETOUR_ABS, P.DETOUR_FRAC * target.yards)
       end
       -- before the turn-in it is on the way to
-      if on then c.cost = math.min(c.cost - bonus, target.cost - 0.001); c.onTheWay = target.quests[1] end
+      if on then
+        c.cost = math.min(c.cost - bonus, target.cost - 0.001)
+        c.onTheWay = target.quests[1]
+      end
     end
   end
 end
@@ -1346,20 +1494,28 @@ end
 -- The first pinned errand (ctx.pinned, see Sim:Errands) among the sorted candidates: it goes before everything else,
 -- timed quests included, until it is done or skipped.
 function Sim:Pinned(cands)
-  for _, c in ipairs(cands) do if c.pinned then return c end end
+  for _, c in ipairs(cands) do
+    if c.pinned then return c end
+  end
   return nil
 end
 
 -- Is any objective of the quest still open in the simulation?
 function Sim:AnyOpen(id)
-  for _, o in ipairs(self:Objs(id)) do if self:ObjectiveOpen(id, o) then return true end end
+  for _, o in ipairs(self:Objs(id)) do
+    if self:ObjectiveOpen(id, o) then return true end
+  end
   return false
 end
 
 function Sim:Apply(c)
   local id = c.quests[1]
   if c.kind == "flight" or c.kind == "sethearth" then
-    if c.kind == "flight" then self.fpTaken[c.fp] = true else self.innSet = true end
+    if c.kind == "flight" then
+      self.fpTaken[c.fp] = true
+    else
+      self.innSet = true
+    end
     if c.loc and c.loc.map then self.pos = { map = c.loc.map, x = c.loc.x, y = c.loc.y } end
     self:Changed()
     return
@@ -1386,7 +1542,10 @@ function Sim:Apply(c)
     self.projectedLog[id] = false
     self.logCount = self.logCount - 1
     for _, f in ipairs(self.model:RequiredBy(id)) do
-      if not self.inPool[f] then self.inPool[f] = true; self.pool[#self.pool + 1] = f end
+      if not self.inPool[f] then
+        self.inPool[f] = true
+        self.pool[#self.pool + 1] = f
+      end
     end
     table.sort(self.pool)
   end
@@ -1403,22 +1562,26 @@ function Sim:IsNow(c, actual)
     -- a quest that needs a library book: only with one in your bags now, not one the plan picks up first
     local books = c.kind == "pickup" and self.model:BooksFor(self.model:Quest(c.quests[1]))
     if books then
-      for item in pairs(books) do if self.ctx.hasItem and self.ctx.hasItem(item) then return true end end
+      for item in pairs(books) do
+        if self.ctx.hasItem and self.ctx.hasItem(item) then return true end
+      end
       return false
     end
     return true
   end
   if c.kind == "turnin" then return actual.state[c.quests[1]] == "ready" end
-  for _, id in ipairs(c.quests) do if not self.ctx.progress:InLog(id) then return false end end
+  for _, id in ipairs(c.quests) do
+    if not self.ctx.progress:InLog(id) then return false end
+  end
   return true
 end
 
--- Public entry point -------------------------------------------------------------------------------------------------
+-- Public entry point
 
--- Returns { steps, notes = {[questID] = text}, actual = Eligibility:Evaluate() result, lowest, preset, logAssumed,
--- waitingForRoom, logFull }.
--- ctx.yield (optional): called between steps and while scoring, so a caller running the plan in a coroutine can pause
--- it there (Runtime spreads re-plans while walking over several frames). Never called inside table.sort.
+-- gives { steps, notes = {[questID] = text}, actual = Eligibility:Evaluate() result, lowest, preset, logAssumed,
+-- waitingForRoom, logFull }
+-- ctx.yield (optional): called between steps and while scoring so a coroutine can pause here. careful, never call it
+-- inside table.sort
 function P.Plan(model, ctx)
   local pause = ctx.yield or function() end
   -- the quest givers of your faction where the data has one per faction (Model.TWIN_NPCS: the librarians)
@@ -1428,7 +1591,10 @@ function P.Plan(model, ctx)
   sim:Changed()
   -- the pool: quests available now; follow-ups join when the plan turns in their prerequisite
   sim.pool, sim.inPool = {}, {}
-  for _, id in ipairs(actual.byState.available or EMPTY) do sim.pool[#sim.pool + 1] = id; sim.inPool[id] = true end
+  for _, id in ipairs(actual.byState.available or EMPTY) do
+    sim.pool[#sim.pool + 1] = id
+    sim.inPool[id] = true
+  end
   sim.logIds = {}
   -- a quest in your log that you ignored is not worked or turned in (the Ignore button on its step; Strahnbrad
   -- Mystery stayed on the route otherwise); it still takes its log slot (logCount)
@@ -1461,7 +1627,10 @@ function P.Plan(model, ctx)
       for i = 2, #cands do
         local c = cands[i]
         if c.cost > best.cost + st * sim.w.wSt then break end
-        if c.yards and best.yards - c.yards > P.KEEP_FARTHER then best = c break end
+        if c.yards and best.yards - c.yards > P.KEEP_FARTHER then
+          best = c
+          break
+        end
       end
     end
     -- a pinned errand goes first, but not before a timed quest's work (or one whose item runs out): the clock runs
@@ -1473,7 +1642,8 @@ function P.Plan(model, ctx)
         -- (not a trip much farther than the better step: Evershine was kept 950 yards off)
         local farther = c.yards and best.yards and c.yards - best.yards > P.KEEP_FARTHER
         if c.key == ctx.prev.keys[1] and c.cost - best.cost <= Score.STABILITY_MARGIN and not farther then
-          best = c; best.kept = true
+          best = c
+          best.kept = true
         end
         if c.key == ctx.prev.keys[1] then break end
       end
@@ -1482,7 +1652,10 @@ function P.Plan(model, ctx)
       local first = sim:PickupFirst(best, cands)
       if first then
         local names = {}
-        for _, id in ipairs(best.quests) do local q = model:Quest(id); names[#names + 1] = q and q.name or id end
+        for _, id in ipairs(best.quests) do
+          local q = model:Quest(id)
+          names[#names + 1] = q and q.name or id
+        end
         first.forced = "pick up first: its objectives are in the area you are heading to (" .. table.concat(names, ", ") .. ")"
         best = first
       end
@@ -1571,7 +1744,10 @@ end
 
 local function questNames(model, ids)
   local out = {}
-  for _, id in ipairs(ids) do local q = model:Quest(id); out[#out + 1] = q and q.name or ("quest " .. id) end
+  for _, id in ipairs(ids) do
+    local q = model:Quest(id)
+    out[#out + 1] = q and q.name or ("quest " .. id)
+  end
   return U.Join(out)
 end
 
@@ -1604,16 +1780,55 @@ function P.WorkTargets(s, model)
     if not label and t.obj.kind == "explore" and not (model and model:IsEscort(model:Quest(t.quest) or EMPTY)) then
       local q = model and model:Quest(t.quest)
       local qname = q and q.name
-      if BBQ.Model.EXPLORE_WORDS[t.quest] then label = BBQ.Model.EXPLORE_WORDS[t.quest]
-      elseif t.logText and t.logText ~= qname then label = t.logText
-      elseif not t.obj.name or t.obj.name == qname then label = P.TextClause(q and q.text) or "go to the marked spot" end
+      if BBQ.Model.EXPLORE_WORDS[t.quest] then
+        label = BBQ.Model.EXPLORE_WORDS[t.quest]
+      elseif t.logText and t.logText ~= qname then
+        label = t.logText
+      elseif not t.obj.name or t.obj.name == qname then
+        label = P.TextClause(q and q.text) or "go to the marked spot"
+      end
     end
-    label = label or (t.obj.verbText and (t.obj.verbText .. " ") or t.obj.verb == "talk" and "talk to " or t.obj.verb == "use" and "use " or t.obj.kind == "kill" and "kill "
-      or t.obj.kind == "object" and "use " or t.obj.bought and "buy " or t.obj.rewardQuest and "get " or t.obj.kind == "item" and "collect "
-      -- an escort's event reads as the log's own line ("Kaya Escorted to Camp Aparaje"), not "explore ..."
-      or (model and model:IsEscort(model:Quest(t.quest) or EMPTY) and "") or "explore ")
-      .. (t.obj.marker and (t.obj.useName .. (t.logText and (" (" .. t.logText .. ")") or " at the marked spot"))
-        or (t.obj.useName and (t.obj.useName .. (t.obj.kind == "kill" and " on " or " at ")) or "") .. (t.obj.name or "?"))
+    if not label then
+      local verb
+      if t.obj.verbText then
+        verb = t.obj.verbText .. " "
+      elseif t.obj.verb == "talk" then
+        verb = "talk to "
+      elseif t.obj.verb == "use" then
+        verb = "use "
+      elseif t.obj.kind == "kill" then
+        verb = "kill "
+      elseif t.obj.kind == "object" then
+        verb = "use "
+      elseif t.obj.bought then
+        verb = "buy "
+      elseif t.obj.rewardQuest then
+        verb = "get "
+      elseif t.obj.kind == "item" then
+        verb = "collect "
+      elseif model and model:IsEscort(model:Quest(t.quest) or EMPTY) then
+        -- an escort's event reads as the log's own line ("Kaya Escorted to Camp Aparaje"), not "explore ..."
+        verb = ""
+      else
+        verb = "explore "
+      end
+      local what
+      if t.obj.marker then
+        if t.logText then
+          what = t.obj.useName .. " (" .. t.logText .. ")"
+        else
+          what = t.obj.useName .. " at the marked spot"
+        end
+      else
+        what = t.obj.name or "?"
+        if t.obj.useName and t.obj.kind == "kill" then
+          what = t.obj.useName .. " on " .. what
+        elseif t.obj.useName then
+          what = t.obj.useName .. " at " .. what
+        end
+      end
+      label = verb .. what
+    end
     -- a bought item: from whom (the vendor near the step's spot)
     if (t.obj.bought or t.obj.rewardQuest) and model then
       local v = O.SourceNames(model, t.obj, t.spot).vendors[1]
@@ -1623,7 +1838,8 @@ function P.WorkTargets(s, model)
     if t.obj.rewardQuest and model then
       local names = {}
       for _, id in ipairs(O.HandIns(model, t.obj)) do
-        local it = model:Item(id); if it and it.name then names[#names + 1] = it.name end
+        local it = model:Item(id)
+        if it and it.name then names[#names + 1] = it.name end
       end
       -- one that comes out of the item the quest gave you: open it first ("from your Bundle of Reports")
       local q = model:Quest(t.quest)
@@ -1633,12 +1849,17 @@ function P.WorkTargets(s, model)
     end
     local e = byLabel[label]
     if not e then
-      e = { label = label, counts = {} }; byLabel[label] = e; order[#order + 1] = e
+      e = { label = label, counts = {} }
+      byLabel[label] = e
+      order[#order + 1] = e
       if model then e.drop = O.DropText(model, t.obj, t.spot) end
     end
     -- one count per quest: a quest's log line shows once even when several of its objectives match it
     e.quests = e.quests or {}
-    if t.have and t.need and not e.quests[t.quest] then e.quests[t.quest] = true; e.counts[#e.counts + 1] = { t.have, t.need } end
+    if t.have and t.need and not e.quests[t.quest] then
+      e.quests[t.quest] = true
+      e.counts[#e.counts + 1] = { t.have, t.need }
+    end
   end
   return order
 end

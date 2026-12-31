@@ -1,9 +1,6 @@
--- BB Quest: route markers on the world map, and the TomTom waypoint (leading zone by zone to a step elsewhere)
+-- BB Quest: route markers on the world map, and the TomTom waypoint (zone by zone to a step elsewhere)
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Numbered markers for the next route steps on the map being viewed. Markers only show on their own map (raw
--- coordinates of different maps are never mixed). Advisory only: the arrow / waypoint shows a place, nothing moves
--- the character.
+-- numbered markers for the next steps. only on their own map, coordinates of different maps can't be mixed
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -79,14 +76,20 @@ local function targetPin()
     GameTooltip:Show()
   end)
   p:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  p:SetScript("OnClick", function() Pins.target = nil; p:Hide() end)
+  p:SetScript("OnClick", function()
+    Pins.target = nil
+    p:Hide()
+  end)
   Pins.targetPin = p
   return p
 end
 
 function Pins.Refresh()
   local s = Store.Settings()
-  if not WorldMapFrame or not WorldMapFrame:IsShown() then Pins.Hide() return end
+  if not WorldMapFrame or not WorldMapFrame:IsShown() then
+    Pins.Hide()
+    return
+  end
   local parent = canvas()
   local mapID = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
   local w, h = parent:GetWidth(), parent:GetHeight()
@@ -139,7 +142,10 @@ function Pins.TomTom()
   end
   -- dead or a ghost: TomTom's corpse arrow points at your body; leave the arrow alone (our waypoint stays, and is
   -- pointed at again once you are alive: PLAYER_ALIVE / PLAYER_UNGHOST below)
-  if Pins.Dead() then Pins.uidKey = nil; return end
+  if Pins.Dead() then
+    Pins.uidKey = nil
+    return
+  end
   local step = R.route and R.route.steps[1]
   -- a dungeon run with quests to finish inside first: the frame says "Run <dungeon>", not the outside step
   if step and R.RunFirst and R.RunFirst() then step = nil end
@@ -229,6 +235,9 @@ f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("PLAYER_ALIVE")
 f:RegisterEvent("PLAYER_UNGHOST")
 f:SetScript("OnEvent", function(_, event)
-  if event == "PLAYER_LOGIN" then ns.SafeCall("bbq-pins-hook", hook)
-  else ns.SafeCall("bbq-pins", Pins.TomTom) end
+  if event == "PLAYER_LOGIN" then
+    ns.SafeCall("bbq-pins-hook", hook)
+  else
+    ns.SafeCall("bbq-pins", Pins.TomTom)
+  end
 end)

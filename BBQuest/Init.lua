@@ -1,9 +1,7 @@
 -- BB Quest: addon namespace, saved variables, messages, error capture, slash commands
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Loaded first (BBQuest.toc). Everything else hangs off the addon namespace `ns`; the only globals BB Quest creates
--- are its saved variables (BBQuestDB, BBQuestCharDB), the data table BBQuestQuestData (maps, travel and timers from
--- Data/*.lua), its named frames and the slash commands.
+-- loaded first (BBQuest.toc), everything else hangs off `ns`. the only globals are the saved variables (BBQuestDB,
+-- BBQuestCharDB), BBQuestQuestData (from Data/*.lua), the named frames and the slash commands
 local ADDON, ns = ...
 ns.BBQ = ns.BBQ or {}
 ns.UI = ns.UI or {}

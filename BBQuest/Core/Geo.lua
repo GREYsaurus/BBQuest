@@ -1,17 +1,14 @@
 -- BB Quest: map geometry and travel cost estimates
 -- Copyright (C) 2026 BB Quest contributors. World conversion adapted from Questwarden (C) 2026 GREYsaurus.
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Honest geography, in this order of trust:
---   * same map, with the map's size known: straight line in yards ("approx.": no terrain, walls or cliffs);
---   * different maps on one continent: through known zone crossings (Data/ZoneTransitions.lua, from
---     Carbonite through OneForAll), straight lines inside each map; without a crossing path, the straight world line (approx.);
---   * flight paths: between flight points this character has discovered, when walking to one, flying and walking on
---     beats walking (flight legs counted as a fraction of walking plus a fixed overhead: ranking weights, not times);
---   * different continents: through a known boat or zeppelin of your faction, with a fixed transfer penalty (a
---     ranking weight, NOT a travel time); without one: unknown;
---   * an instance interior, a map without geometry or a continent without connection: unknown (nil), never 0.
--- Raw map percentages of different maps are never compared.
+-- from most to least trusted:
+--   same map with a known size: straight line in yards, ignores walls and cliffs
+--   same continent: through the zone crossings (Data/ZoneTransitions.lua), or the straight world line without a path
+--   flying: between flight points I know, when walk + fly + walk beats walking. a flight leg counts as part of the
+--     walk plus a fixed overhead, which is only good for ranking, it's not a time
+--   other continent: a known boat or zeppelin with a fixed penalty (also just for ranking), else unknown
+--   instances, maps without geometry, continents with no connection: unknown (nil), never 0
+-- never compare raw map percentages of two different maps
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -59,16 +56,16 @@ function Geo.Straight(model, a, b)
   return math.sqrt((x1 - x2) ^ 2 + (y1 - y2) ^ 2), "world"
 end
 
--- Travel graph ---------------------------------------------------------------------------------------------------
+-- Travel graph
 
 local Travel = {}
 Travel.__index = Travel
 Geo.Travel = Travel
 
--- transitions: list of { mapID, x, y, targetMapID } (one pin on each side of a crossing);
--- transports: list of { kind, faction ("A"|"H"|"AH"), {map, x, y, name}, {map, x, y, name} }; faction: "Alliance"|"Horde".
--- flights: list of { nodeId, name, map, x, y, faction, { linked nodeIds } } (Data/Travel.lua); known: set of node ids
--- this character has discovered. Only known nodes of the character's faction are used; nil or empty: no flights.
+-- transitions: { mapID, x, y, targetMapID }, one pin on each side of a crossing
+-- transports: { kind, faction ("A"|"H"|"AH"), {map, x, y, name}, {map, x, y, name} }; faction: "Alliance"|"Horde"
+-- flights: { nodeId, name, map, x, y, faction, { linked nodeIds } } (Data/Travel.lua)
+-- known: set of discovered node ids. nil or empty = no flying
 function Travel.New(model, transitions, transports, faction, flights, known)
   local t = setmetatable({ model = model, pins = {}, byMap = {}, transports = {}, cache = {}, dist = {},
                            nodes = {}, fly = {}, walkCache = {} }, Travel)
@@ -91,7 +88,12 @@ function Travel.New(model, transitions, transports, faction, flights, known)
     end
     pin.other = best
   end
-  local letter = faction == "Alliance" and "A" or faction == "Horde" and "H" or nil
+  local letter
+  if faction == "Alliance" then
+    letter = "A"
+  elseif faction == "Horde" then
+    letter = "H"
+  end
   for _, tr in ipairs(transports or EMPTY) do
     if letter and tr[2]:find(letter, 1, true) then
       t.transports[#t.transports + 1] = { kind = tr[1], a = { map = tr[3][1], x = tr[3][2], y = tr[3][3], name = tr[3][4] },
@@ -159,7 +161,9 @@ function Travel:FromPin(src)
       if w and (d[o.i] == nil or du + w < d[o.i]) then d[o.i] = du + w end
     end
     if pu.other then relax(pu.other, Geo.Straight(self.model, pu, pu.other) or 0) end
-    for _, o in ipairs(self.byMap[pu.map]) do if o ~= pu then relax(o, Geo.Straight(self.model, pu, o)) end end
+    for _, o in ipairs(self.byMap[pu.map]) do
+      if o ~= pu then relax(o, Geo.Straight(self.model, pu, o)) end
+    end
   end
   self.dist[src.i] = d
   return d
@@ -202,8 +206,16 @@ local floor = math.floor
 local function cell(p)
   local cx = floor((p.x or 0) / Geo.CACHE_GRID) + 128
   local cy = floor((p.y or 0) / Geo.CACHE_GRID) + 128
-  if cx < 0 then cx = 0 elseif cx > 255 then cx = 255 end
-  if cy < 0 then cy = 0 elseif cy > 255 then cy = 255 end
+  if cx < 0 then
+    cx = 0
+  elseif cx > 255 then
+    cx = 255
+  end
+  if cy < 0 then
+    cy = 0
+  elseif cy > 255 then
+    cy = 255
+  end
   return p.map * 65536 + cx * 256 + cy
 end
 Geo.Cell = cell
@@ -230,7 +242,10 @@ end
 -- Travel:Walk, through the node's precomputed distances to the zone crossings.
 function Travel:WalkNode(p, n)
   local row = self.walkCache[n.id]
-  if not row then row = {}; self.walkCache[n.id] = row end
+  if not row then
+    row = {}
+    self.walkCache[n.id] = row
+  end
   local key = cell(p)
   local c = row[key]
   if c ~= nil then return c or nil end
@@ -268,7 +283,10 @@ function Travel:Continental(a, b)
       local _, nx, ny = Geo.World(self.model, n.map, n.x, n.y)
       list[#list + 1] = { n = n, d = (px - nx) ^ 2 + (py - ny) ^ 2 }
     end
-    table.sort(list, function(x, y) if x.d ~= y.d then return x.d < y.d end return x.n.id < y.n.id end)
+    table.sort(list, function(x, y)
+      if x.d ~= y.d then return x.d < y.d end
+      return x.n.id < y.n.id
+    end)
     local out = {}
     for i = 1, math.min(Geo.FLIGHT_NEAREST, #list) do out[i] = { n = list[i].n, y = self:WalkNode(p, list[i].n) } end
     return out
@@ -300,12 +318,12 @@ function Travel:ExitPin(a, b)
   return pa
 end
 
--- Where to head first from a to reach b, on a's own map, for an arrow that leads the way instead of pointing across
--- the continent: nil when b is on a's map (go straight there), else { map, x, y, kind, to, name }:
---   kind "border": the zone crossing into map `to` (walk out of this zone);
---   kind "flight": the flight master `name`, when flying is the cheaper way (Travel:Continental);
---   kind "boat" / "zeppelin" / ...: the dock `name` of the cheapest crossing to b's continent.
--- The same choices Travel:Cost makes, so the arrow follows the route the estimate assumes.
+-- where to head first from a to reach b, on a's own map, so the arrow leads there instead of pointing across the
+-- continent. nil when b is on the same map, else { map, x, y, kind, to, name }:
+--   "border"               the crossing into map `to`
+--   "flight"               the flight master `name`, when flying is cheaper (Travel:Continental)
+--   "boat" / "zeppelin"    the dock `name` of the cheapest crossing
+-- has to make the same choices as Travel:Cost, or the arrow and the estimate disagree
 function Travel:NextHop(a, b, depth)
   if not (a and b and a.map and b.map) or a.map == b.map then return nil end
   if Geo.IsInstance(self.model, a.map) or Geo.IsInstance(self.model, b.map) then return nil end
@@ -353,7 +371,10 @@ function Travel:Cost(a, b)
   if a.map ~= b.map and (Geo.IsInstance(self.model, a.map) or Geo.IsInstance(self.model, b.map)) then return nil, "inside an instance" end
   local ka, kb = cell(a), cell(b)
   local row = self.cache[ka]
-  if not row then row = {}; self.cache[ka] = row end
+  if not row then
+    row = {}
+    self.cache[ka] = row
+  end
   local c = row[kb]
   if c then return c[1], c[2] end
   local ca, cb = Geo.World(self.model, a.map, a.x, a.y), Geo.World(self.model, b.map, b.x, b.y)

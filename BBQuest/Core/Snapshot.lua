@@ -1,17 +1,13 @@
 -- BB Quest: the quest state as one line of text, for problem reports
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- A problem report (/bbq report) ends with this line so the route another player sees can be planned again offline
--- (tools/dev/replay.py): level, race and class ids, faction, where you stand, the route settings, the completed
--- quests, the quest log with its counts, and the quests and zones you ignore. Quest, map and class numbers only:
--- never a name or realm. Pure functions (no WoW API).
---
+-- /bbq report ends with this line, so I can plan someone's route again offline (tools/dev/replay.py). only quest, map and
+-- class numbers, never a name or realm
 --   BBQ1|l34|r5|c1|fH|m1434,32.0,29.4|pleveling|slevel|a3|o011|kdungeon.raid|d<ids>|q<log>|i<ids>|z<ids>
---
--- o: flights, flight point reminders, hearthstone (1 on, 0 off). k: the quest kinds switched on. Ids (d, i, z) are
--- sorted, in runs: each run is the gap from the end of the one before in base 36, with "-" and its length less one
--- when longer than one quest ("1-8b" is 1 to 300). q: "id[!]:have/need/f,...;" per quest, "!" when ready to turn in,
--- f 1 for a finished line, "-" for a count the game did not give.
+--   l level, r race, c class, f faction, m where I stand, p preset, s scope, a the difficulty setting
+--   o: flights, flight point reminders, hearthstone (1 on, 0 off). k: the quest kinds switched on
+--   d completed, i ignored quests, z ignored zones: sorted ids in runs. a run is the gap from the end of the one before in
+--     base 36, plus "-" and its length less one when it's longer than one quest ("1-8b" is 1 to 300)
+--   q: "id[!]:have/need/f,...;" per quest. "!" ready to turn in, f 1 for a finished line, "-" for a count I didn't get
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -37,8 +33,19 @@ end
 -- Quest (or map) ids as text: a list or a set ({ [id] = true }).
 function S.Ids(ids)
   local list, seen = {}, {}
-  local function put(id) if type(id) == "number" and not seen[id] then seen[id] = true; list[#list + 1] = id end end
-  if type(ids[1]) == "number" then for _, id in ipairs(ids) do put(id) end else for id, on in pairs(ids) do if on then put(id) end end end
+  local function put(id)
+    if type(id) == "number" and not seen[id] then
+      seen[id] = true
+      list[#list + 1] = id
+    end
+  end
+  if type(ids[1]) == "number" then
+    for _, id in ipairs(ids) do put(id) end
+  else
+    for id, on in pairs(ids) do
+      if on then put(id) end
+    end
+  end
   table.sort(list)
   local out, prev, i = {}, 0, 1
   while i <= #list do
@@ -79,14 +86,26 @@ local function count(v) return v == nil and "-" or tostring(v) end
 function S.Encode(o)
   local f = { S.VERSION }
   local function add(s) f[#f + 1] = s end
-  add("l" .. tostring(o.level or 0)); add("r" .. tostring(o.race or 0)); add("c" .. tostring(o.class or 0))
-  add("f" .. (o.faction == "Alliance" and "A" or o.faction == "Horde" and "H" or "-"))
+  add("l" .. tostring(o.level or 0))
+  add("r" .. tostring(o.race or 0))
+  add("c" .. tostring(o.class or 0))
+  local letter = "-"
+  if o.faction == "Alliance" then
+    letter = "A"
+  elseif o.faction == "Horde" then
+    letter = "H"
+  end
+  add("f" .. letter)
   local p = o.pos
   add("m" .. (p and p.map and (tostring(p.map) .. (p.x and string.format(",%.1f,%.1f", p.x, p.y) or "")) or "-"))
-  add("p" .. tostring(o.preset or "-")); add("s" .. tostring(o.scope or "-")); add("a" .. tostring(o.ahead or "-"))
+  add("p" .. tostring(o.preset or "-"))
+  add("s" .. tostring(o.scope or "-"))
+  add("a" .. tostring(o.ahead or "-"))
   add("o" .. (o.flights == false and "0" or "1") .. (o.flightPoints == false and "0" or "1") .. (o.hearth == false and "0" or "1"))
   local kinds = {}
-  for k, on in pairs(o.include or EMPTY) do if on then kinds[#kinds + 1] = k end end
+  for k, on in pairs(o.include or EMPTY) do
+    if on then kinds[#kinds + 1] = k end
+  end
   table.sort(kinds)
   add("k" .. table.concat(kinds, "."))
   add("d" .. S.Ids(o.done or EMPTY))
@@ -100,7 +119,8 @@ function S.Encode(o)
   end
   table.sort(log)
   add("q" .. table.concat(log, ";"))
-  add("i" .. S.Ids(o.ignored or EMPTY)); add("z" .. S.Ids(o.ignoredZones or EMPTY))
+  add("i" .. S.Ids(o.ignored or EMPTY))
+  add("z" .. S.Ids(o.ignoredZones or EMPTY))
   return table.concat(f, "|")
 end
 
@@ -111,22 +131,39 @@ function S.Decode(text)
   local o = { include = {}, done = {}, log = {}, ignored = {}, ignoredZones = {} }
   local first = true
   for field in (line .. "|"):gmatch("([^|]*)|") do
-    if first then first = false
+    if first then
+      first = false
     else
       local k, v = field:sub(1, 1), field:sub(2)
-      if k == "l" then o.level = tonumber(v)
-      elseif k == "r" then o.race = tonumber(v)
-      elseif k == "c" then o.class = tonumber(v)
-      elseif k == "f" then o.faction = v == "A" and "Alliance" or v == "H" and "Horde" or nil
+      if k == "l" then
+        o.level = tonumber(v)
+      elseif k == "r" then
+        o.race = tonumber(v)
+      elseif k == "c" then
+        o.class = tonumber(v)
+      elseif k == "f" then
+        if v == "A" then
+          o.faction = "Alliance"
+        elseif v == "H" then
+          o.faction = "Horde"
+        else
+          o.faction = nil
+        end
       elseif k == "m" then
         local map, x, y = v:match("^(%d+),?([%d%.]*),?([%d%.]*)$")
         if map then o.pos = { map = tonumber(map), x = tonumber(x), y = tonumber(y) } end
-      elseif k == "p" then o.preset = v ~= "-" and v or nil
-      elseif k == "s" then o.scope = v ~= "-" and v or nil
-      elseif k == "a" then o.ahead = tonumber(v)
-      elseif k == "o" then o.flights, o.flightPoints, o.hearth = v:sub(1, 1) ~= "0", v:sub(2, 2) ~= "0", v:sub(3, 3) ~= "0"
-      elseif k == "k" then for kind in v:gmatch("[^%.]+") do o.include[kind] = true end
-      elseif k == "d" then o.done = S.ParseIds(v)
+      elseif k == "p" then
+        o.preset = v ~= "-" and v or nil
+      elseif k == "s" then
+        o.scope = v ~= "-" and v or nil
+      elseif k == "a" then
+        o.ahead = tonumber(v)
+      elseif k == "o" then
+        o.flights, o.flightPoints, o.hearth = v:sub(1, 1) ~= "0", v:sub(2, 2) ~= "0", v:sub(3, 3) ~= "0"
+      elseif k == "k" then
+        for kind in v:gmatch("[^%.]+") do o.include[kind] = true end
+      elseif k == "d" then
+        o.done = S.ParseIds(v)
       elseif k == "q" then
         for entry in v:gmatch("[^;]+") do
           local id, bang, objs = entry:match("^(%d+)(!?):(.*)$")
@@ -139,8 +176,10 @@ function S.Decode(text)
             o.log[#o.log + 1] = e
           end
         end
-      elseif k == "i" then o.ignored = set(S.ParseIds(v))
-      elseif k == "z" then o.ignoredZones = set(S.ParseIds(v))
+      elseif k == "i" then
+        o.ignored = set(S.ParseIds(v))
+      elseif k == "z" then
+        o.ignoredZones = set(S.ParseIds(v))
       end
     end
   end

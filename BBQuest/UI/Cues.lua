@@ -1,13 +1,10 @@
 -- BB Quest: sounds and the flash of the next-step frame (when: Core/Cues.lua and Runtime R.Cue)
 -- SPDX-License-Identifier: GPL-3.0-only
---
---   objective  an objective finished: a soft ping, one green flash
---   ready      a quest is ready to turn in: the game's quest-complete sound, two green flashes
---   step       the route moved on because its first step is done: a click, one flash in the accent colour
---   zone       a turn-in finished the zone: a fanfare, three gold flashes, and the zone's passport stamp pressed in the
---              middle of the screen (UC.ShowStamp)
--- Settings: "sounds" and "flash" (Settings view). Sounds play on the effects channel, so the game's own sound settings
--- apply.
+--   objective  a soft ping, one green flash
+--   ready      ready to turn in: the game's quest-complete sound, two green flashes
+--   step       first step done, route moved on: a click, one flash in the accent colour
+--   zone       zone finished: a fanfare, three gold flashes, and the passport stamp mid-screen (UC.ShowStamp)
+-- settings: "sounds" and "flash". sounds go to the effects channel, so the game's own sound settings apply
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -43,7 +40,8 @@ function UC.Flash(kind)
   local g = glow[f]
   if not g then
     local t = f:CreateTexture(nil, "OVERLAY")
-    t:SetPoint("TOPLEFT", 1, -1); t:SetPoint("BOTTOMRIGHT", -1, 1)
+    t:SetPoint("TOPLEFT", 1, -1)
+    t:SetPoint("BOTTOMRIGHT", -1, 1)
     t:SetTexture(ns.UI.W.FLAT)
     t:SetAlpha(0)
     local anim = CreateFrame("Frame", nil, f)
@@ -51,7 +49,11 @@ function UC.Flash(kind)
     anim:SetScript("OnUpdate", function(self, dt)
       self.t = self.t + (dt or 0)
       local total = UC.PULSE_SECONDS * self.pulses
-      if self.t >= total then t:SetAlpha(0); self:Hide() return end
+      if self.t >= total then
+        t:SetAlpha(0)
+        self:Hide()
+        return
+      end
       local phase = (self.t % UC.PULSE_SECONDS) / UC.PULSE_SECONDS -- 0..1 per pulse: up, then down
       t:SetAlpha(0.45 * (phase < 0.5 and phase * 2 or (1 - phase) * 2))
     end)
@@ -103,9 +105,11 @@ function UC.ShowStamp(info)
       local t = self.t
       if t < tm.press then
         local p = t / tm.press
-        self:SetAlpha(p); self.stamp:SetScale(1.6 - 0.6 * p)
+        self:SetAlpha(p)
+        self.stamp:SetScale(1.6 - 0.6 * p)
       elseif t < tm.press + tm.hold then
-        self:SetAlpha(1); self.stamp:SetScale(1)
+        self:SetAlpha(1)
+        self.stamp:SetScale(1)
       elseif t < tm.press + tm.hold + tm.fade then
         self:SetAlpha(1 - (t - tm.press - tm.hold) / tm.fade)
       else

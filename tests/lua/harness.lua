@@ -19,19 +19,35 @@ local function fmt(v)
   end
   return tostring(v)
 end
-function H.eq(a, b, what) if a ~= b then error((what or "value") .. ": expected " .. fmt(b) .. ", got " .. fmt(a), 2) end end
-function H.ok(v, what) if not v then error((what or "assertion") .. " failed", 2) end end
-function H.no(v, what) if v then error((what or "assertion") .. ": expected false/nil, got " .. fmt(v), 2) end end
+function H.eq(a, b, what)
+  if a ~= b then error((what or "value") .. ": expected " .. fmt(b) .. ", got " .. fmt(a), 2) end
+end
+function H.ok(v, what)
+  if not v then error((what or "assertion") .. " failed", 2) end
+end
+function H.no(v, what)
+  if v then error((what or "assertion") .. ": expected false/nil, got " .. fmt(v), 2) end
+end
 function H.deepEq(a, b, path)
   path = path or "value"
   if type(a) ~= type(b) then error(path .. ": type " .. type(a) .. " ~= " .. type(b), 2) end
-  if type(a) ~= "table" then if a ~= b then error(path .. ": " .. fmt(a) .. " ~= " .. fmt(b), 2) end return end
+  if type(a) ~= "table" then
+    if a ~= b then error(path .. ": " .. fmt(a) .. " ~= " .. fmt(b), 2) end
+    return
+  end
   for k, v in pairs(a) do H.deepEq(v, b[k], path .. "." .. tostring(k)) end
-  for k in pairs(b) do if a[k] == nil then error(path .. "." .. tostring(k) .. " missing", 2) end end
+  for k in pairs(b) do
+    if a[k] == nil then error(path .. "." .. tostring(k) .. " missing", 2) end
+  end
 end
-function H.contains(list, v) for _, x in ipairs(list) do if x == v then return true end end return false end
+function H.contains(list, v)
+  for _, x in ipairs(list) do
+    if x == v then return true end
+  end
+  return false
+end
 
--- Fixture world -----------------------------------------------------------------------------------------------------
+-- Fixture world
 -- Map 1 and 2: outdoor, continent 1, side by side (1000 x 1000 yards each: 1% = 10 yards).
 -- Map 3: outdoor, continent 2 (no transport to it). Map 4: an instance interior. Map 5: outdoor without geometry.
 function H.Data()

@@ -1,11 +1,8 @@
--- BB Quest: leftover quest items, items in your bags no quest of yours needs any more
+-- BB Quest: leftover quest items, stuff in the bags that no quest needs any more
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- A quest item is a leftover when the data knows at least one quest that uses it (an objective, the item that starts
--- the quest, an item the quest hands you or needs you to bring), none of those quests is in your log, and every one
--- of them is done or closed to this character (another branch, not your class or race, ...). A quest that is only
--- waiting (level, an earlier quest, an event that is not running now, a kind you switched off) still needs it.
--- Example: Sapphire of Aku'Mai after The Essence of Aku'Mai. Advisory: the guide never deletes an item.
+-- a leftover = the data knows a quest that uses it, none of those are in the log, and all of them are done or closed to
+-- me for good. a quest that's only waiting (level, an earlier quest, an event, a switched off kind) still needs it
+-- example: Sapphire of Aku'Mai after The Essence of Aku'Mai. the guide never deletes anything itself
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -32,7 +29,9 @@ function LO.Uses(model)
     if not item then return end
     local t = uses[item] or {}
     uses[item] = t
-    for _, x in ipairs(t) do if x == id then return end end
+    for _, x in ipairs(t) do
+      if x == id then return end
+    end
     t[#t + 1] = id
   end
   for _, id in ipairs(model:QuestIds()) do
@@ -70,7 +69,10 @@ function LO.Find(model, progress, bags, o)
     if qs and count > 0 and not (o.keep and o.keep[item]) and (not o.isQuestItem or o.isQuestItem(item) == true) then
       local left = true
       for _, id in ipairs(qs) do
-        if needed(id, progress, o.state) then left = false break end
+        if needed(id, progress, o.state) then
+          left = false
+          break
+        end
       end
       if left then
         local it = model:Item(item)
@@ -79,7 +81,10 @@ function LO.Find(model, progress, bags, o)
       end
     end
   end
-  table.sort(out, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.item < b.item end)
+  table.sort(out, function(a, b)
+    if a.name ~= b.name then return a.name < b.name end
+    return a.item < b.item
+  end)
   return out
 end
 

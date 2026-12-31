@@ -1,9 +1,6 @@
 -- BB Quest: the current step's quest in the quest giver window
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- When you talk to a quest giver (the gossip window, or the quest greeting window of an NPC with several quests), the
--- quest of the current step (one to pick up or turn in) gets a gold highlight on its line. Other quests, even ones
--- later in the route, stay plain. Read-only: it never picks an option.
+-- gold highlight on the current step's quest in the gossip or greeting window. later steps stay plain. never picks an option
 local _, ns = ...
 local BBQ = ns.BBQ
 local R = BBQ.Runtime
@@ -43,7 +40,10 @@ local call = BBQ.Util.Call
 function QG.Buttons()
   local out, seen = {}, {}
   local function add(b)
-    if b and (type(b) == "table" or type(b) == "userdata") and not seen[b] then seen[b] = true; out[#out + 1] = b end
+    if b and (type(b) == "table" or type(b) == "userdata") and not seen[b] then
+      seen[b] = true
+      out[#out + 1] = b
+    end
   end
   local function enum(obj, method)
     if type(obj) ~= "table" and type(obj) ~= "userdata" then return end
@@ -71,7 +71,10 @@ function QG.Buttons()
   end
   local greeting = QuestFrameGreetingPanel
   if greeting then enum(greeting.titleButtonPool, "EnumerateActive") end
-  for i = 1, 32 do add(_G["GossipTitleButton" .. i]); add(_G["QuestTitleButton" .. i]) end
+  for i = 1, 32 do
+    add(_G["GossipTitleButton" .. i])
+    add(_G["QuestTitleButton" .. i])
+  end
   return out
 end
 
@@ -114,7 +117,10 @@ function QG.Update()
     for _, b in ipairs(QG.Buttons()) do
       if call(b, "IsShown") then
         local id, name = QG.LineQuest(b)
-        if (id and want.ids[id]) or (not id and name and want.names[name]) then glow(b):Show(); shown = shown + 1 end
+        if (id and want.ids[id]) or (not id and name and want.names[name]) then
+          glow(b):Show()
+          shown = shown + 1
+        end
       end
     end
   end
@@ -180,7 +186,9 @@ function QG.NoteOffers(event, npcId, npcName)
       for _, id in ipairs(s.quests or {}) do
         local q = model:Quest(id)
         local fromHere = false
-        for _, n in ipairs(q and q.startNpcs or {}) do if n == npcId then fromHere = true end end
+        for _, n in ipairs(q and q.startNpcs or {}) do
+          if n == npcId then fromHere = true end
+        end
         if fromHere and not progress:InLog(id) then
           -- only a quest open now: a later pick-up of the route waits for its prerequisites, and the giver can't
           -- offer it yet (Apothecary Renferrel gives A Recipe For Death 447 now, 451 after 450;
@@ -219,7 +227,11 @@ local function later(event)
     ns.SafeCall("bbq-questgiver", QG.Update)
     if event == "GOSSIP_SHOW" or event == "QUEST_GREETING" then ns.SafeCall("bbq-questgiver-offers", noteOffers, event) end
   end
-  if C_Timer and C_Timer.After then C_Timer.After(0, run) else run() end
+  if C_Timer and C_Timer.After then
+    C_Timer.After(0, run)
+  else
+    run()
+  end
 end
 
 -- scrolling the gossip list reuses its line frames for other quests

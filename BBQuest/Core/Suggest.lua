@@ -1,19 +1,13 @@
 -- BB Quest: next-zone suggestions
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- When the route has nothing left in the maps it covers, which zone is worth going to next? A candidate zone is any
--- outdoor map outside the route's maps where this character has work waiting:
---   * pickups:  quests in state "available" whose giver stands there;
---   * turn-ins: quests in state "ready" (finished, in the log) whose turn-in is there.
--- Zones are ranked with the route preset's own weights, so the suggestion follows the same priorities as the route
--- (lower levels first, nearby wins, more work in one place wins):
+-- the route has nothing left, so where next? any outdoor map outside the route's where I have an available quest's giver or
+-- a finished quest's turn-in. ranked with the preset's own weights, like the route:
 --   cost = wL * level term (the zone's lowest pickup level vs the lowest of all candidates)
---        + wT * travel term (from you to the zone's nearest giver, on a zone-sized scale: TRAVEL_HALF yards give 0.5;
---               the route's own 500-yard scale would make every trip between zones look equally far)
+--        + wT * travel term (to the nearest giver, TRAVEL_HALF yards give 0.5. the route's own 500 yards would make every
+--               zone look equally far)
 --        + Score.UNKNOWN_ROUTE when that travel is unknown
---        - COUNT_WEIGHT * wS * shared term (more quests in one zone: 1 - 1/n; damped so a far zone with a few more
---               quests does not beat a near one)
--- Pure Lua, no WoW API. Quests without a known giver position (item-started, missing data) are not counted.
+--        - COUNT_WEIGHT * wS * shared term (1 - 1/n, damped so a far zone with a few more quests doesn't beat a near one)
+-- quests without a known giver position don't count
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -35,15 +29,16 @@ local questLevel = U.QuestLevel
 local function needsABook(model, q, hasItem)
   local books = model:BooksFor(q)
   if not books then return false end
-  for item in pairs(books) do if hasItem and hasItem(item) then return false end end
+  for item in pairs(books) do
+    if hasItem and hasItem(item) then return false end
+  end
   return true
 end
 
 -- o = { pos = {map, x, y} | nil, travel = Geo.Travel | nil, preset = name, exclude = { [map] = true }, max = n,
---       hasItem = function(itemId) -> bool | nil (no book in your bags without it), level = your level }
--- Returns a ranked list of zones:
+--       hasItem = function(itemId) -> bool | nil (no book in the bags without it), level = my level }
+-- gives a ranked list of zones, and how many there were before the cut to `max`:
 --   { map, name, pickups = {ids}, turnins = {ids}, minLevel, maxLevel, point = {map, x, y, who}, yards, how, cost, why }
--- and the number of candidate zones before the cut to `max`.
 function Suggest.Zones(model, eval, o)
   o = o or {}
   local exclude = o.exclude or EMPTY
@@ -115,8 +110,11 @@ function Suggest.Zones(model, eval, o)
       end
     end
     z.point = best
-    if pos and o.travel then z.yards, z.how = o.travel:Cost(pos, best)
-    else z.how = "your position is unknown" end
+    if pos and o.travel then
+      z.yards, z.how = o.travel:Cost(pos, best)
+    else
+      z.how = "your position is unknown"
+    end
     local n = #z.pickups + #z.turnins
     local travel = z.yards and z.yards / (z.yards + Suggest.TRAVEL_HALF) or 1
     local cost = w.wL * BBQ.Score.Level(z.minLevel, lowest) + w.wT * travel - Suggest.COUNT_WEIGHT * w.wS * BBQ.Score.Shared(n)

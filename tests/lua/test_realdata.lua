@@ -1,8 +1,7 @@
 -- needs: QuestieDB
--- Vertical slice on REAL data (the installed QuestieDB addon, loaded offline, with BB Quest's maps and travel data): a
--- fresh level-1 Orc Warrior in the Valley of Trials (Durotar, uiMap 1411), built the way the game builds it (Forever
--- overrides, the hidden-quest list). Checks properties that must hold for any route; it does NOT prove the data matches
--- WoW Forever.
+-- real data from the installed QuestieDB with my maps and travel: a fresh level-1 Orc Warrior in the Valley of Trials
+-- (Durotar, uiMap 1411), built the way the game does it. checks things that must hold for any route, doesn't prove the data
+-- matches Forever
 local BBQ = NS.BBQ
 local data = LiveData()
 LoadAddonFile("Data/Hidden.lua")
@@ -28,7 +27,9 @@ T("real data loads and validates", function()
   H.ok(#model:QuestIds() > 1000 and #model:QuestIds() <= data.meta.counts.quests, "quest count " .. #model:QuestIds())
   local problems = model:Validate()
   local cycles = 0
-  for _, s in ipairs(problems) do if s:find("cycle") then cycles = cycles + 1 end end
+  for _, s in ipairs(problems) do
+    if s:find("cycle") then cycles = cycles + 1 end
+  end
   H.eq(cycles, 0, "prerequisite cycles")
   H.note(string.format("real data: %d quests, %d validation notes (dangling prerequisite references)", #model:QuestIds(), #problems))
 end)
@@ -86,7 +87,8 @@ end)
 T("travel across zones uses known borders, never raw coordinates", function()
   local tr = BBQ.Geo.Travel.New(model, NS.ZONE_TRANSITIONS, data.travel.transports, "Horde")
   local y, label = tr:Cost({ map = 1411, x = 43, y = 68 }, { map = 1413, x = 52, y = 30 }) -- Durotar -> The Barrens
-  H.ok(y and y > 0, "Durotar to the Barrens has an estimate"); H.ok(label:find("zone borders"), label)
+  H.ok(y and y > 0, "Durotar to the Barrens has an estimate")
+  H.ok(label:find("zone borders"), label)
   local y2, l2 = tr:Cost({ map = 1411, x = 43, y = 68 }, { map = 1429, x = 48, y = 42 }) -- -> Elwynn Forest (other continent)
   H.ok(y2 and l2:find("zeppelin") or y2 == nil, "other continent: by zeppelin or unknown, got " .. tostring(l2))
   H.note("Durotar -> Barrens: " .. math.floor(y) .. " yd (" .. label .. "); Durotar -> Elwynn: " .. tostring(y2 and math.floor(y2)) .. " (" .. tostring(l2) .. ")")
@@ -119,7 +121,9 @@ T("errands at the Crossroads: grab its flight point, make its inn your home (hea
   for _, id in ipairs(NS.INNKEEPERS) do
     local n = model:Npc(id)
     if n and type(n.friendly) == "string" and n.friendly:find("H", 1, true) then
-      for map, pts in pairs(n.spawns or {}) do for _, p in ipairs(pts) do inns[#inns + 1] = { id = id, name = n.name, map = map, x = p[1], y = p[2] } end end
+      for map, pts in pairs(n.spawns or {}) do
+        for _, p in ipairs(pts) do inns[#inns + 1] = { id = id, name = n.name, map = map, x = p[1], y = p[2] } end
+      end
     end
   end
   local p = H.Progress({})
@@ -133,7 +137,11 @@ T("errands at the Crossroads: grab its flight point, make its inn your home (hea
   local razorHill = { map = 1411, x = 51.5, y = 41.6, name = "Razor Hill" }
   local route = run({ [23] = true }, razorHill)
   for i, s in ipairs(route.steps) do H.note(i .. ". " .. BBQ.Planner.StepText(model, s)) end
-  local function find(kind) for i, s in ipairs(route.steps) do if s.kind == kind then return i, s end end end
+  local function find(kind)
+    for i, s in ipairs(route.steps) do
+      if s.kind == kind then return i, s end
+    end
+  end
   local fi, fs = find("flight")
   local hi, hs = find("sethearth")
   H.ok(fi and fs.place == "Crossroads" and fi <= 3, "flight point early: " .. tostring(fi))
@@ -148,7 +156,10 @@ T("errands at the Crossroads: grab its flight point, make its inn your home (hea
   -- regression: scoring a turn-in (Sim:FollowUps) dropped quests picked up earlier from the simulated log, so the
   -- route picked "Wharfmaster Dizzywig" (1492) up three times
   local seen = {}
-  for _, s in ipairs(route.steps) do H.ok(not seen[s.key], "each step once: " .. s.key); seen[s.key] = true end
+  for _, s in ipairs(route.steps) do
+    H.ok(not seen[s.key], "each step once: " .. s.key)
+    seen[s.key] = true
+  end
   H.ok(not find("flight") and not find("sethearth"), "flight points and home unknown: no errands")
 end)
 
@@ -158,7 +169,9 @@ T("pinned errands stay first wherever you are, until done or skipped", function(
   for _, id in ipairs(NS.INNKEEPERS) do
     local n = model:Npc(id)
     if n and type(n.friendly) == "string" and n.friendly:find("H", 1, true) then
-      for map, pts in pairs(n.spawns or {}) do for _, p in ipairs(pts) do inns[#inns + 1] = { id = id, name = n.name, map = map, x = p[1], y = p[2] } end end
+      for map, pts in pairs(n.spawns or {}) do
+        for _, p in ipairs(pts) do inns[#inns + 1] = { id = id, name = n.name, map = map, x = p[1], y = p[2] } end
+      end
     end
   end
   local p = H.Progress({})
@@ -221,14 +234,17 @@ T("Traditions of the Bluff: buy the four items in Thunder Bluff first, then use 
 end)
 
 T("Warsong Supplies (6571): Pixel's saw blades are routed only while you carry a Deadly Blunderbuss to trade", function()
-  local p = H.Progress({}); p:SetLog({ H.Log(6571, false, { { text = "Warsong Saw Blades: 0/1" }, { text = "Warsong Axe Shipment: 0/1" },
+  local p = H.Progress({})
+  p:SetLog({ H.Log(6571, false, { { text = "Warsong Saw Blades: 0/1" }, { text = "Warsong Axe Shipment: 0/1" },
     { text = "Warsong Oil: 0/1" }, { text = "Logging Rope: 0/1" } }) })
   local function pixel(has)
     local r = H.Plan(model, p, { pos = { map = 1440, x = 73.7, y = 61.4 }, level = 31, maxSteps = 300, scope = { [1440] = true },
       hasItem = function(id) return has and id == 4369 end })
     for _, s in ipairs(r.steps) do
       if s.kind == "work" then
-        for _, t in ipairs(s.cluster.tasks) do if t.obj.id == 16742 then return BBQ.Planner.StepText(model, s), r end end
+        for _, t in ipairs(s.cluster.tasks) do
+          if t.obj.id == 16742 then return BBQ.Planner.StepText(model, s), r end
+        end
       end
     end
     return nil, r
@@ -241,11 +257,15 @@ T("Warsong Supplies (6571): Pixel's saw blades are routed only while you carry a
 end)
 
 T("Dwarven Digging (746): its work step says to smash the picks at the forge", function()
-  local p = H.Progress({}); p:SetLog({ H.Log(746, false, { { text = "Broken Tools: 0/5" } }) })
+  local p = H.Progress({})
+  p:SetLog({ H.Log(746, false, { { text = "Broken Tools: 0/5" } }) })
   local r = H.Plan(model, p, { pos = { map = 1412, x = 33.5, y = 53.5 }, level = 10, maxSteps = 300, scope = { [1412] = true } })
   local tip
   for _, s in ipairs(r.steps) do
-    if s.kind == "work" and H.contains(s.quests, 746) then tip = table.concat(s.tips or {}, " ") break end
+    if s.kind == "work" and H.contains(s.quests, 746) then
+      tip = table.concat(s.tips or {}, " ")
+      break
+    end
   end
   H.ok(tip and tip:find("Use the Prospector's Picks at the forge", 1, true), tostring(tip))
 end)
@@ -258,9 +278,15 @@ T("library books: the Alliance brings them to Garion Wendell in Stormwind, the H
     return s and s.who, e and e.who, s and model:MapName(s.map), #model:StartPoints(q)
   end
   local s, e, map, n = who("Alliance")
-  H.eq(s, "Garion Wendell"); H.eq(e, "Garion Wendell"); H.eq(map, "Stormwind City"); H.eq(n, 1, "only the Alliance librarian")
+  H.eq(s, "Garion Wendell")
+  H.eq(e, "Garion Wendell")
+  H.eq(map, "Stormwind City")
+  H.eq(n, 1, "only the Alliance librarian")
   s, e, map, n = who("Horde")
-  H.eq(s, "Owen Thadd"); H.eq(e, "Owen Thadd"); H.eq(map, "Undercity"); H.eq(n, 1)
+  H.eq(s, "Owen Thadd")
+  H.eq(e, "Owen Thadd")
+  H.eq(map, "Undercity")
+  H.eq(n, 1)
   -- Friend of the Library too, offered while you carry a book
   model.faction = "Alliance"
   H.eq(model:StartPoints(model:Quest(78150))[1].who, "Garion Wendell")
@@ -271,7 +297,8 @@ end)
 T("library book with no listed drop (A Ludite's Guide, 79953): got from the Book in the Swamp of Sorrows first", function()
   local q = model:Quest(79953)
   local found, item = model:FoundAt(q)
-  H.ok(found and found[423901], "a found quest at the Book"); H.eq(item, 215824)
+  H.ok(found and found[423901], "a found quest at the Book")
+  H.eq(item, 215824)
   H.ok(model:BooksFor(model:Quest(79536))[215824], "counts for Greater Friend of the Library")
   model.faction = "Horde"
   local uc = model:StartPoints(q)[1].map
@@ -324,7 +351,9 @@ end)
 
 T("books in the other faction's towns: Sentinel Hill and Thelsamar for the Horde, the Sepulcher for the Alliance; shared towns are neither", function()
   local function town(id, faction, map)
-    for _, p in ipairs(model:FoundPoints(model:Quest(id))) do if p.map == map then return model:EnemyTown(p, faction) end end
+    for _, p in ipairs(model:FoundPoints(model:Quest(id))) do
+      if p.map == map then return model:EnemyTown(p, faction) end
+    end
   end
   H.eq(town(79093, "Horde", 1436), "Sentinel Hill", "Rumi of Gnomeregan in the Westfall inn")
   H.eq(town(79093, "Horde", 1432), "Thelsamar")
@@ -380,7 +409,10 @@ end)
 T("five library books carried (bags or bank): the route takes them to the librarian first, wherever you are", function()
   model.faction = "Horde"
   local items = {}
-  for _, id in ipairs({ 78127, 79095, 79096, 78143, 78145 }) do local _, it = model:FoundAt(model:Quest(id)); items[#items + 1] = it end
+  for _, id in ipairs({ 78127, 79095, 79096, 78143, 78145 }) do
+    local _, it = model:FoundAt(model:Quest(id))
+    items[#items + 1] = it
+  end
   local function carrying(n)
     local set = {}
     for i = 1, n do set[items[i]] = true end
@@ -391,7 +423,10 @@ T("five library books carried (bags or bank): the route takes them to the librar
   local first = r.steps[1]
   H.ok(first and first.kind == "pickup" and first.loc.map == 1458, "first: hand in at the librarian in Undercity: " .. H.Describe(model, r))
   local handed = 0
-  for i = 1, 5 do local st = r.steps[i]; if st and st.kind == "pickup" and st.loc.map == 1458 then handed = handed + 1 end end
+  for i = 1, 5 do
+    local st = r.steps[i]
+    if st and st.kind == "pickup" and st.loc.map == 1458 then handed = handed + 1 end
+  end
   H.eq(handed, 5, "all five in one visit: " .. H.Describe(model, r))
   r = H.Plan(model, H.Progress({}), { level = 25, pos = pos, scope = scope, hasItem = carrying(4), maxSteps = 60 })
   for _, st in ipairs(r.steps) do H.no(st.kind == "pickup" and st.loc and st.loc.map == 1458, "four books: no trip to Undercity: " .. H.Describe(model, r)) end
@@ -402,9 +437,13 @@ T("Valuable Vantages (98095): place the Apothecary Vials at the three marked spo
   local objs = BBQ.Objectives.For(model, model:Quest(98095))
   H.eq(#objs, 3)
   for _, o in ipairs(objs) do
-    H.eq(o.verb, "use"); H.ok(o.marker, "a marker"); H.eq(o.useItem, 279395); H.eq(o.useName, "Apothecary Vials")
+    H.eq(o.verb, "use")
+    H.ok(o.marker, "a marker")
+    H.eq(o.useItem, 279395)
+    H.eq(o.useName, "Apothecary Vials")
   end
-  local p = H.Progress({}); p:SetLog({ H.Log(98095, false) })
+  local p = H.Progress({})
+  p:SetLog({ H.Log(98095, false) })
   local r = H.Plan(model, p, { level = 34, pos = { map = 1424, x = 74.1, y = 73.3 }, scope = { [1424] = true }, maxSteps = 300 })
   local i = H.StepIndex(r, "work", 98095)
   H.ok(i, "a work step: " .. H.Describe(model, r))
@@ -423,7 +462,11 @@ T("Valuable Vantages (98095): place the Apothecary Vials at the three marked spo
   local north = false
   for _, t in ipairs(r.steps[i].cluster.tasks) do
     H.no(t.quest == 98095 and t.obj.idx == 3, "the southern one is done")
-    if t.quest == 98095 and t.obj.idx == 2 then north = true; H.eq(t.have, 0); H.eq(t.need, 1) end
+    if t.quest == 98095 and t.obj.idx == 2 then
+      north = true
+      H.eq(t.have, 0)
+      H.eq(t.need, 1)
+    end
   end
   H.ok(north, "the northern one, 0/1")
   local said = {}
@@ -441,7 +484,9 @@ T("Discipline (99134): use the Executor's Motivator on Deathguards, one line, no
   local objs = BBQ.Objectives.For(model, q)
   H.eq(#objs, 1, "one objective")
   local o = objs[1]
-  H.eq(o.verb, "use"); H.ok(o.marker, "the log's line"); H.eq(o.useItem, q.sourceItem)
+  H.eq(o.verb, "use")
+  H.ok(o.marker, "the log's line")
+  H.eq(o.useItem, q.sourceItem)
   H.ok(o.targets["npc:1496"] and o.targets["npc:275103"], "any of the Deathguards")
   H.ok(#o.points >= 23, "everywhere they stand: " .. #o.points)
   local p = H.Progress({})
@@ -456,7 +501,9 @@ T("Discipline (99134): use the Executor's Motivator on Deathguards, one line, no
   H.no(s:find("kill Deathguard", 1, true), s)
   -- Lazy Peons (5441) stays as it was: one creature, the Blackjack used on it
   local lp = BBQ.Objectives.For(model, model:Quest(5441))
-  H.eq(#lp, 1); H.eq(lp[1].verb, "use"); H.no(lp[1].marker)
+  H.eq(#lp, 1)
+  H.eq(lp[1].verb, "use")
+  H.no(lp[1].marker)
 end)
 
 T("Crystal in the Mountains (635) starts from the Pendant of Myzrael, a rare drop held back", function()
@@ -487,17 +534,22 @@ T("Strahnbrad Mystery (95534): the Singed Note is farmed in Strahnbrad, not at t
 end)
 
 T("Strahnbrad Mystery (95534): its work step says to use dynamite or an AoE fire spell", function()
-  local p = H.Progress({}); p:SetLog({ H.Log(95534, false) })
+  local p = H.Progress({})
+  p:SetLog({ H.Log(95534, false) })
   local r = H.Plan(model, p, { level = 35, pos = { map = 1416, x = 61.0, y = 58.8 }, scope = { [1416] = true }, maxSteps = 300 })
   local tip
   for _, s in ipairs(r.steps) do
-    if s.kind == "work" and H.contains(s.quests, 95534) then tip = table.concat(s.tips or {}, " ") break end
+    if s.kind == "work" and H.contains(s.quests, 95534) then
+      tip = table.concat(s.tips or {}, " ")
+      break
+    end
   end
   H.ok(tip and tip:find("Use dynamite or an AoE fire spell", 1, true), tostring(tip) .. " / " .. H.Describe(model, r))
 end)
 
 T("Ignore on a quest in your log (Strahnbrad Mystery, 95534): no longer worked or turned in", function()
-  local p = H.Progress({}); p:SetLog({ H.Log(95534, false) })
+  local p = H.Progress({})
+  p:SetLog({ H.Log(95534, false) })
   local o = { level = 35, pos = { map = 1416, x = 61.0, y = 58.8 }, scope = { [1416] = true }, maxSteps = 300 }
   local r = H.Plan(model, p, o)
   H.ok(H.StepIndex(r, "work", 95534), "worked while not ignored")
@@ -511,7 +563,8 @@ end)
 T("Among the Faithful (92528): hide behind the Wardrobe, not kill it", function()
   local o = BBQ.Objectives.For(model, model:Quest(92528))[1]
   H.eq(o.verbText, "hide behind")
-  local p = H.Progress({}); p:SetLog({ H.Log(92528, false) })
+  local p = H.Progress({})
+  p:SetLog({ H.Log(92528, false) })
   local r = H.Plan(model, p, { level = 8, pos = { map = 2521, x = 48, y = 53 }, scope = { [2521] = true }, maxSteps = 300 })
   local i = H.StepIndex(r, "work", 92528)
   H.ok(i, "routed: " .. H.Describe(model, r))
@@ -521,10 +574,15 @@ T("Among the Faithful (92528): hide behind the Wardrobe, not kill it", function(
   H.eq(BBQ.Objectives.For(model, model:Quest(93926))[1].verbText, "talk to or inspect", "The Western Watch: Peacekeeper Vaaniel")
   local tithe = {}
   for _, o in ipairs(BBQ.Objectives.For(model, model:Quest(92679))) do tithe[o.name] = o.verbText end
-  H.eq(tithe["Aamelia Windfield"], "talk to", "Blood Tithe"); H.eq(tithe["Alvarion Windfield"], "listen to")
+  H.eq(tithe["Aamelia Windfield"], "talk to", "Blood Tithe")
+  H.eq(tithe["Alvarion Windfield"], "listen to")
   local healed, other = 0, {}
   for _, o in ipairs(BBQ.Objectives.For(model, model:Quest(94489))) do
-    if o.verbText == "heal" then healed = healed + 1 else other[#other + 1] = o.name .. ":" .. tostring(o.verb) end
+    if o.verbText == "heal" then
+      healed = healed + 1
+    else
+      other[#other + 1] = o.name .. ":" .. tostring(o.verb)
+    end
   end
   H.eq(healed, 7, "The Wounds of Betrayal: seven druids to heal")
   H.eq(table.concat(other, ","), "Jorel Windsinger:talk", "and Jorel to find")
@@ -532,7 +590,9 @@ end)
 
 T("A Last Request: log lines worded differently ('Collect and read the note', 'Raani's Favorite Feather') still count", function()
   local id
-  for _, qid in ipairs(model:QuestIds()) do if model:Quest(qid).name == "A Last Request" and model:Quest(qid).level == 8 then id = qid end end
+  for _, qid in ipairs(model:QuestIds()) do
+    if model:Quest(qid).name == "A Last Request" and model:Quest(qid).level == 8 then id = qid end
+  end
   H.ok(id, "the quest")
   local p = H.Progress({})
   p:SetLog({ H.Log(id, false, { { text = "Collect and read the note: 1/1", finished = true },
@@ -565,7 +625,10 @@ T("quest text wording: talk to, inspect, free, use on; kill quests stay kill", f
   local kills, n = 0, 0
   for _, qid in ipairs(model:QuestIds()) do
     for _, o in ipairs(BBQ.Objectives.For(model, model:Quest(qid))) do
-      if o.kind == "kill" then n = n + 1; if not o.verbText then kills = kills + 1 end end
+      if o.kind == "kill" then
+        n = n + 1
+        if not o.verbText then kills = kills + 1 end
+      end
     end
   end
   H.ok(n - kills < 250, "only a few hundred non-kill wordings out of " .. n .. ", got " .. (n - kills))
@@ -583,7 +646,8 @@ end)
 
 T("Confront Lorthuna (92646): its place to reach says to take the portal and join Elaadrin and Ayessa, not 'explore Confront Lorthuna'", function()
   local function said(lines)
-    local p = H.Progress({}); p:SetLog({ H.Log(92646, false, lines) })
+    local p = H.Progress({})
+    p:SetLog({ H.Log(92646, false, lines) })
     local r = H.Plan(model, p, { level = 35, pos = { map = 2521, x = 65, y = 50 }, scope = { [2521] = true }, maxSteps = 300 })
     local i = H.StepIndex(r, "work", 92646)
     H.ok(i, "routed: " .. H.Describe(model, r))
@@ -595,7 +659,8 @@ T("Confront Lorthuna (92646): its place to reach says to take the portal and joi
   H.eq(said({ { text = "Confront Lorthuna: 0/1", finished = false } }), words, "hand-kept words (Model.EXPLORE_WORDS)")
   H.eq(said({}), words, "no line read yet")
   -- without them: the start of the quest's objective text
-  local saved = BBQ.Model.EXPLORE_WORDS[92646]; BBQ.Model.EXPLORE_WORDS[92646] = nil
+  local saved = BBQ.Model.EXPLORE_WORDS[92646]
+  BBQ.Model.EXPLORE_WORDS[92646] = nil
   H.eq(said({ { text = "Confront Lorthuna: 0/1", finished = false } }), "Take the portal to the Rohashi Spires overhead",
     "the log names it after the quest too (in game): the quest's text")
   H.eq(said({ { text = "Portal taken: 0/1", finished = false } }), "Portal taken", "a log line of its own")
@@ -665,7 +730,9 @@ T("Samophlange Manual (3924): one page of five does not take the pages off the s
         for _, e in ipairs(BBQ.Planner.WorkTargets(s, model)) do texts[#texts + 1] = e.label .. " " .. BBQ.Planner.CountText(e.counts) end
       end
     end
-    if #texts == 0 then for i, s in ipairs(r.steps) do texts[#texts + 1] = BBQ.Planner.StepText(model, s) end end
+    if #texts == 0 then
+      for i, s in ipairs(r.steps) do texts[#texts + 1] = BBQ.Planner.StepText(model, s) end
+    end
     return table.concat(texts, " || ")
   end
   local t = run({ [PAGE] = 1 })
@@ -685,7 +752,7 @@ T("Samophlange Manual (3924): one page of five does not take the pages off the s
   H.ok(not t:find("combine", 1, true) and not t:find("collect Samophlange", 1, true), "combined: " .. t)
 end)
 
--- Books only mode -----------------------------------------------------------------------------------------------
+-- Books only mode
 local function bookQuest(id)
   local q = model:Quest(id)
   return q and (model:FoundAt(q) or BBQ.Model.NEEDS_A_BOOK[id]) and true or false
@@ -702,7 +769,11 @@ T("books only mode: nothing but books, the nearest next, anywhere; the other fac
       for _, id in ipairs(st.quests) do H.ok(bookQuest(id), "step " .. i .. " is a book: " .. BBQ.Planner.StepText(model, st)) end
     end
     if st.kind == "getitem" then
-      if st.enemyCity then enemySeen = true else H.no(enemySeen, "a book in the other faction's town before step " .. i .. ": " .. H.Describe(model, r)) end
+      if st.enemyCity then
+        enemySeen = true
+      else
+        H.no(enemySeen, "a book in the other faction's town before step " .. i .. ": " .. H.Describe(model, r))
+      end
     end
   end
   -- the first book is the nearest one: no other book this character can get is nearer
@@ -730,7 +801,9 @@ T("books only mode: to the librarian at the chosen count (10 to 15), not at 5", 
   local pos = { map = 1420, x = 60, y = 52 }
   local r = H.Plan(model, H.Progress({}), { level = 36, pos = pos, booksOnly = true, maxSteps = 60 })
   local items = {}
-  for _, st in ipairs(r.steps) do if st.kind == "getitem" and not st.enemyCity then items[#items + 1] = st.item end end
+  for _, st in ipairs(r.steps) do
+    if st.kind == "getitem" and not st.enemyCity then items[#items + 1] = st.item end
+  end
   H.ok(#items >= 12, "enough books for the test: " .. #items)
   local function carrying(n)
     local set = {}
@@ -767,7 +840,9 @@ T("books only mode: a book in a zone far above you is routed, with a warning", f
   local st = r.steps[i]
   H.eq(st.highZone and st.highZone.level, 55, "warned: a zone for about level 55")
   local said = false
-  for _, w in ipairs(st.why) do if w:find("a zone for about level 55", 1, true) then said = true end end
+  for _, w in ipairs(st.why) do
+    if w:find("a zone for about level 55", 1, true) then said = true end
+  end
   H.ok(said, "the reason says so")
   -- without books only mode it still waits (unchanged)
   r = H.Plan(model, H.Progress({}), { level = 36, pos = { map = 1422, x = 43, y = 84 }, scope = { [1422] = true }, maxSteps = 300 })
@@ -856,7 +931,10 @@ T("Brakk's Camping 101: Cooking and Skinning are routed for a skinner once Brakk
     -- Brakk no longer offers The Great Outdoors (96604, done; never flagged): noted with its other versions
     p:ObserveNotOffered(96604, brakk)
     for other in pairs(model:ExclusiveOf(96604)) do p:ObserveNotOffered(other, brakk, 96604) end
-    if offered then p:ObserveAvailable(COOK, brakk); p:ObserveAvailable(SKIN, brakk) end
+    if offered then
+      p:ObserveAvailable(COOK, brakk)
+      p:ObserveAvailable(SKIN, brakk)
+    end
     local ctx = H.Ctx(model, p, { level = 11, raceId = ORC, classId = 3, faction = "Horde",
       pos = { map = 1411, x = 52.0, y = 47.2 }, scope = { [1411] = true }, maxSteps = 40 })
     ctx.skills = skills
@@ -903,7 +981,8 @@ T("As Above, So Below and The One That Got Away: offered to an Orc by their give
     local mask = model:Quest(id).races or 0
     if id ~= COOK and mask ~= 0 and not BBQ.Util.HasBit(mask, BBQ.Eligibility.RaceBit(ORC)) then
       local st = ev:Classify(id)
-      H.ok(st ~= "available", id .. " another race's version: " .. tostring(st)); others = others + 1
+      H.ok(st ~= "available", id .. " another race's version: " .. tostring(st))
+      others = others + 1
     end
   end
   H.ok(others > 0, "other races' versions checked")
@@ -973,7 +1052,11 @@ T("drop camps are worked out once per objective and fast: Identifying the Brood'
   -- stutters in 0.9.5: each route update built its objectives anew and compared every spawn with
   -- every other one, up to 76 ms in one frame
   local O = BBQ.Objectives
-  local function obj() for _, o in ipairs(O.For(model, model:Quest(1169))) do if o.kind == "item" and #o.points > 300 then return o end end end
+  local function obj()
+    for _, o in ipairs(O.For(model, model:Quest(1169))) do
+      if o.kind == "item" and #o.points > 300 then return o end
+    end
+  end
   local a = obj()
   H.ok(a, "an item objective with hundreds of spawns")
   local t0 = os.clock()
@@ -992,7 +1075,10 @@ T("Kharanos turn-ins come before the 950-yard trip to turn in Evershine", functi
   -- first (two givers side by side there), past the turn-ins in Kharanos, whose givers stand 50-150 yards apart
   model.faction = "Alliance"
   local done = {}
-  for _, id in ipairs(model:QuestIds()) do local q = model:Quest(id); if q.level and q.level > 0 and q.level <= 5 then done[id] = true end end
+  for _, id in ipairs(model:QuestIds()) do
+    local q = model:Quest(id)
+    if q.level and q.level > 0 and q.level <= 5 then done[id] = true end
+  end
   for _, id in ipairs({ 282, 96628, 96608, 96629, 317 }) do done[id] = true end
   local p = H.Progress(done)
   p:SetLog({ H.Log(313, true, {}), H.Log(318, true, {}), H.Log(98321, true, {}), H.Log(98323, true, {}),
@@ -1030,10 +1116,10 @@ T("The Way of the Hunter (92482) is for hunters: its class mask also has Paladin
 end)
 
 T("strict, everywhere: This Is Spinal Axe with only a crafted item left doesn't hold the lowest open level at 10", function()
-  -- a level 36 undead paladin in Desolace, strict, scope everywhere, 26 quests in the log. This Is
-  -- Spinal Axe (96874, level 10) has only Rough Grinding Stone left (crafted, nowhere in the data), so it has no step;
-  -- it set the lowest open level to 10, every other quest scored as just as high, and the level-30 turn-in of
-  -- Alliance Relations nearby came first instead of the level-23 quests.
+  -- a level 36 undead paladin in Desolace, strict, scope everywhere, 26 quests in the log
+  -- This Is Spinal Axe (96874, level 10) only has Rough Grinding Stone left (crafted, nowhere in the data), so no step. it still
+  -- set the lowest open level to 10, everything else scored the same, and the level-30 turn-in of Alliance Relations came
+  -- before the level-23 quests
   local LOGIDS = { 95534, 6571, 1362, 96874, 515, 676, 557, 503, 1432, 6521, 1068, 1095, 1088, 185, 190, 575, 194, 1153,
     4841, 1147, 5361, 1066, 1196, 1131, 97985, 1164 }
   local COMPLETE = { [1362] = true, [1432] = true, [1095] = true, [1153] = true, [5361] = true, [97985] = true }
@@ -1108,7 +1194,11 @@ T("Cozy Sleeping Bag: offered from level 16, and a run follows its chain across 
       transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, maxSteps = 10 })
     return BBQ.Eligibility.New(ctx):Evaluate(), ctx
   end
-  local function bag(list) for _, e in ipairs(list) do if e.bag then return e end end end
+  local function bag(list)
+    for _, e in ipairs(list) do
+      if e.bag then return e end
+    end
+  end
   local eval = evalAt(15)
   H.no(bag(CR.Offers(model, eval, { level = 15 })), "level 15: not yet")
   local ctx
@@ -1221,7 +1311,9 @@ T("zone by level: Durotar, the northern Barrens, a zone in between, back to the 
     if eval.state[id] == "available" then
       crumbs[#crumbs + 1] = id
       local ends = false
-      for _, p in ipairs(model:EndPoints(model:Quest(id))) do if p.map == 1413 then ends = true end end
+      for _, p in ipairs(model:EndPoints(model:Quest(id))) do
+        if p.map == 1413 then ends = true end
+      end
       H.ok(ends, "a pickup only when it is turned in in the Barrens: " .. tostring(model:Quest(id).name))
     end
   end
@@ -1248,7 +1340,8 @@ T("the first evaluation of a new model pauses through its one-off work too (ques
   -- /bbq perf after a reload: "evaluate 544 over 32 frames": about 17 ms a frame, because the
   -- quest list (427 ms offline) and the indexes (187 ms) were built in one call before the evaluation's first pause
   local fresh = BBQ.Model.New(LiveData(), { { "forever", BBQ.FOREVER_OVERRIDES } }, {})
-  local p = H.Progress({}); p:SetLog({})
+  local p = H.Progress({})
+  p:SetLog({})
   local ctx = H.Ctx(fresh, p, { level = 19, raceId = 2, classId = 3, faction = "Horde" })
   local pauses, longest, last = 0, 0, os.clock()
   local co = coroutine.create(function()
@@ -1261,13 +1354,18 @@ T("the first evaluation of a new model pauses through its one-off work too (ques
     end)
   end)
   local ok, eval = coroutine.resume(co)
-  while coroutine.status(co) ~= "dead" do ok, eval = coroutine.resume(co); H.ok(ok, tostring(eval)) end
+  while coroutine.status(co) ~= "dead" do
+    ok, eval = coroutine.resume(co)
+    H.ok(ok, tostring(eval))
+  end
   local n = #fresh:QuestIds()
   H.ok(pauses > n / 5 + n / 20, string.format("paused in the quest list and indexes too: %d pauses for %d quests", pauses, n))
   H.note(string.format("cold evaluation: %d pauses, longest stretch between two %.1f ms", pauses, longest))
   local again = BBQ.Eligibility.New(ctx):Evaluate()
   local diff = 0
-  for id, st in pairs(again.state) do if eval.state[id] ~= st then diff = diff + 1 end end
+  for id, st in pairs(again.state) do
+    if eval.state[id] ~= st then diff = diff + 1 end
+  end
   H.eq(diff, 0, "the same states as an evaluation at once")
   H.ok(fresh.index.built and #fresh:RequiredBy(870) > 0, "the indexes published whole")
 end)
@@ -1281,7 +1379,8 @@ T("a walking re-plan pauses often enough: no stretch between two pauses over 10 
     local sp = model:StartPoints(q)[1]
     if sp and q.level and q.level <= 17 and (sp.map == 1411 or sp.map == 1413 or sp.map == 1454) then done[id] = true end
   end
-  local p = H.Progress(done); p:SetLog({})
+  local p = H.Progress(done)
+  p:SetLog({})
   local base = H.Ctx(model, p, { level = 21, raceId = ORC, classId = 3, faction = "Horde", pos = { map = 1442, x = 39.6, y = 49.9 },
     transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, maxSteps = 30 })
   local log = {}
@@ -1308,7 +1407,10 @@ T("a walking re-plan pauses often enough: no stretch between two pauses over 10 
       end
       local co = coroutine.create(function() return BBQ.Planner.Plan(model, ctx) end)
       local ok, r
-      repeat ok, r = coroutine.resume(co); H.ok(ok, tostring(r)) until coroutine.status(co) == "dead"
+      repeat
+        ok, r = coroutine.resume(co)
+        H.ok(ok, tostring(r))
+      until coroutine.status(co) == "dead"
       H.ok(#r.steps > 5, preset .. "/" .. scope .. ": a route")
       H.ok(longest <= 10, string.format("%s/%s: longest stretch between two pauses %.0f ms (%d pauses)", preset, scope, longest, pauses))
       H.note(string.format("%s/%s: %d steps, %d pauses, longest stretch %.0f ms", preset, scope, #r.steps, pauses, longest))
@@ -1342,14 +1444,18 @@ T("a focused route (on the way to the next zone, a run) weighs only its own ques
     local sp = model:StartPoints(q)[1]
     if sp and q.level and q.level <= 17 and (sp.map == 1411 or sp.map == 1413 or sp.map == 1454) then done[id] = true end
   end
-  local p = H.Progress(done); p:SetLog({})
+  local p = H.Progress(done)
+  p:SetLog({})
   local base = H.Ctx(model, p, { level = 21, raceId = ORC, classId = 3, faction = "Horde", pos = { map = 1413, x = 51.5, y = 30.3 },
     transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports, maxSteps = 30 })
   base.actual = BBQ.Eligibility.New(base):Evaluate()
   local focus, n = {}, 0
   for _, id in ipairs(base.actual.byState.available) do
     local sp = model:StartPoints(model:Quest(id))[1]
-    if sp and sp.map == 1413 and n < 3 then focus[id] = true; n = n + 1 end
+    if sp and sp.map == 1413 and n < 3 then
+      focus[id] = true
+      n = n + 1
+    end
   end
   local function run(f)
     local ctx = {}
@@ -1408,7 +1514,11 @@ T("An Apple Treat (91738) is routed only while you carry a Thunder Applejack (Ap
   end
   local function picks(r)
     for _, s in ipairs(r.steps) do
-      if s.kind == "pickup" then for _, q in ipairs(s.quests) do if q == 91738 then return true end end end
+      if s.kind == "pickup" then
+        for _, q in ipairs(s.quests) do
+          if q == 91738 then return true end
+        end
+      end
     end
     return false
   end

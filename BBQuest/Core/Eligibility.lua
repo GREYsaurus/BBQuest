@@ -1,14 +1,11 @@
 -- BB Quest: quest state for one character (completed, available, blocked ... and why)
 -- Copyright (C) 2026 BB Quest contributors. Adapted from Questwarden's Completionist:Classify (C) 2026 GREYsaurus.
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Classify(id) -> state, info. States (BBQ.STATE_TEXT): completed, inprogress, ready, available, blocked_prereq,
--- blocked_level, ineligible, excluded, unavailable, unknown, missing. `info` explains: reason, kind, flags, opensAt
--- (level), needs (prerequisite ids still missing, with AND/OR kept apart), evidence.
--- Prerequisite semantics are preserved: preAll = every one, preAny = at least one; exclusive branches close the
--- other side once one is taken; a breadcrumb closes once its target quest is taken or done and is never required.
--- A quest whose prerequisites can never be met by this character (ineligible / other branch) is "unavailable", so
--- impossible branches are not shown as ordinary missing work.
+-- Classify(id) -> state, info. states are in BBQ.STATE_TEXT. info has the why: reason, kind, flags, opensAt (level),
+-- needs (missing prerequisite ids, AND/OR kept apart), evidence
+-- preAll = every one, preAny = at least one. taking one exclusive branch closes the other. a breadcrumb closes once its
+-- target is taken or done, and is never required
+-- if the prerequisites can never be met it's "unavailable", so it doesn't look like normal missing work
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -22,11 +19,10 @@ BBQ.Eligibility = E
 E.DEFAULT_AHEAD = 3 -- quests more than this many levels above the character wait (setting "difficulty")
 
 -- ctx: { model, progress, level, raceId, classId, faction, include = {kind = bool}, ignored = {[id] = true},
---        ignoredZones = {[uiMap] = true} (this character's zone ignore list),
---        carried = {[item id] = true} (the NEEDS_CARRIED items in your bags),
---        ahead = n, projected = {[id] = true} (route simulation: treated as completed),
---        skills = {[skill line id] = rank} (professions the character has; nil: not known, profession quests are not
---        filtered) }
+--        ignoredZones = {[uiMap] = true},
+--        carried = {[item id] = true} (the NEEDS_CARRIED items in the bags),
+--        ahead = n, projected = {[id] = true} (route simulation, counts as completed),
+--        skills = {[skill line id] = rank} (nil: not known, so profession quests aren't filtered) }
 function E.New(ctx)
   local self = setmetatable({ ctx = ctx, memo = {}, busy = {} }, E)
   self.include = ctx.include or EMPTY
@@ -83,15 +79,28 @@ local ALLIANCE_BITS = { 1, 3, 4, 7, 33 } -- Human, Dwarf, Night Elf, Gnome, (For
 local HORDE_BITS = { 2, 5, 6, 8, 10, 34 }
 local function sideOf(mask)
   local a, h = false, false
-  for _, b in ipairs(ALLIANCE_BITS) do if U.HasBit(mask, b) then a = true end end
-  for _, b in ipairs(HORDE_BITS) do if U.HasBit(mask, b) then h = true end end
-  if a and not h then return "Alliance" elseif h and not a then return "Horde" end
+  for _, b in ipairs(ALLIANCE_BITS) do
+    if U.HasBit(mask, b) then a = true end
+  end
+  for _, b in ipairs(HORDE_BITS) do
+    if U.HasBit(mask, b) then h = true end
+  end
+  if a and not h then
+    return "Alliance"
+  elseif h and not a then
+    return "Horde"
+  end
 end
 
 -- Whether only NPCs friendly to the other faction start the quest (QuestieDB's friendlyToFaction "A", "H" or "AH").
 -- Not when an object or item can start it, or when any giver's faction is unknown.
 local function otherFactionOnly(model, q, faction)
-  local letter = faction == "Alliance" and "A" or faction == "Horde" and "H" or nil
+  local letter
+  if faction == "Alliance" then
+    letter = "A"
+  elseif faction == "Horde" then
+    letter = "H"
+  end
   local npcs = model:StartNpcs(q) -- with the other faction's twin (the librarians)
   if not letter or #npcs == 0 or #(q.startObjects or EMPTY) > 0 or #(q.startItems or EMPTY) > 0 then return false end
   for _, id in ipairs(npcs) do
@@ -133,10 +142,9 @@ function E:Classify(id)
   return state, info
 end
 
--- A giver offered the quest to this character although the data's race mask leaves its race out: the game decides
--- (As Above, So Below and The One That Got Away offered to an Orc in Tirisfal). Not when another
--- quest of that name is for this race: an offer noted by title alone (the greeting window) is that one, not every
--- race's version (Camping 101: Cooking).
+-- a giver offered it even though the race mask says no, so trust the game (As Above, So Below and The One That Got
+-- Away, offered to an Orc in Tirisfal)
+-- careful: an offer noted by title alone means my race's version, not every race's (Camping 101: Cooking)
 function E:OfferedAnyway(id, q)
   local ctx, model = self.ctx, self.ctx.model
   if not (ctx.progress.Offered and ctx.progress:Offered(id)) then return false end
@@ -150,10 +158,14 @@ end
 
 -- Are this quest's prerequisites done (every one of preAll, one of preAny)?
 function E:PrereqsDone(q)
-  for _, p in ipairs(q.preAll or EMPTY) do if self:Done(p) ~= true then return false end end
+  for _, p in ipairs(q.preAll or EMPTY) do
+    if self:Done(p) ~= true then return false end
+  end
   local any = q.preAny or EMPTY
   if #any == 0 then return true end
-  for _, p in ipairs(any) do if self:Done(p) == true then return true end end
+  for _, p in ipairs(any) do
+    if self:Done(p) == true then return true end
+  end
   return false
 end
 
@@ -171,8 +183,11 @@ function E:classify(id)
     return "ineligible", { reason = "race" }
   end
   r = restricted(q.classes, ctx.classId)
-  if r == nil then return "unknown", { reason = "class restriction, your class is not known" }
-  elseif r then return "ineligible", { reason = "class" } end
+  if r == nil then
+    return "unknown", { reason = "class restriction, your class is not known" }
+  elseif r then
+    return "ineligible", { reason = "class" }
+  end
   -- a class quest: its QuestSort names the class. It decides when the record has no class mask, or a mask with
   -- that class and others too: The Way of the Hunter (92482, Hunter) has Paladin, Priest and Warlock in its mask
   -- (an undead paladin was sent for it). A mask without the sort's class stands.
@@ -192,10 +207,9 @@ function E:classify(id)
     local complete = ctx.projectedComplete and ctx.projectedComplete[id] or ctx.progress:IsComplete(id)
     return complete and "ready" or "inprogress", { evidence = evidence }
   end
-  -- not offered in this game (Questie's list). World-event quests: only while their event runs, whatever the
-  -- seasonal / event settings. ctx.eventState(id) is Questie's live answer ("active" / "inactive", nil when Questie
-  -- does not know the quest or is not loaded); without it, Questie's hidden list stands (it hides an event's quests
-  -- while the event is not running).
+  -- not offered in this game (Questie's list). world event quests only while their event runs, whatever the settings say
+  -- ctx.eventState(id) is Questie's live answer: "active" / "inactive", nil when it doesn't know or isn't loaded. then the
+  -- hidden list decides, and that hides event quests while the event is off
   local never = model.notOffered and model.notOffered[id]
   if never then return "unavailable", { reason = never.reason, source = never.source } end
   local hidden = model:IsHidden(id)
@@ -245,7 +259,10 @@ function E:classify(id)
   if #any > 0 then
     local ok, possible = false, false
     for _, p in ipairs(any) do
-      if self:Done(p) == true then ok = true break end
+      if self:Done(p) == true then
+        ok = true
+        break
+      end
       if not PERMANENT[(self:Classify(p))] then possible = true end
     end
     if not ok then
@@ -260,23 +277,30 @@ function E:classify(id)
   local offered = #needs > 0 and ctx.progress.Offered and ctx.progress:Offered(id)
   -- not while something it needs is in your quest log: that is not done (a note from a title shared by a chain)
   for _, n in ipairs(offered and needs or EMPTY) do
-    for _, p in ipairs(n.any or { n.id }) do if self:InLog(p) then offered = nil end end
+    for _, p in ipairs(n.any or { n.id }) do
+      if self:InLog(p) then offered = nil end
+    end
   end
   if offered then info.offeredBy, needs, permanent = offered, EMPTY, nil end
   if permanent then
     info.reason, info.other = "needs a quest this character can no longer do", permanent
     return "unavailable", info
   end
-  if self.ignored[id] then info.reason = "ignored by you"; return "excluded", info end
+  if self.ignored[id] then
+    info.reason = "ignored by you"
+    return "excluded", info
+  end
   -- a zone you ignore: quests given only there (not one you have taken: that stays yours to finish)
   if next(self.ignoredZones) and not self:InLog(id) and E.OnlyInZones(model, q, self.ignoredZones) then
-    info.reason = "zone ignored by you"; return "excluded", info
+    info.reason = "zone ignored by you"
+    return "excluded", info
   end
   -- Camping 101 for a profession this character has: part of the camping start every race gets (talk to its
   -- trainer), routed with profession quests off too (Camping 101: Skinning, for a skinner)
   local camp = kind == "profession" and ctx.skills and model:CampingSkill(q)
   if kind and not self.include[kind] and not flags.outside and not (camp and ctx.skills[camp]) then
-    info.reason = "kind"; return "excluded", info
+    info.reason = "kind"
+    return "excluded", info
   end
   -- profession quests: only for professions this character has, at the rank the quest asks for
   if kind == "profession" and ctx.skills then
@@ -290,8 +314,14 @@ function E:classify(id)
       return "excluded", info
     end
   end
-  if done == nil then info.reason = "the client cannot report completion"; return "unknown", info end
-  if #needs > 0 then info.reason = "prerequisite"; return "blocked_prereq", info end
+  if done == nil then
+    info.reason = "the client cannot report completion"
+    return "unknown", info
+  end
+  if #needs > 0 then
+    info.reason = "prerequisite"
+    return "blocked_prereq", info
+  end
   -- a quest that only shows while you carry an item (Data/ForeverOverrides.lua NEEDS_CARRIED): waits for the item
   local carried = (BBQ.NEEDS_CARRIED or EMPTY)[id]
   if carried and not (ctx.carried and ctx.carried[carried.item]) then
@@ -299,21 +329,35 @@ function E:classify(id)
     return "blocked_prereq", info
   end
   local level = ctx.level or 1
-  if q.reqLevel and q.reqLevel > level then info.opensAt = q.reqLevel; info.reason = "required level"; return "blocked_level", info end
+  if q.reqLevel and q.reqLevel > level then
+    info.opensAt = q.reqLevel
+    info.reason = "required level"
+    return "blocked_level", info
+  end
   -- a found quest (a library book) is no fight: only its required level counts, not the difficulty setting. Likewise
   -- the Cozy Sleeping Bag chain (ClassRun.CHAINS): objects to click, rated level 22 to 32, needing level 14; and a
   -- holiday's errands, rated 60
   local chain = BBQ.ClassRun and BBQ.ClassRun.chainOf[id]
   if q.level and q.level > 0 and q.level > level + self.ahead and not model:FoundAt(q) and not chain
     and not (model:IsHolidayErrand(q) and model:WithinReach(q, level, self.yield)) then
-    info.opensAt = q.level - self.ahead; info.reason = "difficulty"; return "blocked_level", info
+    info.opensAt = q.level - self.ahead
+    info.reason = "difficulty"
+    return "blocked_level", info
   end
   local d = flags.dungeon
-  if d and d.min and d.min > level and not flags.outside then info.opensAt = d.min; info.reason = "dungeon level"; return "blocked_level", info end
+  if d and d.min and d.min > level and not flags.outside then
+    info.opensAt = d.min
+    info.reason = "dungeon level"
+    return "blocked_level", info
+  end
   if #model:StartPoints(q) == 0 then
     local item = model:StarterItem(q)
-    if item then info.starter = item
-    else info.reason = "no known quest giver position"; return "missing", info end
+    if item then
+      info.starter = item
+    else
+      info.reason = "no known quest giver position"
+      return "missing", info
+    end
   end
   if #model:EndPoints(q) == 0 then info.noTurnIn = true end
   return "available", info
@@ -333,7 +377,10 @@ function E:Evaluate(yield)
     out.state[id], out.info[id] = s, info
     out.counts[s] = (out.counts[s] or 0) + 1
     local l = out.byState[s]
-    if not l then l = {}; out.byState[s] = l end
+    if not l then
+      l = {}
+      out.byState[s] = l
+    end
     l[#l + 1] = id
   end
   self.yield = nil
@@ -351,7 +398,10 @@ function E.Explain(model, state, info)
         parts[#parts + 1] = "turn in " .. (q and q.name or ("quest " .. n.id))
       elseif n.any then
         local names = {}
-        for _, p in ipairs(n.any) do local q = model:Quest(p); names[#names + 1] = q and q.name or ("quest " .. p) end
+        for _, p in ipairs(n.any) do
+          local q = model:Quest(p)
+          names[#names + 1] = q and q.name or ("quest " .. p)
+        end
         parts[#parts + 1] = "turn in one of: " .. table.concat(names, " / ")
       end
     end

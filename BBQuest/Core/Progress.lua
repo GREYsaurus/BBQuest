@@ -1,12 +1,11 @@
 -- BB Quest: completion evidence and the quest log, per character
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Completion is tri-state: true (done), false (the server says not done), nil (unknown). Evidence, strongest first:
---   1. the player's own mark (Store.manual: "done" / "notdone"), shown as such;
---   2. a turn-in this addon observed for this character (QUEST_TURNED_IN, Store.observed);
---   3. the server's completion flag (C_QuestLog.IsQuestFlaggedCompleted), when the client has the API.
--- Without the API and without (1)/(2) a quest is UNKNOWN, never "incomplete". A false server flag is reported as
--- "not completed per server" - repeatable and some event quests never keep their flag (see docs).
+-- completion is true (done), false (the server says no) or nil (unknown). strongest first:
+--   1. the player's own mark (Store.manual: "done" / "notdone")
+--   2. a turn-in the addon saw on this character (QUEST_TURNED_IN, Store.observed)
+--   3. the server's flag (C_QuestLog.IsQuestFlaggedCompleted), when the client has it
+-- none of those = unknown, never "incomplete". and a false flag isn't proof: repeatable and some event quests never keep
+-- theirs
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -44,13 +43,19 @@ end
 function Progress:SetLog(entries)
   local log, n = {}, 0
   for _, e in ipairs(entries or EMPTY) do
-    if e.id then log[e.id] = e; n = n + 1 end
+    if e.id then
+      log[e.id] = e
+      n = n + 1
+    end
   end
   self.log, self.logCount = log, n
 end
 
 function Progress:InLog(id) return self.log[id] ~= nil end
-function Progress:IsComplete(id) local e = self.log[id]; return e ~= nil and e.complete == true end
+function Progress:IsComplete(id)
+  local e = self.log[id]
+  return e ~= nil and e.complete == true
+end
 function Progress:Entry(id) return self.log[id] end
 
 -- The log line about `name` (an NPC, object or item name), or nil.
@@ -71,14 +76,25 @@ local function line(e, name)
   -- Feather" is "Raani's Favorite Feather"): the one line sharing the most of its words (4 letters or more), when
   -- exactly one line shares the most
   local words = {}
-  for w in lname:gmatch("[%a']+") do if #w >= 4 then words[w] = true end end
+  for w in lname:gmatch("[%a']+") do
+    if #w >= 4 then words[w] = true end
+  end
   if not next(words) then return nil end
   local best, bestN, tie = nil, 0, false
   for _, o in ipairs(e.objectives or EMPTY) do
     if type(o.text) == "string" then
       local n, seen = 0, {}
-      for w in o.text:lower():gmatch("[%a']+") do if words[w] and not seen[w] then seen[w] = true; n = n + 1 end end
-      if n > bestN then best, bestN, tie = o, n, false elseif n > 0 and n == bestN then tie = true end
+      for w in o.text:lower():gmatch("[%a']+") do
+        if words[w] and not seen[w] then
+          seen[w] = true
+          n = n + 1
+        end
+      end
+      if n > bestN then
+        best, bestN, tie = o, n, false
+      elseif n > 0 and n == bestN then
+        tie = true
+      end
     end
   end
   return not tie and best or nil
@@ -157,7 +173,10 @@ function Progress:UnnamedLine(id, names)
   if not e then return nil end
   if e.complete then return true end
   local claimed = {}
-  for _, n in ipairs(names or EMPTY) do local o = line(e, n); if o then claimed[o] = true end end
+  for _, n in ipairs(names or EMPTY) do
+    local o = line(e, n)
+    if o then claimed[o] = true end
+  end
   local left
   for _, o in ipairs(e.objectives or EMPTY) do
     if not claimed[o] then
@@ -182,10 +201,10 @@ function Progress:Talked(id, npcId)
   return t ~= nil and t[id] ~= nil and t[id][npcId] == true
 end
 
--- Quests a giver did not offer when you talked to it, per character: { npc = creature id, via = the quest the giver
--- was asked for (itself, or another version of it: a branch you can do only one of) }. The game keeps a quest away
--- from its giver once you did it, even where it never reports it as done: Camping 101: Blacksmithing done in Tirisfal,
--- neither version flagged, Brakk in Durotar did not offer 97900. Cleared when a giver offers it.
+-- quests a giver didn't offer when I talked to it: { npc = creature id, via = the quest it was asked for (this one, or
+-- another version of it) }. the game keeps a done quest away from its giver even when it never reports it as done
+-- Camping 101: Blacksmithing done in Tirisfal, neither version flagged, and Brakk in Durotar didn't offer 97900
+-- cleared when a giver does offer it
 function Progress:ObserveNotOffered(id, npcId, via)
   local t = self.store.notOffered or {}
   self.store.notOffered = t

@@ -34,7 +34,9 @@ function Replay(text, steps, why)
     if o.scope == "continent" then
       local m = model:Map(o.pos.map)
       scope = {}
-      for id, mm in pairs(data.maps) do if m and mm.continent == m.continent then scope[id] = true end end
+      for id, mm in pairs(data.maps) do
+        if m and mm.continent == m.continent then scope[id] = true end
+      end
     else
       scope = { [o.pos.map] = true } -- zone (Zone by level: replaced below by the zone it picks)
     end
@@ -70,7 +72,9 @@ function Replay(text, steps, why)
   -- notes for the quests in the log and the one asked about (the route has one for every library book)
   local inLog = {}
   for _, e in ipairs(o.log) do inLog[e.id] = true end
-  for id, note in pairs(r.notes or {}) do if inLog[id] or id == why then add("note " .. id .. ": " .. note) end end
+  for id, note in pairs(r.notes or {}) do
+    if inLog[id] or id == why then add("note " .. id .. ": " .. note) end
+  end
   if why then
     local ev = r.actual
     local st = ev.state[why]

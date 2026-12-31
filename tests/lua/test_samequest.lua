@@ -20,7 +20,9 @@ end
 local function targetsOf(m, r)
   local out = {}
   for i, s in ipairs(r.steps) do
-    if s.kind == "work" then for _, e in ipairs(BBQ.Planner.WorkTargets(s)) do out[e.label] = i end end
+    if s.kind == "work" then
+      for _, e in ipairs(BBQ.Planner.WorkTargets(s)) do out[e.label] = i end
+    end
   end
   return out
 end

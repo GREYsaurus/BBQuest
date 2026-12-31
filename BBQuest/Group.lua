@@ -1,10 +1,7 @@
--- BB Quest: play together, the client side (Core/Together.lua has the message format)
+-- BB Quest: play together, the client side (message format: Core/Together.lua)
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- In a party or raid, BB's Tour Guide sends your quest log (quest ids only) to the group as an addon message when it
--- changes, and reads the logs other members' guides send. The route then puts the quests you share first
--- (Planner: ctx.together). Nothing is sent outside a group, or with "Play together" switched off. Nothing is
--- whispered, posted in chat or sent to anyone outside the group.
+-- sends my quest ids to the party or raid as an addon message when the log changes, and reads the others'. the route then
+-- puts shared quests first (Planner: ctx.together). nothing is sent outside a group or with "Play together" off
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -38,9 +35,15 @@ function G.Members()
   local raid = IsInRaid and IsInRaid() or (GetNumRaidMembers and GetNumRaidMembers() > 0)
   if raid then
     local n = (GetNumGroupMembers and GetNumGroupMembers()) or (GetNumRaidMembers and GetNumRaidMembers()) or 0
-    for i = 1, n do local name = UnitName("raid" .. i); if name then out[shortName(name)] = true end end
+    for i = 1, n do
+      local name = UnitName("raid" .. i)
+      if name then out[shortName(name)] = true end
+    end
   else
-    for i = 1, 4 do local name = UnitName("party" .. i); if name then out[shortName(name)] = true end end
+    for i = 1, 4 do
+      local name = UnitName("party" .. i)
+      if name then out[shortName(name)] = true end
+    end
   end
   local me = UnitName and UnitName("player")
   if me then out[me] = nil end
@@ -67,8 +70,11 @@ function G.SendSoon(request)
   if request then G.wantRequest = true end
   if G.pending then return end
   G.pending = true
-  if C_Timer and C_Timer.After then C_Timer.After(G.SEND_DELAY, function() ns.SafeCall("bbq-group", G.SendLog) end)
-  else G.SendLog() end
+  if C_Timer and C_Timer.After then
+    C_Timer.After(G.SEND_DELAY, function() ns.SafeCall("bbq-group", G.SendLog) end)
+  else
+    G.SendLog()
+  end
 end
 
 -- Runtime: the quest log changed (or was read for the first time).
@@ -114,8 +120,11 @@ function G.OnMessage(prefix, text, _, sender)
   local name = shortName(sender)
   if not name or G.IsMe(sender) then return end
   local what = G.inbox:Add(name, text)
-  if what == "request" then G.SendSoon()
-  elseif what == "log" then R.Schedule(false, "group") end
+  if what == "request" then
+    G.SendSoon()
+  elseif what == "log" then
+    R.Schedule(false, "group")
+  end
 end
 
 function G.RosterChanged()
@@ -128,7 +137,11 @@ end
 
 -- Switched off: forget what the others sent (they stop hearing from you too).
 function G.SetOn(on)
-  if not on then G.inbox = T.NewInbox() else G.SendSoon(true) end
+  if not on then
+    G.inbox = T.NewInbox()
+  else
+    G.SendSoon(true)
+  end
 end
 
 local ev = CreateFrame("Frame")

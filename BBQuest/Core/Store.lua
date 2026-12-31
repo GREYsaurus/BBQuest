@@ -1,18 +1,13 @@
 -- BB Quest: saved variables, versioned migrations and imports
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Where things live (BBQuest.toc):
---   BBQuestDB.completionist      (account): settings, the migration log;
---   BBQuestCharDB.completionist  (per character): manual marks, observed turn-ins, ignored quests, ignored zones
---                                (ignoredZones), last route.
--- Migrations are numbered steps run in order from the stored schema to Store.SCHEMA. Rules:
---   * non-destructive: a step adds or converts; it never deletes a key it does not own, and a converted old value is
---     kept under `legacy` until the user resets;
---   * idempotent: every step checks before it changes, so running it twice (or on a half-migrated table after an
---     error) gives the same result;
---   * logged: each step that ran is appended to `migrations` with the version.
--- Import (runs once per character unless asked again, and only fills what is missing): Questwarden's excluded
--- categories and skipped item pickups of QuestwardenCharDB.completionist - ImportQuestwarden.
+--   BBQuestDB.completionist      (account): settings, the migration log
+--   BBQuestCharDB.completionist  (character): manual marks, observed turn-ins, ignored quests and zones, last route
+-- migrations are numbered steps from the stored schema up to Store.SCHEMA. rules for writing one:
+--   never delete a key it doesn't own. converted old values stay under `legacy` until the user resets
+--   check before changing, so running it twice (or after an error halfway) is safe
+--   every step that ran goes into `migrations` with the version
+-- ImportQuestwarden: excluded categories and skipped pickups from QuestwardenCharDB.completionist. once per character
+-- unless asked again, only fills what's missing
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -71,7 +66,11 @@ local ACCOUNT_STEPS = {
     if s.levelBand ~= nil then
       a.legacy = a.legacy or {}
       if a.legacy.levelBand == nil then a.legacy.levelBand = s.levelBand end
-      if s.levelBand <= 2 then s.preset = "strict" elseif s.levelBand >= 8 then s.preset = "travel" end
+      if s.levelBand <= 2 then
+        s.preset = "strict"
+      elseif s.levelBand >= 8 then
+        s.preset = "travel"
+      end
       s.levelBand = nil
     end
   end,
@@ -107,7 +106,11 @@ local CHAR_STEPS = {
       if c.legacy.ignoredList == nil then c.legacy.ignoredList = U.Copy(ig) end
       local set = {}
       for k, v in pairs(ig) do
-        if type(k) == "number" and type(v) == "number" and k <= #ig then set[v] = true else set[k] = v end
+        if type(k) == "number" and type(v) == "number" and k <= #ig then
+          set[v] = true
+        else
+          set[k] = v
+        end
       end
       c.ignored = set
     end
@@ -120,7 +123,11 @@ local CHAR_STEPS = {
     local from = a and a.settings or Store.DEFAULTS
     local s = c.settings or {}
     for k in pairs(Store.CHAR_KEYS) do
-      if s[k] == nil then local v = from[k]; if v == nil then v = Store.DEFAULTS[k] end; s[k] = v end
+      if s[k] == nil then
+        local v = from[k]
+        if v == nil then v = Store.DEFAULTS[k] end
+        s[k] = v
+      end
     end
     s.include = s.include or U.Copy((a and a.settings and a.settings.include) or Store.DEFAULT_INCLUDE)
     U.FillMissing(s.include, Store.DEFAULT_INCLUDE)
@@ -169,7 +176,10 @@ function Store.Settings()
   if not Store.newer then
     -- one read-through view: this character's own settings (CHAR_KEYS, include) over the account's
     if not Store.view then
-      local function cs() local c = Store.char; return c and c.settings end
+      local function cs()
+        local c = Store.char
+        return c and c.settings
+      end
       local include = setmetatable({}, { __index = function(_, k)
         local s = cs()
         local v = s and s.include and s.include[k]
@@ -188,8 +198,16 @@ function Store.Settings()
     return Store.view
   end
   local s = a.settings
-  local include = setmetatable({}, { __index = function(_, k) local v = s.include and s.include[k]; if v == nil then return Store.DEFAULT_INCLUDE[k] end return v end })
-  return setmetatable({ include = include }, { __index = function(_, k) local v = s[k]; if v == nil then return Store.DEFAULTS[k] end return v end })
+  local include = setmetatable({}, { __index = function(_, k)
+    local v = s.include and s.include[k]
+    if v == nil then return Store.DEFAULT_INCLUDE[k] end
+    return v
+  end })
+  return setmetatable({ include = include }, { __index = function(_, k)
+    local v = s[k]
+    if v == nil then return Store.DEFAULTS[k] end
+    return v
+  end })
 end
 
 -- Changes a setting: this character's own for CHAR_KEYS (and the account's, the default for characters set up
@@ -211,7 +229,7 @@ function Store.ResetChar(char)
   return old
 end
 
--- Questwarden import ---------------------------------------------------------------------------------------------
+-- Questwarden import
 
 -- QuestwardenCharDB is per character; its completionist record may sit at the top or under a character key
 -- ("Name - Realm"). Returns the record or nil.
@@ -246,7 +264,10 @@ function Store.ImportQuestwarden(G, charKey, force)
     end
   end
   for id, v in pairs(rec.itemSkipped or EMPTY) do
-    if type(id) == "number" and v and c.itemSkipped[id] == nil then c.itemSkipped[id] = true; report.items = report.items + 1 end
+    if type(id) == "number" and v and c.itemSkipped[id] == nil then
+      c.itemSkipped[id] = true
+      report.items = report.items + 1
+    end
   end
   c.imports = c.imports or {}
   c.imports.questwarden = { at = (time and time()) or 0, kinds = report.kinds, items = report.items }

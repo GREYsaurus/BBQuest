@@ -1,20 +1,15 @@
--- BB Quest: dungeon runs - "you will soon outlevel this dungeon"
+-- BB Quest: dungeon runs, "you will soon outlevel this dungeon"
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Pure functions (no WoW API):
---   * DungeonRun.Suggestions: dungeons (not raids) near the top of their level range (Data/Dungeons.lua
---     DUNGEON_LEVELS): from WINDOW levels below the top level on, while this character still has quests there (no
---     faction rule: a city dungeon of the other faction is offered when it has a quest for you, like An Ancient Grudge
---     in the Hall of Thanes for the Horde), and it was not declined. Past the top level a dungeon is still listed
---     (marked as outleveled) but not offered in the popup.
---   * DungeonRun.Chain: the quests a run routes: the dungeon's open quests and every prerequisite still to do, on any
---     map (a run ignores the route's area and level band).
---   * DungeonRun.Inside: what to do inside the dungeon, from the quest log;
---   * DungeonRun.Next: the dungeon coming up next (not suggested yet), for the route view;
---   * DungeonRun.Find: a dungeon's entry by name.
--- "Open" means this character can still do it: available, in the log, ready to turn in, given inside the dungeon (no
--- giver in the data, but open in every other way), or waiting for a prerequisite that is itself doable now. Quests
--- above your level, for another faction, race or class, closed or not offered in this game are not open.
+-- no WoW API here
+--   Suggestions  dungeons (not raids) near the top of their level range (DUNGEON_LEVELS in Data/Dungeons.lua), from
+--                WINDOW levels below the top, if there are quests left and it wasn't declined. no faction rule: An
+--                Ancient Grudge puts the Hall of Thanes on the list for the Horde. outleveled ones are listed, not offered
+--   Chain        the quests a run routes: open ones plus every prerequisite, on any map
+--   Inside       what to do inside the dungeon, from the quest log
+--   Next         the dungeon coming up next, for the route view
+--   Find         a dungeon's entry by name
+-- "open" = I can still do it: available, in the log, ready, given inside the dungeon (no giver in the data), or waiting
+-- for a prerequisite I can do now. too high level, wrong faction / race / class, or closed doesn't count
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -37,10 +32,14 @@ local function reach(model, eval, id, out, memo, depth)
   memo[id] = false -- cycles count as not reachable
   local st = eval.state[id]
   local ok = false
-  if st == "completed" then ok = true
-  elseif DOING[st] then ok = true; out[id] = true
+  if st == "completed" then
+    ok = true
+  elseif DOING[st] then
+    ok = true
+    out[id] = true
   elseif st == "missing" and (eval.info[id] or EMPTY).reason == "no known quest giver position" then
-    ok = true; out[id] = true -- given inside the dungeon (An Ancient Grudge, from a Ghostly Attendant)
+    ok = true
+    out[id] = true -- given inside the dungeon (An Ancient Grudge, from a Ghostly Attendant)
   elseif st == "blocked_prereq" and depth < 30 then
     local q = model:Quest(id)
     ok = q ~= nil
@@ -51,11 +50,19 @@ local function reach(model, eval, id, out, memo, depth)
     if ok and #any > 0 then
       -- one of them is enough: a done one, else one in progress, else the lowest-level doable one
       local pick
-      for _, p in ipairs(any) do if eval.state[p] == "completed" then pick = p break end end
+      for _, p in ipairs(any) do
+        if eval.state[p] == "completed" then
+          pick = p
+          break
+        end
+      end
       if not pick then
         for _, p in ipairs(any) do
           local s = eval.state[p]
-          if s == "inprogress" or s == "ready" then pick = p break end
+          if s == "inprogress" or s == "ready" then
+            pick = p
+            break
+          end
         end
       end
       if pick then
@@ -70,7 +77,11 @@ local function reach(model, eval, id, out, memo, depth)
             if not best or lv < bestLv then best, bestLv = p, lv end
           end
         end
-        if best then reach(model, eval, best, out, memo, depth + 1) else ok = false end
+        if best then
+          reach(model, eval, best, out, memo, depth + 1)
+        else
+          ok = false
+        end
       end
     end
     if ok then out[id] = true end
@@ -141,23 +152,26 @@ function DR.DropDoneParts(model, progress, dungeon, set, own)
   local keep = {}
   for _, id in ipairs(own) do
     local e = progress:Entry(id)
-    if e and not e.complete and not DR.LeftHere(model, id, dungeon, e) then set[id] = nil else keep[#keep + 1] = id end
+    if e and not e.complete and not DR.LeftHere(model, id, dungeon, e) then
+      set[id] = nil
+    else
+      keep[#keep + 1] = id
+    end
   end
   return set, keep
 end
 
--- Inside the dungeon: what to do there, from the quest log (the data places nothing inside dungeons, and the game gives
--- no map position there). One entry per quest of the dungeon (`ids`), in order:
---   in the log, not done: { id, name, objectives = { { text, finished } } } from the log (empty: `inside` says how);
---     with `dungeon` and a quest of several places (DUNGEON_PARTS): only the objectives done in there, `elsewhere` the
---     rest still to do (DR.PartsElsewhere), and no entry once its part in there is done;
---   in the log, done: { id, name, done = true, who, map } (the turn-in outside; who = nil: it is turned in inside);
---   not in the log, open but with no giver in the data (picked up inside, e.g. from what ends an earlier quest):
---     { id, name, pickup = true };
---   not in the log, open, started from an item (a head, a crest found in the dungeon):
---     { id, name, starter = { id, name, from = { names of what drops it or where it lies }, kind = "npc"|"object",
---       have = true when it is in your bags (hasItem) } }.
--- Quests picked up outside and not taken are not listed (nothing to do about them in here).
+-- what to do inside the dungeon, all from the quest log. the data places nothing in there and the game gives no
+-- position. one entry per quest in `ids`:
+--   in the log, not done: { id, name, objectives = { { text, finished } } }. no objectives: `inside` says how. a quest
+--     with several places (DUNGEON_PARTS) only lists what's done in this `dungeon`, `elsewhere` has the rest, and it's
+--     left out once its part in here is done
+--   in the log, done: { id, name, done = true, who, map }, the turn-in outside. who = nil: turned in inside
+--   not in the log, open, no giver in the data (picked up inside): { id, name, pickup = true }
+--   not in the log, open, starts from an item:
+--     { id, name, starter = { id, name, from = { what drops it or where it lies }, kind = "npc"|"object",
+--       have = true when it's in my bags (hasItem) } }
+-- quests I should have picked up outside aren't listed, nothing to do about them in here
 function DR.Inside(model, eval, progress, ids, hasItem, dungeon)
   local out = {}
   for _, id in ipairs(ids or EMPTY) do
@@ -195,9 +209,22 @@ function DR.Inside(model, eval, progress, ids, hasItem, dungeon)
       local it = model:Item(sid)
       local st = { id = sid, name = it and it.name or ("item " .. sid), from = {} }
       local seen = {}
-      local function add(name) if name and not seen[name] then seen[name] = true; st.from[#st.from + 1] = name end end
-      for _, n in ipairs(it and it.npcDrops or EMPTY) do local r = model:Npc(n); add(r and r.name); st.kind = st.kind or "npc" end
-      for _, o in ipairs(it and it.objectDrops or EMPTY) do local r = model:Object(o); add(r and r.name); st.kind = st.kind or "object" end
+      local function add(name)
+        if name and not seen[name] then
+          seen[name] = true
+          st.from[#st.from + 1] = name
+        end
+      end
+      for _, n in ipairs(it and it.npcDrops or EMPTY) do
+        local r = model:Npc(n)
+        add(r and r.name)
+        st.kind = st.kind or "npc"
+      end
+      for _, o in ipairs(it and it.objectDrops or EMPTY) do
+        local r = model:Object(o)
+        add(r and r.name)
+        st.kind = st.kind or "object"
+      end
       st.have = hasItem and hasItem(sid) or false
       out[#out + 1] = { id = id, name = q.name or ("quest " .. id), starter = st }
     end
@@ -219,11 +246,10 @@ function DR.Chain(model, eval, ids)
   return set, own
 end
 
--- o = { level, dungeons = ns.DUNGEON_QUESTS, levels = ns.DUNGEON_LEVELS, declined = { [name] = true },
---       window, progress (the quest log: a quest whose part in the dungeon is done does not count, DR.DropDoneParts) }
--- levels[name] = { min, max }. A dungeon without a level range is never suggested.
--- Returns a list: dungeons to offer now (top level not passed), lowest top first (then the most quests for you), then
--- outleveled ones:
+-- o = { level, dungeons = ns.DUNGEON_QUESTS, levels = ns.DUNGEON_LEVELS, declined = { [name] = true }, window,
+--       progress = the quest log, so a quest whose part in here is done doesn't count (DR.DropDoneParts) }
+-- levels[name] = { min, max }. no level range = never suggested
+-- gives back a list, ones to offer first (lowest top, then most quests), then outleveled ones:
 --   { name, min, max, quests = {own open ids}, chain = n (quests the run routes), offer = bool, why }
 function DR.Suggestions(model, eval, o)
   local level = o.level or 1
@@ -244,8 +270,10 @@ function DR.Suggestions(model, eval, o)
         local why = {}
         why[#why + 1] = string.format("%d %s left; dungeon level %d-%d", #own, #own == 1 and "quest" or "quests",
           min, max)
-        if level > max then why[#why + 1] = string.format("you are past its range (level %d)", level)
-        elseif level == max then why[#why + 1] = string.format("you are at its top level (%d)", max)
+        if level > max then
+          why[#why + 1] = string.format("you are past its range (level %d)", level)
+        elseif level == max then
+          why[#why + 1] = string.format("you are at its top level (%d)", max)
         else
           why[#why + 1] = string.format("%d %s until its top level (you are %d)", max - level,
             max - level == 1 and "level" or "levels", level)
@@ -268,10 +296,10 @@ end
 -- States of a quest this character can do, now or later (a level, a prerequisite still to do).
 local FOR_YOU = { available = true, inprogress = true, ready = true, blocked_level = true, blocked_prereq = true }
 
--- The dungeon coming up next: of the dungeons (not raids) not suggested yet (more than `window` levels below their top
--- level), not declined and with quests for this character (now or at a later level), the one with the lowest range;
--- several when they open at the same level. o = { level, dungeons, levels, declined, window }.
--- Returns a list: { name, min, max, quests = n (for you), open = n (doable now), opensIn = levels until its range }.
+-- the dungeon coming up next: not a raid, not declined, more than `window` levels to go, has quests for me now or
+-- later. lowest range wins, and it's several when they open at the same level
+-- o = { level, dungeons, levels, declined, window }
+-- gives { name, min, max, quests = n (for me), open = n (doable now), opensIn = levels until its range }
 function DR.Next(model, eval, o)
   local level = o.level or 1
   local window = o.window or DR.WINDOW
@@ -312,6 +340,8 @@ end
 function DR.Find(dungeons, name)
   if not name then return nil end
   local lname = name:lower()
-  for _, d in ipairs(dungeons or EMPTY) do if d[1]:lower() == lname then return d end end
+  for _, d in ipairs(dungeons or EMPTY) do
+    if d[1]:lower() == lname then return d end
+  end
   return nil
 end

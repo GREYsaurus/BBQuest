@@ -1,10 +1,7 @@
 -- BB Quest: the quest panel (the content of the main window, UI/Window.lua)
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- Views (left column): Route (the planned steps, why each), Zones (totals with their denominators), Missing (the
--- selected zone's open quests with the reason each is not done), Ignored (restore), Settings. The right column shows
--- the selected quest: state and reason, prerequisite chain, where its data came from, and the actions (ignore /
--- restore, mark done / not done, clear the mark, show on the map).
+-- left: Route (steps and why), Zones (totals), Missing (the zone's open quests and why each isn't done), Ignored, Settings
+-- right: the selected quest with its state, prerequisite chain, where the data came from, and its buttons
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -58,23 +55,34 @@ local function createPanel(frame)
 
   -- header: zone totals (always with the denominator explained), written on the page with a terracotta margin rule
   local strip = panel:CreateTexture(nil, "BORDER")
-  strip:SetPoint("TOPLEFT", LIST_X - 4, -6); strip:SetPoint("TOPRIGHT", -12, -6); strip:SetHeight(40)
+  strip:SetPoint("TOPLEFT", LIST_X - 4, -6)
+  strip:SetPoint("TOPRIGHT", -12, -6)
+  strip:SetHeight(40)
   Wg.Color(strip, TH.bg, 0)
   local stripBar = panel:CreateTexture(nil, "ARTWORK")
-  stripBar:SetPoint("TOPLEFT", strip, "TOPLEFT"); stripBar:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT"); stripBar:SetWidth(1)
+  stripBar:SetPoint("TOPLEFT", strip, "TOPLEFT")
+  stripBar:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT")
+  stripBar:SetWidth(1)
   Wg.Color(stripBar, TH.accent, 0.8)
   local header = Wg.Font(Wg.Text(panel, "GameFontNormal"), "head", 15)
-  header:SetPoint("TOPLEFT", strip, "TOPLEFT", 12, -4); header:SetPoint("RIGHT", strip, "RIGHT", -10, 0)
+  header:SetPoint("TOPLEFT", strip, "TOPLEFT", 12, -4)
+  header:SetPoint("RIGHT", strip, "RIGHT", -10, 0)
   Wg.TextColor(header, TH.text)
   local sub = Wg.Font(Wg.Text(panel, "GameFontHighlightSmall"), "note", 13)
-  sub:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -3); sub:SetPoint("RIGHT", strip, "RIGHT", -10, 0); sub:SetWordWrap(false)
+  sub:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -3)
+  sub:SetPoint("RIGHT", strip, "RIGHT", -10, 0)
+  sub:SetWordWrap(false)
   Wg.TextColor(sub, TH.muted)
   -- Settings only: a blurple "Join our Discord" button at the right of the header (UI/Discord.lua)
   local discord = Wg.DiscordButton and Wg.DiscordButton(panel, nil, 150, 26)
-  if discord then discord:SetPoint("RIGHT", strip, "RIGHT", -8, 0); discord:Hide() end
+  if discord then
+    discord:SetPoint("RIGHT", strip, "RIGHT", -8, 0)
+    discord:Hide()
+  end
   panel.discord = discord
   local function headerRight(gap)
-    header:SetPoint("RIGHT", strip, "RIGHT", -10 - gap, 0); sub:SetPoint("RIGHT", strip, "RIGHT", -10 - gap, 0)
+    header:SetPoint("RIGHT", strip, "RIGHT", -10 - gap, 0)
+    sub:SetPoint("RIGHT", strip, "RIGHT", -10 - gap, 0)
   end
 
   -- sidebar: one entry per view (accent bar on the selected one), like Questwarden's settings menu
@@ -83,46 +91,79 @@ local function createPanel(frame)
   for i, v in ipairs(VIEWS) do
     local b = Wg.NavItem(panel, L[v[2]], SIDE_W, 28)
     b:SetPoint("TOPLEFT", 12, -6 - (i - 1) * 30)
-    b:SetScript("OnClick", function() view = v[1]; panel:Refresh() end)
+    b:SetScript("OnClick", function()
+      view = v[1]
+      panel:Refresh()
+    end)
     navButtons[v[1]] = b
   end
-  local refresh = UI.makeButton(panel, L["Refresh"], SIDE_W, 24); refresh:SetPoint("TOPLEFT", 12, -6 - #VIEWS * 30 - 12)
+  local refresh = UI.makeButton(panel, L["Refresh"], SIDE_W, 24)
+  refresh:SetPoint("TOPLEFT", 12, -6 - #VIEWS * 30 - 12)
   refresh:SetScript("OnClick", function() R.Refresh() end)
   local legend = Wg.Text(panel, "GameFontHighlightSmall")
-  legend:SetPoint("BOTTOMLEFT", 14, 14); legend:SetWidth(SIDE_W - 4)
+  legend:SetPoint("BOTTOMLEFT", 14, 14)
+  legend:SetWidth(SIDE_W - 4)
   Wg.TextColor(legend, TH.muted)
   legend:SetText(L["Navigation is advisory: positions come from QuestieDB data and may be off on WoW Forever. Travel distances are straight-line estimates."])
 
   -- list, in an inset box
   local listBox = Wg.Box(panel)
-  listBox:SetPoint("TOPLEFT", LIST_X - 4, TOP + 4); listBox:SetPoint("BOTTOMLEFT", LIST_X - 4, 10); listBox:SetWidth(LIST_W + 8)
+  listBox:SetPoint("TOPLEFT", LIST_X - 4, TOP + 4)
+  listBox:SetPoint("BOTTOMLEFT", LIST_X - 4, 10)
+  listBox:SetWidth(LIST_W + 8)
   local sf = CreateFrame("ScrollFrame", "BBQuestListScroll", panel, "UIPanelScrollFrameTemplate")
-  sf:SetPoint("TOPLEFT", LIST_X, TOP); sf:SetPoint("BOTTOMLEFT", LIST_X, 14); sf:SetWidth(LIST_W - 22)
+  sf:SetPoint("TOPLEFT", LIST_X, TOP)
+  sf:SetPoint("BOTTOMLEFT", LIST_X, 14)
+  sf:SetWidth(LIST_W - 22)
   Wg.SkinScroll(sf)
-  local child = CreateFrame("Frame", nil, sf); child:SetSize(LIST_W - 22, 10); sf:SetScrollChild(child)
+  local child = CreateFrame("Frame", nil, sf)
+  child:SetSize(LIST_W - 22, 10)
+  sf:SetScrollChild(child)
   if UI.AutoHideScrollBar then UI.AutoHideScrollBar(sf) end
   local rows = {}
   local function row(i)
     local r = rows[i]
     if r then return r end
     r = CreateFrame("Button", nil, child)
-    r:SetSize(LIST_W - 24, ROW_H); r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
-    local hi = r:CreateTexture(nil, "HIGHLIGHT"); hi:SetAllPoints(); Wg.Color(hi, TH.hover, 0.6)
-    r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(14, 14); r.icon:SetPoint("LEFT", 4, 0)
-    r.left = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.left:SetJustifyH("LEFT"); r.left:SetWordWrap(false)
+    r:SetSize(LIST_W - 24, ROW_H)
+    r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+    local hi = r:CreateTexture(nil, "HIGHLIGHT")
+    hi:SetAllPoints()
+    Wg.Color(hi, TH.hover, 0.6)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(14, 14)
+    r.icon:SetPoint("LEFT", 4, 0)
+    r.left = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.left:SetJustifyH("LEFT")
+    r.left:SetWordWrap(false)
     if r.left.GetFont then r.baseFont = { r.left:GetFont() } end -- a row used as a heading gets this back
-    r.right = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.right:SetPoint("RIGHT", -6, 0); r.right:SetWidth(116); r.right:SetJustifyH("RIGHT"); r.right:SetWordWrap(false)
+    r.right = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.right:SetPoint("RIGHT", -6, 0)
+    r.right:SetWidth(116)
+    r.right:SetJustifyH("RIGHT")
+    r.right:SetWordWrap(false)
     Wg.TextColor(r.right, TH.muted)
     r.line = Wg.Dashes(r, TH.border)
     r.slider = false -- made for the row that needs one
-    r.pill = Wg.Pill(r); r.pill:SetPoint("RIGHT", -8, 0)
-    r.choice = Wg.Choice(r, CHOICE_W); r.choice:SetPoint("RIGHT", -6, 0); r.choice:Hide()
+    r.pill = Wg.Pill(r)
+    r.pill:SetPoint("RIGHT", -8, 0)
+    r.choice = Wg.Choice(r, CHOICE_W)
+    r.choice:SetPoint("RIGHT", -6, 0)
+    r.choice:Hide()
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    r:SetScript("OnClick", function(self, btn) if self.onClick then self.onClick(btn, self.choice) end end)
+    r:SetScript("OnClick", function(self, btn)
+      if self.onClick then self.onClick(btn, self.choice) end
+    end)
     r:SetScript("OnEnter", function(self)
       if not self.tip then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      for i2, line in ipairs(self.tip) do if i2 == 1 then GameTooltip:AddLine(line, 1, 0.82, 0, true) else GameTooltip:AddLine(line, 0.9, 0.9, 0.9, true) end end
+      for i2, line in ipairs(self.tip) do
+        if i2 == 1 then
+          GameTooltip:AddLine(line, 1, 0.82, 0, true)
+        else
+          GameTooltip:AddLine(line, 0.9, 0.9, 0.9, true)
+        end
+      end
       GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -138,31 +179,61 @@ local function createPanel(frame)
     n = n + 1
     local r = row(n)
     r.left:ClearAllPoints()
-    if opts.icon then r.icon:SetTexture(opts.icon); r.icon:Show(); r.left:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
-    else r.icon:Hide(); r.left:SetPoint("LEFT", opts.header and 4 or 8, 0) end
+    if opts.icon then
+      r.icon:SetTexture(opts.icon)
+      r.icon:Show()
+      r.left:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+    else
+      r.icon:Hide()
+      r.left:SetPoint("LEFT", opts.header and 4 or 8, 0)
+    end
     r.left:SetPoint("RIGHT", (opts.choice or opts.slider) and -(CHOICE_W + 12) or -124, 0)
-    r.left:SetText(left); r.right:SetText((opts.toggle == nil and not opts.choice and not opts.slider) and (right or "") or "")
+    r.left:SetText(left)
+    r.right:SetText((opts.toggle == nil and not opts.choice and not opts.slider) and (right or "") or "")
     local c = color or TH.text
     if opts.header then c = TH.accent end
     r.left:SetFontObject(opts.header and "GameFontNormal" or "GameFontHighlightSmall") -- before the colour: it resets it
     -- a font set on the string (W.Font) outlives SetFontObject: set the row's own font back explicitly
-    if opts.header then Wg.Font(r.left, "head", 13)
-    elseif r.baseFont and r.baseFont[1] and r.left.SetFont then r.left:SetFont(r.baseFont[1], r.baseFont[2], r.baseFont[3] or "") end
+    if opts.header then
+      Wg.Font(r.left, "head", 13)
+    elseif r.baseFont and r.baseFont[1] and r.left.SetFont then
+      r.left:SetFont(r.baseFont[1], r.baseFont[2], r.baseFont[3] or "")
+    end
     Wg.TextColor(r.left, c)
     if opts.header then
-      r.line:ClearAllPoints(); r.line:SetPoint("LEFT", r.left, "LEFT", (r.left:GetStringWidth() or 0) + 8, 0); r.line:SetPoint("RIGHT", -6, 0); r.line:Show()
+      r.line:ClearAllPoints()
+      r.line:SetPoint("LEFT", r.left, "LEFT", (r.left:GetStringWidth() or 0) + 8, 0)
+      r.line:SetPoint("RIGHT", -6, 0)
+      r.line:Show()
       r.left:SetPoint("RIGHT", -6, 0)
-    else r.line:Hide() end
-    if opts.toggle ~= nil then r.pill:Set(opts.toggle); r.pill:Show() else r.pill:Hide() end
-    if opts.choice then r.choice:Set(opts.choice); r.choice:Show() else r.choice:Hide() end
+    else
+      r.line:Hide()
+    end
+    if opts.toggle ~= nil then
+      r.pill:Set(opts.toggle)
+      r.pill:Show()
+    else
+      r.pill:Hide()
+    end
+    if opts.choice then
+      r.choice:Set(opts.choice)
+      r.choice:Show()
+    else
+      r.choice:Hide()
+    end
     if opts.slider then
       if not r.slider then
-        r.slider = Wg.Slider(r, CHOICE_W, function(v) if r.onSlide then r.onSlide(v) end end)
+        r.slider = Wg.Slider(r, CHOICE_W, function(v)
+          if r.onSlide then r.onSlide(v) end
+        end)
         r.slider:SetPoint("RIGHT", -50, 0)
       end
       r.onSlide = opts.slider[2]
-      r.slider:Set(opts.slider[1]); r.slider:Show()
-    elseif r.slider then r.slider:Hide() end
+      r.slider:Set(opts.slider[1])
+      r.slider:Show()
+    elseif r.slider then
+      r.slider:Hide()
+    end
     r.onClick, r.tip = onClick, tip
     r:Show()
   end
@@ -174,18 +245,25 @@ local function createPanel(frame)
 
   -- detail pane, in an inset box: quest name on top, then the facts, buttons at the bottom
   local detail = Wg.Box(panel)
-  detail:SetPoint("TOPLEFT", DETAIL_X, TOP + 4); detail:SetPoint("BOTTOMLEFT", DETAIL_X, 10); detail:SetWidth(DETAIL_W)
+  detail:SetPoint("TOPLEFT", DETAIL_X, TOP + 4)
+  detail:SetPoint("BOTTOMLEFT", DETAIL_X, 10)
+  detail:SetWidth(DETAIL_W)
   local dtitle = Wg.Font(Wg.Text(detail, "GameFontNormal"), "head", 14)
-  dtitle:SetPoint("TOPLEFT", 10, -10); dtitle:SetWidth(DETAIL_W - 20)
+  dtitle:SetPoint("TOPLEFT", 10, -10)
+  dtitle:SetWidth(DETAIL_W - 20)
   local dline = Wg.Dashes(detail, TH.border)
-  dline:SetPoint("TOPLEFT", dtitle, "BOTTOMLEFT", 0, -6); dline:SetPoint("RIGHT", detail, "RIGHT", -10, 0)
+  dline:SetPoint("TOPLEFT", dtitle, "BOTTOMLEFT", 0, -6)
+  dline:SetPoint("RIGHT", detail, "RIGHT", -10, 0)
   local dtext = Wg.Text(detail, "GameFontHighlightSmall")
-  dtext:SetPoint("TOPLEFT", dline, "BOTTOMLEFT", 0, -6); dtext:SetWidth(DETAIL_W - 20)
+  dtext:SetPoint("TOPLEFT", dline, "BOTTOMLEFT", 0, -6)
+  dtext:SetWidth(DETAIL_W - 20)
   local dbtn = {}
   local function detailButton(i, label, fn)
     local b = UI.makeButton(detail, L[label], (DETAIL_W - 26) / 2, 22)
     b:SetPoint("BOTTOMLEFT", 10 + ((i - 1) % 2) * ((DETAIL_W - 26) / 2 + 6), 10 + math.floor((i - 1) / 2) * 26)
-    b:SetScript("OnClick", function() if selected then fn(selected) end end)
+    b:SetScript("OnClick", function()
+      if selected then fn(selected) end
+    end)
     dbtn[#dbtn + 1] = b
     return b
   end
@@ -203,7 +281,8 @@ local function createPanel(frame)
   local function showDetail()
     local model, eval = R.model, R.eval
     if not selected or not model or not eval then
-      dtitle:SetText(L["Quest details"]); Wg.TextColor(dtitle, TH.muted)
+      dtitle:SetText(L["Quest details"])
+      Wg.TextColor(dtitle, TH.muted)
       dtext:SetText(L["Select a quest to see its state, why, and its prerequisites."])
       for _, b in ipairs(dbtn) do b:Hide() end
       return
@@ -213,7 +292,8 @@ local function createPanel(frame)
     local q = model:Quest(id)
     local st, info = eval.state[id] or "missing", eval.info[id]
     local lines = {}
-    dtitle:SetText(string.format("%s  %s(%d)|r", q and q.name or "?", Wg.Hex(TH.muted), id)); Wg.TextColor(dtitle, TH.gold)
+    dtitle:SetText(string.format("%s  %s(%d)|r", q and q.name or "?", Wg.Hex(TH.muted), id))
+    Wg.TextColor(dtitle, TH.gold)
     if q then
       lines[#lines + 1] = string.format(L["Level %s, requires %s"], tostring(q.level or "?"), tostring(q.reqLevel or "?"))
       local sp = nearest(model:StartPoints(q))
@@ -232,7 +312,10 @@ local function createPanel(frame)
         if #where.containers > 0 then how[#how + 1] = L["comes out of "] .. BBQ.Planner.ShortList(where.containers) end
         if #src.rewards > 0 then
           local rn = {}
-          for _, r in ipairs(src.rewards) do local rq = model:Quest(r); rn[#rn + 1] = rq and rq.name or ("quest " .. r) end
+          for _, r in ipairs(src.rewards) do
+            local rq = model:Quest(r)
+            rn[#rn + 1] = rq and rq.name or ("quest " .. r)
+          end
           how[#how + 1] = L["reward of "] .. BBQ.Planner.ShortList(rn)
         end
         if BBQ.Objectives.RandomDrop(src) then how = { L["a random drop from many creatures"] } end
@@ -283,26 +366,43 @@ local function createPanel(frame)
     end
     if q then
       local over = {}
-      for field, src in pairs(q.src) do if src ~= "upstream" then over[#over + 1] = field .. ": " .. src end end
+      for field, src in pairs(q.src) do
+        if src ~= "upstream" then over[#over + 1] = field .. ": " .. src end
+      end
       lines[#lines + 1] = " "
       lines[#lines + 1] = L["Data: installed QuestieDB"] .. (#over > 0 and ("; " .. L["overridden: "] .. table.concat(over, "; ")) or "")
     end
     local fu = model:RequiredBy(id)
     if #fu > 0 then
       local names = {}
-      for i = 1, math.min(4, #fu) do local f = model:Quest(fu[i]); names[#names + 1] = f and f.name or fu[i] end
+      for i = 1, math.min(4, #fu) do
+        local f = model:Quest(fu[i])
+        names[#names + 1] = f and f.name or fu[i]
+      end
       lines[#lines + 1] = L["Leads to: "] .. table.concat(names, ", ") .. (#fu > 4 and " ..." or "")
     end
     dtext:SetText(table.concat(lines, "\n"))
     ignoreBtn:SetText(Store.char.ignored[id] and L["Restore"] or L["Ignore"])
   end
 
-  local function selectQuest(id) selected = id; showDetail() end
+  local function selectQuest(id)
+    selected = id
+    showDetail()
+  end
   BBQ.QuestPanel.Select = selectQuest -- show a quest's details (commands, tests)
   BBQ.QuestPanel.detailText = dtext -- for the tests
-  BBQ.QuestPanel.SetView = function(v) view = v; panel:Refresh() end -- switch view (next-step frame, tests)
+  -- switch view (next-step frame, tests)
+  BBQ.QuestPanel.SetView = function(v)
+    view = v
+    panel:Refresh()
+  end
   BBQ.QuestPanel.GetView = function() return view end
-  BBQ.QuestPanel.Rows = function() local out = {} for i = 1, n or 0 do out[i] = rows[i] end return out end -- for the tests
+  -- for the tests
+  BBQ.QuestPanel.Rows = function()
+    local out = {}
+    for i = 1, n or 0 do out[i] = rows[i] end
+    return out
+  end
 
   local function fillRoute()
     local route = R.route
@@ -326,7 +426,10 @@ local function createPanel(frame)
       section(L["Route"])
     end
     if Store.Settings().booksOnly then
-      add(L["Books only mode: the route has only library books."], L["click: Books"], TH.accent, function() view = "books"; panel:Refresh() end,
+      add(L["Books only mode: the route has only library books."], L["click: Books"], TH.accent, function()
+        view = "books"
+        panel:Refresh()
+      end,
         { L["Books only mode"], L["Switch it off on the Books page to get your quests back."] })
     end
     if not route or #route.steps == 0 then
@@ -339,7 +442,14 @@ local function createPanel(frame)
         local tip = { L[KIND_LABEL[s.kind]] .. ": " .. BBQ.Planner.StepText(R.model, s) }
         for _, w in ipairs(s.why or EMPTY) do tip[#tip + 1] = w end
         if not s.now then tip[#tip + 1] = L["After earlier steps of the route"] end
-        local color = s.now and (s.kind == "turnin" and STATE_COLOR.ready or (s.kind == "pickup" or s.kind == "getitem") and STATE_COLOR.available or TH.text) or TH.muted
+        local color = TH.text
+        if not s.now then
+          color = TH.muted
+        elseif s.kind == "turnin" then
+          color = STATE_COLOR.ready
+        elseif s.kind == "pickup" or s.kind == "getitem" then
+          color = STATE_COLOR.available
+        end
         local where = s.loc and s.loc.map and R.model:MapName(s.loc.map) or "?"
         local escort = BBQ.NextAction and BBQ.NextAction.EscortNames(s)
         if escort then table.insert(tip, 2, Wg.Hex(Wg.GAME.bad) .. L["Escort quest: keep the NPC alive, or the quest fails."] .. "|r") end
@@ -360,7 +470,9 @@ local function createPanel(frame)
           function(btn)
             if btn == "RightButton" and s.loc and s.loc.x then
               ns.ShowOnMap({ mapID = s.loc.map, x = s.loc.x, y = s.loc.y, name = BBQ.Planner.StepText(R.model, s) })
-            else selectQuest(s.quests[1]) end
+            else
+              selectQuest(s.quests[1])
+            end
           end, tip, { icon = Wg.STEP_ICON[s.kind] })
       end
     end
@@ -405,7 +517,9 @@ local function createPanel(frame)
         add(BBQ.Upcoming.Text(R.model, e), nil, TH.muted, function(btn)
           if btn == "RightButton" and e.point and e.point.x then
             ns.ShowOnMap({ mapID = e.point.map, x = e.point.x, y = e.point.y, name = e.name .. " - " .. (e.point.who or "") })
-          else selectQuest(e.id) end
+          else
+            selectQuest(e.id)
+          end
         end, tip, { icon = Wg.STEP_ICON.pickup })
       end
       if soonTotal > #soon then add(string.format(L["and %d more"], soonTotal - #soon), nil, TH.muted) end
@@ -446,7 +560,9 @@ local function createPanel(frame)
         add(string.format("%d. %s", i, BBQ.Suggest.Text(z)), L["click: go"], nil, function(btn)
           if btn == "RightButton" and z.point then
             ns.ShowOnMap({ mapID = z.point.map, x = z.point.x, y = z.point.y, name = z.name .. " - " .. (z.point.who or "") })
-          else R.SetTargetZone(z.map) end
+          else
+            R.SetTargetZone(z.map)
+          end
         end, tip, { icon = Wg.STEP_ICON.zone })
       end
     end
@@ -466,15 +582,24 @@ local function createPanel(frame)
       tip[#tip + 1] = off and L["Right-click: stop ignoring this zone."]
         or L["Right-click: ignore this zone on this character (quests given only there are not picked up)."]
       add(z.name, right, color, function(btn)
-        if btn == "RightButton" then R.SetZoneIgnored(z.map, not off); panel:Refresh() return end
-        zoneMap = z.map; view = "missing"; panel:Refresh()
+        if btn == "RightButton" then
+          R.SetZoneIgnored(z.map, not off)
+          panel:Refresh()
+          return
+        end
+        zoneMap = z.map
+        view = "missing"
+        panel:Refresh()
       end, tip)
     end
   end
 
   local function fillMissing()
     local map = zoneMap or (R.pos and R.pos.map)
-    if not map then add(L["Your zone is not known. Pick one in Zones."]) return end
+    if not map then
+      add(L["Your zone is not known. Pick one in Zones."])
+      return
+    end
     local ids = Summary.ZoneIds(R.model, map)
     local list = Summary.Missing(R.model, R.eval, ids)
     if #list == 0 then add(L["Nothing missing here."], nil, STATE_COLOR.completed) end
@@ -497,7 +622,10 @@ local function createPanel(frame)
     if #zones == 0 then add(L["You do not ignore any zone. Right-click one in Zones to ignore it."]) end
     for _, m in ipairs(zones) do
       local name = R.model:MapName(m) or ("map " .. m)
-      add(name, L["click: restore"], nil, function() R.SetZoneIgnored(m, false); panel:Refresh() end,
+      add(name, L["click: restore"], nil, function()
+        R.SetZoneIgnored(m, false)
+        panel:Refresh()
+      end,
         { name, L["Quests given only in this zone are not picked up on this character. Quests you have already taken there are still routed."] })
     end
     -- quest items you chose to keep instead of throwing away, with a reset; the same as /bbq junk reset, one at a
@@ -509,12 +637,15 @@ local function createPanel(frame)
     for _, item in ipairs(kept) do
       local name = info and (info(item)) or nil
       add(name or string.format(L["item %d"], item), L["click: suggest again"], nil, function()
-        R.KeepItem(item, false); panel:Refresh()
+        R.KeepItem(item, false)
+        panel:Refresh()
       end, { name or tostring(item), L["The guide asks again whether to throw it away, if no quest of yours needs it."] })
     end
     if #kept > 0 then
       add(L["Suggest every kept item again"], L["click: reset"], TH.accent, function()
-        Store.char.keepItems = nil; R.Schedule("items", "junk"); panel:Refresh()
+        Store.char.keepItems = nil
+        R.Schedule("items", "junk")
+        panel:Refresh()
       end, { L["Suggest every kept item again"], L["Same as /bbq junk reset."] })
     end
     -- low quests you chose to keep when the Leveling (beta) route asked to abandon them; the same as /bbq abandon
@@ -525,12 +656,15 @@ local function createPanel(frame)
     for _, id in ipairs(keptQ) do
       local q = R.model:Quest(id)
       add((q and q.name or ("quest " .. id)) .. " (" .. id .. ")", L["click: ask again"], nil, function()
-        R.KeepQuest(id, false); panel:Refresh()
+        R.KeepQuest(id, false)
+        panel:Refresh()
       end, { q and q.name or tostring(id), L["The Leveling (beta) route asks again whether to abandon it, while it is far below you with nothing done."] })
     end
     if #keptQ > 0 then
       add(L["Ask about every kept quest again"], L["click: reset"], TH.accent, function()
-        Store.char.keepQuests = nil; R.Schedule(nil, "abandon"); panel:Refresh()
+        Store.char.keepQuests = nil
+        R.Schedule(nil, "abandon")
+        panel:Refresh()
       end, { L["Ask about every kept quest again"], L["Same as /bbq abandon reset."] })
     end
     -- class quest and dungeon run popups answered with No thanks; the same as /bbq class reset and /bbq dungeon
@@ -541,12 +675,14 @@ local function createPanel(frame)
     for _, id in ipairs(classes) do
       local name = R.ClassQuestName(id)
       add(name .. " (" .. id .. ")", L["click: offer again"], nil, function()
-        R.UndeclineClass(id); panel:Refresh()
+        R.UndeclineClass(id)
+        panel:Refresh()
       end, { name, L["The class quest popup offers a run for it again when it is open for you."] })
     end
     if #classes > 0 then
       add(L["Offer every declined class quest again"], L["click: reset"], TH.accent, function()
-        R.UndeclineClass(); panel:Refresh()
+        R.UndeclineClass()
+        panel:Refresh()
       end, { L["Offer every declined class quest again"], L["Same as /bbq class reset."] })
     end
     section(L["Dungeon runs you said No thanks to"])
@@ -554,12 +690,14 @@ local function createPanel(frame)
     if #dungeons == 0 then add(L["You have not said No thanks to any dungeon run."]) end
     for _, name in ipairs(dungeons) do
       add(name, L["click: offer again"], nil, function()
-        R.UndeclineDungeon(name); panel:Refresh()
+        R.UndeclineDungeon(name)
+        panel:Refresh()
       end, { name, L["The dungeon popup offers a run for it again when you are close to outleveling it."] })
     end
     if #dungeons > 0 then
       add(L["Offer every declined dungeon run again"], L["click: reset"], TH.accent, function()
-        R.UndeclineDungeon(); panel:Refresh()
+        R.UndeclineDungeon()
+        panel:Refresh()
       end, { L["Offer every declined dungeon run again"], L["Same as /bbq dungeon reset."] })
     end
   end
@@ -568,7 +706,10 @@ local function createPanel(frame)
   local function fillBooks()
     local s = Store.Settings()
     section(L["Library books (this character)"])
-    add(L["Books only mode"], nil, nil, function() R.SetSetting("booksOnly", not s.booksOnly); panel:Refresh() end,
+    add(L["Books only mode"], nil, nil, function()
+      R.SetSetting("booksOnly", not s.booksOnly)
+      panel:Refresh()
+    end,
       { L["Books only mode"], L["The route has nothing but the library books: it goes to the nearest book you can still get, anywhere, and to the librarian once you carry enough of them."],
         L["The faction rules stay: your own faction's librarian, and books in the other faction's towns only once nothing else is left. A book in a zone far above your level gets a warning."] },
       { toggle = s.booksOnly == true })
@@ -581,7 +722,9 @@ local function createPanel(frame)
       L["Without books only mode, it takes them there at 5."] }, { choice = string.format(L["%d books"], at) })
     local books = R.Books()
     local held = 0
-    for _, b in ipairs(books) do if b.held then held = held + 1 end end
+    for _, b in ipairs(books) do
+      if b.held then held = held + 1 end
+    end
     section(string.format(L["You carry %d"], held))
     for _, b in ipairs(books) do
       if b.held then add(b.name, b.where, STATE_COLOR.ready, function() selectQuest(b.id) end, { b.name, b.where }) end
@@ -597,7 +740,9 @@ local function createPanel(frame)
   local function fillSettings()
     local s = Store.Settings()
     section(L["Route (this character)"])
-    add(L["Run the setup again"], nil, nil, function() if BBQ.Setup then BBQ.Setup.Show() end end,
+    add(L["Run the setup again"], nil, nil, function()
+      if BBQ.Setup then BBQ.Setup.Show() end
+    end,
       { L["Setup"], L["Route style, area, quest kinds and travel for this character, one page at a time."] })
     -- route preset and scope: dropdowns
     local presetTip = { strict = L["Lowest levels first, narrow level band."],
@@ -634,29 +779,48 @@ local function createPanel(frame)
         L["Your inn's place is recorded when you set your home at an innkeeper; until then the flight point of the same name stands in."] },
       { toggle = s.hearth and true or false })
     add(string.format(L["Quests up to %d levels above you"], s.ahead), L["left +1 / right -1"], nil, function(btn)
-      R.SetSetting("ahead", math.max(0, math.min(10, s.ahead + (btn == "RightButton" and -1 or 1)))) end)
+      R.SetSetting("ahead", math.max(0, math.min(10, s.ahead + (btn == "RightButton" and -1 or 1))))
+    end)
     section(L["Display (all characters)"])
     add(L["Next-step frame"], nil, nil, function() R.SetSetting("nextAction", not s.nextAction) end, nil, { toggle = s.nextAction and true or false })
     add(L["World map markers"], nil, nil, function() R.SetSetting("pins", not s.pins) end, nil, { toggle = s.pins and true or false })
     local mm = BBQuestDB.ui.minimap
-    add(L["Minimap button"], nil, nil, function() ns.UI.SetMinimapButton(mm and mm.hide or false); panel:Refresh() end, nil,
+    add(L["Minimap button"], nil, nil, function()
+      ns.UI.SetMinimapButton(mm and mm.hide or false)
+      panel:Refresh()
+    end, nil,
       { toggle = not (mm and mm.hide) })
-    add(L["Sounds"], nil, nil, function() R.SetSetting("sounds", not s.sounds); panel:Refresh() end,
+    add(L["Sounds"], nil, nil, function()
+      R.SetSetting("sounds", not s.sounds)
+      panel:Refresh()
+    end,
       { L["Sounds"], L["A sound when an objective is finished, a quest is ready to turn in, the next step comes up, or you finish a zone."] },
       { toggle = s.sounds ~= false })
-    add(L["Flash the next-step frame"], nil, nil, function() R.SetSetting("flash", not s.flash); panel:Refresh() end,
+    add(L["Flash the next-step frame"], nil, nil, function()
+      R.SetSetting("flash", not s.flash)
+      panel:Refresh()
+    end,
       { L["Flash the next-step frame"], L["The next-step frame lights up for the same moments: green for progress, gold for a finished zone."] },
       { toggle = s.flash ~= false })
-    add(L["Trainer reminder"], nil, nil, function() R.SetSetting("trainer", s.trainer == false); panel:Refresh() end,
+    add(L["Trainer reminder"], nil, nil, function()
+      R.SetSetting("trainer", s.trainer == false)
+      panel:Refresh()
+    end,
       { L["Trainer reminder"], L["At level 4, 8, 12 and so on, a message in the middle of the screen reminds you to visit your class trainer. It fades away on its own and never shows in combat."] },
       { toggle = s.trainer ~= false })
-    add(L["Auto accept and turn in"], nil, nil, function() R.SetSetting("autoQuest", s.autoQuest ~= true); panel:Refresh() end,
+    add(L["Auto accept and turn in"], nil, nil, function()
+      R.SetSetting("autoQuest", s.autoQuest ~= true)
+      panel:Refresh()
+    end,
       { L["Auto accept and turn in"], L["At a quest giver, turns in your quests that are ready there, picks up the quests the guide would do there, and accepts and completes them for you."],
         L["With a choice of rewards it stops and lets you pick. Escort and timed quests, and quests you ignored in the guide, you accept yourself. Hold Shift while talking to the giver to do it by hand."] },
       { toggle = s.autoQuest == true })
     local partners = BBQ.Group and BBQ.Group.Partners() or {}
     add(L["Play together"] .. (#partners > 0 and (": " .. BBQ.Together.Names(partners)) or ""), nil, nil,
-      function() R.SetSetting("together", s.together == false); panel:Refresh() end,
+      function()
+        R.SetSetting("together", s.together == false)
+        panel:Refresh()
+      end,
       { L["Play together"], L["In a group, the guide shares your quest log (quest ids only) with members who also run BB's Tour Guide, and puts the quests you both have first, so you do them together."],
         #partners > 0 and string.format(L["Sharing with %s now."], BBQ.Together.Names(partners))
           or L["Nobody in your group shares with you right now (not in a group, or they don't run the guide)."] },
@@ -705,24 +869,36 @@ local function createPanel(frame)
     local themes = {}
     for i, v in ipairs(Wg.THEME_ORDER) do themes[i] = { value = v, text = L[Wg.THEME_TEXT[v]], tip = themeTip[v] } end
     add(L["Color theme"], nil, nil, function(_, box)
-      Wg.Menu(box, themes, Wg.theme, function(v) R.SetSetting("theme", v); panel:Refresh() end)
+      Wg.Menu(box, themes, Wg.theme, function(v)
+        R.SetSetting("theme", v)
+        panel:Refresh()
+      end)
     end, { L["Color theme"], L["The colors of all of the guide's windows. Changes at once."] }, { choice = L[Wg.THEME_TEXT[Wg.theme]] })
     add(L["Background opacity"], nil, nil, nil,
       { L["Background opacity"], L["Lower lets the game show through the guide's windows. Text, icons and buttons stay solid."] },
       { slider = { s.opacity, R.DragOpacity } })
     add(L["Back to the normal look"], L["click: reset"], TH.accent, function()
-      Store.Set("opacity", 100); R.SetSetting("theme", "journal"); panel:Refresh()
+      Store.Set("opacity", 100)
+      R.SetSetting("theme", "journal")
+      panel:Refresh()
     end)
   end
 
   function panel:Refresh()
     if not panel:IsShown() then return end
     for key, b in pairs(navButtons) do b:SetSelected(key == view) end
-    if discord then discord:SetShown(view == "settings"); headerRight(view == "settings" and 166 or 0) end
+    if discord then
+      discord:SetShown(view == "settings")
+      headerRight(view == "settings" and 166 or 0)
+    end
     n = 0
     if not R.model then
       local ok, why = R.EnsureData()
-      if ok then R.Schedule(true) else header:SetText(why or "?") end
+      if ok then
+        R.Schedule(true)
+      else
+        header:SetText(why or "?")
+      end
     end
     if R.model and R.eval then
       local map = (view == "missing" and zoneMap) or (R.pos and R.pos.map)
@@ -732,11 +908,24 @@ local function createPanel(frame)
         sub:SetText(string.format(L["%d open, %d excluded, %d unknown. Not counted: %d (other race/class, closed branches, no data). Quests the data lacks are not known."],
           t.open, t.excluded, t.unknown, t.notCounted))
       else
-        header:SetText("BB's Tour Guide"); sub:SetText(L["Your zone is not known yet."])
+        header:SetText("BB's Tour Guide")
+        sub:SetText(L["Your zone is not known yet."])
       end
-      if view == "route" then fillRoute() elseif view == "zones" then fillZones() elseif view == "missing" then fillMissing()
-      elseif view == "ignored" then fillIgnored() elseif view == "books" then fillBooks()
-      elseif view == "looks" then fillLooks() else fillSettings() end
+      if view == "route" then
+        fillRoute()
+      elseif view == "zones" then
+        fillZones()
+      elseif view == "missing" then
+        fillMissing()
+      elseif view == "ignored" then
+        fillIgnored()
+      elseif view == "books" then
+        fillBooks()
+      elseif view == "looks" then
+        fillLooks()
+      else
+        fillSettings()
+      end
       if not R.completionKnown then add(L["This client does not report completed quests: completion is unknown unless you mark it."], nil, STATE_COLOR.unknown) end
     elseif R.model then
       header:SetText(L["Working out your quests ..."])
@@ -745,8 +934,16 @@ local function createPanel(frame)
     child:SetHeight(math.max(10, n * ROW_H))
     showDetail()
   end
-  panel:SetScript("OnShow", function() if R.eval then panel:Refresh() else R.Schedule(true) end end)
-  R.OnUpdate(function() if panel:IsShown() then panel:Refresh() end end)
+  panel:SetScript("OnShow", function()
+    if R.eval then
+      panel:Refresh()
+    else
+      R.Schedule(true)
+    end
+  end)
+  R.OnUpdate(function()
+    if panel:IsShown() then panel:Refresh() end
+  end)
   return panel
 end
 

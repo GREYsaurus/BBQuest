@@ -2,11 +2,8 @@
 -- Copyright (C) 2026 BB Quest contributors. Dropper filtering and spawn picking adapted from Questwarden's
 -- Database/QuestDB.lua (QuestItemDroppers, GetObjectiveLocation) (C) 2026 GREYsaurus.
 -- SPDX-License-Identifier: GPL-3.0-only
---
--- A quest is modelled per objective, not as one point: each objective has its targets (NPC / object ids) and every
--- known place they are. A quest whose objectives are in two zones gives two pieces of work.
--- Objective kinds: kill (NPC or kill credit), object (use / loot an object), item (dropped by NPCs or found in
--- objects), explore (an area trigger). Shared work between quests is detected from these ids (Cluster.lua).
+-- one entry per objective with its target ids and every known place, so a quest in two zones is two pieces of work
+-- kinds: kill (NPC or kill credit), object (use / loot), item (from NPCs or objects), explore (an area trigger)
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -36,20 +33,21 @@ function O.Droppers(model, itemId, questLevel)
       fit[#fit + 1] = id
     end
   end
-  for _, id in ipairs(fit) do if placed(model, id) then return fit end end
+  for _, id in ipairs(fit) do
+    if placed(model, id) then return fit end
+  end
   local all = {}
   for _, id in ipairs(drops) do all[#all + 1] = id end
   return all
 end
 
--- Where an item comes from, as an objective: { kind = "item", id, name, targets, points, droppers = {npc ids},
--- objects = {object ids}, allDroppers = number of NPCs the data says drop it }. Used for quest items and for the
--- items that start a quest.
--- more = true (items that start a quest) also counts vendors (vendors = {npc ids}, their spots join `points`), items
--- it comes out of (containers = {item ids}; where those drop or lie joins droppers / objects / points, unless the
--- container is itself a random drop) and quests that give it (rewards = {quest ids}; no place to send you).
--- A quest item that nothing drops and no object gives is bought: its vendors are its places then (bought = true;
--- Unending Torment's Toxic Skullcap from Tawny Grisette and Essence of Agony from a poison vendor).
+-- where an item comes from, as an objective: { kind = "item", id, name, targets, points, droppers = {npc ids},
+-- objects = {object ids}, allDroppers = how many NPCs the data says drop it }
+-- more = true (items that start a quest) also counts:
+--   vendors = {npc ids}, their spots join `points`
+--   containers = {item ids} it comes out of. where those drop or lie joins in too, unless they're random drops themselves
+--   rewards = {quest ids} that give it, no place to send me for those
+-- a quest item nothing drops or holds must be bought (bought = true), like Unending Torment's Toxic Skullcap
 function O.ItemSource(model, itemId, questLevel, more)
   local it = model:Item(itemId)
   local e = { kind = "item", id = itemId, name = it and it.name, targets = {}, points = {},
@@ -60,15 +58,22 @@ function O.ItemSource(model, itemId, questLevel, more)
   if it and it.vendors and #it.vendors > 0 and #e.droppers > 0 then
     local sells, keep = {}, {}
     for _, v in ipairs(it.vendors) do sells[v] = true end
-    for _, n in ipairs(e.droppers) do if not sells[n] then keep[#keep + 1] = n end end
+    for _, n in ipairs(e.droppers) do
+      if not sells[n] then keep[#keep + 1] = n end
+    end
     if #keep < #e.droppers then
       e.droppers = keep
       local n = 0
-      for _, d in ipairs(it.npcDrops or EMPTY) do if not sells[d] then n = n + 1 end end
+      for _, d in ipairs(it.npcDrops or EMPTY) do
+        if not sells[d] then n = n + 1 end
+      end
       e.allDroppers = n
     end
   end
-  for _, n in ipairs(e.droppers) do e.targets["npc:" .. n] = true; model:NpcPoints(n, e.points) end
+  for _, n in ipairs(e.droppers) do
+    e.targets["npc:" .. n] = true
+    model:NpcPoints(n, e.points)
+  end
   for _, o in ipairs(it and it.objectDrops or EMPTY) do
     e.objects[#e.objects + 1] = o
     e.targets["object:" .. o] = true
@@ -76,21 +81,26 @@ function O.ItemSource(model, itemId, questLevel, more)
   end
   if not more and it and #e.droppers == 0 and #e.objects == 0 then
     for _, v in ipairs(it.vendors or EMPTY) do
-      if model:Npc(v) then e.vendors[#e.vendors + 1] = v; e.targets["npc:" .. v] = true; model:NpcPoints(v, e.points) end
+      if model:Npc(v) then
+        e.vendors[#e.vendors + 1] = v
+        e.targets["npc:" .. v] = true
+        model:NpcPoints(v, e.points)
+      end
     end
     if #e.vendors > 0 then e.bought = true end
   end
-  -- the reward of a small quest at an NPC the data lists as selling or dropping it (The Warsong Reports: Warsong
-  -- Scout Update is the reward of the scout's own quest, for a Warsong Report; Warsong Supplies: Pixel "drops" the
-  -- Warsong Saw Blades, the reward of her quest for a Deadly Blunderbuss): rewardQuest = that quest's id, the NPC is
-  -- in vendors (named as "from"), and it is neither bought nor a drop
+  -- it's the reward of a small quest at an NPC the data lists as selling or dropping it. The Warsong Reports: the Scout
+  -- Update is from the scout's own quest. Warsong Supplies: Pixel "drops" the Saw Blades, really her quest's reward
+  -- rewardQuest = that quest's id, the NPC goes in vendors (shown as "from"), and it's neither bought nor a drop
   if not more and it then
     local giver
     for _, rq in ipairs(it.questRewards or EMPTY) do
       local q = model:Quest(rq)
       for _, n in ipairs(q and q.endNpcs or EMPTY) do
         for _, list in ipairs({ e.vendors, e.droppers }) do
-          for _, v in ipairs(list) do if v == n then e.rewardQuest, giver = rq, n end end
+          for _, v in ipairs(list) do
+            if v == n then e.rewardQuest, giver = rq, n end
+          end
         end
       end
     end
@@ -98,7 +108,10 @@ function O.ItemSource(model, itemId, questLevel, more)
   end
   if more and it then
     for _, v in ipairs(it.vendors or EMPTY) do
-      if model:Npc(v) then e.vendors[#e.vendors + 1] = v; model:NpcPoints(v, e.points) end
+      if model:Npc(v) then
+        e.vendors[#e.vendors + 1] = v
+        model:NpcPoints(v, e.points)
+      end
     end
     for _, q in ipairs(it.questRewards or EMPTY) do e.rewards[#e.rewards + 1] = q end
     for _, c in ipairs(it.itemDrops or EMPTY) do
@@ -107,11 +120,15 @@ function O.ItemSource(model, itemId, questLevel, more)
         e.containers[#e.containers + 1] = c
         if #(ci.npcDrops or EMPTY) <= O.WORLD_DROP then
           for _, n in ipairs(O.Droppers(model, c, questLevel)) do
-            e.droppers[#e.droppers + 1] = n; e.targets["npc:" .. n] = true; model:NpcPoints(n, e.points)
+            e.droppers[#e.droppers + 1] = n
+            e.targets["npc:" .. n] = true
+            model:NpcPoints(n, e.points)
           end
         end
         for _, o in ipairs(ci.objectDrops or EMPTY) do
-          e.objects[#e.objects + 1] = o; e.targets["object:" .. o] = true; model:ObjectPoints(o, e.points)
+          e.objects[#e.objects + 1] = o
+          e.targets["object:" .. o] = true
+          model:ObjectPoints(o, e.points)
         end
       end
     end
@@ -143,22 +160,26 @@ function O.ComesOutOf(model, o, bagId)
   local rq = o.rewardQuest and model:Quest(o.rewardQuest)
   for _, id in ipairs(rq and rq.objectives and rq.objectives.i or EMPTY) do ids[#ids + 1] = id end
   for _, id in ipairs(ids) do
-    for _, c in ipairs((model:Item(id) or EMPTY).itemDrops or EMPTY) do if c == bagId then return true end end
+    for _, c in ipairs((model:Item(id) or EMPTY).itemDrops or EMPTY) do
+      if c == bagId then return true end
+    end
   end
   return false
 end
 
--- An item that hardly ever drops: its creatures drop it from O.RARE_DROP percent of kills or fewer (the middle one of
--- their chances: a single creature with a few odd kills in the data does not count). Chapter I's pages, about 1% from
--- 72 creatures all over Stranglethorn Vale. Returns that chance, or nil (also when the chance is not known, or the
--- item can be had another way).
+-- an item that hardly ever drops: O.RARE_DROP percent or less, by the middle one of its creatures' chances so one creature
+-- with odd data doesn't count. Chapter I's pages are about 1% from 72 creatures all over Stranglethorn Vale
+-- gives that chance, or nil (also when it isn't known, or there's another way to get the item)
 O.RARE_DROP = 3
 function O.RareDrop(model, o)
   local rates = model.dropRates
   if not rates or not o or o.kind ~= "item" or #(o.droppers or EMPTY) == 0 or #(o.objects or EMPTY) > 0
     or #(o.vendors or EMPTY) > 0 or #(o.containers or EMPTY) > 0 then return nil end
   local cache = model.index.rareDrop
-  if not cache then cache = {}; model.index.rareDrop = cache end
+  if not cache then
+    cache = {}
+    model.index.rareDrop = cache
+  end
   local key = tostring(o.quest) .. ":" .. tostring(o.idx) .. ":" .. tostring(o.id)
   local v = cache[key]
   if v == nil then
@@ -184,7 +205,10 @@ function O.DropText(model, o, spot)
       for _, p in ipairs(model:NpcPoints(n)) do
         if p.map == spot.map then
           local d = BBQ.Geo.Straight(model, spot, p)
-          if d and d <= O.DROP_NEAR then near[#near + 1] = n break end
+          if d and d <= O.DROP_NEAR then
+            near[#near + 1] = n
+            break
+          end
         end
       end
     end
@@ -234,15 +258,19 @@ function O.SourceNames(model, src, spot)
     npcs, objects = collect(src.droppers, npc, npcPts, true), collect(src.objects, obj, objPts, true)
     vendors = collect(src.vendors or EMPTY, npc, npcPts, true)
   end
-  local function plain(list) local out = {} for _, o in ipairs(list) do out[#out + 1] = o.name end return out end
+  local function plain(list)
+    local out = {}
+    for _, o in ipairs(list) do out[#out + 1] = o.name end
+    return out
+  end
   local containers = collect(src.containers or EMPTY, function(id) return model:Item(id) end, nil, true)
   return { npcs = npcs, objects = plain(objects), vendors = plain(vendors), containers = plain(containers) }
 end
 
--- The verb the quest's own text uses for a creature objective that is no kill: "Speak with Valennia Stormfist",
--- "Inspect the riding raptors", "Heal 5 Injured Deathguard", "Free Gol'dir" (from a check of every quest's verbs).
--- Only when the text puts one of these verbs right before the creature's name (one of its words of 4 letters or more,
--- plural or not, within the next few words, before any kill word or the end of the clause). The words shown, or nil.
+-- the quest text's own verb for a creature that's no kill: "Speak with Valennia Stormfist", "Inspect the riding
+-- raptors", "Heal 5 Injured Deathguard", "Free Gol'dir". the verbs are from checking every quest
+-- only counts when the verb is right before the creature's name (a word of 4+ letters, plural or not, in the next few
+-- words, before any kill word or the end of the clause). gives the words to show, or nil
 O.TEXT_VERBS = {
   { "speak with", "talk to" }, { "speak to", "talk to" }, { "talk to", "talk to" }, { "talk with", "talk to" },
   { "report to", "talk to" }, { "listen to", "listen to" }, { "inspect", "inspect" }, { "heal", "heal" },
@@ -281,10 +309,14 @@ function O.TextVerb(q, name, friendly)
   -- factions ("Find the Frostwolf Explosives Expert and kill him" is the other faction's; the Noxxious Scions are
   -- "defeated")
   if friendly ~= "AH" then
-    for w in text:gmatch("%a+") do if killWord(w) then return nil end end
+    for w in text:gmatch("%a+") do
+      if killWord(w) then return nil end
+    end
   end
   local want = {}
-  for w in name:lower():gmatch("[%a']+") do if #w >= 3 and not NAME_SKIP[w] then want[stem(w)] = true end end
+  for w in name:lower():gmatch("[%a']+") do
+    if #w >= 3 and not NAME_SKIP[w] then want[stem(w)] = true end
+  end
   if not next(want) then return nil end
   local words = {}
   for w, sep in text:gmatch("([%a'%-]+)([^%a'%-]*)") do words[#words + 1] = { w = w, stop = sep:find("[%.,;:!?]") ~= nil } end
@@ -295,15 +327,27 @@ function O.TextVerb(q, name, friendly)
       for w in v[1]:gmatch("%a+") do vw[#vw + 1] = w end
       for i = 1, #words - #vw do
         local ok = true
-        for j = 1, #vw do if words[i + j - 1].w ~= vw[j] then ok = false break end end
+        for j = 1, #vw do
+          if words[i + j - 1].w ~= vw[j] then
+            ok = false
+            break
+          end
+        end
         if ok and not words[i + #vw - 1].stop then
           for k = i + #vw, math.min(#words, i + #vw + O.TEXT_VERB_WINDOW) do
             local w = words[k].w
             if killWord(w) then break end
             -- the word itself, or the end of a longer name word ("striders": Galestrider)
             local sw, hit = stem(w), false
-            if want[sw] then hit = true elseif #sw >= 5 then
-              for nw in pairs(want) do if #nw > #sw and nw:sub(-#sw) == sw then hit = true break end end
+            if want[sw] then
+              hit = true
+            elseif #sw >= 5 then
+              for nw in pairs(want) do
+                if #nw > #sw and nw:sub(-#sw) == sw then
+                  hit = true
+                  break
+                end
+              end
             end
             if hit then
               if not bestAt or i < bestAt then best, bestAt = v[2], i end
@@ -323,11 +367,15 @@ end
 function O.For(model, q)
   local out = {}
   local obj = q.objectives or EMPTY
-  local function add(o) o.idx = #out + 1; o.quest = q.id; out[#out + 1] = o end
-  -- Items the quest needs you to get first that are not objectives (QuestieDB's requiredSourceItems; Traditions of
-  -- the Bluff: four bought in Thunder Bluff and combined into Prepared Incense). Each with a known place is an
-  -- objective of its own (source = true); the log has no line for it. Not one the giver hands you (no place in the
-  -- data), the quest's own item, or an item objective.
+  local function add(o)
+    o.idx = #out + 1
+    o.quest = q.id
+    out[#out + 1] = o
+  end
+  -- items to get first that aren't objectives (QuestieDB's requiredSourceItems). Traditions of the Bluff: four bought in
+  -- Thunder Bluff, combined into Prepared Incense
+  -- each one with a known place becomes an objective of its own (source = true), the log has no line for it. not the ones
+  -- the giver hands me, the quest's own item, or an item objective
   local own, sources = {}, {}
   if q.sourceItem then own[q.sourceItem] = true end
   for _, id in ipairs(obj.i or EMPTY) do own[id] = true end
@@ -341,12 +389,11 @@ function O.For(model, q)
       end
     end
   end
-  -- The item used on a friendly creature of the quest (Kyle's Gone Missing!: feed Kyle the Tender Strider Meat; the
-  -- paladins' Tome of Divinity: the Symbol of Life on Narm Faulk): the item the giver hands you, else the one item
-  -- to get first. "Friendly" is the data's: not hostile to either faction, so neutral beasts count (Taming the Beast:
-  -- the rod on an Adult Plainstrider). Still killed: a hostile creature (Proving Allegiance: the candle summons
-  -- Lillith Nefara), an elite (Dawn's Gambit: Vectus) and a summoned one (The Binding: the runes summon the
-  -- Voidwalker you then fight).
+  -- the item to use on a friendly creature: the one the giver handed over, else the one item to get first. Kyle's Gone
+  -- Missing!: feed Kyle the Tender Strider Meat. Tome of Divinity: Symbol of Life on Narm Faulk
+  -- "friendly" = not hostile to either faction, so neutral beasts count (Taming the Beast)
+  -- still a kill: hostile (Proving Allegiance: the candle summons Lillith Nefara), elite (Dawn's Gambit: Vectus) or summoned
+  -- (The Binding: the runes summon the Voidwalker)
   local given = q.sourceItem and model:Item(q.sourceItem)
   local onId, on = given and q.sourceItem, given
   if not on and #sources == 1 then onId, on = sources[1].id, model:Item(sources[1].id) end
@@ -371,7 +418,12 @@ function O.For(model, q)
     -- the quest's own giver as its creature objective: not killed but kept safe, waited for, duelled or watched
     -- (Gerenzo's Orders: "Keep Piznik safe while he mines the mysterious ore"); the step reads the log's own line
     if not e.verb then
-      for _, s in ipairs(q.startNpcs or EMPTY) do if s == id then e.verb = "giver" break end end
+      for _, s in ipairs(q.startNpcs or EMPTY) do
+        if s == id then
+          e.verb = "giver"
+          break
+        end
+      end
     end
     -- what the quest's text says to do with it, when that is no kill (O.TextVerb)
     if not e.verb then
@@ -387,7 +439,10 @@ function O.For(model, q)
   local useOn = given and given.name and #(obj.k or EMPTY) > 1
   for _, id in ipairs(useOn and obj.k or EMPTY) do
     local n = model:Npc(id)
-    if not (n and type(n.friendly) == "string" and n.friendly ~= "" and (n.rank or 0) == 0) then useOn = false break end
+    if not (n and type(n.friendly) == "string" and n.friendly ~= "" and (n.rank or 0) == 0) then
+      useOn = false
+      break
+    end
   end
   if useOn then
     local targets, points = {}, {}
@@ -475,30 +530,43 @@ function O.For(model, q)
   return out
 end
 
--- Objectives the data has but the game's quest does not: { [idx] = true }, or nil when that cannot be told. Only when
--- the quest is in the log and EVERY objective line of the log matches one of the data's objectives by name are the
--- data's objectives without a line left out (e.g. Touring the Grounds: the data names four residents, the game
--- three). One unmatched log line (a translated client, a differently worded line) and nothing is left out.
+-- objectives the data has but the game's quest doesn't: { [idx] = true }, or nil when I can't tell. Touring the Grounds:
+-- four residents in the data, three in the game
+-- only when every line in the log matches an objective by name. one line that doesn't (translated client, other wording)
+-- and nothing gets left out
 function O.Unlisted(progress, questId, objs)
   local e = progress:Entry(questId)
   local lines = e and e.objectives or EMPTY
   if #lines == 0 then return nil end
-  local function has(text, name) return type(text) == "string" and type(name) == "string" and name ~= ""
-    and text:lower():find(name:lower(), 1, true) ~= nil end
+  local function has(text, name)
+    return type(text) == "string" and type(name) == "string" and name ~= ""
+      and text:lower():find(name:lower(), 1, true) ~= nil
+  end
   for _, l in ipairs(lines) do
     local matched = false
     -- an item to get first has no line of its own: a line naming it is another objective's (Marla's Last Wish:
     -- "Samuel's Remains Buried" is the grave's; the grave was left out once the remains were held)
     for _, o in ipairs(objs) do
-      if not o.source and (has(l.text, o.name) or has(l.text, o.useName)) then matched = true break end
+      if not o.source and (has(l.text, o.name) or has(l.text, o.useName)) then
+        matched = true
+        break
+      end
     end
     if not matched then return nil end
   end
   local out, any = {}, false
   for _, o in ipairs(objs) do
     local found = false
-    for _, l in ipairs(lines) do if has(l.text, o.name) or has(l.text, o.useName) then found = true break end end
-    if not found and o.name and not o.source then out[o.idx] = true; any = true end
+    for _, l in ipairs(lines) do
+      if has(l.text, o.name) or has(l.text, o.useName) then
+        found = true
+        break
+      end
+    end
+    if not found and o.name and not o.source then
+      out[o.idx] = true
+      any = true
+    end
   end
   return any and out or nil
 end
@@ -524,30 +592,37 @@ function O.Done(progress, questId, o)
   return done
 end
 
--- The place to do an objective, given where the route is (`from` = {map,x,y}) and a travel graph: the reachable
--- spawn point with the lowest travel cost, then the centre of the spawn points within SPOT_RADIUS of it on that
--- map. One place, not a tour of every spawn. Returns { map, x, y, n = points used, yards, label } or nil (read-only:
--- cached on the travel graph per spawn list and CACHE_GRID cell of `from`, like the travel costs it is made of).
+-- where to do an objective, coming from `from` = {map,x,y}: the cheapest spawn point to reach, then the middle of the
+-- spawns within SPOT_RADIUS of it. one place, not a tour of every spawn
+-- gives { map, x, y, n = points used, yards, label } or nil. careful, it's cached on the travel graph, don't change it
 local spotFor
 -- yield (optional): called at each spawn point, so a planner in a coroutine can pause there (the first route after
 -- logging in works out the distance to hundreds of spawns with nothing cached: 26 ms in one frame).
 function O.Spot(model, travel, o, from, yield)
   if not (travel and o.points) then return spotFor(model, travel, o, from, yield) end
   local byPoints = travel.spotCache
-  if not byPoints then byPoints = setmetatable({}, { __mode = "k" }); travel.spotCache = byPoints end
+  if not byPoints then
+    byPoints = setmetatable({}, { __mode = "k" })
+    travel.spotCache = byPoints
+  end
   local row = byPoints[o.points]
-  if not row then row = {}; byPoints[o.points] = row end
+  if not row then
+    row = {}
+    byPoints[o.points] = row
+  end
   local key = from and from.map and BBQ.Geo.Cell(from) or 0
   local c = row[key]
-  if c == nil then c = spotFor(model, travel, o, from, yield) or false; row[key] = c end
+  if c == nil then
+    c = spotFor(model, travel, o, from, yield) or false
+    row[key] = c
+  end
   return c or nil
 end
 
--- A drop from creatures only: the camps worth farming it at. On each map, the spawn points with at least O.CAMP_SHARE
--- of the spawns around that map's busiest point (within SPOT_RADIUS) - not a handful when a camp of thirty stands on
--- the same map (Hidden Enemies' Lieutenant's Insignia, a 20% drop: six Burning Blade on Thunder Ridge, thirty at Skull
--- Rock). Any point does for a likely drop (O.SURE_DROP or more where the chance is known), and
--- for anything else. Cached on the objective.
+-- for drops from creatures: the camps worth farming. per map, spawn points with at least O.CAMP_SHARE of the busiest
+-- point's spawns around them. Hidden Enemies' Lieutenant's Insignia (20%): thirty at Skull Rock beats six Burning Blade
+-- on Thunder Ridge
+-- any point is fine for a likely drop (O.SURE_DROP or more) and for anything else. cached on the objective
 O.CAMP_SHARE = 1 / 3
 O.SURE_DROP = 50 -- percent
 function O.CampPoints(model, o, yield)
@@ -559,13 +634,22 @@ function O.CampPoints(model, o, yield)
     local lo = model.dropRates:Range(o.id, o.droppers)
     if lo and lo >= O.SURE_DROP then farm = false end
   end
-  if not farm then o.campPoints = pts; return pts end
+  if not farm then
+    o.campPoints = pts
+    return pts
+  end
   -- kept for the session: each route update builds its objectives anew, and comparing hundreds of spawns pairwise
   -- took up to 76 ms in one frame (Identifying the Brood, 384 spawns: stutters)
   local cache = model.index.campPoints
-  if not cache then cache = {}; model.index.campPoints = cache end
+  if not cache then
+    cache = {}
+    model.index.campPoints = cache
+  end
   local key = tostring(o.quest) .. ":" .. tostring(o.idx) .. ":" .. tostring(o.id) .. ":" .. #pts
-  if cache[key] then o.campPoints = cache[key]; return cache[key] end
+  if cache[key] then
+    o.campPoints = cache[key]
+    return cache[key]
+  end
   -- spawns in yards on their map, in a grid of SPOT_RADIUS cells: only the 3x3 cells around a spawn can be near it
   local R2, cell = O.SPOT_RADIUS * O.SPOT_RADIUS, O.SPOT_RADIUS
   local wx, wy, grid = {}, {}, {}
@@ -576,7 +660,10 @@ function O.CampPoints(model, o, yield)
       wx[i], wy[i] = x, y
       local k = p.map .. ":" .. math.floor(x / cell) .. ":" .. math.floor(y / cell)
       local b = grid[k]
-      if not b then b = {}; grid[k] = b end
+      if not b then
+        b = {}
+        grid[k] = b
+      end
       b[#b + 1] = i
     end
   end
@@ -602,7 +689,9 @@ function O.CampPoints(model, o, yield)
     if n > (most[p.map] or 0) then most[p.map] = n end
   end
   local out = {}
-  for i, p in ipairs(pts) do if counts[i] >= most[p.map] * O.CAMP_SHARE then out[#out + 1] = p end end
+  for i, p in ipairs(pts) do
+    if counts[i] >= most[p.map] * O.CAMP_SHARE then out[#out + 1] = p end
+  end
   cache[key], o.campPoints = out, out
   return out
 end
@@ -628,10 +717,9 @@ function spotFor(model, travel, o, from, yield)
   return { map = best.map, x = sx / n, y = sy / n, n = n, yards = bestCost ~= math.huge and bestCost or nil, label = bestLabel }
 end
 
--- The spawn points worth farming a drop at: when some point has O.FARM_CAMP or more spawns within SPOT_RADIUS (itself
--- included), only the points that do; a lone spawn is a poor place to farm and may not be there at all (Strahnbrad
--- Mystery's Singed Note: one Syndicate Wizard listed near Sofera's Naze, none seen there in game;
--- twenty in Strahnbrad). Otherwise the points as they are.
+-- spawn points worth farming at: if some point has O.FARM_CAMP or more spawns within SPOT_RADIUS (itself included),
+-- only those. a lone spawn may not even be there: Strahnbrad Mystery's Singed Note listed one Syndicate Wizard near
+-- Sofera's Naze, none there in game, and twenty in Strahnbrad. otherwise the points as they are
 O.FARM_CAMP = 3
 function O.FarmPoints(model, points, yield)
   if #points < O.FARM_CAMP or #points > 400 then return points end
@@ -650,12 +738,14 @@ function O.FarmPoints(model, points, yield)
   end
   if most < O.FARM_CAMP then return points end
   local out = {}
-  for i, p in ipairs(points) do if counts[i] >= O.FARM_CAMP then out[#out + 1] = p end end
+  for i, p in ipairs(points) do
+    if counts[i] >= O.FARM_CAMP then out[#out + 1] = p end
+  end
   return out
 end
 
 -- Nearest point of a list to `from` by travel cost: point, yards, label (yards nil when unknown).
--- Dungeon quests you can do outside the dungeon -------------------------------------------------------------------
+-- Dungeon quests you can do outside the dungeon
 
 local function outsidePoints(model, points)
   local out = {}
@@ -666,26 +756,30 @@ local function outsidePoints(model, points)
   return out
 end
 
--- A dungeon quest (not a raid's) that is done entirely outside the instance: given and taken outside, and every
--- objective has a place outside in the data (Wailing Caverns: Serpentbloom and Deviate Hides in the cave in front of
--- the entrance, which is still called Wailing Caverns). The original game's spawn data has no instance interiors,
--- so a place in it is outside. Only the original game's quests (ids under O.ORIGINAL_IDS) count: WoW Forever's own
--- quests and dungeons place their interiors on the outdoor maps (Othmar's Head, inside Ruins of Lordaeron, is on
--- Undercity's map). An "explore" objective never counts: a dungeon's area trigger is placed at its entrance (The
--- Spider God's tablet is inside Zul'Farrak). Cached on the model.
+-- a dungeon quest (not a raid's) done entirely outside: given, taken and every objective outside in the data. Wailing
+-- Caverns: Serpentbloom and Deviate Hides are in the cave in front of the entrance
+-- only works for the original game's quests (ids under O.ORIGINAL_IDS), whose spawn data has no interiors. Forever's own
+-- quests put interiors on outdoor maps (Othmar's Head is on Undercity's map)
+-- "explore" never counts, a dungeon's area trigger sits at its entrance (The Spider God). cached on the model
 O.ORIGINAL_IDS = 10000
 function O.OutsideDungeon(model, q)
   local d = q and model.dungeonQuests[q.id]
   if not d or d.raid or q.id >= O.ORIGINAL_IDS then return false end
   local cache = model.index.outsideDungeon
-  if not cache then cache = {}; model.index.outsideDungeon = cache end
+  if not cache then
+    cache = {}
+    model.index.outsideDungeon = cache
+  end
   local v = cache[q.id]
   if v == nil then
     v = #outsidePoints(model, model:StartPoints(q)) > 0 and #outsidePoints(model, model:EndPoints(q)) > 0
     local objs = v and O.For(model, q) or EMPTY
     if #objs == 0 then v = false end
     for _, o in ipairs(objs) do
-      if o.kind == "explore" or #outsidePoints(model, o.points) == 0 then v = false break end
+      if o.kind == "explore" or #outsidePoints(model, o.points) == 0 then
+        v = false
+        break
+      end
     end
     cache[q.id] = v
   end
@@ -698,11 +792,20 @@ function O.OutsideElite(model, q, faction)
     local npcs, other = {}, false
     for _, p in ipairs(outsidePoints(model, o.points)) do
       local id = p.src and tonumber(p.src:match("^npc:(%d+)$"))
-      if id then npcs[id] = true else other = true end
+      if id then
+        npcs[id] = true
+      else
+        other = true
+      end
     end
     if not other and next(npcs) and (o.kind == "kill" or o.kind == "item") and not o.bought and not o.rewardQuest then
       local all = true
-      for id in pairs(npcs) do if not model:IsHostileElite(id, faction) then all = false break end end
+      for id in pairs(npcs) do
+        if not model:IsHostileElite(id, faction) then
+          all = false
+          break
+        end
+      end
       if all then return true end
     end
   end
