@@ -3578,6 +3578,13 @@ T("play recorder (development copy only, tools/dev): not in the add-on; on at lo
   PL.Route(R.route)
   local r = last("R")
   H.ok(r and r[3] == R.route.steps[1].kind, "the route's first step: " .. tostring(r and r[3]))
+  -- the steps after it, with how full the log is
+  local n = last("N")
+  H.ok(n and type(n[3]) == "number" and type(n[4]) == "number", "the log's count and size")
+  local s2 = R.route.steps[2]
+  H.eq(n and n[5]:match("^%a*"), s2 and s2.kind or "", "the second step's kind first")
+  local _, listed = (n and n[5] or ""):gsub(":", "")
+  H.eq(listed, math.max(0, math.min(#R.route.steps, 6) - 1), "steps 2 to 6")
   -- the quest state the route came from, once a session: completed quests and the log with its counts
   local j = last("J")
   H.ok(j, "a quest state line at the session's first route")

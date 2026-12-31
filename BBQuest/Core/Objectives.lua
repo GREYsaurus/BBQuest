@@ -148,6 +148,30 @@ function O.ComesOutOf(model, o, bagId)
   return false
 end
 
+-- An item that hardly ever drops: its creatures drop it from O.RARE_DROP percent of kills or fewer (the middle one of
+-- their chances: a single creature with a few odd kills in the data does not count). Chapter I's pages, about 1% from
+-- 72 creatures all over Stranglethorn Vale. Returns that chance, or nil (also when the chance is not known, or the
+-- item can be had another way).
+O.RARE_DROP = 3
+function O.RareDrop(model, o)
+  local rates = model.dropRates
+  if not rates or not o or o.kind ~= "item" or #(o.droppers or EMPTY) == 0 or #(o.objects or EMPTY) > 0
+    or #(o.vendors or EMPTY) > 0 or #(o.containers or EMPTY) > 0 then return nil end
+  local cache = model.index.rareDrop
+  if not cache then cache = {}; model.index.rareDrop = cache end
+  local key = tostring(o.quest) .. ":" .. tostring(o.idx) .. ":" .. tostring(o.id)
+  local v = cache[key]
+  if v == nil then
+    local l = {}
+    for _, n in ipairs(o.droppers) do l[#l + 1] = rates:Rate(o.id, n) end
+    table.sort(l)
+    v = l[math.ceil(#l / 2)] or false
+    if v and v > O.RARE_DROP then v = false end
+    cache[key] = v
+  end
+  return v or nil
+end
+
 -- The drop chance of an item objective as text ("35%", "44-63%"), over the creatures that drop it near `spot` (all of
 -- them when none is near or there is no spot); nil when QuestieDB's drop tables do not know it.
 O.DROP_NEAR = 300 -- yards

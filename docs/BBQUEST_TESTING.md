@@ -719,6 +719,17 @@ Done so far (2026-11-22):
   that wait for their dungeon's run are not part of it, and when the route for the rest comes out empty (not for a
   full log), the next zone becomes the level zone at the next update. Test: ui_smoke "zone by level: ..." (fails
   without the fix). Checked in game 2026-12-08: works.
+* After 0.9.20 (2026-12-30): a quest item that hardly ever drops no longer leads the route. Chapter I (339), one page
+  short, was step 1 in Stranglethorn Vale for 19 minutes: about 1% of kills, from 72 creatures all over the zone. Work
+  with nothing left but items at 3% or less (Objectives.RareDrop, QuestieDB's drop tables) now waits until the other
+  quests of the route are done, and its note says it may drop meanwhile. Test: with one of the Green Hills chapters in
+  the log, the other quests of the zone come first. Test: droprates DR-4 (fails without the change). Not checked in game.
+* After 0.9.20 (2026-12-30): a holiday's errands are routed at their required level (Model:IsHolidayErrand). The data
+  rates them all level 60, so Treats for Great-father Winter (6962, required level 10) was hidden below level 57. Not
+  those with a fight (You're a Mean One), a giver inside a dungeon or in a zone more than 5 levels above you, nor the
+  Darkmoon Faire's. Needs Questie, which knows the events running. Test: below level 57 in Orgrimmar or Ironforge before
+  2 January, with Seasonal on: Winter's quests come first. Test: hidden H6 (fails without the change). Not checked in
+  game.
 * After 0.9.20 (2026-12-30): code cleanup, nothing should look or work differently. The class quest, dungeon and next
   zone popups share one frame (UI/Offer.lua); the Discord, report and setup windows share one drag helper
   (W.Draggable). Test: each popup shows under the next-step frame, moves with it, and its buttons and X work; drag the

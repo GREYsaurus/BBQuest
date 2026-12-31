@@ -526,6 +526,44 @@ function Model:Special(q, faction)
   return kind, flags
 end
 
+-- A holiday's errand: talk to someone, bring or buy something, with nothing to fight (Treats for Great-father Winter,
+-- the elders, Children's Week). The data rates them all level 60, whatever their required level (10 for most), so
+-- that level says nothing about how hard they are. Not the Darkmoon Faire's (their items come in tiers by level), nor
+-- quests that flag you for PvP.
+Model.HOLIDAY_OTHER = { [-284] = true } -- Children's Week: not among the seasonal sorts
+Model.DARKMOON_SORT = -364
+function Model:IsHolidayErrand(q)
+  local sort = q and q.sort or 0
+  if sort >= 0 or sort == Model.DARKMOON_SORT or not (S.SORT_SEASONAL[sort] or Model.HOLIDAY_OTHER[sort]) then return false end
+  local cache = self.index.holidayErrand
+  if not cache then cache = {}; self.index.holidayErrand = cache end
+  local v = cache[q.id]
+  if v == nil then
+    v = not Model.PVP_FLAG_IDS[q.id]
+    for _, o in ipairs(v and BBQ.Objectives.For(self, q) or EMPTY) do
+      if o.kind == "kill" or #(o.droppers or EMPTY) > 0 then v = false break end
+    end
+    cache[q.id] = v
+  end
+  return v
+end
+
+-- Can a character of `level` go where the quest starts and ends? Not inside a dungeon, nor in a zone more than
+-- Model.ZONE_GAP levels above you (an elder in Winterspring).
+Model.ZONE_GAP = 5
+function Model:WithinReach(q, level, yield)
+  for _, pts in ipairs({ self:StartPoints(q), self:EndPoints(q) }) do
+    local ok = #pts == 0
+    for _, p in ipairs(pts) do
+      local m = self:Map(p.map)
+      local zl = self:ZoneLevel(p.map, yield)
+      if not (m and m.instance) and not (zl and zl > level + Model.ZONE_GAP) then ok = true break end
+    end
+    if not ok then return false end
+  end
+  return true
+end
+
 -- An NPC that is elite, rare elite or a boss and hostile to you (or of unknown faction).
 function Model:IsHostileElite(npcId, faction) return hostileElite(self, npcId, faction) end
 

@@ -12,6 +12,7 @@
 --                     on), at the session start and whenever one changes
 --   E  logout         level, xp
 --   R  route step 1   kind, "id,id", yards, map, x, y, steps, preset, scope   (when step 1 changes)
+--   N  next steps     quests in the log, log size, "kind:id,id;..." of steps 2 to 6   (after each R line with a step)
 --   A  accepted       id, onRoute (1 step 1, 2 later in the route, 3 a follow-up offered at a turn-in, 0 not),
 --                     level, npc, map, x, y
 --   T  turned in      id, xpReward, money, onRoute, npc, map, x, y
@@ -190,6 +191,16 @@ function PL.Route(route)
   local loc = s.loc or {}
   PL.Add("R", s.kind, table.concat(ids, ","), s.yards and math.floor(s.yards) or -1, loc.map, r1(loc.x), r1(loc.y),
     #route.steps, preset, scope)
+  -- the steps after it, to see what step 1 was chosen over (read from the finished route; nothing is planned again)
+  local nxt = {}
+  for i = 2, math.min(#route.steps, 6) do
+    local q = {}
+    for _, id in ipairs(route.steps[i].quests or {}) do q[#q + 1] = tostring(id) end
+    nxt[#nxt + 1] = tostring(route.steps[i].kind) .. ":" .. table.concat(q, ",")
+  end
+  local held = 0
+  for _ in pairs(R.progress and R.progress.log or {}) do held = held + 1 end
+  PL.Add("N", held, R.LogMax and R.LogMax() or 0, table.concat(nxt, ";"))
 end
 
 local function flushXp()

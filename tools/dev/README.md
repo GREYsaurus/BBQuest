@@ -21,7 +21,7 @@ rather than only offline estimates. It keeps:
 It writes only to that character's own saved variables on the developer's PC (`BBQuestCharDB.playLog`). Nothing is
 sent anywhere.
 
-* `python tools/dev/sync_dev.py` copies `BBQuest` to the game's AddOns folder and adds the recorder to that copy only.
+* `python tools/dev/sync_dev.py "<AddOns folder>"` copies `BBQuest` to that folder and adds the recorder to that copy only.
   It is on at every login there; `/bbq record off` pauses it until the next login, `/bbq record clear` empties it and
   `/bbq record` shows its state. A plain copy of `BBQuest` removes it again.
 * `python tools/dev/playlog.py [character]` summarizes a recording offline (needs `pip install lupa`).

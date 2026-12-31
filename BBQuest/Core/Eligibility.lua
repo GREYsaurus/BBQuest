@@ -301,9 +301,11 @@ function E:classify(id)
   local level = ctx.level or 1
   if q.reqLevel and q.reqLevel > level then info.opensAt = q.reqLevel; info.reason = "required level"; return "blocked_level", info end
   -- a found quest (a library book) is no fight: only its required level counts, not the difficulty setting. Likewise
-  -- the Cozy Sleeping Bag chain (ClassRun.CHAINS): objects to click, rated level 22 to 32, needing level 14
+  -- the Cozy Sleeping Bag chain (ClassRun.CHAINS): objects to click, rated level 22 to 32, needing level 14; and a
+  -- holiday's errands, rated 60
   local chain = BBQ.ClassRun and BBQ.ClassRun.chainOf[id]
-  if q.level and q.level > 0 and q.level > level + self.ahead and not model:FoundAt(q) and not chain then
+  if q.level and q.level > 0 and q.level > level + self.ahead and not model:FoundAt(q) and not chain
+    and not (model:IsHolidayErrand(q) and model:WithinReach(q, level, self.yield)) then
     info.opensAt = q.level - self.ahead; info.reason = "difficulty"; return "blocked_level", info
   end
   local d = flags.dungeon
@@ -322,6 +324,7 @@ end
 -- builds the quest records: 556 ms in one frame).
 function E:Evaluate(yield)
   local out = { state = {}, info = {}, byState = {}, counts = {} }
+  self.yield = yield -- for Classify's own one-off work (Model:ZoneLevel)
   -- the model's one-off work first, pausing too (the quest list and its indexes: most of the first evaluation)
   if yield then self.ctx.model:BuildIndexes(yield) end
   for i, id in ipairs(self.ctx.model:QuestIds()) do
@@ -333,6 +336,7 @@ function E:Evaluate(yield)
     if not l then l = {}; out.byState[s] = l end
     l[#l + 1] = id
   end
+  self.yield = nil
   return out
 end
 

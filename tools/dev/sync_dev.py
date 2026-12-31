@@ -1,10 +1,12 @@
-"""Development copy of BB's Tour Guide in your own game folder, with the play recorder (tools/dev/PlayLog.lua).
+"""Development copy of BB's Tour Guide in the test PC's AddOns folder, with the play recorder (tools/dev/PlayLog.lua).
 
 DEVELOPMENT ONLY. Releases zip up the BBQuest folder alone; the recorder lives here in tools/dev and is added only to
 the installed copy this script makes: BBQuest is mirrored to the AddOns folder, then PlayLog.lua goes to
 BBQuest/Dev/ there and that copy's TOC gets one more line. The repository's BBQuest folder is never changed.
 
-  python tools/dev/sync_dev.py ["<AddOns folder>"]
+  python tools/dev/sync_dev.py "<AddOns folder>"
+
+The folder must be given: there is no default, so a copy never lands in this PC's own game folder by accident.
 
 Use this instead of a plain robocopy while testing: a plain mirror removes the recorder again (it is not in BBQuest).
 In game: /bbq record on | off | clear | status. Read it with tools/dev/playlog.py.
@@ -15,11 +17,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT = Path(r"E:\Blizzard Games\World of Warcraft\_forever_\Interface\AddOns")
 
 
 def main():
-    addons = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
+    if len(sys.argv) != 2:
+        sys.exit("give the AddOns folder to copy to (see the top of this file)")
+    addons = Path(sys.argv[1])
+    if not addons.is_dir():
+        sys.exit(f"{addons} is not available")
     dest = addons / "BBQuest"
     rc = subprocess.call(["robocopy", str(ROOT / "BBQuest"), str(dest), "/MIR", "/NFL", "/NDL", "/NJH", "/NJS", "/NP"])
     if rc >= 8:

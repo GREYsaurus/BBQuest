@@ -41,7 +41,7 @@ function Replay(text, steps, why)
   end
   local ctx = H.Ctx(model, p, { level = o.level, raceId = o.race, classId = o.class, faction = o.faction,
     pos = o.pos and o.pos.x and o.pos or nil, transitions = NS.ZONE_TRANSITIONS, transports = data.travel.transports,
-    scope = scope, maxSteps = steps, preset = o.preset, logMax = 25, include = o.include, ignored = o.ignored,
+    scope = scope, maxSteps = steps, preset = o.preset, logMax = BBQ.Planner.LOG_FALLBACK, include = o.include, ignored = o.ignored,
     ignoredZones = o.ignoredZones, ahead = o.ahead })
   -- Zone by level: the zone it would begin with (LevelZones.Pick) and the places its chains lead into; the game keeps
   -- its choice from earlier, so a report taken mid-zone may differ

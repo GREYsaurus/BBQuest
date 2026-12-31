@@ -98,7 +98,7 @@ BBQuest/
 | `inprogress` / `ready` | In your quest log; `ready` means it can be turned in. |
 | `available` | Can be picked up now. |
 | `blocked_prereq` | Waits for prerequisite quests. The AND / OR structure of the prerequisites is kept. |
-| `blocked_level` | Waits for a level: the required level, the difficulty setting, or the dungeon's minimum level. |
+| `blocked_level` | Waits for a level: the required level, the difficulty setting, or the dungeon's minimum level. The difficulty setting does not hold back a holiday's errands, which the data all rates 60. |
 | `ineligible` | Not for this race, class or faction, or above the quest's maximum level. |
 | `excluded` | A kind switched off in Settings, ignored by you, or a profession quest for a profession this character lacks or has below the rank it asks for. Still counted in zone totals. A quest already in your log is `inprogress` / `ready` and routed whatever its kind. |
 | `unavailable` | Closed for good: the quest is not offered in this game (see below), the other branch was taken, a lead-in's target was taken, or the quest needs a quest that can no longer be done. |

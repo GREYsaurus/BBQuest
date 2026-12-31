@@ -67,9 +67,10 @@ P.CLASS_FIRST = 0.3  -- cost bonus for a step of a class quest (only some classe
 
 local questLevel = U.QuestLevel
 -- The level the route ranks a quest by. A found quest (a library book) has none: it can be done at any level and is
--- no fight, so it neither leads the route nor waits for a level: distance decides when it is picked up.
+-- no fight, so it neither leads the route nor waits for a level: distance decides when it is picked up. The same for a
+-- holiday's errands (Model:IsHolidayErrand), rated 60 whatever their required level.
 local function routeLevel(model, q)
-  if model:FoundAt(q) then return nil end
+  if model:FoundAt(q) or model:IsHolidayErrand(q) then return nil end
   return questLevel(q)
 end
 
@@ -483,6 +484,20 @@ end
 
 -- Candidates -------------------------------------------------------------------------------------------------------
 
+-- Is all that is left of a work area items that hardly ever drop (Objectives.RareDrop)? The best chance among them, or
+-- nil. Such work waits for everything else: a hundred kills for one of Chapter I's pages, which also drop while you do
+-- the zone's other quests. Timed quests and escorts never wait.
+function Sim:RareWork(cl)
+  local best
+  for _, t in ipairs(cl.tasks) do
+    local r = O.RareDrop(self.model, t.obj)
+    if not r then return nil end
+    best = math.max(best or r, r)
+  end
+  for _, id in ipairs(cl.quests) do if self:TimedFor(id) or self:EscortUnderway(id) then return nil end end
+  return best
+end
+
 -- Open objective tasks of quests in the simulated log: { quest, obj, spot }; and notes for work that cannot be placed.
 function Sim:Tasks(notes)
   local tasks = {}
@@ -608,7 +623,9 @@ function Sim:Candidates(notes)
     if pause then pause() end
     local loc = { map = cl.map, x = cl.x, y = cl.y }
     local y, label = self:Cost(loc)
-    cands[#cands + 1] = { kind = "work", key = cl.key, quests = cl.quests, loc = loc, cluster = cl, yards = y, label = label }
+    local rare = self:RareWork(cl)
+    cands[#cands + 1] = { kind = "work", key = cl.key, quests = cl.quests, loc = loc, cluster = cl, yards = y, label = label,
+      rare = rare and true or nil, rareDrop = rare }
   end
   -- pick-ups: available (in the simulation), in scope, in the level band, with room in the log
   local open = {}
@@ -818,13 +835,21 @@ function Sim:Candidates(notes)
     end
     cands = kept
   end
-  -- a rare quest-starting drop (Model.RARE_STARTERS), or a library book in the other faction's capital: only when
+  -- a rare quest-starting drop (Model.RARE_STARTERS), work with nothing but rare drops left (Sim:RareWork), or a library book in the other faction's capital: only when
   -- there is nothing else to do (Runtime also waits while another zone has quests)
   local other, rare = false, false
   for _, c in ipairs(cands) do if c.rare then rare = true else other = true end end
   if rare and other then
     local kept = {}
-    for _, c in ipairs(cands) do if not c.rare then kept[#kept + 1] = c end end
+    for _, c in ipairs(cands) do
+      if not c.rare then kept[#kept + 1] = c
+      elseif c.rareDrop and notes then
+        for _, id in ipairs(c.quests) do
+          notes[id] = string.format("a rare drop (about %s of kills): it may drop while you do your other quests; routed when those are done",
+            BBQ.DropRates.Text(c.rareDrop))
+        end
+      end
+    end
     cands = kept
   end
   self:Errands(cands)
@@ -1089,6 +1114,9 @@ function Sim:Why(c)
     out[#out + 1] = string.format("%s runs out: finish it before it does", it and it.name or "its item")
   elseif c.timed then out[#out + 1] = "timed quest: finish it before its time runs out" end
   if c.escort then out[#out + 1] = "escort under way: stay with them until the end, or the quest fails" end
+  if c.rareDrop then
+    out[#out + 1] = string.format("a rare drop (about %s of kills), so after everything else", BBQ.DropRates.Text(c.rareDrop))
+  end
   if c.event then out[#out + 1] = "a world event's quest: done first while the event is up" end
   if c.classQuest then out[#out + 1] = "a class quest: a little ahead of the rest (often a new ability or a strong reward)" end
   if c.level then

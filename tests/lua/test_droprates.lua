@@ -51,3 +51,33 @@ T("DR-3 collect targets carry the chance of the creatures near the work area", f
   m.dropRates = nil
   H.eq(BBQ.Planner.WorkTargets(route.steps[i], m)[1].drop, nil, "no drop tables: no percentage")
 end)
+
+-- A giver at 20,20 with two quests in the log: Pages (from Trolls next to you) and Boars (across the map).
+local function rareWorld(rate, boars)
+  local d = H.Data()
+  H.Npc(d, 10, "Giver", { [1] = { { 20, 20 } } })
+  H.Npc(d, 20, "Troll", { [1] = { { 30, 30 } } })
+  H.Npc(d, 21, "Boar", { [1] = { { 80, 80 } } })
+  H.Item(d, 500, "Torn Page", { 20 })
+  H.Quest(d, 1, { name = "Pages", level = 5, startNpcs = { 10 }, endNpcs = { 10 }, objectives = { i = { 500 } } })
+  H.KillQuest(d, 2, 10, 21, { name = "Boars", level = 5 })
+  local m = H.Model(d)
+  m.dropRates = rate and DR.New("return {\n    [500] = {\n        [20] = " .. rate .. ",\n    },\n}", nil, nil) or nil
+  local p = H.Progress(boars and {} or { [2] = true })
+  p:SetLog(boars and { H.Log(1, false), H.Log(2, false) } or { H.Log(1, false) })
+  return H.Plan(m, p, { level = 5, pos = { map = 1, x = 29, y = 29 }, scope = { [1] = true } }), m
+end
+
+T("DR-4 a quest item that hardly ever drops (Chapter I's pages, 1%) waits for the other quests", function()
+  local route, m = rareWorld(0.9, true)
+  local w, b = H.StepIndex(route, "work", 1), H.StepIndex(route, "turnin", 2)
+  H.ok(b and w and w > b, "the boars first, though the trolls are next to you: " .. H.Describe(m, route))
+  H.ok(route.notes[1] and route.notes[1]:find("rare drop", 1, true), "says why it waits: " .. tostring(route.notes[1]))
+  H.ok(table.concat(route.steps[w].why, " | "):find("rare drop", 1, true), "and on its step")
+  route, m = rareWorld(0.9, false)
+  H.eq(H.StepIndex(route, "work", 1), 1, "nothing else left: routed (" .. H.Describe(m, route) .. ")")
+  route, m = rareWorld(20, true)
+  H.eq(H.StepIndex(route, "work", 1), 1, "an ordinary drop: the nearest first (" .. H.Describe(m, route) .. ")")
+  route, m = rareWorld(nil, true)
+  H.eq(H.StepIndex(route, "work", 1), 1, "chance not known: as before (" .. H.Describe(m, route) .. ")")
+end)

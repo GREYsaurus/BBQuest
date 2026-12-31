@@ -1840,8 +1840,8 @@ function R.Replan(async)
   R.itemsAsked, R.countsAsked = asked, counted
   -- a rare quest-starting drop (the Pendant of Myzrael) is the last thing here: while another zone has quests, that
   -- zone is the next step, not the hunt (the route takes the drop only when nothing else is left, so everything
-  -- from it on is the drop and its quest)
-  if route.steps[1] and route.steps[1].rare and not ctx.booksOnly then
+  -- from it on is the drop and its quest). Rare drops of a quest in your log (rareDrop) stay: you took it.
+  if route.steps[1] and route.steps[1].rare and not route.steps[1].rareDrop and not ctx.booksOnly then
     local ok, zones = pcall(R.Suggestions)
     if ok and zones and zones[1] then
       for i = #route.steps, 1, -1 do route.steps[i] = nil end
