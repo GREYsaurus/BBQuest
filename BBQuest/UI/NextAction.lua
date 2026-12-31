@@ -1,7 +1,6 @@
 -- BB Quest: the "next step" frame
 -- SPDX-License-Identifier: GPL-3.0-only
--- small movable frame with the first step, short notes and buttons: Map, Ignore (or Go there / Stop run), Settings, link in
--- chat, report a problem, Use item. showing, hiding and resizing wait until combat ends
+-- the first step, short notes and buttons. showing, hiding and resizing wait until combat ends
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -343,9 +342,7 @@ function NA.PvpNames(step)
   return #names > 0 and names or nil
 end
 
--- The items the step needs that are in your bank and not your bags (names, in order), or nil: a library book to
--- bring, a quest-starting item, an item to hand in or to use, or one the quest has you collect (e.g. a book left in
--- the bank).
+-- items the step needs that are in the bank and not in the bags, or nil
 function NA.BankItems(step)
   if not (step and R.model and R.BankCount) then return nil end
   local ids, seen = {}, {}
@@ -405,11 +402,8 @@ function NA.BankLine(step)
   return Wg.Hex(Wg.THEME.warn) .. string.format(L["In your bank: %s. Take it out first."], table.concat(names, ", ")) .. "|r"
 end
 
--- items of a work step I could buy on the auction house (Nogg's Ring Redo): their names, nil when none
--- only ones still short of the count, and only once the client has loaded the item (Runtime.Sellable, then
--- GET_ITEM_INFO_RECEIVED)
--- with the quest in the log, only items an open line names. the data can list more: Beasts of Thunder Ridge (96875) has
--- Cured Light Hide besides the Rough Lizard Hide the log asks for
+-- items of a work step I could buy on the auction house, nil when none. only ones still short of the count
+-- with the quest in the log, only items an open line names, the data can list more
 local function logAsks(entry, name)
   if not (entry and entry.objectives and #entry.objectives > 0) then return true end
   local lname = name:lower()
@@ -581,9 +575,7 @@ function NA.TimedLines(step)
   return #lines > 0 and lines or nil, ticking
 end
 
--- The step's notes, kept short: warnings first (timed, escort, elite/group), then the step's tips (what to do, in a
--- few words; flights and the hearthstone first, in yellow). No distances (TomTom shows them) and no reasons (the
--- Route view and map pins have those).
+-- the step's notes: warnings first, then tips. no distances (TomTom) and no reasons (Route view and map pins)
 function NA.WhyText(step)
   local parts = {}
   local timed, ticking = NA.TimedLines(step)
@@ -698,9 +690,7 @@ function NA.UsableItem(step)
         if n and n > 0 then return u end
       end
     end
-    -- an item the quest giver handed you, in your bags, that the game says has a "Use:" effect (an item with no use,
-    -- like a letter, gets no button), or that this step's items come out of: open it (the Bundle of Reports of The
-    -- Warsong Reports; gone from your bags once opened, and the button with it)
+    -- an item from the giver with a "Use:" effect, or one this step's items come out of
     local itemSpell = (C_Item and C_Item.GetItemSpell) or GetItemSpell
     for _, t in ipairs(step.cluster.tasks or {}) do
       local q = R.model:Quest(t.quest)
@@ -728,10 +718,8 @@ function NA.UsableItem(step)
   return n and n > 0 and id or nil
 end
 
--- height to fit the step text and notes. set the width first, else the wrapped height isn't known yet (anchors alone may
--- not be resolved)
--- careful: this frame holds the secure Use item button, so sizing, showing and hiding it in combat gets blocked
--- (ADDON_ACTION_BLOCKED). those wait for combat to end, the text still updates
+-- height to fit the text. set the width first, else the wrapped height isn't known yet
+-- careful: this frame holds the secure Use item button, sizing or hiding it in combat gets blocked, so that waits
 local Wg_Locked = ns.UI.W.Locked
 function NA.Defer(f)
   NA.pendingLayout = true

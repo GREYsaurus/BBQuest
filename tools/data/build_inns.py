@@ -1,11 +1,7 @@
 # BB Quest - the innkeepers in QuestieDB (BBQuest/Data/Inns.lua), for the "set your hearthstone here" suggestions.
 # SPDX-License-Identifier: GPL-3.0-only
-#
-# QuestieDB marks innkeepers with the INNKEEPER npc flag (128). Finding them in game means reading the flags of all
-# ~15,000 NPCs, which would stall a frame, so the ids are listed here once. Only the NPC ids are written; names,
-# positions and factions are read from the installed QuestieDB in game, like every other NPC.
-#
-# Usage: python tools/data/build_inns.py [--out BBQuest/Data/Inns.lua]   (needs the QuestieDB addon, see tests/)
+# checking the flags of all ~15,000 NPCs in game would stall a frame, so the ids are listed here once
+# usage: python tools/data/build_inns.py [--out BBQuest/Data/Inns.lua]
 import argparse
 import os
 import sys

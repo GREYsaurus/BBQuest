@@ -1,6 +1,5 @@
 -- needs: QuestieDB
--- drop chances (Core/DropRates.lua) from the real QuestieDB tables in Questie's order (correction, cMaNGOS, Wowhead), plus a
--- made up table for the step text
+-- drop chances from the real QuestieDB tables, plus a made up table for the step text
 local BBQ = NS.BBQ
 local DR = BBQ.DropRates
 

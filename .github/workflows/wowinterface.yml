@@ -1,18 +1,7 @@
 # Mirrors each GitHub release's add-on zip to WoWInterface.
 # SPDX-License-Identifier: GPL-3.0-only
-#
-# Uploads exactly the BBQuest-<version>.zip attached to the release, like the CurseForge workflow; nothing is rebuilt.
-# WoWInterface has no beta channel for a file, so GitHub pre-releases are skipped.
-#
-# One-time setup:
-#   - the add-on must already exist on WoWInterface (the first upload is made by hand and approved by a moderator)
-#   - repository variable WOWI_ADDON_ID = the number in the add-on's page URL (wowinterface.com/downloads/info<ID>-...)
-#   - repository secret  WOWI_API_KEY  = a WoWInterface API token (author control panel > API Tokens)
-# Optional repository variable:
-#   - WOWI_GAME_VERSIONS (default "1.60.1", WoW Forever): comma-separated ids from api.wowinterface.com/addons/compatible.json
-# Without the secret or the id the workflow skips the upload instead of failing.
-#
-# Re-run for an existing release: Actions > "Publish to WoWInterface" > Run workflow > tag, e.g. v0.8.7.
+# re-run: Actions > "Publish to WoWInterface" > tag. pre-releases are skipped, WoWInterface has no beta channel
+# needs secret WOWI_API_KEY and variable WOWI_ADDON_ID, skips without them. optional: WOWI_GAME_VERSIONS
 
 name: Publish to WoWInterface
 

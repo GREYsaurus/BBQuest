@@ -1,7 +1,6 @@
 -- BB Quest: the trainer reminder
 -- SPDX-License-Identifier: GPL-3.0-only
--- every Trainer.EVERY levels (4, 8, 12, ...) a message mid-screen says to visit the class trainer, then fades. clicks go
--- through it. in combat it hides and waits for the end. setting: "trainer"
+-- every Trainer.EVERY levels a message says to visit the class trainer, then fades. waits for combat to end
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L

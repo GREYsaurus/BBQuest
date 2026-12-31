@@ -1,9 +1,7 @@
--- BB Quest: the look (a travel journal: ink-green pages, cream ink, terracotta stamps, dashed rules) and the UI
--- helpers every window is built from
+-- BB Quest: the look (a travel journal) and the UI helpers every window is built from
 -- Copyright (C) 2026 BB Quest contributors. Theme and widgets adapted from Questwarden's UI/Widgets.lua
 -- (C) 2026 GREYsaurus, GPL-3.0-only, so BB Quest looks like Questwarden.
 -- SPDX-License-Identifier: GPL-3.0-only
--- the game's own fonts and textures, plus my pictures in BBQuest/Media (the stamp is from tools/make_journal_media.py).
 -- change colours only in UI/Themes.lua, and fonts only in W.FONT_*
 local _, ns = ...
 local UI = ns.UI
@@ -26,9 +24,7 @@ local T = W.THEME
 
 local color = W.Color
 
--- The controller in use: gamepad mode on (C_GamePad, else the GamePadEnable setting) and the controller the active
--- input. The game says which input is active (GAME_PAD_ACTIVE_CHANGED); before it has, the virtual cursor counts.
--- Gamepad mode on with mouse and keyboard in use is not enough (the report text was then not selected).
+-- is a controller in use? gamepad mode on isn't enough, it has to be the active input too
 W.padActive = nil
 local function padEnabled()
   local G = C_GamePad
@@ -53,9 +49,7 @@ function W.GamePad()
   end
   return false
 end
--- What the game says about the controller, for the problem report (the report text was once still not selected with
--- the Gamepad UI setting off): gamepad mode, the GamePadEnable setting, the active device and the last
--- GAME_PAD_ACTIVE_CHANGED.
+-- what the game says about the controller, for the problem report
 function W.PadState()
   local G = C_GamePad
   local function call(f)
@@ -78,9 +72,8 @@ if CreateFrame then
   pad:SetScript("OnEvent", function(_, _, active) W.padActive = active and true or false end)
 end
 
--- a read-only text box to copy from: selected and focused for Ctrl+C
--- not in gamepad mode: a focused box takes every controller button and there's no Escape to get out, so players had to
--- reload. there it takes no focus and no clicks (the virtual cursor would focus it), the text is still readable
+-- a read-only text box, selected for Ctrl+C
+-- not in gamepad mode: a focused box takes every controller button and players had to reload
 function W.CopyFocus(edit)
   local pad = W.GamePad()
   edit:EnableMouse(not pad)
@@ -192,9 +185,7 @@ function W.Dashes(parent, c, alpha)
   return d
 end
 
--- a passport stamp: dark disc (Media\stamp_disc, so the text reads over anything), the tilted ink ring (Media\stamp), and
--- a big line, a small line and maybe a third in the accent colour. lines shrink until they fit in the ring, a small line
--- that's still too long wraps onto two
+-- a passport stamp: dark disc, tilted ink ring, up to three lines that shrink to fit
 -- st:Set(big, small[, colour[, third]])
 W.STAMP_TILT = -12
 W.STAMP_INNER = 0.68 -- the widest a line may be, as a share of the stamp (the inner ring is at 0.77)
@@ -303,9 +294,7 @@ function W.TitleBar(f, text, iconPath)
   return fs
 end
 
--- Hover feedback through HookScript, so callers can still set their own OnEnter tooltips.
--- The border lights up while the mouse is over it, then goes back to f.restBorder (a colour; the normal border
--- when unset), so a button drawn with its own border colour keeps it.
+-- border lights up on hover, then goes back to f.restBorder. HookScript so callers can still set their own OnEnter
 local function hoverBorder(f)
   f:HookScript("OnEnter", function(s)
     if s.IsEnabled and not s:IsEnabled() then return end
@@ -357,9 +346,7 @@ function W.Button(parent, text, w, h, onClick)
   return b
 end
 
--- A yes/no question in BB's Tour Guide's own window (W.confirm, made once): `text`, and `onYes` on Yes. Not the game's
--- StaticPopup: shown from addon code, its shared frames taint the gamepad interface until /reload ("taint
--- (activeBar)" after a throw-away question). Returns the window.
+-- my own yes/no window. not StaticPopup, that taints the gamepad interface until /reload when an addon shows it
 function W.Confirm(text, onYes)
   local f = W.confirm
   if not f then
@@ -542,9 +529,7 @@ function W.Slider(parent, w, onChange)
   return sl
 end
 
--- A dropdown list under `anchor`: items = { { value, text, tip } }; the current value is marked; a click on an item
--- calls onPick(value) and closes the list. One shared list: a click anywhere else, Escape, or opening it again from
--- the same anchor closes it.
+-- a dropdown under `anchor`: items = { { value, text, tip } }. one shared list, a click anywhere else closes it
 local menu
 local MENU_ROW = 20
 function W.Menu(anchor, items, current, onPick)
@@ -677,9 +662,8 @@ W.STAMP_DISC = W.MEDIA .. "stamp_disc"
 
 -- Size grip
 
--- a grip in the bottom-right corner that scales the whole frame, text and buttons too (for big screens and TVs). drag to
--- scale, right-click for normal size. the top-left corner stays put, and it never gets bigger than the screen
--- get() gives the saved scale (nil = normal), set(scale) saves it, moved(frame) runs after each change to save the position
+-- a grip in the corner that scales the whole frame. drag to scale, right-click for normal size
+-- get() gives the saved scale (nil = normal), set(scale) saves it, moved(frame) runs after each change
 W.SCALE_MIN, W.SCALE_MAX = 0.6, 2.0
 W.GRIP = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-"
 

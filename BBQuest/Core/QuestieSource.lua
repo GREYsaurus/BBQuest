@@ -1,10 +1,7 @@
 -- BB Quest: live data from the installed QuestieDB addon
 -- SPDX-License-Identifier: GPL-3.0-only
--- QuestieDB's in-game API (`LibQuestieDB`, contract version 4) gives quests, NPCs, objects and items with its Forever fixes
--- already in. it's the only quest source and a required dependency, so quest data updates without a release of mine
--- turns its records into my positional layout (Schema.lua), only on first use, then cached
--- map geometry, area names, boats / zeppelins, flight nodes and time limits are mine (Data/), QuestieDB doesn't have them
--- `lib` is passed in so tests can use the real QuestieDB or a fake
+-- turns QuestieDB's records into my layout (Schema.lua) on first use. it's a required dependency
+-- maps, travel and time limits are mine (Data/), QuestieDB doesn't have them
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -20,9 +17,7 @@ QS.CONTRACT = 6
 -- against the contract the adapter was written for.
 QS.OLD_CONTRACT = 4
 
--- The library: lib, why (when refused), checked (true when GetLibQuestieDB already checked the contract).
--- getLib: QuestieDB's GetLibQuestieDB, or nil before it existed; global: returns the LibQuestieDB global, read only
--- for a QuestieDB without GetLibQuestieDB (the global is going away; a refused contract does not fall back to it).
+-- the library, or nil and why. the LibQuestieDB global is only for old versions without GetLibQuestieDB
 function QS.Lib(getLib, global, addonName)
   if type(getLib) == "function" then
     local lib, why = getLib(QS.CONTRACT, addonName)
@@ -108,9 +103,7 @@ local QUEST_KEYS = { "name", "requiredLevel", "questLevel", "requiredRaces", "re
   "specialFlags", "requiredMaxLevel", "zoneOrSort", "requiredSkill", "requiredMinRep", "sourceItemId",
   "requiredSourceItems", "questFlags", "objectivesText", "triggerEnd" }
 
--- QuestieDB objectives: { creatures {{id, text}}, objects {{id, text}}, items {{id, text}}, reputation {faction, value},
--- killCredit {{{npcIds}, rootId, text}}, spell } -> BB Quest's { c, o, i, r, k, t }. Kill credit is flattened to every
--- credited NPC plus the root NPC, exactly like Questwarden's import (tools/src/QuestieImport.cs).
+-- QuestieDB objectives -> my { c, o, i, r, k, t }. kill credit becomes every credited NPC plus the root NPC
 local function objectives(obj, trigger, mapOf, stats)
   local out, any = {}, false
   obj = type(obj) == "table" and obj or EMPTY

@@ -1,8 +1,7 @@
 -- BB Quest: data layout and shared constants
 -- Copyright (C) 2026 BB Quest contributors. Completionist logic adapted from Questwarden (C) 2026 GREYsaurus.
 -- SPDX-License-Identifier: GPL-3.0-only
--- records are plain arrays to save memory, these constants name the positions
--- unknown is nil everywhere, never a guess
+-- records are plain arrays to save memory, these name the positions. unknown is nil, never a guess
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ

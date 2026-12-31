@@ -1,7 +1,6 @@
 -- BB Quest: the offer popups' shared frame
 -- SPDX-License-Identifier: GPL-3.0-only
--- the popup under the next-step frame with a question, a reason and two or three buttons. UI/ClassOffer.lua,
--- UI/DungeonOffer.lua and UI/ZoneOffer.lua say what's offered and what the buttons do
+-- the popup under the next-step frame. ClassOffer, DungeonOffer and ZoneOffer say what's in it
 -- never in combat, the next route update after combat shows it
 local _, ns = ...
 local BBQ = ns.BBQ
@@ -31,11 +30,8 @@ function UI.PlaceOffers()
   for _, o in ipairs(offers) do o.Place() end
 end
 
--- o = { name = frame name, title, icon,
---       entry = function() -> the offer to show now, or nil,
---       key = the entry's field that tells one offer from another,
---       go, later, no = { text, tip, click = function(entry) } (no: optional; the X does what `later` does) }
--- gives { Create, Place, Refresh, frame }. the caller adds Texts(entry) -> text, why, and maybe Title(entry)
+-- o.entry() = the offer to show or nil, o.key = the field that tells offers apart, o.go / later / no = the buttons
+-- the X does what `later` does. the caller adds Texts(entry), and maybe Title(entry)
 function UI.NewOffer(o)
   local Offer = {}
   offers[#offers + 1] = Offer

@@ -2,10 +2,7 @@
 -- Copyright (C) 2026 BB Quest contributors. Adapted in part from Questwarden (C) 2026 GREYsaurus
 -- (addon/Database/QuestDB.lua, addon/Core/Completionist.lua).
 -- SPDX-License-Identifier: GPL-3.0-only
--- layers, later ones win field by field and none of them changes another:
---   1. base: QuestieDB's records (QuestieSource.lua) with my own maps and travel data
---   2. "forever": my corrections (Data/ForeverOverrides.lua)
---   3. "user": the player's own corrections, if any
+-- three layers, later ones win field by field: QuestieDB, my corrections (ForeverOverrides.lua), the player's own
 -- Quest(id).src[field] says where a value came from. unknown stays nil, nothing gets made up
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
@@ -48,9 +45,7 @@ local function compile(layerName, entries, out, problems)
   end
 end
 
--- data: from QuestieSource.Build, or a test fixture. layers: list of { name, entries }
--- opts.dungeonQuests: [questID] = { name, raid = bool, min = level } (Data/Dungeons.lua)
--- opts.hidden: [questID] = true for quests the game doesn't offer. opts.hiddenSource: where that list came from
+-- data: from QuestieSource.Build, or a test fixture. layers: { name, entries }. opts.hidden: quests the game doesn't offer
 function Model.New(data, layers, opts)
   local m = setmetatable({}, Model)
   m.data = data or {}
@@ -115,9 +110,7 @@ function Model:Npc(id) return view(self, "npc", id) end
 function Model:Object(id) return view(self, "object", id) end
 function Model:Item(id) return view(self, "item", id) end
 
--- yield (optional): called every 20 quests, so the first call (it converts every record of a live source: 427 ms
--- offline, in one frame after logging in) can be spread over frames. The list is published only
--- once it is whole.
+-- yield every 20 quests, the first call took 427 ms. the list is only published once it's whole
 function Model:QuestIds(yield)
   local ids = self.index.questIds
   if ids then return ids end
@@ -184,9 +177,7 @@ function Model:ObjectPoints(id, out)
   return spawnList(o and o.spawns, out, "object:" .. tostring(id))
 end
 
--- a found quest: its only objective is an item lying in the world, and the data lists that same object as a start. on
--- Forever the object only gives the item, no quest. you bring it to the giver, who offers the quest and takes it at once
--- (seen in game: the library books for Owen Thadd and Oran Snakewrithe in Undercity)
+-- a found quest starts from an item lying in the world. on Forever the object only gives the item, the giver has the quest
 -- gives the set of those objects and the item, or nil for other quests
 function Model:FoundAt(q)
   local items = q.objectives and q.objectives.i or EMPTY
@@ -212,9 +203,7 @@ function Model:FoundAt(q)
   return out, out and items[1] or nil
 end
 
--- quests a librarian only offers while I carry one of his library books, any of them: Friend of the Library and Greater
--- Friend of the Library. seen in game: Owen Thadd (Undercity) didn't offer it at 19 or 20 without a book. OneForAll's
--- map pins have the same rule from an earlier report
+-- quests a librarian only offers while I carry one of his books, any of them. seen in game at Owen Thadd
 Model.NEEDS_A_BOOK = { [78150] = true, [79536] = true, [82208] = true }
 
 -- The items of the found quests (library books) the quest's givers take, for a NEEDS_A_BOOK quest; for a quest of
@@ -249,12 +238,7 @@ function Model:BooksFor(q)
   return out
 end
 
--- capital cities (uiMap) and whose they are. their quests span every level, so quest levels say nothing about danger
--- there. library books in the other faction's capital wait until nothing else is left (Planner)
--- items to get first that take more than one, since QuestieDB's requiredSourceItems has no amounts. Samophlange Manual
--- (3924) is the cover and five pages, with one a single page took the pages off the step. the rest is from an offline
--- scan, amounts from the quest text or Wowhead Classic. where neither says (Dragonmaw Shinbones, Kitchen Assistance,
--- Fetch 'n' Fletch) it stays at one
+-- how many to get first, QuestieDB has no amounts. from the quest text or Wowhead Classic, not listed = one
 Model.SOURCE_COUNTS = {
   [11148] = 5,   -- Samophlange Manual Page (Samophlange Manual)
   [4702] = 5,    -- Prospector's Pick (Dwarven Digging: each smashed into one of the 5 Broken Tools)
@@ -272,11 +256,11 @@ Model.SOURCE_COUNTS = {
 -- a feather for one nest): what is left to get is what those objectives still lack, once the quest is in your log.
 Model.SOURCE_EACH = { [4702] = true, [5165] = true }
 
+-- whose capital it is. quests there span every level, so their level says nothing about danger
 Model.CAPITALS = { [1453] = "Alliance", [1455] = "Alliance", [1457] = "Alliance",
                    [1454] = "Horde", [1456] = "Horde", [1458] = "Horde" }
--- the other faction's town a point lies in, or nil: its capital, or within TOWN_YARDS of a flight point only they can use
--- (Sentinel Hill's, for a book in the Westfall inn). not when I have a flight point that close too: Light's Hope Chapel
--- and Everlook are shared. faction is mine, "Alliance" / "Horde"
+-- the other faction's town a point lies in, or nil: its capital, or near a flight point only they can use
+-- faction is mine. a shared flight point that close makes it fine (Light's Hope Chapel, Everlook)
 Model.TOWN_YARDS = 250
 function Model:EnemyTown(p, faction)
   if not (p and p.map and faction) then return nil end
@@ -298,10 +282,8 @@ function Model:EnemyTown(p, faction)
   return enemy
 end
 
--- about which level a zone is for: the lower quartile of its quest levels, without found quests, so a few low quests
--- don't make a high zone look safe. nil for a capital or fewer than 10 quests
--- Western Plaguelands: 55, Swamp of Sorrows: 38, Tirisfal Glades: 6
--- yield (optional) lets a coroutine pause while this is first worked out. only published once it's complete
+-- about which level a zone is for: lower quartile of its quests, so a few low ones don't make it look safe
+-- nil for a capital or under 10 quests. yield is optional, only published once it's complete
 function Model:ZoneLevel(map, yield)
   local ix = self.index
   if not ix.zoneLevel then
@@ -349,10 +331,8 @@ function Model:FoundPoints(q)
   return out
 end
 
--- where a quest is picked up / turned in: list of { map, x, y, who, kind = "npc"|"object"|"item" }
--- found quests only from their giver (FoundAt), the object just gives the item
--- QuestieDB lists one NPC where both factions have their own: the library books are Owen Thadd's (Undercity) and for the
--- Alliance Garion Wendell's in the Mage Tower of Stormwind
+-- where a quest is picked up / turned in: { map, x, y, who, kind }. found quests only from their giver
+-- the library books have a twin librarian for the Alliance that QuestieDB doesn't list
 Model.TWIN_NPCS = { [211022] = 211033 }
 
 -- A quest's NPCs (givers or takers) with their twins, without those only the other faction can talk to when another
@@ -488,9 +468,8 @@ function Model:ExclusiveOf(id) return self:BuildIndexes().exclusiveOf[id] or EMP
 function Model:QuestsOnMap(map) return self:BuildIndexes().byHomeMap[map] or EMPTY end
 function Model:QuestsNamed(name) return name and self:BuildIndexes().byName[name] or EMPTY end
 
--- the quest a giver offers when the game only gives its title (the greeting window): quests of that name this giver
--- starts, by creature id, or by NPC name for a copy of it under another id. can be several versions
--- not one that needs another of them first: Orgnil Soulscar gives Threat from Below 99051 and then 99052, same title
+-- the quest behind a title in the greeting window, can be several versions
+-- not one that needs another of them first (Threat from Below 99051, then 99052)
 local function firstOfChain(self, ids)
   if #ids < 2 then return ids end
   local set = {}
@@ -554,9 +533,7 @@ local function hasHostileElite(self, q, faction)
   return false
 end
 
--- A quest item that drops only from elites hostile to you (Assault on Fenris Isle: Thule's Head, from Thule
--- Ravenclaw; no object or vendor has it). Only for the warning: it does not make the quest a group quest, so it stays
--- in the route.
+-- a quest item only hostile elites drop. just for the warning, it doesn't make it a group quest
 local function itemFromElites(self, q, faction)
   local obj = q.objectives or EMPTY
   for _, i in ipairs(obj.i or EMPTY) do
@@ -580,9 +557,8 @@ end
 -- marks of honor from every battleground, the first time and the repeatable one.
 Model.BATTLEGROUND_IDS = { [8367] = true, [8371] = true, [8385] = true, [8388] = true }
 
--- The routing kind of a quest (nil for an ordinary quest) and flags { escort, timed, elite, dungeon = info }.
--- Adapted from Questwarden's Completionist:Special(); dungeon and raid membership comes from Data/Dungeons.lua
--- (OneForAll's lists of QuestieDB Forever quest ids), since the trimmed spawn data has no instance interiors.
+-- adapted from Questwarden's Completionist:Special()
+-- the routing kind (nil = ordinary) and its flags. dungeon and raid quests come from Data/Dungeons.lua
 function Model:Special(q, faction)
   local flags = {}
   if U.HasBit(q.questFlags or 0, S.QUEST_FLAG_PARTY_ACCEPT) then flags.escort = true end
@@ -614,9 +590,8 @@ function Model:Special(q, faction)
   return kind, flags
 end
 
--- a holiday errand: talk, bring or buy something, nothing to fight (Treats for Great-father Winter, the elders,
--- Children's Week). the data rates them all 60 while most need level 10, so that 60 means nothing
--- not the Darkmoon Faire's (its items come in tiers by level), and not quests that flag you for PvP
+-- a holiday errand, nothing to fight. the data rates them all 60, that means nothing
+-- not the Darkmoon Faire's (tiers by level), and not ones that flag for PvP
 Model.HOLIDAY_OTHER = { [-284] = true } -- Children's Week: not among the seasonal sorts
 Model.DARKMOON_SORT = -364
 function Model:IsHolidayErrand(q)
@@ -663,28 +638,19 @@ end
 -- An NPC that is elite, rare elite or a boss and hostile to you (or of unknown faction).
 function Model:IsHostileElite(npcId, faction) return hostileElite(self, npcId, faction) end
 
--- A quest that may be too hard alone, outside dungeons and raids (they are group content anyway): its kill targets
--- include an elite hostile to you, or a quest item drops only from such elites (rank elite, rare elite or boss in QuestieDB). The game's own "Group" tag is only
--- known for quests in your log (Runtime reads the suggested group size there).
+-- may be too hard alone: a kill target is a hostile elite, or only such elites drop an item
+-- the game's own "Group" tag is only known for quests in the log (Runtime)
 function Model:IsEliteQuest(q, faction)
   return q ~= nil and not self.dungeonQuests[q.id] and (hasHostileElite(self, q, faction) or itemFromElites(self, q, faction))
 end
 
--- escort quests, by the objective's wording ("Escort Miran to the excavation site", "Protect Kinelory", "Lead Mist
--- safely to ...", "Erland must reach Rane Yorick"). hacky, but QuestieDB has no escort flag, and "party accept" also marks
--- scripted events and duels while Forever's own escorts lack it
+-- escorts by the objective's wording. hacky, but QuestieDB has no escort flag
 Model.ESCORT_WORDS = { "escort", "protect", "defend", "^help ", "^lead ", "^take .+ to ", "must reach", "rescue",
                        "escape" }
--- escorts whose objective says otherwise: Jail Break! (Marshal Windsor), The Great Masquerade (Reginald Windsor),
--- Corrupted Sabers (the corrupted cat); and the giver to keep alive where you stand: Gerenzo's Orders (Piznik mines
--- while waves come), What Is Going On? (Gor'shak)
+-- escorts whose wording doesn't say so
 Model.ESCORT_IDS = { [4322] = true, [6403] = true, [4506] = true, [1090] = true, [3982] = true }
--- quests that flag you for PvP, the data can't tell. ids from Wowhead's Forever PvP quests (2026-11-28), minus the
--- battlegrounds Model:Special already knows: The Final Message to the Wildhammer and its two before, The Last Barov, Arena
--- Master, Brawl at the Maul, Silithus and Eastern Plaguelands world PvP, Darkspear Islands, For Great Honor, Concerted
--- Efforts, the Midsummer and Hallow's End raids on the other faction
--- found in game: Digging for Answers (94727, Riverglades, a Twilight's Hammer miner in Sunnyglade)
--- the PvP setting is only for battleground quests (Darkspear Islands, For Great Honor and Concerted Efforts are)
+-- quests that flag for PvP, the data can't tell. ids from Wowhead (2026-11-28), 94727 found in game
+-- the PvP setting is only for battleground quests
 Model.PVP_FLAG_IDS = {
   [1657] = true, [1658] = true, [5342] = true, [5344] = true, [7810] = true, [7841] = true, [7842] = true,
   [7843] = true, [8322] = true, [8367] = true, [8371] = true, [8373] = true, [8385] = true, [8388] = true,
@@ -703,9 +669,7 @@ Model.QUEST_TIPS = {
 }
 function Model:QuestTip(id) return Model.QUEST_TIPS[id] end
 
--- WoW Forever's Camping 101 quests (QuestSort -666 "Camping"): "Camping 101: Cooking" is finished by learning that
--- profession from the trainer it sends you to (without this, the step said only "talk to Gremlock Pilsnor").
--- Returns the profession's skill line id and name, or nil.
+-- Camping 101 quests are finished by learning the profession from the trainer. gives its skill line id and name, or nil
 function Model:CampingSkill(q)
   local prof = q and q.sort == -666 and q.name and q.name:match("^Camping 101: (.+)$")
   if not prof then return nil end
@@ -717,10 +681,7 @@ end
 
 function Model:FlagsPvp(q) return q ~= nil and Model.PVP_FLAG_IDS[q.id] == true end
 
--- creatures that are no fight, by id: the words shown before the name. all found in game
--- Among the Faithful (92528): hide behind the Wardrobe. The Western Watch (93926): find Vaaniel, talk or inspect the body
--- Blood Tithe (92679): listen to Alvarion Windfield, find and talk to Aamelia. The Wounds of Betrayal (94489): heal the
--- seven Injured Druids
+-- creatures that are no fight, with the words shown before the name. all found in game
 Model.CREATURE_VERBS = { [254128] = "hide behind", [252155] = "talk to or inspect", [252800] = "talk to",
   [252448] = "listen to",
   [258134] = "heal", [258137] = "heal", [258138] = "heal", [258275] = "heal", [258277] = "heal", [258288] = "heal",
@@ -734,17 +695,14 @@ Model.CREATURE_VERBS = { [254128] = "hide behind", [252155] = "talk to or inspec
 -- Dawnsinger is "Recruit the Windshapers", Elaadrin Evengale "Recruit the High Order").
 Model.OBJECTIVE_LINES = { [251968] = "Windshapers", [252475] = "High Order" }
 
--- The words for a place to reach, where neither the data nor the log says what to do there [quest id] = words.
--- Confront Lorthuna: the marked spot is the portal, the credit comes at the top, joining Elaadrin and Ayessa (after
--- the portal the objective is still 0/1, both waiting further on).
+-- words for a place to reach when the data and the log don't say: [quest id] = words
+-- Confront Lorthuna: the marked spot is the portal, the credit comes at the top
 Model.EXPLORE_WORDS = {
   [92646] = "take the portal up to the Rohashi Spires, then join Elaadrin and Ayessa",
   [93835] = "take the portal up to the Rohashi Spires, then join Elaadrin and Ayessa",
 }
 
--- Quest-starting items too rare to hunt for: the Pendant of Myzrael (Crystal in the
--- Mountains, Arathi Highlands). The route gets one only when nothing else is left (Planner), and no zone is suggested
--- for it (Suggest); with the item in your bags its quest is started as usual.
+-- quest starters too rare to hunt for (Pendant of Myzrael). only when nothing else is left, unless I already have it
 Model.RARE_STARTERS = { [4614] = true }
 function Model:RareStarter(itemId) return itemId ~= nil and Model.RARE_STARTERS[itemId] == true end
 

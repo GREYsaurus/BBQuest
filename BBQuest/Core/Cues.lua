@@ -1,7 +1,6 @@
 -- BB Quest: when to play a sound or flash the next-step frame
 -- SPDX-License-Identifier: GPL-3.0-only
--- compares two reads of the quest log: what changed, did the route move on because its old step got done, is the zone
--- finished. UI/Cues.lua does the actual sound and flash
+-- compares two reads of the quest log. UI/Cues.lua does the actual sound and flash
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -9,9 +8,7 @@ local BBQ = ns.BBQ
 local Cues = {}
 BBQ.Cues = Cues
 
--- Objectives finished and quests that became ready to turn in, from the previous log read to this one (lists of
--- ReadLog entries). Quests new to the log count for nothing (accepting one is not progress).
--- Returns { objectives = n, ready = { ids } }.
+-- what got finished between two log reads. quests new to the log don't count, accepting isn't progress
 function Cues.Diff(prev, log)
   local out = { objectives = 0, ready = {} }
   if not prev then return out end

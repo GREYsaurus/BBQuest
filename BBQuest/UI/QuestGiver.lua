@@ -1,6 +1,6 @@
 -- BB Quest: the current step's quest in the quest giver window
 -- SPDX-License-Identifier: GPL-3.0-only
--- gold highlight on the current step's quest in the gossip or greeting window. later steps stay plain. never picks an option
+-- gold highlight on the current step's quest in the gossip or greeting window. never picks an option
 local _, ns = ...
 local BBQ = ns.BBQ
 local R = BBQ.Runtime
@@ -154,9 +154,7 @@ function QG.Offered(event)
   return { ids = ids, names = names }
 end
 
--- You talked to a giver the route sends you to for a pick-up, and it did not offer that quest: noted (Progress:
--- ObserveNotOffered), with the other versions of it you could do only one of, so the route drops them. A quest it
--- does offer clears the note. Returns the quest ids noted as not offered.
+-- a giver didn't offer the quest the route sent me for: noted, so the route drops it. offering it later clears that
 function QG.NoteOffers(event, npcId, npcName)
   local model, progress, route = R.model, R.progress, R.route
   local offered = (npcId or npcName) and model and progress and QG.Offered(event)
@@ -190,9 +188,7 @@ function QG.NoteOffers(event, npcId, npcName)
           if n == npcId then fromHere = true end
         end
         if fromHere and not progress:InLog(id) then
-          -- only a quest open now: a later pick-up of the route waits for its prerequisites, and the giver can't
-          -- offer it yet (Apothecary Renferrel gives A Recipe For Death 447 now, 451 after 450;
-          -- 451 was taken for closed, and the Ruins of Lordaeron run left out The New Plague)
+          -- only a quest open now, the giver can't offer one that still waits for its prerequisites
           local openNow = R.eval and R.eval.state and R.eval.state[id] == "available"
           if offered.ids[id] or (q.name and offered.names[q.name]) then
             progress:ObserveOffered(id)

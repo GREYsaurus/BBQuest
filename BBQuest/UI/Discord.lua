@@ -1,9 +1,7 @@
 -- BB Quest: "Join our Discord", the invite link ready to copy
 -- SPDX-License-Identifier: GPL-3.0-only
--- addons can't open a web page or write to the clipboard, so the link sits selected in an edit box for Ctrl+C
--- opens from the button on the Settings page or /bbq discord
--- also opens by itself once per account at a login, to announce the Discord. closing it any way sets discordSeen so it never
--- comes back. not while the setup wizard is due (waits for a later login), and not in combat
+-- addons can't open a web page or use the clipboard, so the link sits in an edit box for Ctrl+C
+-- opens by itself once per account, not in combat or while the setup wizard is due. closing it sets discordSeen
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L

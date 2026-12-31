@@ -1,7 +1,6 @@
 -- BB Quest: play together, the client side (message format: Core/Together.lua)
 -- SPDX-License-Identifier: GPL-3.0-only
--- sends my quest ids to the party or raid as an addon message when the log changes, and reads the others'. the route then
--- puts shared quests first (Planner: ctx.together). nothing is sent outside a group or with "Play together" off
+-- sends my quest ids to the group when the log changes, and reads the others'. only in a group with "Play together" on
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -102,9 +101,7 @@ function G.Partners()
   return out
 end
 
--- Is this sender you? Your own messages come back to you. WoW Forever may give the sender in a longer form than
--- UnitName("player") (your own character showed up as "Sabrine Grey has this quest too"): your name
--- followed by a space or a hyphen counts too, and the game's full name.
+-- is this sender me? Forever may add the surname or realm, so my name plus a space or hyphen counts too
 function G.IsMe(sender)
   if type(sender) ~= "string" then return false end
   local me = UnitName and UnitName("player")

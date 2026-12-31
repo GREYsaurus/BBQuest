@@ -1,6 +1,6 @@
 -- BB Quest: route markers on the world map, and the TomTom waypoint (zone by zone to a step elsewhere)
 -- SPDX-License-Identifier: GPL-3.0-only
--- numbered markers for the next steps. only on their own map, coordinates of different maps can't be mixed
+-- numbered markers for the next steps, only on their own map
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -184,9 +184,7 @@ function Pins.Dead()
   return UnitIsDeadOrGhost ~= nil and UnitIsDeadOrGhost("player") == true
 end
 
--- The zone the next-step frame suggests when the route has no step (and the log is not just full), or nil.
--- Not inside a dungeon, and not during a dungeon run: the frame then says what to do there ("Run <dungeon>"), not
--- "Next zone". The data has no dungeon entrances, so the arrow points nowhere then.
+-- the zone to suggest when the route has no step, or nil. not inside a dungeon or during a dungeon run
 function Pins.NextZone()
   local route = R.route
   if not route or #route.steps > 0 or (route.waitingForRoom or 0) > 0 or route.logFull or not R.Suggestions then return nil end

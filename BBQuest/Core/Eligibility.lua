@@ -1,11 +1,8 @@
 -- BB Quest: quest state for one character (completed, available, blocked ... and why)
 -- Copyright (C) 2026 BB Quest contributors. Adapted from Questwarden's Completionist:Classify (C) 2026 GREYsaurus.
 -- SPDX-License-Identifier: GPL-3.0-only
--- Classify(id) -> state, info. states are in BBQ.STATE_TEXT. info has the why: reason, kind, flags, opensAt (level),
--- needs (missing prerequisite ids, AND/OR kept apart), evidence
--- preAll = every one, preAny = at least one. taking one exclusive branch closes the other. a breadcrumb closes once its
--- target is taken or done, and is never required
--- if the prerequisites can never be met it's "unavailable", so it doesn't look like normal missing work
+-- Classify(id) -> state, info (the why). preAll = every one, preAny = at least one
+-- a breadcrumb closes once its target is taken, and is never required. can never be met = "unavailable"
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -18,11 +15,8 @@ BBQ.Eligibility = E
 
 E.DEFAULT_AHEAD = 3 -- quests more than this many levels above the character wait (setting "difficulty")
 
--- ctx: { model, progress, level, raceId, classId, faction, include = {kind = bool}, ignored = {[id] = true},
---        ignoredZones = {[uiMap] = true},
---        carried = {[item id] = true} (the NEEDS_CARRIED items in the bags),
---        ahead = n, projected = {[id] = true} (route simulation, counts as completed),
---        skills = {[skill line id] = rank} (nil: not known, so profession quests aren't filtered) }
+-- ctx.ahead = the difficulty setting, projected = done earlier in the simulated route, carried = NEEDS_CARRIED items I have
+-- skills nil = not known, so profession quests aren't filtered
 function E.New(ctx)
   local self = setmetatable({ ctx = ctx, memo = {}, busy = {} }, E)
   self.include = ctx.include or EMPTY
@@ -58,9 +52,7 @@ function E.OnlyInZones(model, q, zones)
   return true
 end
 
--- A race id (UnitRace's third value) as its bit in the data's race masks: race id N is bit N (mask 2^(N-1)), except the
--- Forever Skyborne, whose ids 95 (High Order) and 96 (Windshaper) have bits 33 and 34 (masks 2^32, 2^33), as in
--- QuestieDB's raceMaskById.
+-- race id N is bit N in the race masks, except the Forever Skyborne: 95 and 96 have bits 33 and 34
 local RACE_BIT = { [95] = 33, [96] = 34 }
 function E.RaceBit(raceId)
   if type(raceId) ~= "number" then return nil end
@@ -111,9 +103,7 @@ local function otherFactionOnly(model, q, faction)
   return true
 end
 
--- The other faction's town every giver of the quest stands in (Model:EnemyTown), or nil. Important Heirlooms (96403):
--- QuestieDB 1.1.8 gives it to both factions and Thom Filch is friendly to both, but he stands in Ironforge (a level
--- 36 undead paladin was sent there).
+-- the other faction's town every giver stands in, or nil. QuestieDB marks Thom Filch friendly to both but he's in Ironforge
 local function enemyTownOnly(model, q, faction)
   if not faction or #(q.startObjects or EMPTY) > 0 or #(q.startItems or EMPTY) > 0 then return nil end
   local npcs = model:StartNpcs(q)
@@ -142,9 +132,8 @@ function E:Classify(id)
   return state, info
 end
 
--- a giver offered it even though the race mask says no, so trust the game (As Above, So Below and The One That Got
--- Away, offered to an Orc in Tirisfal)
--- careful: an offer noted by title alone means my race's version, not every race's (Camping 101: Cooking)
+-- a giver offered it even though the race mask says no, so trust the game
+-- careful: an offer noted by title alone means my race's version, not every race's
 function E:OfferedAnyway(id, q)
   local ctx, model = self.ctx, self.ctx.model
   if not (ctx.progress.Offered and ctx.progress:Offered(id)) then return false end
@@ -188,9 +177,7 @@ function E:classify(id)
   elseif r then
     return "ineligible", { reason = "class" }
   end
-  -- a class quest: its QuestSort names the class. It decides when the record has no class mask, or a mask with
-  -- that class and others too: The Way of the Hunter (92482, Hunter) has Paladin, Priest and Warlock in its mask
-  -- (an undead paladin was sent for it). A mask without the sort's class stands.
+  -- class quest: the QuestSort's class wins over a mask with others too (The Way of the Hunter)
   local sortClass = BBQ.Schema.SORT_CLASS[q.sort or 0]
   if sortClass and ctx.classId and sortClass ~= ctx.classId
     and ((q.classes or 0) == 0 or U.HasBit(q.classes, sortClass)) then
@@ -207,9 +194,8 @@ function E:classify(id)
     local complete = ctx.projectedComplete and ctx.projectedComplete[id] or ctx.progress:IsComplete(id)
     return complete and "ready" or "inprogress", { evidence = evidence }
   end
-  -- not offered in this game (Questie's list). world event quests only while their event runs, whatever the settings say
-  -- ctx.eventState(id) is Questie's live answer: "active" / "inactive", nil when it doesn't know or isn't loaded. then the
-  -- hidden list decides, and that hides event quests while the event is off
+  -- not offered in this game (Questie's list). event quests only while their event runs
+  -- ctx.eventState(id) is Questie's live answer, nil = it doesn't know, then the hidden list decides
   local never = model.notOffered and model.notOffered[id]
   if never then return "unavailable", { reason = never.reason, source = never.source } end
   local hidden = model:IsHidden(id)
@@ -334,9 +320,7 @@ function E:classify(id)
     info.reason = "required level"
     return "blocked_level", info
   end
-  -- a found quest (a library book) is no fight: only its required level counts, not the difficulty setting. Likewise
-  -- the Cozy Sleeping Bag chain (ClassRun.CHAINS): objects to click, rated level 22 to 32, needing level 14; and a
-  -- holiday's errands, rated 60
+  -- no fight in library books, the sleeping bag chain and holiday errands, so only their required level counts
   local chain = BBQ.ClassRun and BBQ.ClassRun.chainOf[id]
   if q.level and q.level > 0 and q.level > level + self.ahead and not model:FoundAt(q) and not chain
     and not (model:IsHolidayErrand(q) and model:WithinReach(q, level, self.yield)) then
@@ -363,9 +347,7 @@ function E:classify(id)
   return "available", info
 end
 
--- Every quest's state: { state = {[id] = s}, info = {[id] = info}, byState = {s = {ids}}, counts = {s = n} }
--- yield: called every 5 quests (Runtime spreads an evaluation over frames with it; the first one after logging in
--- builds the quest records: 556 ms in one frame).
+-- every quest's state. yield every 5 quests, the first run after login took 556 ms in one frame
 function E:Evaluate(yield)
   local out = { state = {}, info = {}, byState = {}, counts = {} }
   self.yield = yield -- for Classify's own one-off work (Model:ZoneLevel)

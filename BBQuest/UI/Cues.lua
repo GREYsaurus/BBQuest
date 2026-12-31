@@ -1,10 +1,7 @@
 -- BB Quest: sounds and the flash of the next-step frame (when: Core/Cues.lua and Runtime R.Cue)
 -- SPDX-License-Identifier: GPL-3.0-only
---   objective  a soft ping, one green flash
---   ready      ready to turn in: the game's quest-complete sound, two green flashes
---   step       first step done, route moved on: a click, one flash in the accent colour
---   zone       zone finished: a fanfare, three gold flashes, and the passport stamp mid-screen (UC.ShowStamp)
--- settings: "sounds" and "flash". sounds go to the effects channel, so the game's own sound settings apply
+-- objective: soft ping. ready: quest-complete sound. step: click. zone: fanfare and the passport stamp
+-- sounds go to the effects channel, so the game's own sound settings apply
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ

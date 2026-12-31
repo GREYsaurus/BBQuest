@@ -1,25 +1,7 @@
 # BB Quest - build BB Quest's maps, travel and quest-timer tables (BBQuest/Data) from a Questwarden Forever import.
 # SPDX-License-Identifier: GPL-3.0-only
-#
-# Input: a Questwarden checkout (https://github.com/GREYsaurus/Questwarden) whose targets/Forever/addon/Database holds
-# the QuestieDB Forever import (tools/build.ps1 import-questie -Target Forever). That import is QuestieDB data, trimmed,
-# re-keyed and with QuestieDB's quest correction layers applied (see Questwarden's NOTICE.md / DATA_PIPELINE.md).
-# This script never edits the input. It:
-#   1. loads the generated Lua files in a Lua 5.1 runtime (lupa), exactly as the game would (no hand parsing);
-#   2. converts every spawn / trigger / port key from QuestieDB area ids to the client's uiMap ids (the ids the map
-#      APIs use); areas that map to the same uiMap share its coordinate frame (QuestieDB semantics);
-#   3. reads the import's quests and their NPCs, objects and items, only to validate them and to keep the time limits
-#      of known quests;
-#   4. validates (missing references, coordinates outside 0..100 or at 0,0, maps without geometry, prerequisite
-#      cycles) and writes docs/generated/questdata-report.md with provenance (input commit, QuestieDB commit, client
-#      build, counts, input file hashes);
-#   5. writes BBQuest/Data/{Maps,Travel,Timers}.lua.
-# Run it again after updating the input; the output is deterministic for the same input.
-#
-# Quest, NPC, object and item records are NOT written: since 0.3.0 BB Quest reads them from the installed QuestieDB
-# addon (a required dependency). The packaged copy (BBQuest_QuestData) this script used to write is gone.
-#
-# Usage: python tools/data/build_geometry.py [--questwarden PATH] [--core-out PATH]
+# input is a Questwarden checkout with the QuestieDB Forever import, never edited. run again after updating it
+# usage: python tools/data/build_geometry.py [--questwarden PATH] [--core-out PATH]
 import argparse
 import datetime
 import hashlib

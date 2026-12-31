@@ -1,20 +1,8 @@
 # BB Quest - snapshot of the quests Questie hides on WoW Forever (BBQuest/Data/Hidden.lua).
 # SPDX-License-Identifier: GPL-3.0-only
-#
-# QuestieDB ships every quest record it knows, including quests that are not offered in the game (promotions,
-# removed or duplicate quests, other game flavors). The full Questie addon keeps the list of those quests in
-# Database/Corrections/QuestieQuestBlacklist.lua. In game, BB Quest reads Questie's own computed list when Questie
-# is installed; this snapshot is the fallback for players with QuestieDB alone.
-#
-# The script runs Questie's QuestieQuestBlacklist:Load() in Lua 5.1 (lupa) the way Questie evaluates it on WoW
-# Forever: Expansions.Current = Era (Questie maps the Forever project id to Era content), Questie.IsForever = true,
-# every other flavor flag false, then keeps only entries that are exactly `true` (BlacklistFilter.filterExpansion
-# drops `false`; "HIDE_ON_MAP" quests are real quests that Questie only keeps off its map, so they stay routable).
-# The Scourge Invasion quests (QuestieQuestBlacklist.InvasionQuests) are added too: Questie hides them while the
-# invasion is not active, which on Era content is everywhere but Season of Discovery.
-# Only quest ids are written; Questie's comments are not copied.
-#
-# Usage: python tools/data/build_hidden.py --questie "<AddOns>/Questie" [--out BBQuest/Data/Hidden.lua]
+# runs Questie's blacklist the way it does on Forever and keeps only the ids. the fallback for players without Questie
+# "HIDE_ON_MAP" ones are real quests, so they stay routable
+# usage: python tools/data/build_hidden.py --questie "<AddOns>/Questie" [--out BBQuest/Data/Hidden.lua]
 import argparse
 import os
 import re

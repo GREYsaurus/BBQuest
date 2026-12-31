@@ -1,8 +1,6 @@
 -- BB Quest: the setup wizard, shown once per character
 -- SPDX-License-Identifier: GPL-3.0-only
--- a welcome page, then four short pages for this character's settings (Store.CHAR_KEYS and the quest kinds): how it picks
--- quests, the area, the kinds of quests, travel. choices apply at once and start from the current values, so "Skip" keeps
--- what's there. finishing or skipping sets Store.char.setup, the X asks again next login. `/bbq setup` opens it any time
+-- choices apply at once, so "Skip" keeps what's there. the X asks again next login. `/bbq setup` opens it any time
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L

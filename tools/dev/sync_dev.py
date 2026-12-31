@@ -1,15 +1,5 @@
-"""Development copy of BB's Tour Guide in the test PC's AddOns folder, with the play recorder (tools/dev/PlayLog.lua).
-
-DEVELOPMENT ONLY. Releases zip up the BBQuest folder alone; the recorder lives here in tools/dev and is added only to
-the installed copy this script makes: BBQuest is mirrored to the AddOns folder, then PlayLog.lua goes to
-BBQuest/Dev/ there and that copy's TOC gets one more line. The repository's BBQuest folder is never changed.
-
-  python tools/dev/sync_dev.py "<AddOns folder>"
-
-The folder must be given: there is no default, so a copy never lands in this PC's own game folder by accident.
-
-Use this instead of a plain robocopy while testing: a plain mirror removes the recorder again (it is not in BBQuest).
-In game: /bbq record on | off | clear | status. Read it with tools/dev/playlog.py.
+"""copies BBQuest plus the play recorder to a test PC. dev only, use this instead of robocopy, that removes the recorder
+python tools/dev/sync_dev.py "<AddOns folder>"     no default, so it never lands in my own game folder by accident
 """
 import shutil
 import subprocess

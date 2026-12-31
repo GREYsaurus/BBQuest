@@ -1,7 +1,6 @@
 -- BB Quest: leftover quest items marked in the bags
 -- SPDX-License-Identifier: GPL-3.0-only
--- items no quest needs any more (R.leftovers, BBQ.Leftovers) get a red tint, a red X and a red tooltip line. works in the
--- game's bags, Baganator (the corner widget "BB's Tour Guide: throw away" in its Icons settings) and Bagnon
+-- red tint, X and tooltip line on items no quest needs any more. game bags, Baganator and Bagnon
 -- never deletes anything, the next-step frame asks to throw it away or keep it
 local _, ns = ...
 local BBQ = ns.BBQ
@@ -164,9 +163,8 @@ function LU.HookTooltip()
   end
 end
 
--- throw away: puts the first stack of the item on the cursor, the player drops it outside the bags and the game asks
--- don't call DeleteCursorItem here, the game blocks it for addons (ADDON_ACTION_BLOCKED, even from a click on a Yes
--- button). never in combat
+-- throw away: puts the item on the cursor, the player drops it and the game asks. never in combat
+-- don't call DeleteCursorItem here, the game blocks it for addons (ADDON_ACTION_BLOCKED)
 
 -- The first bag slot with this item: bag, slot.
 function LU.FindSlot(item)

@@ -1,8 +1,7 @@
 -- BB Quest: leftover quest items, stuff in the bags that no quest needs any more
 -- SPDX-License-Identifier: GPL-3.0-only
--- a leftover = the data knows a quest that uses it, none of those are in the log, and all of them are done or closed to
--- me for good. a quest that's only waiting (level, an earlier quest, an event, a switched off kind) still needs it
--- example: Sapphire of Aku'Mai after The Essence of Aku'Mai. the guide never deletes anything itself
+-- bag items whose quests are all done or closed for good. a quest that's only waiting still needs its item
+-- the guide never deletes anything itself
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -57,9 +56,7 @@ local function needed(id, progress, state)
   return false
 end
 
--- bags: { [item id] = count }; o = { state = function(id) -> state, info; isQuestItem = function(item) -> bool|nil;
--- keep = { [item id] = true } (items you chose to keep); name = function(item) -> string }.
--- Returns a list, sorted by name: { item, name, count, quests = { ids } }.
+-- bags: { [item id] = count }, o.keep = items I chose to keep. gives { item, name, count, quests }, sorted by name
 function LO.Find(model, progress, bags, o)
   o = o or EMPTY
   local uses = LO.Uses(model)

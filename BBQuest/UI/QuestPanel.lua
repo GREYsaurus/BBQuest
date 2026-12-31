@@ -1,7 +1,6 @@
 -- BB Quest: the quest panel (the content of the main window, UI/Window.lua)
 -- SPDX-License-Identifier: GPL-3.0-only
--- left: Route (steps and why), Zones (totals), Missing (the zone's open quests and why each isn't done), Ignored, Settings
--- right: the selected quest with its state, prerequisite chain, where the data came from, and its buttons
+-- left: Route, Zones, Missing, Ignored, Settings. right: the selected quest and its buttons
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -171,9 +170,7 @@ local function createPanel(frame)
     return r
   end
   local n
-  -- opts: { icon = texture, toggle = true/false (an on/off pill instead of the right text), header = true,
-  --         choice = text (a dropdown box showing the chosen value; onClick gets the box, to open Wg.Menu under it),
-  --         slider = { value, onChange } (percent) }
+  -- opts: icon, toggle = on/off pill, header, choice = dropdown text (onClick gets the box), slider = { value, onChange }
   local function add(left, right, color, onClick, tip, opts)
     opts = opts or EMPTY
     n = n + 1

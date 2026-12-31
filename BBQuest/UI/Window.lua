@@ -1,7 +1,6 @@
 -- BB Quest: the main window (hosts the quest panel) and the map target
 -- SPDX-License-Identifier: GPL-3.0-only
--- movable, closes with Escape, position in BBQuestDB.ui.window. the quest panel (UI/QuestPanel.lua) is built the first time
--- it opens. ns.ShowOnMap opens the world map on a place and marks it (UI/MapPins.lua)
+-- the quest panel is built the first time it opens. ns.ShowOnMap opens the world map on a place and marks it
 local _, ns = ...
 local UI, BBQ = ns.UI, ns.BBQ
 local L = ns.L

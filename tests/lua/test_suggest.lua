@@ -3,9 +3,7 @@
 local BBQ = NS.BBQ
 local Suggest = BBQ.Suggest
 
--- A level-20 character standing on map 1 (Fixture Vale), which has nothing left. Other maps:
---   2 Fixture Ridge (next door), 6 Distant Moor (same continent, far), 3 Far Isle (other continent, no boat),
---   4 Fixture Deeps (an instance).
+-- level 20 on map 1, nothing left there. 2 is next door, 6 far, 3 another continent without a boat, 4 an instance
 local function world()
   local d = H.Data()
   d.maps[6] = { name = "Distant Moor", continent = 1, rect = { 0, 5000, 1000, 6000 } }

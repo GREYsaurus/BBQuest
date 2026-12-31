@@ -1,10 +1,7 @@
 -- BB Quest: the class quest run offer
 -- SPDX-License-Identifier: GPL-3.0-only
--- popup when a class quest is open or already in the log (Core/ClassRun.lua). the dungeon offer waits while this is up
---   Route it   only this quest and what it needs first, on any map, then the next open one of its chain (R.StartClassRun)
---   Not now    asks again after the next level-up or login. the X does the same
---   No thanks  never again for this quest on this character (`/bbq class <n>` still starts a run)
--- never in combat, the next route update after combat shows it
+-- popup when a class quest is open or in the log. "Not now" and the X ask again after a level-up or login
+-- never in combat. the dungeon offer waits while this is up
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L
@@ -24,9 +21,7 @@ BBQ.ClassOffer = Offer
 
 function Offer.Title(e) return e.bag and L["Sleeping bag"] or L["Class quest"] end
 
--- The popup's text for an offer: { text, why }. The Cozy Sleeping Bag chain (ClassRun.CHAINS) has
--- its own words: what the bag gives (Wowhead's Forever guide: 1% more experience a minute resting in it, up to 3%, for
--- two hours) and the danger on the way (its comments: Alliance guards near Loch Modan, about level 30, for the Horde).
+-- the popup's text. the sleeping bag chain has its own words: what the bag gives, and the danger on the way
 function Offer.Texts(e)
   if e.bag then
     local text

@@ -1,16 +1,7 @@
-"""The #announcements post for a release, as a Discord webhook payload (JSON on stdout).
-
+"""makes the Discord release post (JSON on stdout) from the GitHub release on stdin. discord.yml runs it
 SPDX-License-Identifier: GPL-3.0-only
-
-Used by .github/workflows/discord.yml. Reads the GitHub release as JSON on stdin (gh release view --json
-tagName,publishedAt,body) and writes the same post that was made by hand for 0.9.3: the version and date, the role
-ping, "What's new" (the release notes), the three download links and where to report problems.
-
-    python tools/discord_release_post.py --role 123 --bugs 456 < release.json
-
---role: the BB's Tour Guide role id (pinged; nothing else may be pinged). --bugs: the #bug-reports channel id (a
-clickable channel link; plain "#bug-reports" without it). Discord allows 2000 characters per message: long notes are
-cut at a whole line and point to the GitHub release.
+python tools/discord_release_post.py --role 123 --bugs 456 < release.json
+Discord's limit is 2000 characters, long notes get cut
 """
 import argparse
 import json

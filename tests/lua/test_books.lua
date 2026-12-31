@@ -1,6 +1,4 @@
--- found quests (the Undercity library books). the data says the book starts the quest, but on Forever it only gives the
--- item (seen in game) and the librarian offers the quest and takes it at once. so: get the book, bring it to the librarian
--- the fixtures are made up
+-- the Undercity library books. on Forever the book only gives the item, the librarian offers the quest. made up fixtures
 local BBQ = NS.BBQ
 
 local function world()

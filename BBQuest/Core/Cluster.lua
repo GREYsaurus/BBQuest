@@ -1,11 +1,6 @@
 -- BB Quest: shared work between quests
 -- SPDX-License-Identifier: GPL-3.0-only
--- groups open objectives into work areas by what the data says, never by similar titles:
---   shared kill   same NPC for both, so one kill counts for every quest that needs it
---   shared mobs   items from the same NPCs, or a kill target that also drops another quest's item. same farming spot,
---                 but every item is its own roll, so they won't always come together
---   same object   the same game object is used or looted for both
---   nearby        different targets, spots close together
+-- groups objectives by what the data says (same NPC, same object, close together), never by similar titles
 -- different maps never get grouped, and neither does an instance with an outdoor map
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
@@ -41,9 +36,7 @@ function C.Relation(a, b)
   return "mobs"
 end
 
--- tasks: list of { quest = id, obj = objective (Objectives.For), spot = {map,x,y} }.
--- Returns clusters: list of { map, x, y, tasks = {...}, quests = {ids sorted}, relations = { {a, b, kind} },
--- strongest = "kill"|"mobs"|"object"|"nearby"|nil }. Deterministic: tasks are processed in (quest, idx) order.
+-- tasks: { quest = id, obj = objective, spot = {map,x,y} }. gives the clusters, same input gives the same result
 function C.Build(model, tasks)
   table.sort(tasks, function(a, b)
     if a.quest ~= b.quest then return a.quest < b.quest end

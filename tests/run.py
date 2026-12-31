@@ -1,14 +1,5 @@
-"""BB Quest offline test runner.
-
-Runs BB Quest's pure-Lua core modules (BBQuest/Core) in Lua 5.1 (lupa.lua51) - the game's Lua version - and the test files in
-tests/lua/*.lua. Each test file gets a fresh Lua state with the addon namespace loaded the way the game loads it
-(`local ADDON, NS = ...`). No game client is involved: these tests check logic, not in-game behaviour.
-
-  python tests/run.py            all test files
-  python tests/run.py planner    only files whose name contains "planner"
-  python tests/run.py --compile  also syntax-check every .lua file of the addon (static validation)
-
-Requires: pip install lupa   (lupa >= 2.0, which ships Lua 5.1 as lupa.lua51)
+"""offline tests, each file gets a fresh Lua 5.1 state. needs lupa 2.0 or newer
+python tests/run.py [name] [--compile]     name = only files containing it, --compile = also syntax-check the addon
 """
 import sys
 import time

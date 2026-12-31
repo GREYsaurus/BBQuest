@@ -48,8 +48,7 @@ function H.contains(list, v)
 end
 
 -- Fixture world
--- Map 1 and 2: outdoor, continent 1, side by side (1000 x 1000 yards each: 1% = 10 yards).
--- Map 3: outdoor, continent 2 (no transport to it). Map 4: an instance interior. Map 5: outdoor without geometry.
+-- 1 and 2: outdoor, side by side, 1% = 10 yards. 3: other continent, no transport. 4: instance. 5: no geometry
 function H.Data()
   return {
     meta = { schema = 1, counts = {} },

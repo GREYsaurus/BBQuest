@@ -1,12 +1,7 @@
 -- BB Quest: class quest runs, "a class quest for you: route only it until it's done"
 -- SPDX-License-Identifier: GPL-3.0-only
--- works like dungeon runs. a popup offers the run when a class quest opens or is already in the log. no WoW API here
---   IsClass  a class QuestSort (Schema.SORT_CLASS), or a requiredClasses mask of at most MAX_CLASSES classes
---   Offers   class quests open right now and not declined. ones in the log first, then lowest level
---   Focus    what the run routes: that quest, then the next open one in its chain, with every prerequisite still
---            to do. empty = the chain has nothing open right now, so the run is over
---   CHAINS   chains that aren't class quests but get offered the same way (the sleeping bag one, around level 16).
---            offered from the chain's level, or at any level once one of its quests is in the log
+-- works like dungeon runs, a popup offers it. no WoW API here
+-- CHAINS = not class quests, but offered the same way
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -18,9 +13,7 @@ BBQ.ClassRun = CR
 
 local OPEN = { available = true, inprogress = true, ready = true }
 
--- The Cozy Sleeping Bag (its rested experience bonus: Questie's QuestieXP, "Well-Rested (Sleeping Bag in Forever)"):
--- the remains in the Barrens (Horde, 79007) or Westfall (Alliance, 79008), then Stonetalon, Loch Modan's dam and
--- Thoradin's Wall. Its quests need level 14; level 16 to 20 is a sensible time to go.
+-- The Cozy Sleeping Bag (rested xp bonus). its quests need level 14, 16 to 20 is a sensible time to go
 CR.CHAINS = {
   { key = "sleepingbag", name = "Cozy Sleeping Bag", level = 16,
     ids = { 79007, 79008, 79192, 79980, 79974, 79975, 79976 } },

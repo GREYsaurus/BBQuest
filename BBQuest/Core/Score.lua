@@ -1,18 +1,7 @@
 -- BB Quest: route scoring
 -- SPDX-License-Identifier: GPL-3.0-only
--- every candidate gets a cost and the planner takes the cheapest. terms are scaled to 0..1 before weighting, so yards and
--- levels never mix raw:
---   level      L = (action level - lowest open level) / LEVEL_SPAN, clamped        (lower-level first)
---   travel     T = yards / (yards + TRAVEL_HALF, or the preset's half); 1 when the route is unknown   (nearby first)
---   difficulty D = (level above the character) / DIFF_SPAN + 0.5 for elite targets, clamped
---   shared     S = 1 - 1/n, n = quests this action advances together               (bonus)
---   batch      B = 1 - 1/(1+k), k = other pickups / turn-ins at the same spot       (bonus)
---   chain      C = min(1, unlocked follow-ups / 2)                                  (bonus)
---   stability  St = 1 for the action the previous route had here, 0.5 if it was in that route (bonus)
---   experience X = v / 2, clamped; v = the quests' xp against a typical quest of my level (Leveling.lua);
---                0.5 when not known. only the Leveling (beta) preset weighs it (wX)                  (bonus)
---   cost = wL*L + wT*T + wD*D + UNKNOWN*(route unknown) - wS*S - wB*B - wC*C - wSt*St - wX*X
--- presets change the weights and the level band (how far above the lowest open level it may go)
+-- every candidate gets a cost, the planner takes the cheapest. each term is scaled to 0..1 before its weight:
+--   adds: L level, T travel, D difficulty. takes off: S shared, B batch, C chain, St stability, X xp (Leveling only)
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -34,11 +23,8 @@ Score.PRESETS = {
   balanced = { band = 5, wL = 1.5, wT = 1.5, wD = 1.0, wS = 1.0, wB = 0.6, wC = 0.5, wSt = 0.15 },
   -- Travel-efficient within the difficulty limits: wide band, distance dominates.
   travel = { band = 8, wL = 0.6, wT = 2.5, wD = 1.0, wS = 1.2, wB = 0.8, wC = 0.5, wSt = 0.15 },
-  -- Leveling (beta): xp for the walk. travel weighs most, level least, and quests far below me aren't picked up
-  -- first tuned offline on xp per yard of 60-step routes (an Orc at 6 and 12 in Durotar, 14 and 18 from the Crossroads), then
-  -- on 28 zones from 6 to 59 for both factions
-  -- half is 1000 yards, not 500: with 500 a 5,000-yard trip to Thunder Bluff for one delivery cost hardly more than 2,000. a
-  -- pickup also counts the walk its quest takes (Leveling.Efficiency)
+  -- Leveling (beta): xp for the walk, tuned offline on 28 zones for both factions
+  -- half is 1000 yards, with 500 a 5,000-yard trip cost hardly more than 2,000
   leveling = { band = 8, wL = 0.5, wT = 5.0, half = 1000, wD = 1.2, wS = 1.2, wB = 0.8, wC = 0.5, wSt = 0.15, wX = 3.0,
     leveling = true },
 }

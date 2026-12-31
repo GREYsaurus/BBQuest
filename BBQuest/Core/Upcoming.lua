@@ -1,7 +1,6 @@
 -- BB Quest: quests that open in the next few levels ("coming up")
 -- SPDX-License-Identifier: GPL-3.0-only
--- the ones that open within `levels` levels ("blocked_level"), and the ones that open once I turn in a quest I'm on
--- ("blocked_prereq" with every missing prerequisite in my log; `after` = those quests). just a list, nothing gets routed
+-- opens within a few levels, or once I turn in a quest I'm on. just a list, nothing gets routed
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -44,12 +43,8 @@ local function waitsOnLog(eval, info)
   return after
 end
 
--- o = { level, pos, travel, levels, max, ahead (the difficulty setting) }
--- gives entries { id, name, opensAt, after (quest ids in the log it waits for, or nil), point (nearest giver, with .who),
--- yards, how }, and the total found
--- ones that open after a turn-in come first (opensAt only when that's above my level too), then by level, then distance
--- only givers on my continent when my position is known. straight lines pick the candidates, the slower travel estimates
--- are only for the ones shown
+-- ones that open after a turn-in first, then by level, then distance. only givers on my continent
+-- straight lines pick the candidates, the slow travel estimates are only for the ones shown
 function Up.List(model, eval, o)
   local level, levels = o.level or 1, o.levels or Up.LEVELS
   local max = o.max or Up.MAX
@@ -107,9 +102,7 @@ function Up.AfterText(model, e)
   return U.Join(names)
 end
 
--- One line: "Level 12: The Ruins of Stonetalon - Seereth Stonebreak, The Barrens (about 900 yards)", or for one that
--- opens after a turn-in "After Plainstrider Menace: Raptor Thieves - Gazrog, ..." ("After X, level 12: ..." when its
--- level is above yours too).
+-- one line of text: "Level 12: <quest> - <giver>, <zone> (about 900 yards)", or "After <quest>: ..."
 function Up.Text(model, e)
   local where = e.point and e.point.map and model:MapName(e.point.map) or "?"
   local dist = e.yards and string.format(" (about %d yards)", math.floor(e.yards + 0.5)) or ""

@@ -1,12 +1,5 @@
-"""Read the play recorder's lines (tools/dev/PlayLog.lua) from your WoW saved variables and summarize them.
-
-DEVELOPMENT ONLY, offline. Reads WTF/Account/**/SavedVariables/BBQuest.lua of each character that has recorded.
-
-  python tools/dev/playlog.py                 every character with a recording
-  python tools/dev/playlog.py <name>          only characters whose folder contains <name>
-  python tools/dev/playlog.py --wtf <folder>  another WTF folder
-
-Requires: pip install lupa
+"""sums up what tools/dev/PlayLog.lua recorded. dev only, needs lupa
+python tools/dev/playlog.py [name] [--wtf <folder>]     name = only characters whose folder contains it
 """
 import math
 import sys
@@ -92,9 +85,9 @@ def saved_settings(lua, sv, db):
 
 
 def still_split(entries, maps):
-    """Gaps over IDLE inside a session (no logout or login between): in a town (resting, Z 1; before Z lines, a
-    capital city's map) it is away from the keyboard; elsewhere, waiting (for a spawn), which counts as play.
-    Returns (active seconds, [(start, seconds) waiting], [(start, seconds) away])."""
+    """gaps over IDLE: in a town I was away, anywhere else I was waiting for a spawn, that counts as play
+    gives active seconds, waiting, away
+    """
     active, waiting, away = 0, [], []
     resting, place = None, None
     for a, b in zip(entries, entries[1:]):

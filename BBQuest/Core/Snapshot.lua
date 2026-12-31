@@ -1,13 +1,7 @@
 -- BB Quest: the quest state as one line of text, for problem reports
 -- SPDX-License-Identifier: GPL-3.0-only
--- /bbq report ends with this line, so I can plan someone's route again offline (tools/dev/replay.py). only quest, map and
--- class numbers, never a name or realm
---   BBQ1|l34|r5|c1|fH|m1434,32.0,29.4|pleveling|slevel|a3|o011|kdungeon.raid|d<ids>|q<log>|i<ids>|z<ids>
---   l level, r race, c class, f faction, m where I stand, p preset, s scope, a the difficulty setting
---   o: flights, flight point reminders, hearthstone (1 on, 0 off). k: the quest kinds switched on
---   d completed, i ignored quests, z ignored zones: sorted ids in runs. a run is the gap from the end of the one before in
---     base 36, plus "-" and its length less one when it's longer than one quest ("1-8b" is 1 to 300)
---   q: "id[!]:have/need/f,...;" per quest. "!" ready to turn in, f 1 for a finished line, "-" for a count I didn't get
+-- last line of /bbq report, so I can plan someone's route again offline (tools/dev/replay.py). never a name or realm
+-- quest ids are packed as gaps in base 36, "-n" for a run ("1-8b" is 1 to 300). log: "id[!]:have/need/f,...;"
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -80,9 +74,7 @@ end
 
 local function count(v) return v == nil and "-" or tostring(v) end
 
--- o = { level, race, class, faction, pos = { map, x, y }, preset, scope, ahead, flights, flightPoints, hearth,
---       include = { [kind] = bool }, done = { ids }, log = { { id, complete, objectives = { { have, need, finished } } } },
---       ignored = { [id] = true }, ignoredZones = { [map] = true } }
+-- o = level, race, class, faction, pos, settings, done ids, log, ignored quests and zones
 function S.Encode(o)
   local f = { S.VERSION }
   local function add(s) f[#f + 1] = s end

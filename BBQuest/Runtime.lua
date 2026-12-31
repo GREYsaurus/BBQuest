@@ -1,10 +1,6 @@
 -- BB Quest: the in-game side (data loading, events, live context, commands)
 -- SPDX-License-Identifier: GPL-3.0-only
--- Core/ is pure Lua, this connects it to the client:
---   reads quests from QuestieDB, maps, travel and timers from Data/
---   builds the model (base data + Forever overrides), the travel graph and the context
---   runs on events: quest events mark the evaluation dirty, moving only re-plans. both are debounced, QUEST_LOG_UPDATE
---     comes in bursts. nothing polls the quest database on a timer
+-- Core/ is pure Lua, this connects it to the client. runs on events, both kinds of update are debounced
 -- it only shows where to go, it never moves, targets or fights
 local addonName, ns = ...
 ns.BBQ = ns.BBQ or {}
@@ -49,9 +45,7 @@ local function dungeonQuests()
   return out
 end
 
--- Quests the game does not offer: Questie's own computed list when the Questie addon is loaded and initialised
--- (it follows Questie's updates and content phases), else the snapshot in Data/Hidden.lua. Returns set, source, live
--- (true when the set is Questie's own list).
+-- quests the game doesn't offer: Questie's own list when it's loaded, else Data/Hidden.lua. gives set, source, live
 function R.HiddenQuests()
   local loader = rawget(_G, "QuestieLoader")
   if type(loader) == "table" and loader.ImportModule then
@@ -73,9 +67,8 @@ function R.HiddenQuests()
   return set, (snap and snap.source) or "Questie's list", false
 end
 
--- Questie fills its list a few seconds after PLAYER_LOGIN (QuestieInit.Stages[1] calls QuestieCorrections.Initialize),
--- after my model is built. so the model starts on the snapshot and would stay on it. this looks again every 2 seconds for
--- up to a minute while Questie is loaded, and swaps the list in. true once the model uses Questie's
+-- Questie fills its list a few seconds after login, after my model is built
+-- so look again every 2 seconds for up to a minute and swap it in. true once it's in
 function R.UpgradeHidden()
   if not R.model then return false end
   if R.model.hiddenLive then return true end
@@ -101,9 +94,7 @@ function R.WatchHidden()
   end, 30)
 end
 
--- The Scourge Invasion quests: Questie keeps them out of its hidden list (QuestieQuestBlacklist.InvasionQuests) and
--- hides them only while ContentPhases.IsInvasionActive is false for the current expansion (true on Era only for
--- Season of Discovery). Their givers stand in the capitals only during the invasion.
+-- Questie keeps the Scourge Invasion quests out of its hidden list, so add them. their givers only stand there during it
 function R.AddInvasionQuests(loader, set)
   local ok, bl = pcall(loader.ImportModule, loader, "QuestieQuestBlacklist")
   local inv = ok and type(bl) == "table" and bl.InvasionQuests
@@ -118,9 +109,7 @@ function R.AddInvasionQuests(loader, set)
   end
 end
 
--- builds the model from QuestieDB. true, or false and why
--- it's a required dependency so it's always there, but an update can still make it incompatible. then it says so, no
--- workaround
+-- builds the model from QuestieDB. true, or false and why (an update can make it incompatible)
 function R.EnsureData()
   if R.model then return true end
   R.source, R.dataError = "questiedb", nil
@@ -230,9 +219,7 @@ function R.ReadFlights()
   return added
 end
 
--- Hearthstone: where it takes you and whether it is ready. The inn's position is recorded when you set your home
--- (CONFIRM_BINDER gives the new place's name while you stand at the innkeeper; it counts once GetBindLocation agrees).
--- Without a recorded inn, the flight point of the same name stands in (a town's inn is usually near it; approx.).
+-- where the hearthstone goes. the inn's position is recorded when I set my home, else the town's flight point stands in
 R.HEARTHSTONE = 6948
 
 function R.HearthReady()
@@ -321,12 +308,8 @@ function R.Position()
   return { map = map, x = x * 100, y = y * 100 }
 end
 
--- the quest log as Progress:SetLog entries, whichever way the client has (R.logApi says which):
---   "classic": GetNumQuestLogEntries / GetQuestLogTitle / GetQuestLogLeaderBoard, by log line
---   "modern": C_QuestLog.GetNumQuestLogEntries / C_QuestLog.GetInfo, objectives by quest ID
---   anything the listing missed (collapsed header, no listing API): C_QuestLog.IsOnQuest for every quest in the data,
---     until the log's count is reached
--- never expands or collapses the log, that would change the player's log and fire more log events
+-- the quest log as Progress:SetLog entries, whichever way the client has (R.logApi says which)
+-- never expands or collapses the log, that would change the player's log and fire more events
 local function cq() return C_QuestLog or EMPTY end
 
 -- objectives, completion and failure of a quest in the log, by quest ID (C_QuestLog)
@@ -444,9 +427,8 @@ function R.TimeLeft(id)
   return math.max(0, d - (GetTime and GetTime() or 0))
 end
 
--- items that run out ("Duration: 30 min", The Demon Seed's Flawed Power Stone) make their quest as urgent as a timed one
--- R.itemTimers = { [questID] = { item = itemID, deadline = GetTime() seconds } }, for quests in the log that aren't complete
--- and whose item is in the bags. read from the tooltip, only again after the bags or the log change
+-- items that run out ("Duration: 30 min") make their quest as urgent as a timed one
+-- read from the tooltip, only again after the bags or the log change
 local UNIT_SECS = { sec = 1, second = 1, seconds = 1, min = 60, mins = 60, minute = 60, minutes = 60,
                     hr = 3600, hrs = 3600, hour = 3600, hours = 3600, day = 86400, days = 86400 }
 function R.ParseDuration(text)
@@ -690,9 +672,8 @@ function R.KeepItem(id, on)
   R.Schedule("items", "keep item")
 end
 
--- Leveling (beta): low quests with nothing done yet, to abandon (BBQ.Leveling.AbandonList). not ones I chose to keep
--- (Store.char.keepQuests; /bbq abandon reset asks again). the frame only asks, the game confirms
--- never the quests a run or the route's focus holds on to (dungeon run, class quest run, the way to the next zone)
+-- low quests to abandon. only asks, the game confirms
+-- never ones I chose to keep, or that a run or the route's focus holds on to
 local function abandonSkip()
   local skip = {}
   for _, f in ipairs({ R.RunFocus(), R.ClassFocus() }) do
@@ -780,9 +761,8 @@ function R.AskAbandon(e)
   return true
 end
 
--- can it be sold on the auction house? from the item info: bind type 0 none, 2 on equip, 3 on use are fine, 1 on pickup
--- and 4 quest aren't, and neither is item class 12 (Quest)
--- nil while the item isn't loaded. it asks for it then, and GET_ITEM_INFO_RECEIVED follows. gives sellable, name
+-- can it be sold on the auction house? not bind on pickup or quest items
+-- nil while the item isn't loaded, GET_ITEM_INFO_RECEIVED follows. gives sellable, name
 function R.Sellable(id)
   local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   if not (id and info) then return nil end
@@ -853,10 +833,8 @@ local function itemsChanged()
   return false
 end
 
--- a short text of what the planner reads from the log, to skip updates that change nothing (QUEST_LOG_UPDATE fires way
--- more often than the log changes)
--- the second text is only what the evaluation reads (which quests, complete or failed). when just a count changed, no
--- quest's state can change, so no full evaluation. that one caused a stutter after every quest item
+-- a short text of the log, to skip updates that change nothing. QUEST_LOG_UPDATE fires way too often
+-- the second one leaves out the counts, those can't change a quest's state, so no full evaluation (that stuttered)
 local function logKey(entries)
   local parts, shape = {}, {}
   for _, e in ipairs(entries) do
@@ -878,9 +856,7 @@ function R.Progress()
   return R.progress
 end
 
--- Maps the route may use, for the scope setting, plus the zone the player chose to head for (a suggestion).
--- Arriving in that zone ends the detour: from then on the normal scope covers it.
--- The route's maps (nil: everywhere), and the world events' (see below). pause (optional): see R.EventMaps.
+-- the route's maps, nil = everywhere. includes the zone I chose to head for, until I arrive
 function R.ScopeMaps(pos, pause)
   local s = Store.Settings().scope
   local target = Store.char and Store.char.targetZone
@@ -908,10 +884,8 @@ function R.ScopeMaps(pos, pause)
     end
   end
   if target then out[target] = true end
-  -- quests of a running world event: their maps join the route wherever they are, and the planner puts them first so
-  -- they're done before it ends (Darkmoon Faire)
-  -- only the event's own quests. with all of Mulgore in the area every quest there got weighed (a walking re-plan went from
-  -- about 75 to 270 ms), and a low one could set the lowest open level
+  -- running world events: their maps join the route, and the planner puts them first
+  -- only the event's own quests, with every quest there a walking re-plan went from 75 to 270 ms
   local maps, quests = R.EventMaps(pause)
   local extra = 0
   for map in pairs(maps) do
@@ -921,10 +895,8 @@ function R.ScopeMaps(pos, pause)
   return out, extra > 0 and { maps = maps, quests = quests } or nil
 end
 
--- the maps where the routed world-event quests are picked up and turned in, and those quests ({ [id] = true }). empty
--- when there are none or the settings are off
--- pause (optional) is called per quest while the list is first built, that's every quest in the data (133 ms in one frame
--- in game). kept for the session
+-- the maps and ids of the routed world-event quests, empty when there are none
+-- kept for the session. pause per quest while it's first built, that took 133 ms in one frame
 function R.EventMaps(pause)
   local out, quests, ev, model = {}, {}, R.eval, R.model
   if not (ev and model) then return out, quests end
@@ -976,8 +948,7 @@ function R.Suggestions()
 end
 
 -- Dungeon runs (Core/DungeonRun.lua)
--- Store.char.dungeonRun: the dungeon whose quests the route is following (its name); Store.char.dungeonDeclined:
--- dungeons this character said "no thanks" to. "Not now" (R.snoozed) lasts until the next level or login.
+-- "no thanks" is kept in Store.char.dungeonDeclined, "not now" (R.snoozed) lasts until the next level or login
 R.snoozed = {}
 
 local function dungeonsOn() return Store.Settings().include.dungeon == true end
@@ -998,10 +969,8 @@ function R.RunFocus()
   return e
 end
 
--- during a dungeon run: the dungeon's own quests in the log that no step works on. the data places nothing inside, so
--- what's left of them must be in there. gives the ids, or nil
--- while there are any, the dungeon comes before turn-ins and work elsewhere, and the arrow leaves the outside step.
--- picking up another of its quests still comes first
+-- during a run: the dungeon's quests in the log that no step works on, so they must be inside. ids, or nil
+-- while there are any, the dungeon comes before turn-ins and work elsewhere
 function R.RunFirst()
   local run = R.RunFocus()
   local route = R.route
@@ -1025,9 +994,8 @@ function R.RunFirst()
   local progress, out = R.Progress(), {}
   for _, id in ipairs(run.dungeon[4] or EMPTY) do
     local e = progress:Entry(id)
-    -- (a quest of several places whose part in this dungeon is done is not: A Moon-Kissed Blade after the lumber)
-    -- a ready quest counts too when it's turned in inside (no turn-in in the data). Deathstalkers in Shadowfang has no
-    -- objectives so it's ready at once, and ends at Deathstalker Vincent in there. it used to be missing from the list
+    -- not one whose part in this dungeon is done (A Moon-Kissed Blade)
+    -- a ready quest still counts when it's turned in inside, it used to be missing from the list
     if e and (not e.complete or BBQ.DungeonRun.TurnedInInside(R.model, id)) and not placed[id]
       and BBQ.DungeonRun.LeftHere(R.model, id, run.dungeon[1], e) then
       out[#out + 1] = id
@@ -1036,9 +1004,7 @@ function R.RunFirst()
   return #out > 0 and out or nil
 end
 
--- What "Finish these inside first" lists: the R.RunFirst quests, then the dungeon's quests not in your log that you
--- get in there (one that starts from an item found inside, the Glowing Shard; one given inside), as DungeonRun.Inside
--- items.
+-- what "Finish these inside first" lists: the R.RunFirst quests, then the ones I get in there
 function R.RunFirstItems(first)
   local run = R.RunFocus()
   local check = function(id)
@@ -1056,9 +1022,8 @@ function R.RunFirstItems(first)
   return items
 end
 
--- The run's quests you can also do outside the dungeon (Objectives.OutsideDungeon: Deviate Hides, Serpentbloom), done
--- inside on the run: { [id] = dungeon name } until you have been in the run's dungeon (Store.char.dungeonRunEntered,
--- set here when the game says you are in it); nil after that, so what is left is routed outside.
+-- the run's quests I could also do outside are done inside: { [id] = dungeon name }
+-- nil once I've been in there, so what's left gets routed outside
 function R.HoldInside(run)
   local name = run.dungeon[1]
   if IsInInstance and GetInstanceInfo and IsInInstance() then
@@ -1077,10 +1042,8 @@ function R.HoldInside(run)
   return out
 end
 
--- dungeon quests in the log that wait for their dungeon's run: { [id] = dungeon name }, or nil. the ones I could do
--- outside (Objectives.OutsideDungeon: Smart Drinks, Deviate Hides, Serpentbloom in front of Wailing Caverns), not ready, not
--- part of the current run. the others have no place outside anyway
--- only with dungeon quests on, else there's no run to wait for
+-- dungeon quests in the log that wait for their dungeon's run: { [id] = dungeon name }, or nil
+-- only the ones I could do outside, and only with dungeon quests on
 function R.HoldForRun(run)
   if not (dungeonsOn() and R.model and R.progress) then return nil end
   local out
@@ -1195,9 +1158,8 @@ function R.SnoozeDungeon(name)
 end
 
 -- Class quest runs (Core/ClassRun.lua)
--- Store.char.classRun: id of the class quest whose chain is routed. Store.char.classDeclined: "no thanks" to these
--- "not now" (R.classSnoozed) lasts until the next level or login. only one run at a time, a class run stops a dungeon run
--- and the other way round
+-- only one run at a time, a class run stops a dungeon run and the other way round
+-- "not now" (R.classSnoozed) lasts until the next level or login
 R.classSnoozed = {}
 
 -- The run's quests: { set = { [id] = true }, own = the chain's open class quests, id }; nil without a class run.
@@ -1283,10 +1245,8 @@ function R.SnoozeClass(id)
   R.Schedule(false)
 end
 
--- Zone by level (Core/LevelZones.lua; the "level" scope)
--- Store.char.levelZone = { map = the zone the route stays in, since = the level I began it at, next = the zone I'm moving
--- on to (while this one's quests get finished), left = { [map] = true } zones left with work }
--- "not now" (R.zoneSnoozed) lasts until the next level or login
+-- Zone by level (Core/LevelZones.lua, the "level" scope)
+-- Store.char.levelZone = { map, since = level I began it at, next = where I'm moving on to, left = zones with work left }
 R.zoneSnoozed = nil
 
 local function playerLevel() return UnitLevel and UnitLevel("player") or 1 end
@@ -1342,10 +1302,8 @@ function R.MoveOnZone(map)
   R.Schedule(false)
 end
 
--- moving on: the quests to finish first ({ [id] = true }), or nil. with none left the next zone becomes the level zone,
--- and the old one is remembered if it still has work
--- not the dungeon quests waiting for a run (R.HoldForRun), they get no step so this would never end. same once a route for
--- the rest came out empty (R.wrapStuck)
+-- moving on: the quests to finish first, or nil. with none left the next zone becomes the level zone
+-- not dungeon quests waiting for a run, they get no step so this would never end
 function R.LevelWrap()
   local lz = R.LevelZone()
   if not lz or not lz.next then return nil end
@@ -1374,9 +1332,8 @@ function R.Upcoming()
   return route.upcoming, route.upcomingTotal
 end
 
--- a problem report about one quest (default: the next step's), as text for a CurseForge comment. quest, state, step, map
--- and position, level, race, class, versions. never a name or realm. gives the text, or nil and why
--- the quest state as one line (Core/Snapshot.lua), nil before the first evaluation
+-- a problem report about one quest, for a CurseForge comment. never a name or realm. gives the text, or nil and why
+-- the state line is from Core/Snapshot.lua, nil before the first evaluation
 function R.SnapshotText()
   local ev, progress = R.eval, R.progress
   if not (ev and ev.state and progress and Store.char) then return nil end
@@ -1465,10 +1422,8 @@ function R.SetTargetZone(map)
   R.Schedule(false)
 end
 
--- my professions: { [skill line id] = rank }, or nil when I can't read them
--- GetProfessions / GetProfessionInfo if the client has them. else the classic skill list with names matched in English
--- (BBQ.PROFESSIONS), and nil when a collapsed header may hide one. never expands it
--- R.skillsNote says why when nil, R.skillsApi says which way was used
+-- my professions: { [skill line id] = rank }, or nil when I can't read them (R.skillsNote says why)
+-- without GetProfessions it matches English names in the skill list. never expands a header
 local profByName
 function R.ReadSkills()
   -- the modern call (the Professions window): skill line ids directly, no names to match
@@ -1563,8 +1518,7 @@ function R.Context()
 end
 
 -- Cues and progress
--- sound and flash of the next-step frame (UI/Cues.lua): objective finished, quest ready, route moved on, zone finished
--- one cue per update, the biggest news wins
+-- sound and flash of the next-step frame. one per update, the biggest news wins
 
 R.turnedIn = {} -- quests turned in since the last evaluation (QUEST_TURNED_IN)
 local CUE_RANK = { step = 1, objective = 2, ready = 3, zone = 4 }
@@ -1653,26 +1607,17 @@ local function perfStart(why)
   return e
 end
 
--- full update: quest log, evaluation (when something changed), route
---   async        the re-plan runs in slices over frames. direct calls plan at once
---   R.dirty      evaluate again
---   R.logCheck   read the log, only evaluate if it changed
---   R.itemCheck  only re-plan if a quest-starting item the planner asked about came or went
--- on a flight path the step stays until I land. re-plans asked for meanwhile (R.HELD_IN_FLIGHT, the position watcher) become
--- one on landing (PLAYER_CONTROL_GAINED, or the watcher). same when dead or a ghost, a step that changes on a corpse run is
--- confusing (PLAYER_UNGHOST / PLAYER_ALIVE, or the watcher)
+-- full update: quest log, evaluation if something changed, route. async runs the re-plan in slices over frames
+-- in flight or dead the step stays, re-plans asked for meanwhile become one afterwards
 function R.InFlight()
   if UnitOnTaxi and UnitOnTaxi("player") then return true end
   return UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") and true or false
 end
 R.HELD_IN_FLIGHT = { zone = true, ["quest log"] = true, bags = true, events = true }
 
--- event-driven updates run in R.job's coroutine (R.ReplanSoon). the evaluation pauses every R.SLICE_MS like the route
--- does, unsliced it was 556 ms in one frame after login
--- flags are only cleared once its evaluation is done, so a newer update that replaces the job evaluates again
--- a quest accepted while one runs must not get lost (Wet Job: accepted, but the route still said to pick it up). R.flagGen
--- counts the requests, and flags only clear when no newer one came in. the log key is only kept once the evaluation is
--- done. a walking re-plan waits for a running evaluation, and a full re-plan that ends one asks for a new update
+-- event updates run in R.job's coroutine, unsliced it was 556 ms in one frame after login
+-- careful: flags only clear once their evaluation is done and no newer request came in (R.flagGen), else a quest accepted
+-- meanwhile gets lost (Wet Job)
 local function sliced() return coroutine and debugprofilestop and CreateFrame and (R.SLICE_MS or 0) > 0 end
 function R.Update(async)
   R.pending = false
@@ -1947,9 +1892,8 @@ function R.Replan(async)
     R.Schedule(false)
   end
   R.itemsAsked, R.countsAsked = asked, counted
-  -- a rare quest-starting drop (the Pendant of Myzrael) is the last thing here: while another zone has quests, that
-  -- zone is the next step, not the hunt (the route takes the drop only when nothing else is left, so everything
-  -- from it on is the drop and its quest). Rare drops of a quest in your log (rareDrop) stay: you took it.
+  -- a rare quest starter is the last thing here, so another zone with quests comes first
+  -- rareDrop steps stay, those quests are already in the log
   if route.steps[1] and route.steps[1].rare and not route.steps[1].rareDrop and not ctx.booksOnly then
     local ok, zones = pcall(R.Suggestions)
     if ok and zones and zones[1] then
@@ -2016,9 +1960,8 @@ function R.ReplanSoon()
   R.StartDriver()
 end
 
--- Coalesces bursts: many events -> one update after R.DEBOUNCE seconds, its re-plan spread over frames.
--- dirty: true (evaluate again), false/nil (re-plan), "log" (evaluate and re-plan only if the quest log changed),
--- "items" (re-plan only if a quest-starting item came or went). why: a word for /bbq perf.
+-- many events -> one update after R.DEBOUNCE seconds. why: a word for /bbq perf
+-- dirty: true = evaluate again, nil = re-plan, "log" / "items" = only if the log / a quest starter changed
 function R.Schedule(dirty, why)
   if dirty == "log" then
     R.logCheck = true

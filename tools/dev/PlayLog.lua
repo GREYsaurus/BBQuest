@@ -1,38 +1,9 @@
 -- BB Quest: play recorder (development only, never in a release)
 -- SPDX-License-Identifier: GPL-3.0-only
--- lives outside the BBQuest folder that gets zipped. tools/dev/sync_dev.py puts it into the test copy and that copy's TOC
--- on at every login there, "/bbq record off" pauses it. only writes to BBQuestCharDB.playLog on this PC, nothing is sent
--- anywhere. read it with tools/dev/playlog.py
--- Lines: { time, code, ... }   (npc: the NPC's id, "o<id>" for an object; places are map, x, y in percent)
---   S  session start  version, level, xp, xpMax, preset, scope, race, class, faction, rested xp
---   G  settings       "key=value;..." (every setting this character uses, sorted; include=the quest kinds turned
---                     on), at the session start and whenever one changes
---   E  logout         level, xp
---   R  route step 1   kind, "id,id", yards, map, x, y, steps, preset, scope   (when step 1 changes)
---   N  next steps     quests in the log, log size, "kind:id,id;..." of steps 2 to 6   (after each R line with a step)
---   A  accepted       id, onRoute (1 step 1, 2 later in the route, 3 a follow-up offered at a turn-in, 0 not),
---                     level, npc, map, x, y
---   T  turned in      id, xpReward, money, onRoute, npc, map, x, y
---   Q  offered        id, npc, onRoute, map, x, y   (the quest details window: offered, accepted or not)
---   X  abandoned      id
---   O  objective      id, line, count now, finished (1/0), map, x, y   (a count went up)
---   k  kill           name, xp, npc (when the dead creature is my target), map, x, y   (from the xp message, the
---                     combat log event is protected for addons in this client)
---   C  combat         1 in, 0 out
---   H  hearthstone    map, x, y (where it was used)
---   K  other xp       amount since the last K (kills, exploring, rested bonus included), xp updates
---   L  level up       level, rested xp
---   P  place          map, x, y, taxi (1 on a flight), mounted (1/0), speed (yards a second)
---                     (every TICK seconds when moved, or a new map)
---   M  map            map, name, type, parent, world instance, world x and y of the map's top left and bottom right
---                     (once per map: its real size, against Data/Maps.lua)
---   D  died           map, x, y
---   J  quest state    completed ids ("id,id,..."), the quest log ("id:have/need/finished,...;" per quest, "!" after
---                     the id when ready to turn in), level, map, x, y; once a session, at its first route: with the
---                     A, T and X lines after it, enough to plan the same route offline
---   Z  resting        1 in a town (an inn or a city: resting), 0 not; at the session start and when it changes
---   W  slow update    why, longest stretch ms, route ms, frames, steps
---   !  error          tag, message
+-- tools/dev/sync_dev.py puts it into the test copy, read it with tools/dev/playlog.py. nothing is sent anywhere
+-- lines are { time, code, ... }: S start, G settings, E logout, R step 1, N next steps, A accepted, T turned in, Q offered,
+-- X abandoned, O objective, k kill, C combat, H hearth, K other xp, L level, P place, M map, D died, J quest state,
+-- Z resting, W slow update, ! error
 local _, ns = ...
 local BBQ = ns.BBQ
 local R = BBQ.Runtime

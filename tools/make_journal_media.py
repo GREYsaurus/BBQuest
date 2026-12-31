@@ -1,12 +1,5 @@
-"""Draws BB's Tour Guide's own journal textures (BBQuest/Media) as 32-bit TGA: white shapes whose alpha is the ink, so
-the addon tints them with SetVertexColor.
-
-  stamp.tga  a passport stamp: a thick outer ring and a thin inner ring, with slightly uneven ink (fixed seed, so the
-             file comes out the same every run)
-  stamp_disc.tga  a soft filled disc as wide as the stamp's outer ring, laid under it (tinted dark) so the stamp's
-             text reads over any ground
-
-Run: python tools/make_journal_media.py
+"""draws the stamp textures in BBQuest/Media. white shapes, the addon tints them
+python tools/make_journal_media.py
 """
 import math
 import os

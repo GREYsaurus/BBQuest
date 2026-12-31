@@ -1,12 +1,7 @@
 -- BB Quest: item drop chances from the installed QuestieDB's drop tables
 -- SPDX-License-Identifier: GPL-3.0-only
--- two support modules, both read at runtime:
---   "QuestieClassicItemDrops": `cmangosData` (items that only drop while on the quest) and `wowheadData`, both Lua
---     source text like `return { [item] = { [npc] = percent } }`
---   "QuestieItemDropCorrections": manual fixes. -1 / -2 mean use the Wowhead / cMaNGOS value
--- same order as Questie: correction, cMaNGOS, Wowhead
--- the tables are ~570 KB of text, loading them whole would stall a frame. so I search the text for one item when a step
--- needs it, and keep that. these are classic rates, Forever may differ
+-- same order as Questie: correction, cMaNGOS, Wowhead. classic rates, Forever may differ
+-- the tables are ~570 KB of text and loading them would stall a frame, so I search the text for one item when needed
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ

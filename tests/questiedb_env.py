@@ -1,12 +1,5 @@
-"""Loads an installed QuestieDB addon (baked mode) into a lupa Lua 5.1 state, for offline tests of BB Quest's live
-adapter (BBQuest/Core/QuestieSource.lua).
-
-QuestieDB reads its data from TOC metadata through C_AddOns.GetAddOnMetadata and C_EncodingUtil (base64, zlib,
-CBOR). This module provides stand-ins for exactly those calls, plus the few others its files touch at load (GetLocale,
-C_Seasons, CreateFrame). It is a test emulator, not the game: it proves the adapter reads QuestieDB's published API
-correctly, not that QuestieDB behaves the same in the client.
-
-The QuestieDB folder: env BBQ_QUESTIEDB, else the usual WoW Forever install path. Missing -> the test is skipped.
+"""loads the installed QuestieDB into Lua 5.1 with stand-ins for the few game calls it needs
+folder: env BBQ_QUESTIEDB, else the usual install path. not there = the test is skipped
 """
 import base64
 import os

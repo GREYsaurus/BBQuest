@@ -1,13 +1,7 @@
 -- BB Quest: next-zone suggestions
 -- SPDX-License-Identifier: GPL-3.0-only
--- the route has nothing left, so where next? any outdoor map outside the route's where I have an available quest's giver or
--- a finished quest's turn-in. ranked with the preset's own weights, like the route:
---   cost = wL * level term (the zone's lowest pickup level vs the lowest of all candidates)
---        + wT * travel term (to the nearest giver, TRAVEL_HALF yards give 0.5. the route's own 500 yards would make every
---               zone look equally far)
---        + Score.UNKNOWN_ROUTE when that travel is unknown
---        - COUNT_WEIGHT * wS * shared term (1 - 1/n, damped so a far zone with a few more quests doesn't beat a near one)
--- quests without a known giver position don't count
+-- nothing left on the route, so where next? zones ranked with the preset's own weights
+-- COUNT_WEIGHT damps the quest count, so a far zone with a few more doesn't beat a near one
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -23,9 +17,7 @@ Suggest.COUNT_WEIGHT = 0.5
 
 local questLevel = U.QuestLevel
 
--- A quest the route would not pick up there: Friend of the Library is offered only while you carry a library book
--- (Model.NEEDS_A_BOOK), and the route waits for one (Planner Sim:HasBookFor). Counting it sent you to Undercity,
--- where the route had nothing, and from there to the next zone, and back.
+-- Friend of the Library needs a book in the bags. counting it sent me to Undercity and back for nothing
 local function needsABook(model, q, hasItem)
   local books = model:BooksFor(q)
   if not books then return false end
@@ -35,16 +27,11 @@ local function needsABook(model, q, hasItem)
   return true
 end
 
--- o = { pos = {map, x, y} | nil, travel = Geo.Travel | nil, preset = name, exclude = { [map] = true }, max = n,
---       hasItem = function(itemId) -> bool | nil (no book in the bags without it), level = my level }
--- gives a ranked list of zones, and how many there were before the cut to `max`:
---   { map, name, pickups = {ids}, turnins = {ids}, minLevel, maxLevel, point = {map, x, y, who}, yards, how, cost, why }
+-- o.exclude = the route's maps, o.hasItem = is it in the bags. gives the ranked zones, and how many before the cut to max
 function Suggest.Zones(model, eval, o)
   o = o or {}
   local exclude = o.exclude or EMPTY
-  -- Leveling (beta): a pickup the route skips there (far below you, leading to nothing: Leveling.Skip) is no reason to
-  -- go. Counting them sent a level 31 Hunter to Thunder Bluff ("7 quests to pick up, level 8-34"), where the route took
-  -- none, and the zone stayed the suggestion while standing in it.
+  -- a pickup the route would skip there is no reason to go
   local skipLow = o.preset == "leveling" and o.level and BBQ.Leveling and BBQ.Leveling.Skip
   local zones, order = {}, {}
   local function usable(map)

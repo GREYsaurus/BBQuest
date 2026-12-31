@@ -1,24 +1,8 @@
 -- BB Quest: zone by level, one zone at a time and when to move on
 -- SPDX-License-Identifier: GPL-3.0-only
--- after Durotar the Barrens, then whichever nearby zone is the next bracket. a popup offers to move on, then only the
--- zone's remaining turn-ins and the breadcrumbs for the next zone get routed. no WoW API here
---   RANGES     level range per zone. classic ones, plus Wowhead's Forever zones guide for the new zones (Zephras Isle
---              1-12, Riverglades 35-45, Mount Hyjal 55-60). Shen'dralas is from its quests' levels (40-45)
---   work       a zone's quests open to me now or later, at most GREY levels below and AHEAD above me, no class quests.
---              it needs MIN_WORK of them, which also keeps the Horde out of Westfall without a faction rule
---   start      the higher of the range's low end and the third-lowest work quest's level. so a half done zone starts at
---              what's left: southern Barrens after northern Barrens
---   Offer      whether to move on now, and where:
---                done     less than MIN_WORK left: anywhere for my level
---                halfway  at the middle of a big range (LARGE levels or more) if I came in below it: a zone in between, or
---                         one I left. the Barrens need this, the north is much lower than the south
---                next     reached the low end of a higher zone
---              never within STAY levels of arriving unless the zone is done, else it goes back and forth. ranked by
---              start plus distance (TRAVEL_LEVELS levels per TRAVEL_YARDS yards), so the closer one wins a tie
---   Pick       the zone to begin with when the mode is switched on
---   ChainMaps  cities on the same continent a chain from this zone goes into (Durotar into Orgrimmar). only cities, a
---              chain into the next zone (Conscript of the Horde) waits for moving on
---   WrapFocus  moving on: this zone's quests in the log, and pick-ups here that turn in in the next zone
+-- stays in one zone, then a popup offers the next bracket nearby. no WoW API here
+-- RANGES are classic plus Wowhead's Forever zones guide. a half done zone starts at the level of what's left
+-- no new offer within STAY levels of arriving unless the zone is done, else it goes back and forth
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -174,9 +158,7 @@ local function best(model, work, o, ok)
   return pick
 end
 
--- o = { level, pos, travel (Geo.Travel), since = the level you arrived at, empty = the route has nothing left here }.
--- Returns nil (stay) or
---   { map, name, min, max, start, count, reason = "done" | "halfway" | "next" }.
+-- o.since = the level I arrived at, o.empty = nothing left here. nil = stay, else the zone and why: done, halfway, next
 function LZ.Offer(model, eval, cur, o)
   local level = o.level or 1
   local work = LZ.Work(model, eval, level)

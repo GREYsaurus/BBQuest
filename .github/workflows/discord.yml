@@ -1,20 +1,7 @@
 # Announces each GitHub release in the Discord's #announcements channel.
 # SPDX-License-Identifier: GPL-3.0-only
-#
-# Posts through a channel webhook (no bot): the version and date, a ping for the BB's Tour Guide role, the release
-# notes as "What's new", the CurseForge, WoWInterface and GitHub links, and where to report problems. The message is
-# built by tools/discord_release_post.py. Pre-releases are skipped.
-#
-# A webhook cannot publish a message to the servers that follow the channel: click Publish on the post in Discord.
-#
-# One-time setup:
-#   - repository secret   DISCORD_ANNOUNCE_WEBHOOK = the #announcements webhook URL (channel settings > Integrations)
-#   - repository variable DISCORD_ROLE_ID          = the BB's Tour Guide role id (pinged)
-# Optional repository variable:
-#   - DISCORD_BUGS_CHANNEL_ID: the #bug-reports channel id, for a clickable channel link
-# Without the secret the workflow skips the post instead of failing.
-#
-# Re-run for an existing release: Actions > "Announce on Discord" > Run workflow > tag, e.g. v0.9.3.
+# re-run: Actions > "Announce on Discord" > tag. pre-releases are skipped. click Publish on the post in Discord by hand
+# needs secret DISCORD_ANNOUNCE_WEBHOOK (skips without it) and variable DISCORD_ROLE_ID. optional: DISCORD_BUGS_CHANNEL_ID
 
 name: Announce on Discord
 

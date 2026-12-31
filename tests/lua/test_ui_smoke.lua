@@ -1,7 +1,5 @@
 -- needs: QuestieDB
--- loads every file of BBQuest.toc in order against a mock client where every frame method exists and does nothing. shows
--- they load, wire up and run without Lua errors. says nothing about layout or the real API, that needs the game
--- (docs/BBQUEST_TESTING.md)
+-- loads every file against a mock client. says nothing about layout or the real API (docs/BBQUEST_TESTING.md)
 local BBQ = NS.BBQ
 
 -- mock client
@@ -1327,9 +1325,7 @@ T("dungeon run: offered only with dungeons on, Route it follows the chain, stop 
     byName[e.name] = e
     H.ok(18 >= e.max - 2, "within 2 levels of the top: " .. e.name)
   end
-  -- offered by the quests I have there, not by faction: An Ancient Grudge (given inside, both factions) puts the Hall of
-  -- Thanes on the list for the Horde, its Alliance-only quests don't. Ragefire Chasm comes first (more quests, same top level)
-  -- (QuestieDB 1.1.8 lists Important Heirlooms, 96403, for both factions too)
+  -- offered by the quests I have there, not by faction, so the Hall of Thanes is on the Horde's list for An Ancient Grudge
   local thanes = byName["Hall of Thanes"] and byName["Hall of Thanes"].quests or {}
   H.ok(H.contains(thanes, 96395), "Hall of Thanes: An Ancient Grudge: " .. table.concat(thanes, ","))
   for _, id in ipairs({ 96393, 96394, 98423 }) do
@@ -3925,9 +3921,7 @@ T("leveling: a low quest in the log with nothing done: the next-step frame asks 
 end)
 
 T("dungeon quests in the log wait for their dungeon's run: Smart Drinks is not worked in the cave before a Wailing Caverns run", function()
-  -- a level 19 Orc Hunter, leveling preset, was shown "Objectives for Smart Drinks: collect Wailing Essence" in the
-  -- Barrens; the quest belongs to the Wailing Caverns run. Every dungeon quest in the log waits for its dungeon's run
-  -- (turn-ins stay routed).
+  -- Smart Drinks got routed in the Barrens, but it belongs to the Wailing Caverns run. turn-ins stay routed
   local SMART = 1491
   local savedLevel, savedLog = UnitLevel, LOG
   local include = BBQ.Store.Settings().include.dungeon

@@ -1,11 +1,7 @@
 -- BB Quest: auto accept and turn in
 -- SPDX-License-Identifier: GPL-3.0-only
--- off by default ("autoQuest"). when talking to a quest giver it:
---   turns in what's ready, and picks the quests the guide would do. one that closes another branch only when the route has
---     it, other offers are left alone
---   accepts a quest whose window opens. not ignored ones, escorts, timed ones or ones that flag for PvP, those stay open
---   takes the reward when there's nothing to choose, else it stops
--- hold Shift to do it by hand. only presses the quest window's own buttons
+-- off by default. turns in what's ready, accepts what the guide would do, takes a reward only if there's no choice
+-- hold Shift to do it by hand. never accepts ignored, escort, timed or PvP quests
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L
@@ -41,16 +37,12 @@ function A.RoutePickups()
   return { ids = ids, names = names }
 end
 
--- a quest to pick at the giver: one the route picks up, or any the guide would do (available in its evaluation)
--- just the next 30 steps wasn't enough, Aid For The Refugees and The Fate of a Loved One got left behind
--- one that closes another branch only when the route has it. other versions of the same quest (same name, one per race)
--- don't close a branch
+-- would the guide do this quest? the next 30 steps wasn't enough, Aid For The Refugees got left behind
+-- one that closes another branch only when the route has it. other races' versions of the same quest don't count
 function A.Wanted(id, want)
   if not id then return false end
   if want.ids[id] then return true end
-  -- the route keeps to a set of quests (on the way to the next zone, a dungeon or class quest run): only its own
-  -- pick-ups, or each follow-up taken at a turn-in would join what is left to do here (after a yes to moving on to
-  -- Stonetalon, auto accept kept the route in the Barrens)
+  -- the route keeps to a set of quests, so only its own pick-ups. else every follow-up joins what's left to do here
   if R.routeFocus then return false end
   -- Leveling (beta): not a quest the route would ask you to abandon right away (grey, leading to nothing)
   if R.WouldAbandon and R.WouldAbandon(id) then return false end
@@ -79,9 +71,7 @@ local function ignored(id)
   return id and c and c.ignored and c.ignored[id] and true or false
 end
 
--- A dialogue option picked (by you or by auto quest) with an NPC a quest of yours has you talk to: noted for that
--- quest (Progress:ObserveTalk), with auto quest on or off. Not on opening the window: that is no talk yet (Elaadrin
--- Evengale: window opened, nothing picked, the guide moved on). Returns the quest ids noted.
+-- notes a dialogue option I picked with an NPC a quest wants me to talk to. just opening the window is no talk yet
 function A.NoteTalk()
   local _, ids, objIds = A.TalkWanted(A.NpcId(), A.NpcName())
   for i, id in ipairs(ids or {}) do R.progress:ObserveTalk(id, objIds[i]) end
@@ -133,9 +123,7 @@ function A.NpcId()
   return tonumber(id)
 end
 
--- is there an open "talk to" objective for this NPC (the data marks it, or the guide words it "talk to" / "listen to"),
--- or an item it gives through its dialogue? The Strange Hermit (93159) was left to the player without this
--- npcName also matches, for a copy of the NPC under another id (Desperate Times: Elaadrin Evengale in the sanctum)
+-- is there an open "talk to" objective for this NPC? npcName also matches a copy of it under another id
 -- gives true/false, the quest ids, and each objective's NPC id as the data has it
 function A.TalkWanted(npcId, npcName)
   local model, progress = R.model, R.progress
@@ -188,10 +176,8 @@ function A.TalkOption(G)
   return nil
 end
 
--- the older greeting window (an NPC with several quests): the same, by line number
--- it may give no quest id, only a title: then the quests of that name this giver starts (Model:OfferedNamed), if the guide
--- would do one. not the same title from another giver (Camping 101: Cooking has one per race). for a giver the data doesn't
--- know: the route's pick-ups by title
+-- same for the older greeting window. it may only give a title, then it's the quests of that name this giver starts
+-- not the same title from another giver (Camping 101: Cooking has one per race)
 function A.TitleWanted(title, want)
   local name = title and (BBQ.QuestGiver and BBQ.QuestGiver.Clean(title) or title)
   if not name then return false end
@@ -278,9 +264,7 @@ function A.Detail()
     return true
   end
   AcceptQuest()
-  -- a follow-up the giver offers the moment you turn in (To Valanaar -> The Grand Skyseer, The Fate of the Den ->
-  -- Unnerving Silence): the accept right away did not take. Again shortly after, while the same
-  -- quest's window is still open and the quest is not in your log.
+  -- a follow-up offered right at the turn-in: the first accept didn't take, so try again shortly after
   if C_Timer and C_Timer.After and id and id > 0 then
     for _, delay in ipairs(A.RETRY) do
       C_Timer.After(delay, function() ns.SafeCall("bbq-autoquest", A.Retry, id) end)

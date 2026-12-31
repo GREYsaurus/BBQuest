@@ -3,9 +3,8 @@
 local BBQ = NS.BBQ
 local CR = BBQ.ClassRun
 
--- A warrior (class 1, mask bit 1). Trial One (warrior) -> Trial Two (warrior, needs One) -> Trial Three (warrior,
--- level 20). Hunter Thing is for hunters (mask bit 3). Sorted Trial has no mask but the warrior QuestSort (-81). Near
--- Boars is a plain quest next to you; the trainer stands far away on another map.
+-- a warrior: Trial One -> Two -> Three (level 20). Hunter Thing isn't mine, Sorted Trial only has the QuestSort
+-- Near Boars is next to me, the trainer is far away on another map
 local function world()
   local d = H.Data()
   H.Npc(d, 10, "Village Elder", { [1] = { { 21, 21 } } })

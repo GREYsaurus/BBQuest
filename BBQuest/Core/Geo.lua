@@ -1,14 +1,8 @@
 -- BB Quest: map geometry and travel cost estimates
 -- Copyright (C) 2026 BB Quest contributors. World conversion adapted from Questwarden (C) 2026 GREYsaurus.
 -- SPDX-License-Identifier: GPL-3.0-only
--- from most to least trusted:
---   same map with a known size: straight line in yards, ignores walls and cliffs
---   same continent: through the zone crossings (Data/ZoneTransitions.lua), or the straight world line without a path
---   flying: between flight points I know, when walk + fly + walk beats walking. a flight leg counts as part of the
---     walk plus a fixed overhead, which is only good for ranking, it's not a time
---   other continent: a known boat or zeppelin with a fixed penalty (also just for ranking), else unknown
---   instances, maps without geometry, continents with no connection: unknown (nil), never 0
--- never compare raw map percentages of two different maps
+-- distances are for ranking, not times. can't get there from the data = nil, never 0
+-- careful, never compare raw map percentages of two different maps
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -62,10 +56,8 @@ local Travel = {}
 Travel.__index = Travel
 Geo.Travel = Travel
 
--- transitions: { mapID, x, y, targetMapID }, one pin on each side of a crossing
--- transports: { kind, faction ("A"|"H"|"AH"), {map, x, y, name}, {map, x, y, name} }; faction: "Alliance"|"Horde"
--- flights: { nodeId, name, map, x, y, faction, { linked nodeIds } } (Data/Travel.lua)
--- known: set of discovered node ids. nil or empty = no flying
+-- transitions: { mapID, x, y, targetMapID }. transports: { kind, faction, dock, dock }. flights: see Data/Travel.lua
+-- known: set of discovered node ids, nil or empty = no flying
 function Travel.New(model, transitions, transports, faction, flights, known)
   local t = setmetatable({ model = model, pins = {}, byMap = {}, transports = {}, cache = {}, dist = {},
                            nodes = {}, fly = {}, walkCache = {} }, Travel)
@@ -318,11 +310,7 @@ function Travel:ExitPin(a, b)
   return pa
 end
 
--- where to head first from a to reach b, on a's own map, so the arrow leads there instead of pointing across the
--- continent. nil when b is on the same map, else { map, x, y, kind, to, name }:
---   "border"               the crossing into map `to`
---   "flight"               the flight master `name`, when flying is cheaper (Travel:Continental)
---   "boat" / "zeppelin"    the dock `name` of the cheapest crossing
+-- where to head first from a to reach b: a border, flight master or dock on a's own map. nil when b is on the same map
 -- has to make the same choices as Travel:Cost, or the arrow and the estimate disagree
 function Travel:NextHop(a, b, depth)
   if not (a and b and a.map and b.map) or a.map == b.map then return nil end

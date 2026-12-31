@@ -1,7 +1,6 @@
 -- BB Quest: quest items in the vendor window
 -- SPDX-License-Identifier: GPL-3.0-only
--- items an unfinished quest needs get a gold glow at the vendor, on every page, plus one chat line: "Buy here: Toxic
--- Skullcap (Unending Torment)". never buys anything
+-- gold glow on items an unfinished quest needs, plus one chat line. never buys anything
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L

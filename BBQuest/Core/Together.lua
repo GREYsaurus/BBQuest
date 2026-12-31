@@ -1,11 +1,7 @@
 -- BB Quest: play together, the message format and what's shared
 -- SPDX-License-Identifier: GPL-3.0-only
--- group members with the guide send each other their quest ids and which are ready, nothing else. sending and receiving is
--- in Group.lua
---   "L<v>:<seq>:<i>/<n>:<ids>"  part i of n of a log; ids "123,456c" (c: ready to turn in); an empty log is one
---                               part with no ids
---   "R<v>"                      "send me your log" (sent on joining a group or logging in)
--- the route then prefers quests a partner has too (Planner: ctx.together)
+-- group members send each other their quest ids, nothing else. Group.lua does the sending
+-- "L<v>:<seq>:<i>/<n>:<ids>" is part of a log ("456c" = ready to turn in), "R<v>" asks for one
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ

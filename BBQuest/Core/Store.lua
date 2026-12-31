@@ -1,13 +1,7 @@
 -- BB Quest: saved variables, versioned migrations and imports
 -- SPDX-License-Identifier: GPL-3.0-only
---   BBQuestDB.completionist      (account): settings, the migration log
---   BBQuestCharDB.completionist  (character): manual marks, observed turn-ins, ignored quests and zones, last route
--- migrations are numbered steps from the stored schema up to Store.SCHEMA. rules for writing one:
---   never delete a key it doesn't own. converted old values stay under `legacy` until the user resets
---   check before changing, so running it twice (or after an error halfway) is safe
---   every step that ran goes into `migrations` with the version
--- ImportQuestwarden: excluded categories and skipped pickups from QuestwardenCharDB.completionist. once per character
--- unless asked again, only fills what's missing
+-- migrations are numbered steps up to Store.SCHEMA. they have to be safe to run twice
+-- never delete a key it doesn't own, old values stay under `legacy`
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -241,9 +235,7 @@ local function questwardenRecord(qcdb, charKey)
   return nil
 end
 
--- Imports excluded categories (account settings, only kinds the user has not set in BB Quest) and skipped item
--- pickups (character). Questwarden's visit log and speed-guide state have no meaning here and are not copied.
--- Returns a report table, or nil and a reason.
+-- imports Questwarden's excluded categories and skipped pickups, only what isn't set here. gives a report, or nil and why
 function Store.ImportQuestwarden(G, charKey, force)
   local a, c = Store.account, Store.char
   if not a or not c then return nil, "not loaded" end

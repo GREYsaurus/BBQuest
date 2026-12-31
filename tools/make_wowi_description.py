@@ -1,8 +1,4 @@
-"""Convert media/curseforge-description.md to WoWInterface BBCode (media/wowinterface-description.txt).
-
-Handles only the Markdown the description uses: an image, ## headings, bold, inline code, links,
-"- " and "1. " lists and paragraphs. A few CurseForge-only sentences are reworded for WoWInterface.
-"""
+"""turns media/curseforge-description.md into WoWInterface BBCode. only knows the Markdown that file uses"""
 import re
 from pathlib import Path
 

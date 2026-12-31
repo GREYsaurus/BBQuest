@@ -1,6 +1,5 @@
--- The "lowest open level" (the level band's floor and the level term) counts only quests picked up in the route's
--- area. Regression: a level-13 character was shown "level 12 (lowest open: 1)" because a level-1 quest was open in
--- some other zone, and with Balanced's band of 5 the zone's own pickups above level 6 were left out. SYNTHETIC fixtures.
+-- the lowest open level only counts quests in the route's area. made up fixtures
+-- a level 1 quest in another zone hid everything above level 6 here
 
 local function world()
   local d = H.Data()

@@ -1,9 +1,7 @@
 -- BB Quest: the color themes and the background opacity
 -- SPDX-License-Identifier: GPL-3.0-only
--- a theme is one table of colors by role (bg, text, accent, ...). W.THEME has the ones in use. switching only changes the
--- numbers inside, the tables stay the same, so any file can hold on to W.THEME or one of its colors
--- the painters (W.Color, W.TextColor, W.Border, W.Fill, W.Tint, W.Skin) remember what they painted and W.Repaint does it all
--- again. text with a color written into it (W.Hex) waits for the refresh after that (R.SetSetting)
+-- switching a theme only changes the numbers inside W.THEME, the tables stay the same so any file can hold on to them
+-- W.Repaint paints everything again. text with a color written into it (W.Hex) waits for the refresh after that
 local _, ns = ...
 local UI = ns.UI
 
@@ -12,12 +10,8 @@ UI.W = W
 
 W.FLAT = "Interface\\Buttons\\WHITE8x8"
 
--- roles:
---   bg the page. panel inner boxes. raised buttons, inputs, the selected sidebar entry. hover. border hairlines and
---   dashed rules. accent stamps, the margin rule, button text, switches. text plain text with no color of its own.
---   muted notes and secondary text. disabled. disc the ground of a stamp. knob a switch's knob while on
---   good (done, turn-ins), gold (quest names, pick-ups, the game's quest yellow), warn, bad
---   light = true: dark ink on a light page (no text shadow, darker quest state colors)
+-- colors by what they're for: bg page, panel inner boxes, raised buttons and inputs, disc behind a stamp, knob of a switch
+-- light = true: dark ink on a light page
 W.THEMES = {
   -- the travel journal: deep ink green, cream ink, terracotta
   journal = {

@@ -1,8 +1,5 @@
-"""Draws CurseForge / GitHub banners for BB's Tour Guide (1280x400) in the addon's travel journal look: ink green,
-cream, terracotta stamps and dashed rules. Several variants to pick from, written to media/banners/; the chosen one
-is copied to media/banner_1280x400.png. Fixed seeds, so the files come out the same every run.
-
-Run: python tools/make_banner.py   (needs Pillow and the Windows Georgia fonts)
+"""draws the CurseForge / GitHub banners into media/banners/, the chosen one is media/banner_1280x400.png
+python tools/make_banner.py   (needs Pillow and the Windows Georgia fonts)
 """
 import math
 import os

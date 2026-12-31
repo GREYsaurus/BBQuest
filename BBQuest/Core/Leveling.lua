@@ -1,12 +1,7 @@
 -- BB Quest: quest experience, for the Leveling (beta) route preset
 -- SPDX-License-Identifier: GPL-3.0-only
--- closer to a leveling guide than the other presets. beta: tuned offline, still being tried on a new character
--- rewards are QuestieDB's QuestXP table (`model.xp`, [quest] = { quest level, experience }), read at runtime. full xp up
--- to 5 levels below me, then 80, 60, 40, 20% and 10% from 10 levels below. with Score.PRESETS.leveling the planner:
---   skips pickups LOW_DIFF or more levels below me, unless a follow-up is worth it (LeadsOn). runs still take their
---     whole chain
---   gives each step a bonus for its xp (Value: the reward against a typical quest of my level)
--- not in here: how long a quest takes, mob xp on the way, rested xp
+-- beta. xp comes from QuestieDB's QuestXP table. skips quests far below me unless a follow-up is worth it
+-- doesn't count quest time, mob xp or rested xp
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -107,9 +102,7 @@ function LV.Value(model, id, level)
   return v
 end
 
--- How far a quest makes you walk: straight-line yards from its giver to the nearest place of each objective in turn,
--- then to its turn-in (same continent; nil when a part has no place). An estimate of the work a pickup commits you to,
--- kept on the model (it does not depend on where you are).
+-- how far a quest makes me walk: giver to each objective to turn-in, straight lines. nil when a part has no place
 function LV.Footprint(model, id)
   local cache = model._lvFoot
   if not cache then
@@ -152,9 +145,7 @@ function LV.Footprint(model, id)
   return total
 end
 
--- A pickup's worth for the walk it commits you to: 1 for a quest of FOOT_REF yards, more for a shorter one, less for a
--- longer one (EFF_MIN..EFF_MAX); 1 when the walk is unknown. The planner weighs a pickup's experience with it (not a
--- turn-in's or a work area's: that walk is under way). Tuned offline with the travel curve of the preset.
+-- what a pickup is worth for its walk: 1 at FOOT_REF yards, more for shorter, less for longer. tuned offline
 LV.FOOT_REF = 800
 LV.EFF_MIN, LV.EFF_MAX = 0.5, 1.5
 function LV.Efficiency(model, id)
@@ -164,9 +155,8 @@ function LV.Efficiency(model, id)
   return math.max(LV.EFF_MIN, math.min(LV.EFF_MAX, e))
 end
 
--- Does a follow-up of this quest (directly, or one more step on) give a fair share of its experience at `level`?
--- `diff`: how far below you a follow-up may be and still count (default LOW_DIFF); `maxDepth`: how many steps down
--- the chain to look (default 3, CHAIN_DEPTH for abandoning).
+-- does a follow-up within `maxDepth` steps give a fair share of its xp at `level`?
+-- diff = how far below me it may be and still count
 LV.CHAIN_DEPTH = 12
 function LV.LeadsOn(model, id, level, depth, diff, maxDepth)
   depth, diff, maxDepth = depth or 0, diff or LV.LOW_DIFF, maxDepth or 3
@@ -234,9 +224,7 @@ function LV.InSpecialChain(model, id, dungeon, depth, seen)
   return false
 end
 
--- A lead into a new zone (kept for moving to a new zone in the Zone by level scope): a breadcrumb in the data, or a
--- quest turned in only in other zones than where it is given (cities aside: Durotar's quests turned in in Orgrimmar
--- are no move).
+-- a breadcrumb, or a quest turned in only in other zones than its giver's. cities don't count
 function LV.ZoneLead(model, id)
   local q = model:Quest(id)
   if not q then return false end
@@ -256,8 +244,7 @@ function LV.ZoneLead(model, id)
   return elsewhere
 end
 
--- not worth having at `level`: ABANDON_DIFF or more below me (grey), no follow-up that isn't grey (to CHAIN_DEPTH), not
--- in a chain to a dungeon or class quest, no lead into a new zone
+-- not worth having at `level`: grey, and so is the rest of its chain
 -- AbandonList and Skip both use this, else the route would pick up what it then asks me to abandon
 function LV.Drop(model, id, level, dungeon)
   local ql = questLevel(model, id)
@@ -266,12 +253,8 @@ function LV.Drop(model, id, level, dungeon)
     and not LV.InSpecialChain(model, id, dungeon) and not LV.ZoneLead(model, id)
 end
 
--- low quests in the log worth abandoning: grey with nothing done yet, and nothing further down the chain that isn't
--- grey either (LeadsOn to CHAIN_DEPTH). never:
---   kept ones (opts.keep: { [id] = true }) or quests of a run (opts.skip)
---   a chain to a dungeon or class quest (opts.dungeon: { [id] = true }), I'll do those eventually
---   a lead into a new zone (ZoneLead)
--- only a suggestion. gives { { id, name, level, share } }, least worth first
+-- grey quests with nothing done yet that lead nowhere. only a suggestion, least worth first
+-- never kept ones, a run's, chains to a dungeon or class quest, or leads into a new zone
 function LV.AbandonList(model, progress, level, opts)
   opts = opts or {}
   local out = {}

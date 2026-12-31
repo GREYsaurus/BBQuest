@@ -1,15 +1,7 @@
 -- BB Quest: dungeon runs, "you will soon outlevel this dungeon"
 -- SPDX-License-Identifier: GPL-3.0-only
--- no WoW API here
---   Suggestions  dungeons (not raids) near the top of their level range (DUNGEON_LEVELS in Data/Dungeons.lua), from
---                WINDOW levels below the top, if there are quests left and it wasn't declined. no faction rule: An
---                Ancient Grudge puts the Hall of Thanes on the list for the Horde. outleveled ones are listed, not offered
---   Chain        the quests a run routes: open ones plus every prerequisite, on any map
---   Inside       what to do inside the dungeon, from the quest log
---   Next         the dungeon coming up next, for the route view
---   Find         a dungeon's entry by name
--- "open" = I can still do it: available, in the log, ready, given inside the dungeon (no giver in the data), or waiting
--- for a prerequisite I can do now. too high level, wrong faction / race / class, or closed doesn't count
+-- which dungeons to suggest, the quests a run routes, and what to do inside. no WoW API here
+-- "open" = I can still do it, also when it's given inside or waits for a prerequisite I can do now
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -90,9 +82,8 @@ local function reach(model, eval, id, out, memo, depth)
   return ok
 end
 
--- A quest whose items come from different places (Data/Dungeons.lua DUNGEON_PARTS): is this log objective's text one
--- done in `dungeon`? true for every objective of other quests (or without a dungeon). Also returns the other parts
--- (names of where they are done) when asked with `others`.
+-- some quests have items from different places (DUNGEON_PARTS): is this objective done in `dungeon`?
+-- others also gets the names of the other places
 function DR.ObjectiveHere(model, id, dungeon, text)
   local parts = dungeon and (ns.DUNGEON_PARTS or EMPTY)[id]
   if not parts then return true end
@@ -161,16 +152,7 @@ function DR.DropDoneParts(model, progress, dungeon, set, own)
   return set, keep
 end
 
--- what to do inside the dungeon, all from the quest log. the data places nothing in there and the game gives no
--- position. one entry per quest in `ids`:
---   in the log, not done: { id, name, objectives = { { text, finished } } }. no objectives: `inside` says how. a quest
---     with several places (DUNGEON_PARTS) only lists what's done in this `dungeon`, `elsewhere` has the rest, and it's
---     left out once its part in here is done
---   in the log, done: { id, name, done = true, who, map }, the turn-in outside. who = nil: turned in inside
---   not in the log, open, no giver in the data (picked up inside): { id, name, pickup = true }
---   not in the log, open, starts from an item:
---     { id, name, starter = { id, name, from = { what drops it or where it lies }, kind = "npc"|"object",
---       have = true when it's in my bags (hasItem) } }
+-- what to do inside, all from the quest log since the data places nothing in there. one entry per quest in `ids`
 -- quests I should have picked up outside aren't listed, nothing to do about them in here
 function DR.Inside(model, eval, progress, ids, hasItem, dungeon)
   local out = {}
@@ -246,11 +228,8 @@ function DR.Chain(model, eval, ids)
   return set, own
 end
 
--- o = { level, dungeons = ns.DUNGEON_QUESTS, levels = ns.DUNGEON_LEVELS, declined = { [name] = true }, window,
---       progress = the quest log, so a quest whose part in here is done doesn't count (DR.DropDoneParts) }
--- levels[name] = { min, max }. no level range = never suggested
--- gives back a list, ones to offer first (lowest top, then most quests), then outleveled ones:
---   { name, min, max, quests = {own open ids}, chain = n (quests the run routes), offer = bool, why }
+-- gives the dungeons to offer first (lowest top, then most quests), then outleveled ones. no level range = never suggested
+-- o.progress = the quest log, so a quest whose part in here is done doesn't count
 function DR.Suggestions(model, eval, o)
   local level = o.level or 1
   local window = o.window or DR.WINDOW
@@ -296,10 +275,7 @@ end
 -- States of a quest this character can do, now or later (a level, a prerequisite still to do).
 local FOR_YOU = { available = true, inprogress = true, ready = true, blocked_level = true, blocked_prereq = true }
 
--- the dungeon coming up next: not a raid, not declined, more than `window` levels to go, has quests for me now or
--- later. lowest range wins, and it's several when they open at the same level
--- o = { level, dungeons, levels, declined, window }
--- gives { name, min, max, quests = n (for me), open = n (doable now), opensIn = levels until its range }
+-- the dungeon coming up next, more than `window` levels to go. several when they open at the same level
 function DR.Next(model, eval, o)
   local level = o.level or 1
   local window = o.window or DR.WINDOW

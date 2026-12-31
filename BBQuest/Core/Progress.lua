@@ -1,11 +1,7 @@
 -- BB Quest: completion evidence and the quest log, per character
 -- SPDX-License-Identifier: GPL-3.0-only
--- completion is true (done), false (the server says no) or nil (unknown). strongest first:
---   1. the player's own mark (Store.manual: "done" / "notdone")
---   2. a turn-in the addon saw on this character (QUEST_TURNED_IN, Store.observed)
---   3. the server's flag (C_QuestLog.IsQuestFlaggedCompleted), when the client has it
--- none of those = unknown, never "incomplete". and a false flag isn't proof: repeatable and some event quests never keep
--- theirs
+-- done, not done or unknown (nil). strongest first: the player's mark, a turn-in I saw, the server's flag
+-- a false flag isn't proof, repeatable and some event quests never keep theirs
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -72,9 +68,7 @@ local function line(e, name)
     end
   end
   if found then return found end
-  -- worded differently in the log (A Last Request: "Bloody Note" is "Collect and read the note", "Raani's Lucky
-  -- Feather" is "Raani's Favorite Feather"): the one line sharing the most of its words (4 letters or more), when
-  -- exactly one line shares the most
+  -- worded differently in the log: take the one line sharing the most words, if only one does
   local words = {}
   for w in lname:gmatch("[%a']+") do
     if #w >= 4 then words[w] = true end
@@ -120,9 +114,7 @@ function Progress:ObjectiveCount(id, name)
   return count(o)
 end
 
--- Progress of a quest whose log has a single objective line, whatever it is called: have, need, or nil. For a quest
--- with one objective in the data too, whose log words it differently ("Use Enchanted Gaea Seeds at Gaea Dirt Mound"
--- is "Gaea seed planted: 4/10" in the log).
+-- progress of a quest with a single objective line, whatever the log calls it. have, need, or nil
 function Progress:OnlyCount(id)
   local e = self.log[id]
   local objs = e and e.objectives or EMPTY
@@ -131,9 +123,7 @@ function Progress:OnlyCount(id)
   return count(o)
 end
 
--- The log's objective line at position `idx`, for objectives with no name to match (kill-credit markers):
--- finished (true/false), have, need, or nil when the quest is not in the log or has no such line. A completed quest
--- has every line finished.
+-- the log line at position `idx`, for objectives with no name to match. nil when it isn't there
 function Progress:LineAt(id, idx)
   local e = self.log[id]
   if not e then return nil end
@@ -201,9 +191,7 @@ function Progress:Talked(id, npcId)
   return t ~= nil and t[id] ~= nil and t[id][npcId] == true
 end
 
--- quests a giver didn't offer when I talked to it: { npc = creature id, via = the quest it was asked for (this one, or
--- another version of it) }. the game keeps a done quest away from its giver even when it never reports it as done
--- Camping 101: Blacksmithing done in Tirisfal, neither version flagged, and Brakk in Durotar didn't offer 97900
+-- quests a giver didn't offer when I talked to it. the game does that for done quests it never reports as done
 -- cleared when a giver does offer it
 function Progress:ObserveNotOffered(id, npcId, via)
   local t = self.store.notOffered or {}
@@ -211,9 +199,7 @@ function Progress:ObserveNotOffered(id, npcId, via)
   t[id] = { npc = npcId, via = via or id }
   if self.store.offered then self.store.offered[id] = nil end
 end
--- Quests a giver offered when you talked to it, per character: { [id] = creature id }. The game offering a quest says
--- its prerequisites are done, even where it never reports them as done: Brakk offered Camping 101: Cooking and
--- Skinning while the guide still waited for The Great Outdoors. Forgotten once it is turned in.
+-- quests a giver offered me: { [id] = creature id }. so its prerequisites are done, whatever the game reports
 function Progress:ObserveAvailable(id, npcId)
   local t = self.store.offered or {}
   self.store.offered = t

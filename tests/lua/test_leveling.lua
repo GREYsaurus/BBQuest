@@ -1,6 +1,5 @@
 -- needs: QuestieDB
--- the Leveling (beta) preset (Core/Leveling.lua) on real data, an Orc in Durotar and the Barrens: xp with the reduction for
--- low quests, pickups far below me skipped, more xp for the walk first. doesn't prove it's the fastest way to level
+-- the Leveling (beta) preset on real data, an Orc in Durotar and the Barrens. doesn't prove it's the fastest way
 local BBQ = NS.BBQ
 local LV = BBQ.Leveling
 local data = LiveData()
@@ -145,9 +144,7 @@ T("leveling: low quests in the log with nothing done are suggested for abandonin
 end)
 
 T("leveling: the quests auto accept took and the route then asked to abandon at 31 fall under the abandon rule (868, 6543)", function()
-  -- a level 31 Orc Hunter on Leveling (beta) with auto accept: 868 was taken at a giver off the route and abandoned 8
-  -- seconds later; 6543 was offered at a turn-in, taken, and abandoned 3 seconds later. Auto accept now checks the
-  -- same rule (R.WouldAbandon, ui_smoke "auto accept, Leveling (beta)...")
+  -- auto accept took 868 and 6543 and they got abandoned seconds later. it checks the same rule now (R.WouldAbandon)
   local dungeon = LV.DungeonSet()
   for _, id in ipairs({ 868, 6543 }) do
     local q = model:Quest(id)
@@ -156,9 +153,7 @@ T("leveling: the quests auto accept took and the route then asked to abandon at 
 end)
 
 T("leveling: the route never picks up a quest it would then ask you to abandon (Boulderslide Ravine at 26)", function()
-  -- a level 26 character in Stonetalon looped accepting and abandoning Boulderslide Ravine (6421, level 18).
-  -- Its follow-up Earthen Arise (6481, level 20) is 6 below: the pickup rule (7 below) took it, the
-  -- abandon rule (grey, 6 below) asked to drop it.
+  -- looped accepting and abandoning Boulderslide Ravine: its follow-up is 6 below, fine to pick up but grey to abandon
   local function untouched(id) return { id = id, title = "#" .. id, objectives = { { text = "x: 0/1", finished = false } } } end
   local p = H.Progress({})
   p:SetLog({ untouched(6421) })
@@ -207,9 +202,7 @@ T("leveling: a low quest that leads to a dungeon or class quest, or into a new z
   H.no(has(LV.AbandonList(model, log({ 1100 }), 45, { dungeon = dungeon }), 1100), "Lonebrow's Journal (to Razorfen Kraul): kept")
   H.no(has(LV.AbandonList(model, log({ 1665 }), 30, { dungeon = dungeon }), 1665), "Bartleby's Mug (warrior quests): kept")
   H.ok(has(LV.AbandonList(model, log({ 1492 }), 17, { dungeon = dungeon }), 1492), "Wharfmaster Dizzywig (11, no such chain) at 17: suggested")
-  -- a chain that goes on to quests worth doing, however far down (higher level quests for when you come back to a
-  -- zone): at 25, The Forgotten Pools (13) and the next four steps (16) are grey; the sixth step, Leaders of the
-  -- Fang (22), is not
+  -- a chain counts however far down: at 25 the first five steps of The Forgotten Pools are grey, the sixth isn't
   H.ok(LV.LeadsOn(model, 870, 25, 0, LV.ABANDON_DIFF, LV.CHAIN_DEPTH), "The Forgotten Pools leads on to a level 22 quest, 5 steps down")
   H.no(has(LV.AbandonList(model, log({ 870 }), 25, {}), 870), "kept for its chain, even with no dungeon list")
   H.ok(has(LV.AbandonList(model, log({ 870 }), 30, {}), 870), "at 30 the whole chain is grey: suggested (no dungeon list given)")

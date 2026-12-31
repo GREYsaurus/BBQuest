@@ -1,12 +1,7 @@
 -- BB Quest: zone totals and the missing list
 -- SPDX-License-Identifier: GPL-3.0-only
--- what counts, for a zone (where a quest is picked up, else turned in):
---   countable = everything this character could ever do. not "ineligible" (other race / class / faction), "unavailable"
---               (closed for good) or "missing" (no data)
---   done      = completed, any evidence
---   excluded  = countable but switched off or ignored. still in the total and shown apart, so "100%" never hides them
---   unknown   = this client can't tell
--- quests where I can only do one of a group count once: done when any of them is, else the furthest state of the group
+-- countable = everything this character could ever do. switched off or ignored ones stay in the total, shown apart
+-- quests where I can only do one of a group count once
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ

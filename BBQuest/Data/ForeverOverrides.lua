@@ -1,29 +1,16 @@
 -- BB Quest: hand-maintained WoW Forever corrections (layer 2 of 3)
 -- SPDX-License-Identifier: GPL-3.0-only
--- only for things I checked where QuestieDB is wrong about Forever. one entry per fact with where it was checked, never
--- bulk-copy from a website. bad entries show up in /bbq validate
---   { kind = "quest"|"npc"|"object"|"item", id = <number>,
---     field = "<name from Schema.lua>", value = <new value>,      -- one field, or
---     record = { <positional record, Schema.lua layout> },         -- a whole new record (a Forever-only quest)
---     source = "where this was verified (required; entries without it are ignored)",
---     reason = "what was wrong",
---     verified = "YYYY-MM-DD in game, character level/race" }      -- optional, but please
--- BBQ.Schema.NONE as `value` clears a field (like a prerequisite Forever removed). example, not active:
---   { kind = "quest", id = 788, field = "reqLevel", value = 1, source = "in game, Valley of Trials",
---     reason = "example only", verified = "2026-11-21" },
+-- only things I checked where QuestieDB is wrong. no `source` = ignored. bad entries show up in /bbq validate
+-- { kind, id, field, value } or { kind, id, record }, plus source, reason, verified. BBQ.Schema.NONE clears a field
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 ns.BBQ.FOREVER_OVERRIDES = {
-  -- In Search of Thaelrid: QuestieDB's Forever record has no race mask (0) and its giver, Dawnwatcher Shaedlass in
-  -- Darnassus, is marked friendly to both factions, so a Horde character was sent to Darnassus for it. The rest of
-  -- the chain (Twilight Falls 1199, Blackfathom Villainy 1200) has the Alliance mask; this takes the same one.
+  -- In Search of Thaelrid: no race mask and the giver is marked friendly to both, but it's Alliance. same mask as its chain
   { kind = "quest", id = 1198, field = "races", value = 4294967373,
     source = "QuestieDB Forever data: the chain's other quests (1199, 1200) carry this Alliance mask; giver in Darnassus",
     reason = "race mask missing (0): offered to the Horde",
     verified = "2026-11-27 seen in game: a level 29 Undead Paladin (Horde) was routed to Darnassus for it" },
-  -- Zephras Isle's Horde side (the Windshapers): QuestieDB's Forever data gives these two the Tauren-only mask (32),
-  -- so no other Horde race was offered them. Take the mask of the zone's other Horde quests (Horde races plus the
-  -- Windshaper Skyborne's bit). Confront Lorthuna's Alliance twin is 93835 (High Order).
+  -- Zephras Isle, Horde side: QuestieDB has these as Tauren only. same mask as the zone's other Horde quests
   { kind = "quest", id = 92646, field = "races", value = 8589934770,
     source = "Wowhead WoW Forever quest=92646 (Horde); in game at Valennia Stormfist",
     reason = "race mask Tauren only (32): not offered to other Horde races",
@@ -37,18 +24,14 @@ ns.BBQ.FOREVER_OVERRIDES = {
 -- Quests that only show while you carry an item (the data has no field for it): the route leaves them out until the
 -- item is in your bags. [quest id] = { item = <item id>, source = "where this was checked" }.
 ns.BBQ.NEEDS_CARRIED = {
-  -- The Ancient Hilt, a secret chain on Zephras Isle (then Eluvi'ana, 97029): the Ancient Hilt at the Ruins of
-  -- Ban'aethal only shows with the Night Watchman's Torch (from Duskwood) out. Without it the quest looked like any
-  -- level 1 quest and was routed first, next to a far stronger guard.
+  -- the Ancient Hilt only shows with the Night Watchman's Torch out. without this it got routed first as a level 1 quest
   [93161] = { item = 280612, source = "Icy Veins, \"A Torch, an Ancient Sword, and a Secret WoW Forever Players Can't Solve\" (2026-11-11); seen in game 2026-11-27" },
 }
 
 -- Quests in the data that no one can take on Forever, though Questie's list does not hide them. Each one checked, with
 -- where: [questID] = { reason = shown with the quest, source = where it was checked }.
 ns.BBQ.FOREVER_NOT_OFFERED = {
-  -- A Taste of Darkness: a quest with no objectives, given and taken by Ada Gelhardt at the Darkened Bank. On Forever,
-  -- as in Season of Discovery, Ada is a rune encounter: she fights a Paladin who has found the Charred Note, and
-  -- defeating her gives the Rune of Divine Light. Talking to her offers nothing.
+  -- A Taste of Darkness: Ada is a rune encounter for Paladins with the Charred Note, talking to her offers nothing
   [95771] = {
     reason = "not a quest to take: Ada Gelhardt fights Paladins who have found the Charred Note (a rune encounter)",
     source = "warcraft.wiki.gg Ada Gelhardt (Season of Discovery and Forever); in game 2026-12-07, a level 7 Human "
@@ -59,9 +42,8 @@ ns.BBQ.FOREVER_NOT_OFFERED = {
 -- Quests a giver offers only while you carry an item (like the librarians' book quests, Model.NEEDS_A_BOOK):
 -- [questID] = { items = { item ids, any one }, note = what to bring and where it comes from, source = where checked }.
 ns.BBQ.FOREVER_NEEDS_ITEM = {
-  -- An Apple Treat asks for a Thunder Applejack, which only comes from the Applejack Still (91736, a repeatable at the still
-  -- at Elwynn Forest 24.5, 58.0) for a Shiny Red Apple from a general goods vendor. Sergeant De Vries didn't offer it to a
-  -- level 8 Human Paladin without one. not sure if he waits for the item or the still, but carrying one covers both
+  -- An Apple Treat needs a Thunder Applejack (Applejack Still in Elwynn). not offered at 8 without one
+  -- not sure if he waits for the item or the still, carrying one covers both
   [91738] = {
     items = { 247824 },
     note = "offered only while you carry a Thunder Applejack: bring a Shiny Red Apple to the Applejack Still "

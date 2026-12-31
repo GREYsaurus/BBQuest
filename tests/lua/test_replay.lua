@@ -1,6 +1,5 @@
 -- needs: QuestieDB
--- tools/dev/replay.py's planning side (tools/dev/Replay.lua) on a report's quest state line: the Northshire state of
--- a new Human Hunter, as a report would carry it.
+-- tools/dev/Replay.lua on a report's state line, a new Human Hunter in Northshire
 py_load(ROOT .. "/tools/dev/Replay.lua")
 local BBQ = NS.BBQ
 

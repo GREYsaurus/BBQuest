@@ -1,18 +1,7 @@
 # Publishes each GitHub release's add-on zip to CurseForge (adapted from Questwarden's workflow).
 # SPDX-License-Identifier: GPL-3.0-only
-#
-# Uploads exactly the BBQuest-<version>.zip attached to the release (the `BBQuest` folder, as installed); nothing is
-# rebuilt here. A tag with "alpha" goes up as CurseForge "alpha", other GitHub pre-releases as "beta", normal releases
-# as "release". The file lists QuestieDB as a required dependency, TomTom and Questie as optional ones.
-#
-# One-time setup (see docs/CURSEFORGE.md):
-#   - repository secret CF_API_KEY = a CurseForge API token (CurseForge for Authors > API tokens)
-# Optional repository variables:
-#   - CURSEFORGE_PROJECT_ID    (default 1823317, BB's Tour Guide)
-#   - CURSEFORGE_GAME_VERSIONS (default "1.60.1", WoW Forever): comma-separated, each matched by exact name
-# Without the secret the workflow skips the upload instead of failing.
-#
-# Re-run for an existing release: Actions > "Publish to CurseForge" > Run workflow > tag, e.g. v0.3.0-beta.2.
+# uploads the release's zip as is. needs secret CF_API_KEY, skips without it (docs/CURSEFORGE.md)
+# re-run: Actions > "Publish to CurseForge" > tag. optional: CURSEFORGE_PROJECT_ID, CURSEFORGE_GAME_VERSIONS
 
 name: Publish to CurseForge
 

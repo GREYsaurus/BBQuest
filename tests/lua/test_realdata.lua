@@ -1,7 +1,5 @@
 -- needs: QuestieDB
--- real data from the installed QuestieDB with my maps and travel: a fresh level-1 Orc Warrior in the Valley of Trials
--- (Durotar, uiMap 1411), built the way the game does it. checks things that must hold for any route, doesn't prove the data
--- matches Forever
+-- real QuestieDB data, a fresh level 1 Orc Warrior in the Valley of Trials. doesn't prove the data matches Forever
 local BBQ = NS.BBQ
 local data = LiveData()
 LoadAddonFile("Data/Hidden.lua")
@@ -913,9 +911,8 @@ T("Camping 101: Cooking says to learn Cooking from Gremlock Pilsnor, unless you 
 end)
 
 T("Brakk's Camping 101: Cooking and Skinning are routed for a skinner once Brakk offers them", function()
-  -- a level 11 Orc Hunter (Skinning 59) in Durotar: Brakk offered Camping 101: Cooking (96655) and Camping 101:
-  -- Skinning (97908), the route never did. Skinning: a profession quest, and profession quests are off. Cooking: it
-  -- needs The Great Outdoors, which the game did not report as done.
+  -- Brakk offered both Camping 101 quests, the route never did
+  -- Skinning: profession quests are off. Cooking: needs The Great Outdoors, which the game didn't report as done
   model.faction = "Horde"
   local COOK, SKIN = 96655, 97908
   local brakk = model:Quest(COOK).startNpcs[1]
@@ -1070,9 +1067,7 @@ T("drop camps are worked out once per objective and fast: Identifying the Brood'
 end)
 
 T("Kharanos turn-ins come before the 950-yard trip to turn in Evershine", function()
-  -- a level 7 Dwarf Hunter south of Kharanos with Evershine (318), The Grizzled Den (313),
-  -- Flintfire's Shipment (98321) and Secure the Mountain (98323) ready: the route went 950 yards to Rejold Barleybrew
-  -- first (two givers side by side there), past the turn-ins in Kharanos, whose givers stand 50-150 yards apart
+  -- a level 7 Dwarf Hunter with turn-ins ready in Kharanos got sent 950 yards past them first
   model.faction = "Alliance"
   local done = {}
   for _, id in ipairs(model:QuestIds()) do
@@ -1116,10 +1111,8 @@ T("The Way of the Hunter (92482) is for hunters: its class mask also has Paladin
 end)
 
 T("strict, everywhere: This Is Spinal Axe with only a crafted item left doesn't hold the lowest open level at 10", function()
-  -- a level 36 undead paladin in Desolace, strict, scope everywhere, 26 quests in the log
-  -- This Is Spinal Axe (96874, level 10) only has Rough Grinding Stone left (crafted, nowhere in the data), so no step. it still
-  -- set the lowest open level to 10, everything else scored the same, and the level-30 turn-in of Alliance Relations came
-  -- before the level-23 quests
+  -- a level 36 undead paladin in Desolace. This Is Spinal Axe has no step but still set the lowest open level to 10
+  -- so everything else scored the same and a level 30 turn-in came before the level 23 quests
   local LOGIDS = { 95534, 6571, 1362, 96874, 515, 676, 557, 503, 1432, 6521, 1068, 1095, 1088, 185, 190, 575, 194, 1153,
     4841, 1147, 5361, 1066, 1196, 1131, 97985, 1164 }
   local COMPLETE = { [1362] = true, [1432] = true, [1095] = true, [1153] = true, [5361] = true, [97985] = true }
@@ -1184,9 +1177,7 @@ T("leftover quest items: kept while a quest that uses them can still need them",
 end)
 
 T("Cozy Sleeping Bag: offered from level 16, and a run follows its chain across the zones to the bag", function()
-  -- a pop-up around level 16 offers to route the sleeping bag chain, for players who want the bag's extra experience
-  -- early. Horde: ... and that note you found (79007, the Barrens) -> Stepping Stones (79192) -> Scramble (79980) ->
-  -- Wet Job (79974) -> Eagle's Fist (79975) -> This Must Be The Place (79976).
+  -- the sleeping bag chain, offered around 16. Horde: 79007 -> 79192 -> 79980 -> 79974 -> 79975 -> 79976
   local CR = BBQ.ClassRun
   local function evalAt(level, done)
     local p = H.Progress(done or {})
@@ -1233,9 +1224,7 @@ T("Cozy Sleeping Bag: offered from level 16, and a run follows its chain across 
 end)
 
 T("zone by level: when the route has nothing left in the level zone, the next zone is offered at once (the Barrens at 31)", function()
-  -- a level 31 Hunter (Leveling, Zone by level) arrived in the Barrens at 31: the route had nothing there, the zone
-  -- still counted 5 or more quests (above you, or waiting on a prerequisite) and it was too soon to offer the next
-  -- zone, so the frame fell back to "Next zone: Thunder Bluff", the city you stood in
+  -- a level 31 Hunter arrived in the Barrens with nothing to do there, and the frame suggested the city they stood in
   local LZ = BBQ.LevelZones
   local p = H.Progress({})
   local ctx = H.Ctx(model, p, { level = 31, raceId = ORC, classId = WARRIOR, faction = "Horde", pos = START })
@@ -1253,9 +1242,7 @@ T("zone by level: when the route has nothing left in the level zone, the next zo
 end)
 
 T("zone by level: Durotar, the northern Barrens, a zone in between, back to the Barrens; other start zones lead on", function()
-  -- zone by level: after Durotar the Barrens, then the nearby zone of the next level bracket. A zone with a wide
-  -- bracket can suggest another zone halfway through and a return later: the northern Barrens are lower than the
-  -- southern Barrens, so a zone in between is the usual way
+  -- zone by level: Durotar, the Barrens, then the next bracket nearby. a wide zone can send me away halfway and back later
   local LZ = BBQ.LevelZones
   local TAUREN, UNDEAD = 6, 5
   local function evalAt(level, race, done, log)

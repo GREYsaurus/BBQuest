@@ -1,8 +1,6 @@
 -- BB Quest: "report a problem", text about one quest to paste into a CurseForge comment
 -- SPDX-License-Identifier: GPL-3.0-only
--- addons can't write to the clipboard, so it's selected in an edit box for Ctrl+C
--- quest, step, place, level, race and class, never a name or realm. ends with the Core/Snapshot.lua line so I can plan the
--- route again offline
+-- addons can't write to the clipboard, so it's selected in an edit box for Ctrl+C. never a name or realm
 local _, ns = ...
 local BBQ = ns.BBQ
 local L = ns.L

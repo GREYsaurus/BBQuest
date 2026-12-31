@@ -3,16 +3,8 @@
 -- zone) with a scored, action-level planner; its rules for exclusive branches, log reserve and "never invent
 -- filler" are kept. (C) 2026 GREYsaurus for the parts adapted from Questwarden's Core/Completionist.lua.
 -- SPDX-License-Identifier: GPL-3.0-only
--- greedy simulation, same input gives the same route, cheap enough to run in game. up to maxSteps times:
---   1. candidates: pick up (in the level band, room in the log), get item (library book, quest starter), work (clusters
---      of open objectives in the simulated log), turn in, errands (flight point, inn)
---   2. score each from the simulated position (Score.lua), take the cheapest. a nearly full log favours turn-ins, and an
---      errand suggested before goes first
---   3. if that's a work area and an available quest shares the work with a small detour, pick that quest up first
---   4. apply it: log, objectives, turn-ins, newly unlocked follow-ups
--- hard rules: no pickup before its prerequisites are turned in (for real or earlier in the plan), no work before the
--- pickup, nothing ineligible, never over the quest log's size
--- steps say if they can be done right now (`now`) or need earlier steps first
+-- takes the cheapest action (Score.lua) from where the last one ended, over and over. same input gives the same route
+-- never: a pickup before its prerequisites, work before the pickup, more quests than the log holds
 local _, ns = ...
 ns.BBQ = ns.BBQ or {}
 local BBQ = ns.BBQ
@@ -37,10 +29,8 @@ P.BOOK_NEAR = 150     -- yards: a library book this close to where the route is 
                       -- farther away waits until nothing else is left in its zone
 P.BOOK_RUN = 5        -- library books carried (bags and bank) from which the route takes them to the librarian first
 P.BOOK_RUN_FIRST = 8  -- cost bonus for handing them in then: before everything but timed quests and escorts
--- books only mode (ctx.booksOnly): just the library books, Friend of the Library and errands
--- goes to the nearest book anywhere, no zone limits. the other faction's towns only once nothing else is left. to the
--- librarian with ctx.bookRunAt books (10 to 15, the Books page), when I'm in his city, or when there are no more to get
--- a book in a zone far above me (P.BOOK_LEVEL_GAP) is still routed, with a warning (step.highZone)
+-- books only mode: nearest library book anywhere, the other faction's towns last
+-- to the librarian with ctx.bookRunAt books, when I'm in his city, or when there are no more to get
 P.BOOKS_AT = 10       -- books carried before the run to the librarian, in books only mode (default of the setting)
 P.TIMED_FIRST = 10    -- cost bonus for the objectives and turn-in of a timed quest in the log: done before anything else
 P.FP_NEAR = 250       -- yards: an undiscovered flight point this close is worth the stop
@@ -60,9 +50,7 @@ P.CLASS_FIRST = 0.3  -- cost bonus for a step of a class quest (only some classe
                      -- call. About two levels lower (balanced) or a step 150 yards nearer: never a far trip.
 
 local questLevel = U.QuestLevel
--- The level the route ranks a quest by. A found quest (a library book) has none: it can be done at any level and is
--- no fight, so it neither leads the route nor waits for a level: distance decides when it is picked up. The same for a
--- holiday's errands (Model:IsHolidayErrand), rated 60 whatever their required level.
+-- the level the route ranks a quest by. none for library books and holiday errands, only distance counts there
 local function routeLevel(model, q)
   if model:FoundAt(q) or model:IsHolidayErrand(q) then return nil end
   return questLevel(q)
@@ -79,9 +67,7 @@ P.HEARTH_OVERHEAD = 300 -- yards-equivalent for using the hearthstone: the cast 
 -- Travel with the hearthstone: a trip may start at the inn instead, when innOf() gives one ({ map, x, y, name }).
 -- Wraps the travel graph; everything else is read through.
 local function hearthProxy(travel, innOf)
-  -- Objectives.Spot caches the chosen spot on the travel graph (spotCache). Through the stone the costs differ, so
-  -- each inn gets its own cache; with no stone (used up in the plan, or none) the costs are the graph's own, and so
-  -- is the cache.
+  -- travel costs differ through the hearthstone, so each inn gets its own spot cache
   local caches = {}
   local proxy = setmetatable({}, { __index = function(_, k)
     if k ~= "spotCache" then return travel[k] end
@@ -179,9 +165,7 @@ function Sim:EndPoints(id)
   return p
 end
 
--- Where the item that starts a quest comes from (Objectives.ItemSource), or nil and why not. Kept on the model too
--- (model._starterSources; it does not depend on where you are): its drop camps took 20 ms at every walking re-plan
--- (/bbq perf: about 14 ms a frame against a 4 ms slice).
+-- where a quest-starting item comes from, or nil and why not. kept on the model, working it out took 20 ms every time
 function Sim:StarterSource(itemId, q)
   local cache = self.itemSources
   local e = cache[itemId]
@@ -222,11 +206,7 @@ function Sim:StarterSource(itemId, q)
   return e.src, e.why
 end
 
--- ctx.holdInside = { [questID] = dungeon name }: in the log, work waits for the dungeon (Sim:Tasks)
--- ctx.holdForRun = { [questID] = dungeon name }: dungeon quests in the log that wait for that dungeon's run
--- ctx.runOwn = { [questID] = true }: the run's own quests, only worked once the gathering is done (Candidates)
--- ctx.focus = { [questID] = true }: during a run only these count, on any map (DungeonRun.Chain)
--- ctx.scopeMaps: the route's maps when there's no run, nil = everywhere
+-- does this map / quest count for the route? ctx.focus = only these during a run, ctx.scopeMaps nil = everywhere
 function Sim:InScope(map, id)
   -- a timed quest you have taken is finished wherever it leads, run or not
   if id and map ~= nil and self:Timed(id) then return true end
@@ -243,18 +223,15 @@ function Sim:InScope(map, id)
   return e ~= nil and id ~= nil and e.quests[id] == true and e.maps[map] == true
 end
 
--- A ready turn-in close to you while the log is (nearly) full: handed in whatever the route's area. After the first
--- turn-in of a trip that made room (MakeRoom) the log has a free slot again; without this the next plan would go back
--- to the route's area and leave the others there.
+-- log (nearly) full: hand in what's ready close by, whatever the route's area. else the others there get left behind
 function Sim:TurnInNearby(p)
   if self.logMax - self.logCount > P.NEARLY_FULL_FREE or not (self.pos and self.pos.x and self.pos.map == p.map) then return false end
   local d = BBQ.Geo.Straight(self.model, self.pos, p)
   return d ~= nil and d <= P.TURNIN_AREA
 end
 
--- The log is full and the route's area has no quest step: every ready turn-in counts, wherever it is, and with none
--- ready the work of the quests in the log. A run or a class quest (ctx.focus) only leaves its own quests for this when
--- one of them waits for room. Returns the candidates (the given ones when there is nothing better).
+-- log full and nothing to do in the area: any ready turn-in counts, else work of the quests in the log
+-- a run only leaves its own quests for this when one of them waits for room
 function Sim:MakeRoom(cands)
   if self.logCount < self.cap or (self.ctx.focus and self.waitingForRoom == 0) then return cands end
   for _, c in ipairs(cands) do
@@ -314,10 +291,8 @@ function Sim:LogWorkInScope(id)
   return false
 end
 
--- can the route do anything for this quest: hand it in, or reach an open objective?
--- This Is Spinal Axe (96874, level 10) with only Rough Grinding Stone left has no step (crafted, no place in the data), but
--- still set the lowest open level to 10. then every quest of 20 and up scored the same, and a level-30 turn-in nearby
--- beat the level-23 quests
+-- can the route do anything for this quest? if not it mustn't set the lowest open level
+-- (This Is Spinal Axe did, and every higher quest scored the same)
 function Sim:LogRoutable(id)
   if self:Complete(id) then return #self:EndPoints(id) > 0 end
   for _, o in ipairs(self:Objs(id) or EMPTY) do
@@ -408,10 +383,8 @@ function Sim:ItemCount(item)
   return self.ctx.itemCount and self.ctx.itemCount(item) or nil
 end
 
--- do I have enough of an item to get first (o.need: five Samophlange Manual Pages), or collected earlier in the plan?
--- without a count, one in the bags is enough
--- how many are still needed: Model.SOURCE_COUNTS. for ones used a piece at a time (Model.SOURCE_EACH, Dwarven Digging's
--- picks) only what the quest's other objectives still lack
+-- do I have enough of an item to get first? how many: Model.SOURCE_COUNTS
+-- for ones used one at a time (SOURCE_EACH) only what the other objectives still lack
 function Sim:SourceNeed(o)
   local need = o.need or 1
   local p = self.ctx.progress
@@ -458,9 +431,7 @@ end
 
 function Sim:ObjectiveOpen(id, o)
   if self.objDone[id] and self.objDone[id][o.idx] then return false end
-  -- an item made from bought ones: no trip of its own (it is made from them and used at the quest's object). One that
-  -- is the objective itself (o.combine: the Samophlange Manual) is made where you stand, once you hold the items to
-  -- make it from (or got them earlier in the plan) and while you do not hold it yet.
+  -- made from bought items, so no trip of its own. one that is the objective itself gets made where I stand
   if o.made then
     if not o.combine or self:MadeHeld(id, o) or O.Done(self.ctx.progress, id, o) == true then return false end
     for _, x in ipairs(self:Objs(id)) do
@@ -516,9 +487,8 @@ end
 
 -- Candidates
 
--- Is all that is left of a work area items that hardly ever drop (Objectives.RareDrop)? The best chance among them, or
--- nil. Such work waits for everything else: a hundred kills for one of Chapter I's pages, which also drop while you do
--- the zone's other quests. Timed quests and escorts never wait.
+-- is all that's left here items that hardly ever drop? gives the best chance, or nil
+-- that waits for everything else, except timed quests and escorts
 function Sim:RareWork(cl)
   local best
   for _, t in ipairs(cl.tasks) do
@@ -703,9 +673,7 @@ function Sim:Candidates(notes)
   end
   for _, id in ipairs(self.logIds) do
     if pause then pause() end
-    -- a quest in the log counts only when what is left of it is in the route's area: a level-10 turn-in in another
-    -- zone would otherwise hide every quest of this zone above 10 + band (and the next-zone suggestion, which has no
-    -- band, would send you back and forth between two zones)
+    -- only counts when what's left is in the route's area. a level 10 turn-in elsewhere would hide this zone's quests
     if self:InLog(id) and self:LogWorkInScope(id) and self:LogRoutable(id) then
       local q = model:Quest(id)
       local lvl = q and routeLevel(model, q)
@@ -716,9 +684,7 @@ function Sim:Candidates(notes)
   local band = self.w.band
   local room = self.logCount < self.cap
   self.waitingForRoom = 0
-  -- library books you carry now (bags or bank): from P.BOOK_RUN on, the route takes them all to the librarian first,
-  -- whatever the route's area. Counted once, at the start of the plan.
-  -- In books only mode they are counted at every step, books the plan picks up included, from ctx.bookRunAt on.
+  -- library books I carry: from P.BOOK_RUN on they go to the librarian first. counted once, in books only mode every step
   if self.booksHeld == nil or self.booksOnly then
     local n = 0
     for _, e in ipairs(open) do
@@ -768,9 +734,7 @@ function Sim:Candidates(notes)
             -- in the other faction's town (Ironforge or Sentinel Hill for the Horde, Orgrimmar for the Alliance): only
             -- when nothing else is left, like a rare drop
             local enemy = model:EnemyTown(p, ctx.faction) and true or nil
-            -- only while you quest near it (P.BOOK_NEAR from where the route is at that point); one across the zone
-            -- waits until nothing else is left in the zone, and is then picked up before the route leaves it
-            -- (zoneLast)
+            -- only when I'm near it (P.BOOK_NEAR). one across the zone waits until nothing else is left there
             local far = not self.booksOnly and not (y and y <= P.BOOK_NEAR) or nil
             if far and notes and not enemy then
               notes[e.id] = "the book is not near your quests: picked up when the route passes it, or before you leave the zone"
@@ -854,9 +818,7 @@ function Sim:Candidates(notes)
       cands = kept
     end
   end
-  -- a dungeon run gathers first (ctx.runOwn = { [id] = true }, the dungeon's own quests): their work waits while the
-  -- route still picks up a quest or does a quest of a chain that leads to one (all of Wailing Caverns' quests are
-  -- picked up before any of them is worked). Their turn-ins and chain work stay.
+  -- a dungeon run gathers first, the dungeon's own quests wait until everything is picked up
   local own = ctx.runOwn
   if own then
     local gathering = false
@@ -929,14 +891,8 @@ function Sim:Candidates(notes)
   return cands
 end
 
--- errands: a flight point nearby I don't have yet, or a new inn when the work has moved far from my hearthstone's
---   ctx.flightNodes: { id, name, map, x, y, factions } (Data/Travel.lua)
---   ctx.knownFlights: { [id] = true }, nil = unknown, so no flight point errands
---   ctx.inns: { {id, name, map, x, y} } of my faction
---   ctx.bind: { map, x, y, name }, where the hearthstone goes. nil = unknown, so no inn errands
---   ctx.declined: { [key] = true }, skipped ones
---   ctx.pinned: { [key] = true }, suggested before. these stay whatever the distance or map until done or skipped, and
---     P.Plan puts them first (Sim:Pinned)
+-- errands: a flight point nearby I don't have yet, or a new inn when the work moved far from mine
+-- knownFlights or bind nil = unknown, so none of those. pinned ones stay until done or skipped
 function Sim:Errands(cands)
   local ctx, model, pos = self.ctx, self.model, self.pos
   if not (pos and pos.map and pos.x) then return end
@@ -1294,17 +1250,13 @@ function P.TravelTips(label)
   return out
 end
 
--- Travel that may start with the hearthstone (h = { map, x, y, name } when it is ready): a trip costs the cheaper of
--- the way from where you are and the way from the inn plus HEARTH_OVERHEAD, labelled "hearth to <inn>, then ...".
--- For the next-zone suggestion; the route itself uses one hearth per plan (withHearth).
+-- travel that may start with the hearthstone, only for the next-zone suggestion. the route uses withHearth
 function P.HearthTravel(travel, h)
   if not (travel and h) then return travel end
   return hearthProxy(travel, function() return h end)
 end
 
--- The step's tips for the next-step frame: only what to do, in a few words (no distances, no reasons; the reasons
--- stay in step.why for the Route view and map pins). Travel tips (flights, the hearthstone) go in their own list so
--- the frame can colour them: returns tips, travel.
+-- short tips for the next-step frame, no reasons or distances. travel tips are a separate list so they can be coloured
 function Sim:Tips(c)
   local model, out = self.model, {}
   local travel = P.TravelTips(c.label)
@@ -1361,9 +1313,7 @@ function Sim:Tips(c)
   return out, travel
 end
 
--- Quest log full: head for the area where the most quests in the log are ready to turn in, and turn them all in there
--- (each one makes room), before work anywhere else. The area is kept until its turn-ins are done, even once the
--- first one has made room. Ties: the nearer area. Timed quests still come first (P.TIMED_FIRST is larger).
+-- log full: go where the most quests are ready and hand them all in. stays on that area until they're done
 function Sim:FullLog(cands)
   local G, model = BBQ.Geo, self.model
   local ins = {}
@@ -1422,9 +1372,7 @@ function Sim:FullLog(cands)
   self:OnTheWay(cands)
 end
 
--- Log nearly full or full: easy work of quests in your log on the way to the favoured turn-in (or nearer than it) gets
--- the same bonus, so you arrive with more quests to hand in. Easy: not above your level and no elite (difficulty
--- term 0). On the way: no farther than the turn-in, or a detour within P.DETOUR_ABS / P.DETOUR_FRAC of the trip.
+-- log nearly full: easy work on the way to that turn-in gets the same bonus, so I arrive with more to hand in
 function Sim:OnTheWay(cands)
   local target, bonus
   for _, c in ipairs(cands) do
@@ -1476,9 +1424,7 @@ function Sim:PickupFirst(best, cands)
   return pick
 end
 
--- Turn-in before pick-up at the same stop: a ready turn-in within P.HUB yards of the chosen pick-up goes first (the
--- quest giver may offer the next quest only after it, and it frees a log slot). The Adventurer is turned in to Eric
--- Brighthammer, who then offers The Great Outdoors, so the turn-in goes first. Nearest one first.
+-- a ready turn-in at the same stop goes before the pick-up, the giver may only offer the next one after it
 function Sim:TurnInHere(best, cands)
   if not (best.loc and best.loc.map) then return nil end
   local pick, pickD
@@ -1578,10 +1524,8 @@ end
 
 -- Public entry point
 
--- gives { steps, notes = {[questID] = text}, actual = Eligibility:Evaluate() result, lowest, preset, logAssumed,
--- waitingForRoom, logFull }
--- ctx.yield (optional): called between steps and while scoring so a coroutine can pause here. careful, never call it
--- inside table.sort
+-- plans the route. ctx.yield (optional) lets a coroutine pause between steps
+-- careful, never call it inside table.sort
 function P.Plan(model, ctx)
   local pause = ctx.yield or function() end
   -- the quest givers of your faction where the data has one per faction (Model.TWIN_NPCS: the librarians)
@@ -1751,9 +1695,7 @@ local function questNames(model, ids)
   return U.Join(out)
 end
 
--- The first thing a quest's objective text says to do: its first sentence, up to " and " or a comma when longer
--- than about 50 letters ("Take the portal to the Rohashi Spires overhead and join ..." -> "Take the portal to the
--- Rohashi Spires overhead"). nil without text.
+-- the first thing the objective text says to do, cut at " and " or a comma when it's long. nil without text
 function P.TextClause(text)
   if type(text) ~= "string" or text == "" then return nil end
   local s = text:gsub("%$[Bb]", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
@@ -1765,18 +1707,14 @@ function P.TextClause(text)
   return s ~= "" and s or nil
 end
 
--- The targets of a work step, one per target: { label = "kill Mottled Boar", counts = { {have, need}, ... } }, with
--- progress from the quest log (one count per quest when quests share a target; none when the log has no count).
--- model (optional): adds e.drop, the drop chance of a collect target ("35%"), from QuestieDB's drop tables.
+-- the targets of a work step with their counts, one count per quest when they share a target. model adds the drop chance
 function P.WorkTargets(s, model)
   local order, byLabel = {}, {}
   for _, t in ipairs(s.cluster and s.cluster.tasks or EMPTY) do
     -- the giver kept safe, waited for or watched: the log's own line ("Keep Piznik safe while he mines the
     -- mysterious ore"), else just the name
     local label = t.obj.verb == "giver" and (t.logText or t.obj.name or "?")
-    -- a place to reach: the log's own line; when the data and the log only name it after the quest (Confront
-    -- Lorthuna read "Explore Confront Lorthuna", then "Confront Lorthuna"), the start of the
-    -- quest's objective text ("Take the portal to the Rohashi Spires overhead"), else "go to the marked spot"
+    -- a place to reach: the log's own line, else the start of the objective text, else "go to the marked spot"
     if not label and t.obj.kind == "explore" and not (model and model:IsEscort(model:Quest(t.quest) or EMPTY)) then
       local q = model and model:Quest(t.quest)
       local qname = q and q.name

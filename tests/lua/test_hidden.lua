@@ -1,6 +1,5 @@
--- Quests the game does not offer (Questie's list): never routed, never counted, and what needs them closes too.
--- Regression: a level-10 undead in Undercity was sent to pick up "Your Reward has Arrived!" (60860), a promotion
--- quest QuestieDB lists at six capital innkeepers but the game does not offer on WoW Forever.
+-- quests the game doesn't offer are never routed or counted, and what needs them closes too
+-- a level 10 undead was sent to pick up a promotion quest (60860)
 local BBQ = NS.BBQ
 local S = BBQ.Schema
 
