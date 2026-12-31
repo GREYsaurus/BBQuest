@@ -11,7 +11,7 @@ SRC = ROOT / "media" / "curseforge-description.md"
 OUT = ROOT / "media" / "wowinterface-description.txt"
 
 REWORD = [
-    ("The CurseForge app installs the required addons for you.",
+    ("The CurseForge app installs the required addon for you.",
      "WoWInterface does not install them for you: get [url=https://www.wowinterface.com/downloads/info7032-TomTom.html]TomTom[/url] "
      "here and [url=https://www.curseforge.com/wow/addons/questiedb]QuestieDB[/url] from CurseForge."),
     (" (the Forever flavor on CurseForge)", ""),

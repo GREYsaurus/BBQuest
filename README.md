@@ -12,7 +12,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom (recommended) draws the arrow; an addon with a TomTom-compatible API works too. Questie is optional.
 
-**Status: 0.9.20, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.9.21, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -25,14 +25,13 @@ I made BB's Tour Guide for my wife, first and foremost. She doesn't care about b
 
 If you like it too, please favorite it on CurseForge and leave a comment.
 
-## What's new in 0.9.20
+## What's new in 0.9.21
 
-A full quest log no longer leaves the route without a next step.
+Holiday quests join the route at the level you can take them, and quests that wait on a very rare drop no longer hold it up.
 
-- **Turn-ins in other zones:** when your log is full and the zones you quest in have nothing left to do, the route goes to your finished quests wherever they are handed in, and turns in the ones close by before heading back.
-- **Nothing finished yet:** it works on the quests in your log instead, whatever zone they are in.
-- **Runs:** a dungeon or class quest run whose pick-ups wait for room makes room first.
-- **Clearer message:** quests of other zones no longer count as waiting for room, and if nothing in a full log can be routed, the next-step frame says so.
+- **Holiday quests:** the errands of a running event, such as Winter Veil's, are routed from their required level on. The quest data rates them level 60, so lower characters never saw them. This needs Questie, which knows when an event is on, and the Seasonal quest type turned on (it is off by default).
+- **What stays out:** holiday quests with a fight, and those given inside a dungeon or in a zone well above your level, still wait for your level.
+- **Rare drops:** a quest with nothing left but items that drop from 3% of kills or fewer (the Green Hills of Stranglethorn pages, for example) now comes after your other quests. The step's note says it may drop while you do those.
 
 Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases).
 
