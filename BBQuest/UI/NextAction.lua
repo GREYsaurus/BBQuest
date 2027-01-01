@@ -661,7 +661,10 @@ function NA.SetUseItem(id)
   local f = NA.frame
   if not f or not f.use then return end
   local use = f.use
-  if use.itemId == id and (id ~= nil) == (use:IsShown() and true or false) then return end
+  if use.itemId == id and (id ~= nil) == (use:IsShown() and true or false) then
+    NA.pendingUse = nil -- changed during combat and changed back
+    return
+  end
   if InCombatLockdown and InCombatLockdown() then
     NA.pendingUse = id or false
     f.useWait:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -871,11 +874,29 @@ function NA.LinkInChat(ids)
   return false
 end
 
+-- the frame can't be made during combat (the Use item button would never work), so it's made right after
+local createWait
+local function createAfterCombat()
+  if not createWait then
+    createWait = CreateFrame("Frame")
+    createWait:SetScript("OnEvent", function(self)
+      self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+      ns.SafeCall("bbq-nextframe", NA.Refresh, R.route)
+    end)
+    NA.createWait = createWait
+  end
+  createWait:RegisterEvent("PLAYER_REGEN_ENABLED")
+end
+
 function NA.Refresh(route)
   local s = Store.Settings()
   if not s.nextAction or not Store.account then
     NA.want = false
     if NA.frame then NA.Layout(NA.frame) end
+    return
+  end
+  if not NA.frame and InCombatLockdown and InCombatLockdown() then
+    createAfterCombat()
     return
   end
   local f = NA.Create()

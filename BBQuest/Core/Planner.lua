@@ -112,6 +112,7 @@ local function newSim(model, ctx)
   s.logCount = ctx.progress.logCount or 0
   s.objectives = {}
   s.points = { start = {}, ends = {} }
+  s.openEntries = {}
   s.haveItem, s.itemSources = {}, {}  -- quest-starting items the plan has collected; where such items come from
   s.fpTaken, s.innSet = {}, false     -- errands done in the plan
   s.booksOnly = ctx.booksOnly and true or false
@@ -663,7 +664,14 @@ function Sim:Candidates(notes)
           end
         end
         if inRange then
-          open[#open + 1] = { id = id, q = q, info = info, lvl = lvl }
+          -- same table for a quest at every step, a new one each time was 3 MB a route. careful, only good until the next step
+          local e = self.openEntries[id]
+          if not e then
+            e = { id = id, q = q }
+            self.openEntries[id] = e
+          end
+          e.info, e.lvl = info, lvl
+          open[#open + 1] = e
           -- the lowest open level counts only quests picked up in the route's area: a level-1 quest in a zone far away
           -- would otherwise pull the level band down and hide the zone's own quests
           if lvl and (not lowest or lvl < lowest) and self:Reachable(id) then lowest, lowestId = lvl, id end
@@ -954,7 +962,7 @@ end
 function Sim:SharedWithLog(id)
   local n, names = 0, {}
   for _, o in ipairs(self:Objs(id)) do
-    local spot = O.Spot(self.model, self.travel, o, self.pos)
+    local spot = O.Spot(self.model, self.travel, o, self.pos, self.ctx.yield)
     for _, t in ipairs(self.tasks or EMPTY) do
       local related = C.Relation({ obj = o }, t)
       local d = spot and spot.map == t.spot.map and BBQ.Geo.Straight(self.model, spot, t.spot)
@@ -1405,7 +1413,7 @@ function Sim:PickupFirst(best, cands)
     if c.kind == "pickup" then
       local shares = false
       for _, o in ipairs(self:Objs(c.quests[1])) do
-        local spot = O.Spot(self.model, self.travel, o, best.loc)
+        local spot = O.Spot(self.model, self.travel, o, best.loc, self.ctx.yield)
         for _, t in ipairs(best.cluster.tasks) do
           local related = C.Relation({ obj = o }, t)
           local d = spot and spot.map == t.spot.map and BBQ.Geo.Straight(self.model, spot, t.spot)

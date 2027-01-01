@@ -60,7 +60,7 @@ Geo.Travel = Travel
 -- known: set of discovered node ids, nil or empty = no flying
 function Travel.New(model, transitions, transports, faction, flights, known)
   local t = setmetatable({ model = model, pins = {}, byMap = {}, transports = {}, cache = {}, dist = {},
-                           nodes = {}, fly = {}, walkCache = {} }, Travel)
+                           nodes = {}, fly = {}, walkCache = {}, cells = 0 }, Travel)
   for _, p in ipairs(transitions or EMPTY) do
     if model:Map(p[1]) and model:Map(p[1]).rect then
       local pin = { map = p[1], x = p[2], y = p[3], to = p[4], i = #t.pins + 1 }
@@ -388,5 +388,15 @@ function Travel:Cost(a, b)
     label = "map size unknown"
   end
   row[kb] = { y, label }
+  self.cells = self.cells + 1
   return y, label
+end
+
+-- every spot you pass adds about a thousand costs, so a long trip kept growing. call this between plans, not during
+-- one: a cost depends a little on where in the cell it was first asked, and one route shouldn't mix old and new
+Geo.MAX_CELLS = 40000 -- about 6 MB
+function Travel:Trim()
+  if self.cells <= Geo.MAX_CELLS then return end
+  self.cache = {}
+  self.cells = 0
 end

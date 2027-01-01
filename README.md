@@ -12,7 +12,7 @@ BB's Tour Guide is a quest-completionist guide for **WoW Forever**. It lists eve
 
 **Requires QuestieDB.** Quest data comes from QuestieDB, so it updates whenever QuestieDB does. TomTom (recommended) draws the arrow; an addon with a TomTom-compatible API works too. Questie is optional.
 
-**Status: 0.9.21, out of beta.** Tested offline, and the main in-game checks pass (see
+**Status: 0.9.22, out of beta.** Tested offline, and the main in-game checks pass (see
 [docs/BBQUEST_TESTING.md](docs/BBQUEST_TESTING.md)), including flight paths, the hearthstone, timed quests, dungeon
 suggestions and the flight point and home reminders. Not every check has been run in game, and the routes are not
 perfect.
@@ -25,13 +25,17 @@ I made BB's Tour Guide for my wife, first and foremost. She doesn't care about b
 
 If you like it too, please favorite it on CurseForge and leave a comment.
 
-## What's new in 0.9.21
+## What's new in 0.9.22
 
-Holiday quests join the route at the level you can take them, and quests that wait on a very rare drop no longer hold it up.
+Lower memory use on long sessions, and fixes for the next-step frame and repeatable quests.
 
-- **Holiday quests:** the errands of a running event, such as Winter Veil's, are routed from their required level on. The quest data rates them level 60, so lower characters never saw them. This needs Questie, which knows when an event is on, and the Seasonal quest type turned on (it is off by default).
-- **What stays out:** holiday quests with a fight, and those given inside a dungeon or in a zone well above your level, still wait for your level.
-- **Rare drops:** a quest with nothing left but items that drop from 3% of kills or fewer (the Green Hills of Stranglethorn pages, for example) now comes after your other quests. The step's note says it may drop while you do those.
+- **Memory:** the route planner leaves far less behind, so memory no longer keeps climbing while you travel, and planning a route causes fewer slow frames.
+- **Repeatable quests:** one you've done before and picked up again is on the route, instead of counting as done.
+- **Next-step frame:** logging in or reloading during a fight no longer leaves you with a broken frame. It appears right after the fight.
+- **Use item button:** no longer shows the wrong item after a fight when the step changed and changed back.
+- **Dungeons:** turning dungeon quests off in the middle of a run ends that run, so class and zone suggestions come back.
+- **Settings:** a change made while a route is being planned isn't skipped any more. Resetting your character, or undoing that, also refreshes the flight points the route uses.
+- **Errors:** changing the frame's size in a fight now tells you it has to wait. Group quests missing from the quest data no longer cause an error in the quest panel.
 
 Every release: [GitHub releases](https://github.com/GREYsaurus/BBQuest/releases).
 

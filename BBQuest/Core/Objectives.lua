@@ -679,6 +679,7 @@ function spotFor(model, travel, o, from, yield)
   if not best then return nil end
   local sx, sy, n = 0, 0, 0
   for _, p in ipairs(o.points) do
+    if yield then yield() end
     if p.map == best.map then
       local d = BBQ.Geo.Straight(model, best, p)
       if (d and d <= O.SPOT_RADIUS) or p == best then sx, sy, n = sx + p.x, sy + p.y, n + 1 end

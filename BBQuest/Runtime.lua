@@ -30,6 +30,42 @@ local function notify()
   for _, fn in ipairs(R.listeners) do ns.SafeCall("bbq-listener", fn, R.route, R.eval) end
 end
 
+-- my own development addon (GreysTracker) can note what the route said next to what I did. without it these do nothing
+local lastTold
+local function tellStep(route)
+  if not GreysTrackerLog or not route then return end
+  local first = route.steps[1]
+  local key = first and first.key or "nothing left"
+  if key == lastTold then return end
+  lastTold = key
+  local s = Store.Settings()
+  local text = "next " .. key
+  if first and first.loc then
+    text = text .. string.format(" at %s %.1f %.1f", tostring(first.loc.map), first.loc.x or 0, first.loc.y or 0)
+  end
+  if first and first.yards then text = text .. string.format(", %d yd", first.yards) end
+  text = text .. ", " .. tostring(s.preset) .. "/" .. tostring(s.scope)
+  -- the steps after it, to see what it was picked over
+  local later = {}
+  for i = 2, math.min(#route.steps, 6) do later[#later + 1] = route.steps[i].key end
+  if #later > 0 then text = text .. ", then " .. table.concat(later, " ") end
+  GreysTrackerLog("BBQuest", text)
+end
+R.OnUpdate(tellStep)
+
+-- was the quest I just took or handed in on the route? call it before the route updates
+local function tellQuest(what, id)
+  if not GreysTrackerLog or not id or not R.route then return end
+  local where = "not on the route"
+  for i, step in ipairs(R.route.steps) do
+    if step.key == what .. ":" .. id then
+      where = "step " .. i
+      break
+    end
+  end
+  GreysTrackerLog("BBQuest", what .. " " .. id .. ", " .. where)
+end
+
 -- Data
 
 -- Dungeon / raid quest membership (Data/Dungeons.lua): [questID] = { name, raid, min }.
@@ -1622,6 +1658,8 @@ local function sliced() return coroutine and debugprofilestop and CreateFrame an
 function R.Update(async)
   R.pending = false
   if async and sliced() and Store.char and (R.dirty or R.logCheck or not R.eval) then
+    -- a route was still being planned: its flags are gone already, so the new job has to plan it again
+    if R.job and not R.Evaluating() then R.replanNeeded = true end
     local job
     job = coroutine.create(function()
       if R.job == job then R.UpdateNow(true, true) end
@@ -1771,6 +1809,7 @@ function R.Replan(async)
   for k, v in pairs(R.ctx) do ctx[k] = v end
   ctx.pos = pos and pos.x and pos or nil
   ctx.travel = R.Travel()
+  if ctx.travel then ctx.travel:Trim() end
   local hearthAt, bind = R.Hearth()
   ctx.hearth = hearthAt
   -- errands: flight points not discovered yet, and making an inn in a new area your home
@@ -2026,10 +2065,11 @@ local turnedInNow = {}
 local ev = CreateFrame("Frame")
 R.frame = ev
 ev:RegisterEvent("PLAYER_LOGIN")
-ev:SetScript("OnEvent", function(_, event, a1)
+ev:SetScript("OnEvent", function(_, event, a1, a2)
   if event == "PLAYER_LOGIN" then
     ns.SafeCall("bbq-login", R.Login)
   elseif event == "QUEST_TURNED_IN" then
+    ns.SafeCall("bbq-tracker", tellQuest, "turnin", a1)
     if a1 then
       turnedInNow[a1] = true
       R.turnedIn[a1] = true
@@ -2073,6 +2113,7 @@ ev:SetScript("OnEvent", function(_, event, a1)
     local why = event
     if event == "QUEST_ACCEPTED" then
       why = "accepted"
+      ns.SafeCall("bbq-tracker", tellQuest, "pickup", a2 or a1) -- some clients send the log line first, then the id
     elseif event == "PLAYER_LEVEL_UP" then
       why = "level up"
     end
@@ -2222,6 +2263,8 @@ end
 
 function R.SetInclude(kind, on)
   Store.SetInclude(kind, on)
+  -- a run nobody sees would keep the class and zone offers away
+  if kind == "dungeon" and not on and Store.char then R.StopRun(true) end
   R.Schedule(true)
 end
 function R.Refresh()
@@ -2233,13 +2276,14 @@ function R.ResetChar()
   local old = Store.ResetChar(BBQuestCharDB)
   R.undo = old
   R.progress = nil
+  R.travel = nil -- it holds the flight points from before
   R.Schedule(true)
 end
 function R.UndoReset()
   if not R.undo then return false end
   BBQuestCharDB.completionist = R.undo
   Store.char = R.undo
-  R.undo, R.progress = nil, nil
+  R.undo, R.progress, R.travel = nil, nil, nil
   R.Schedule(true)
   return true
 end
@@ -2254,6 +2298,11 @@ end
 -- /bbq size: one size for the next-step frame and the main window (1 = normal).
 function R.SetSize(sc)
   local W, st = ns.UI.W, Store.account.settings
+  -- the next-step frame holds the Use item button, so the game blocks resizing it in a fight
+  if BBQ.NextAction and BBQ.NextAction.frame and W.Locked(BBQ.NextAction.frame) then
+    msg(L["The size can't be changed during combat."])
+    return
+  end
   sc = math.max(W.SCALE_MIN, math.min(W.SCALE_MAX, sc or 1))
   if math.abs(sc - 1) < 0.02 then sc = 1 end
   st.nextScale = sc ~= 1 and sc or nil

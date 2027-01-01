@@ -113,13 +113,17 @@ Yes. Members who also run it share their quest logs (quest ids only), and the ro
 **Will it slow my game down?**
 Route updates are spread over several frames so the game doesn't stutter. If it ever does, `/bbq perf` shows the timings to include in a report.
 
-## What's new in 0.9.21
+## What's new in 0.9.22
 
-Holiday quests join the route at the level you can take them, and quests that wait on a very rare drop no longer hold it up.
+Lower memory use on long sessions, and fixes for the next-step frame and repeatable quests.
 
-- **Holiday quests:** the errands of a running event, such as Winter Veil's, are routed from their required level on. The quest data rates them level 60, so lower characters never saw them. This needs Questie, which knows when an event is on, and the Seasonal quest type turned on (it is off by default).
-- **What stays out:** holiday quests with a fight, and those given inside a dungeon or in a zone well above your level, still wait for your level.
-- **Rare drops:** a quest with nothing left but items that drop from 3% of kills or fewer (the Green Hills of Stranglethorn pages, for example) now comes after your other quests. The step's note says it may drop while you do those.
+- **Memory:** the route planner leaves far less behind, so memory no longer keeps climbing while you travel, and planning a route causes fewer slow frames.
+- **Repeatable quests:** one you've done before and picked up again is on the route, instead of counting as done.
+- **Next-step frame:** logging in or reloading during a fight no longer leaves you with a broken frame. It appears right after the fight.
+- **Use item button:** no longer shows the wrong item after a fight when the step changed and changed back.
+- **Dungeons:** turning dungeon quests off in the middle of a run ends that run, so class and zone suggestions come back.
+- **Settings:** a change made while a route is being planned isn't skipped any more. Resetting your character, or undoing that, also refreshes the flight points the route uses.
+- **Errors:** changing the frame's size in a fight now tells you it has to wait. Group quests missing from the quest data no longer cause an error in the quest panel.
 
 ## Links and support
 

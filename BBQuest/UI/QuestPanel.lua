@@ -348,7 +348,12 @@ local function createPanel(frame)
       lines[#lines + 1] = Wg.Hex(TH.bad) .. L["Escort quest: stay close and keep the NPC alive, or the quest fails. Easier in a group."] .. "|r"
     else
       local hint = R.GroupHint(id)
-      if hint then lines[#lines + 1] = BBQ.NextAction.GroupText(hint, q.name) end
+      if hint then
+        -- a quest the data doesn't know still has its name in the log
+        local entry = R.Progress():Entry(id)
+        local name = q and q.name or entry and entry.title or ("quest " .. id)
+        lines[#lines + 1] = BBQ.NextAction.GroupText(hint, name)
+      end
     end
     local chain = Summary.Chain(model, eval, id)
     if #chain > 0 then

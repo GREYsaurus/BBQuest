@@ -75,6 +75,11 @@ local function rawRecord(self, kind, id)
   return self.data[KINDS[kind]][id], slot
 end
 
+-- src only lists the fields I corrected, any other field reads as "upstream"
+-- careful, ALL_UPSTREAM is shared by thousands of records, never write to it
+local UPSTREAM = { __index = function() return "upstream" end }
+local ALL_UPSTREAM = setmetatable({}, UPSTREAM)
+
 -- Named view of a record: { id, <field> = value ..., src = { <field> = source } }. Cached.
 local function view(self, kind, id)
   if type(id) ~= "number" then return nil end
@@ -85,11 +90,11 @@ local function view(self, kind, id)
     self.cache[kind][id] = false
     return nil
   end
-  local v = { id = id, src = {} }
-  local base = slot and slot.record and slot.recordSrc or "upstream"
+  -- nearly every record has no corrections, those share one src table. a table each took about 12 MB
+  local v = { id = id, src = slot and setmetatable({}, UPSTREAM) or ALL_UPSTREAM }
   for name, pos in pairs(LAYOUT[kind]) do
     v[name] = rec[pos]
-    if rec[pos] ~= nil then v.src[name] = base end
+    if slot and slot.record and rec[pos] ~= nil then v.src[name] = slot.recordSrc end
   end
   if slot then
     for name, value in pairs(slot.fields) do
@@ -407,6 +412,29 @@ function Model:EndPoints(q)
     end
   end
   return out
+end
+
+-- is there any known place to pick it up / turn it in? the planner asks this for hundreds of quests at every step,
+-- and building the whole lists just for that was most of its garbage. remembered per faction, like the lists
+function Model:HasStart(q)
+  local key = "hasStart" .. tostring(self.faction)
+  local known = self.index[key]
+  if not known then
+    known = {}
+    self.index[key] = known
+  end
+  if known[q.id] == nil then known[q.id] = #self:StartPoints(q) > 0 end
+  return known[q.id]
+end
+function Model:HasEnd(q)
+  local key = "hasEnd" .. tostring(self.faction)
+  local known = self.index[key]
+  if not known then
+    known = {}
+    self.index[key] = known
+  end
+  if known[q.id] == nil then known[q.id] = #self:EndPoints(q) > 0 end
+  return known[q.id]
 end
 
 -- The item that starts a quest no NPC or object gives (nil for other quests).

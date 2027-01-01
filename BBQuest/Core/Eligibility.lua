@@ -121,6 +121,30 @@ local function enemyTownOnly(model, q, faction)
   return town
 end
 
+-- why this faction can't get to the giver: "faction", or "town" and its name. nil = it can
+-- only depends on the data, so it's worked out once per quest and faction. redoing it at every step of a route
+-- made tens of MB of garbage
+local function giverOutOfReach(model, q, faction)
+  local key = "giverOutOfReach" .. tostring(faction)
+  local known = model.index[key]
+  if not known then
+    known = {}
+    model.index[key] = known
+  end
+  local v = known[q.id]
+  if v == nil then
+    if otherFactionOnly(model, q, faction) then
+      v = true
+    else
+      v = enemyTownOnly(model, q, faction) or false
+    end
+    known[q.id] = v
+  end
+  if v == true then return "faction" end
+  if v then return "town", v end
+  return nil
+end
+
 function E:Classify(id)
   local m = self.memo[id]
   if m then return m[1], m[2] end
@@ -184,12 +208,14 @@ function E:classify(id)
     return "ineligible", { reason = "class" }
   end
   -- faction: many records have no race mask, but only the other faction's NPCs give the quest
-  if otherFactionOnly(model, q, ctx.faction) then return "ineligible", { reason = "faction" } end
-  local town = enemyTownOnly(model, q, ctx.faction)
-  if town then return "ineligible", { reason = "its giver is in " .. town .. ", a town of the other faction" } end
+  local why, town = giverOutOfReach(model, q, ctx.faction)
+  if why == "faction" then return "ineligible", { reason = "faction" } end
+  if why == "town" then return "ineligible", { reason = "its giver is in " .. town .. ", a town of the other faction" } end
   -- what the character has done
   local done, evidence = self:Done(id)
-  if done == true then return "completed", { evidence = evidence } end
+  -- a repeatable quest I took again is done and in the log, then the log counts
+  local again = done == true and self:InLog(id) and U.HasBit(q.specialFlags or 0, BBQ.Schema.SPECIAL_FLAG_REPEATABLE)
+  if done == true and not again then return "completed", { evidence = evidence } end
   if self:InLog(id) then
     local complete = ctx.projectedComplete and ctx.projectedComplete[id] or ctx.progress:IsComplete(id)
     return complete and "ready" or "inprogress", { evidence = evidence }
@@ -334,7 +360,7 @@ function E:classify(id)
     info.reason = "dungeon level"
     return "blocked_level", info
   end
-  if #model:StartPoints(q) == 0 then
+  if not model:HasStart(q) then
     local item = model:StarterItem(q)
     if item then
       info.starter = item
@@ -343,7 +369,7 @@ function E:classify(id)
       return "missing", info
     end
   end
-  if #model:EndPoints(q) == 0 then info.noTurnIn = true end
+  if not model:HasEnd(q) then info.noTurnIn = true end
   return "available", info
 end
 

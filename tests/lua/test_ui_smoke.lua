@@ -183,6 +183,32 @@ T("login creates saved variables, reads QuestieDB and plans a route", function()
   H.ok(NS.UI.minimapButton, "minimap button created")
 end)
 
+T("GreysTracker, when it is there, hears the next step and whether a quest was on the route", function()
+  H.eq(rawget(_G, "GreysTrackerLog"), nil, "not there: everything so far ran without it")
+  local heard = {}
+  GreysTrackerLog = function(addon, text) heard[#heard + 1] = addon .. ": " .. text end
+  R.dirty = true
+  R.Update()
+  H.eq(#heard, 1, "one line")
+  H.ok(heard[1]:find("BBQuest: next pickup:4641 at 1411 ", 1, true), heard[1])
+  H.ok(heard[1]:find(", balanced/", 1, true) and heard[1]:find(", then ", 1, true), heard[1])
+  R.dirty = true
+  R.Update()
+  H.eq(#heard, 1, "same step: no new line")
+  local route = R.route
+  R.route = { steps = { { key = "turnin:1" }, { key = "pickup:4641" } } }
+  heard = {}
+  fire("QUEST_ACCEPTED", 4641)
+  H.eq(heard[1], "BBQuest: pickup 4641, step 2", "on the route")
+  R.route = route
+  heard = {}
+  fire("QUEST_ACCEPTED", 3, 999999)
+  H.eq(heard[1], "BBQuest: pickup 999999, not on the route", "off the route, id second")
+  GreysTrackerLog = nil
+  fire("QUEST_ACCEPTED", 4641)
+  H.ok(R.route, "gone again: fine")
+end)
+
 T("quest events update the route", function()
   LOG = { { id = 4641, title = "Your Place In The World", complete = true, obj = {} } }
   fire("QUEST_ACCEPTED", 4641)
@@ -4080,228 +4106,6 @@ T("ignored page: low quests you kept from abandoning (Leveling (beta)), each ask
   BBQ.QuestPanel.SetView("route")
 end)
 
-T("play recorder (development copy only, tools/dev): not in the add-on; on at login there, /bbq record off pauses it; saves route steps, quests (on the route or not), experience, levels, deaths and places", function()
-  H.eq(BBQ.PlayLog, nil, "the add-on itself has no recorder")
-  for line in io.lines(ROOT .. "/BBQuest/BBQuest.toc") do H.no(line:find("PlayLog", 1, true), "not in the add-on's TOC") end
-  py_load(ROOT .. "/tools/dev/PlayLog.lua", "BBQuest", NS)
-  local PL = BBQ.PlayLog
-  H.ok(PL, "the development copy's recorder is loaded")
-  local xp, xpMax = 0, 400
-  local savedXP, savedMax = UnitXP, UnitXPMax
-  UnitXP = function() return xp end
-  UnitXPMax = function() return xpMax end
-  BBQuestCharDB.playLog = nil
-  PL.frame._scripts.OnEvent(PL.frame, "PLAYER_LOGIN")
-  local log = BBQuestCharDB.playLog
-  H.ok(log and log.on and #log.entries >= 1, "on at login in the development copy, saved per character")
-  H.eq(log.entries[1][2], "S", "a session line first")
-  local function lastG()
-    for i = #log.entries, 1, -1 do
-      if log.entries[i][2] == "G" then return log.entries[i] end
-    end
-  end
-  local g0 = lastG()
-  H.ok(g0 and g0[3]:find("preset=", 1, true) and g0[3]:find("scope=", 1, true) and g0[3]:find("autoQuest=", 1, true),
-    "every setting at the session start: " .. tostring(g0 and g0[3]))
-  local nG = #log.entries
-  PL.Tick()
-  H.eq(lastG(), g0, "unchanged settings: no new line")
-  local savedPreset = BBQ.Store.Settings().preset
-  BBQ.Store.Set("preset", savedPreset == "leveling" and "balanced" or "leveling")
-  PL.Tick()
-  H.ok(lastG() ~= g0 and #log.entries > nG, "a changed setting: a new line")
-  BBQ.Store.Set("preset", savedPreset)
-  local function last(code)
-    for i = #log.entries, 1, -1 do
-      if log.entries[i][2] == code then return log.entries[i] end
-    end
-  end
-  fire("QUEST_LOG_UPDATE")
-  PL.Route(R.route)
-  local r = last("R")
-  H.ok(r and r[3] == R.route.steps[1].kind, "the route's first step: " .. tostring(r and r[3]))
-  -- the steps after it, with how full the log is
-  local n = last("N")
-  H.ok(n and type(n[3]) == "number" and type(n[4]) == "number", "the log's count and size")
-  local s2 = R.route.steps[2]
-  H.eq(n and n[5]:match("^%a*"), s2 and s2.kind or "", "the second step's kind first")
-  local _, listed = (n and n[5] or ""):gsub(":", "")
-  H.eq(listed, math.max(0, math.min(#R.route.steps, 6) - 1), "steps 2 to 6")
-  -- the quest state the route came from, once a session: completed quests and the log with its counts
-  local j = last("J")
-  H.ok(j, "a quest state line at the session's first route")
-  local doneIds, nDone = {}, 0
-  for id in tostring(j and j[3]):gmatch("%d+") do
-    doneIds[tonumber(id)] = true
-    nDone = nDone + 1
-  end
-  local want = 0
-  for id, st in pairs(R.eval.state) do
-    if st == "completed" then
-      want = want + 1
-      H.ok(doneIds[id], "completed " .. id .. " listed")
-    end
-  end
-  H.eq(nDone, want, "every completed quest, nothing else")
-  H.eq(type(j and j[4]), "string", "the quest log")
-  H.eq(j and j[6], 1411, "where you stood")
-  local nJ = 0
-  PL.Route({ steps = {} })
-  PL.Route(R.route)
-  for _, e in ipairs(log.entries) do
-    if e[2] == "J" then nJ = nJ + 1 end
-  end
-  H.eq(nJ, 1, "once a session")
-  local firstId, at
-  for i, s in ipairs(R.route.steps) do
-    if s.kind == "pickup" then
-      firstId, at = s.quests[1], i
-      break
-    end
-  end
-  H.ok(firstId, "a pickup in the route")
-  fire("QUEST_ACCEPTED", 2, firstId)
-  H.eq(last("A")[3], firstId, "accepted, with its id")
-  H.eq(last("A")[4], at == 1 and 1 or 2, "a step of the route")
-  fire("QUEST_ACCEPTED", 999999)
-  H.eq(last("A")[3], 999999, "the id alone works too")
-  H.eq(last("A")[4], 0, "not on the route")
-  fire("QUEST_TURNED_IN", 4641, 300, 25)
-  H.eq(last("T")[3], 4641, "turned in")
-  H.eq(last("T")[4], 300, "its experience")
-  xp = 300
-  fire("PLAYER_XP_UPDATE", "player")
-  xp = 345
-  fire("PLAYER_XP_UPDATE", "player")
-  xp = 390
-  fire("PLAYER_XP_UPDATE", "player")
-  xp, xpMax = 20, 900
-  fire("PLAYER_LEVEL_UP", 2)
-  fire("PLAYER_XP_UPDATE", "player")
-  H.eq(last("L")[3], 2, "level up")
-  PL.Tick()
-  local k = last("K")
-  H.ok(k and k[3] == 120, "experience not from quests (kills, exploring): " .. tostring(k and k[3]))
-  H.eq(last("P")[3], 1411, "a place")
-  fire("PLAYER_DEAD")
-  H.ok(last("D"), "a death")
-  -- more for improving the guide: givers, offers, objectives, kills, combat, hearth, mount and speed, real map sizes
-  local g = { UnitGUID = UnitGUID, GetQuestID = GetQuestID, info = C_Map.GetMapInfo,
-    wpos = C_Map.GetWorldPosFromMapPos, V = CreateVector2D, mounted = IsMounted, speed = GetUnitSpeed }
-  UnitGUID = function(u)
-    if u == "npc" then return "Creature-0-1-2-3-3143-0000AB" end
-    if u == "player" then return "Player-1-00000001" end
-  end
-  fire("QUEST_ACCEPTED", 3, 4641)
-  H.eq(last("A")[6], 3143, "the giver's NPC id")
-  H.eq(last("A")[7], 1411, "and where you stood")
-  GetQuestID = function() return 788 end
-  fire("QUEST_DETAIL")
-  H.eq(last("Q")[3], 788, "a quest offered")
-  H.eq(last("Q")[4], 3143, "by whom")
-  -- the quest window is closed by the time an accept or turn-in registers: the giver comes from the last window
-  UnitGUID = function(u)
-    if u == "player" then return "Player-1-00000001" end
-  end
-  fire("QUEST_ACCEPTED", 999998)
-  H.eq(last("A")[6], 3143, "the giver from the quest window, after it closed")
-  H.eq(last("A")[4], 0, "not on the route")
-  fire("QUEST_TURNED_IN", 788, 200, 0)
-  H.eq(last("T")[7], 3143, "the NPC handed in to, after the window closed")
-  fire("QUEST_ACCEPTED", 999997)
-  H.eq(last("A")[4], 3, "a follow-up offered at the turn-in, not off the route")
-  H.no(PL.frame._events.COMBAT_LOG_EVENT_UNFILTERED, "never the combat log event (protected for add-ons in this client)")
-  fire("CHAT_MSG_COMBAT_XP_GAIN", "Scorpid Worker dies, you gain 45 experience.")
-  H.eq(last("k")[3], "Scorpid Worker", "a kill, from the experience message")
-  H.eq(last("k")[4], 45, "and its experience")
-  local savedName, savedDead = UnitName, UnitIsDead
-  UnitName = function(u) return u == "target" and "Vile Familiar" or savedName(u) end
-  UnitIsDead = function(u) return u == "target" end
-  UnitGUID = function(u)
-    if u == "target" then return "Creature-0-1-2-3-3101-00000C" end
-  end
-  fire("CHAT_MSG_COMBAT_XP_GAIN", "Vile Familiar dies, you gain 60 experience. (+30 exp Rested bonus)")
-  H.eq(last("k")[3], "Vile Familiar", "with a rested bonus")
-  H.eq(last("k")[4], 60, "the kill's own experience")
-  H.eq(last("k")[5], 3101, "the creature's id when it is your dead target")
-  UnitName, UnitIsDead = savedName, savedDead
-  local n1 = #log.entries
-  fire("CHAT_MSG_COMBAT_XP_GAIN", "You gain 20 experience.")
-  H.eq(#log.entries, n1, "other experience messages are not kills")
-  fire("PLAYER_REGEN_DISABLED")
-  H.eq(last("C")[3], 1, "combat")
-  fire("PLAYER_REGEN_ENABLED")
-  H.eq(last("C")[3], 0, "out of combat")
-  fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 8690)
-  H.eq(last("H")[3], 1411, "hearthstone, and from where")
-  -- in a town (resting: an inn or a city) or not, at the session start and when it changes: playlog.py counts a long
-  -- stretch standing still in town as away, and outside town as waiting (for a spawn)
-  local savedResting = IsResting
-  IsResting = function() return true end
-  fire("PLAYER_UPDATE_RESTING")
-  H.eq(last("Z")[3], 1, "resting: in town")
-  IsResting = function() return false end
-  fire("PLAYER_UPDATE_RESTING")
-  H.eq(last("Z")[3], 0, "left town")
-  IsResting = savedResting
-  C_Map.GetMapInfo = function(m) return { name = "Durotar", mapType = 3, parentMapID = 1414 } end
-  CreateVector2D = function(x, y) return { x = x, y = y } end
-  C_Map.GetWorldPosFromMapPos = function(m, v) return 1, { GetXY = function() return -1000 - 5000 * v.x, 2000 - 6000 * v.y end } end
-  IsMounted = function() return true end
-  GetUnitSpeed = function() return 11.2 end
-  BBQuestCharDB.playLog.maps = nil
-  PL.Tick()
-  local m = last("M")
-  H.ok(m and m[3] == 1411 and m[4] == "Durotar" and m[8] == -1000 and m[10] == -6000, "the map's real corners")
-  -- a "secret" value (no arithmetic allowed in this client) is left out, not an error
-  local SECRET = setmetatable({}, { __mul = function() error("attempt to perform arithmetic on a secret number value") end })
-  issecretvalue = function(v) return v == SECRET end
-  GetUnitSpeed = function() return SECRET end
-  H.eq(PL.Round(SECRET), nil, "a secret value: left out")
-  H.eq(PL.Round(12.34), 12.3, "a plain number: rounded")
-  local savedPos = C_Map.GetPlayerMapPosition
-  C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.5, 0.5 end } end -- moved: a new place
-  local okTick, tickErr = pcall(PL.Tick)
-  H.ok(okTick, "the tick goes on with a secret speed: " .. tostring(tickErr))
-  local p = last("P")
-  H.ok(p and p[4] == 50 and p[8] == nil, "the place is kept, the speed left out")
-  C_Map.GetPlayerMapPosition = savedPos
-  issecretvalue = nil
-  local n0 = #log.entries
-  PL.Map(1411)
-  H.eq(#log.entries, n0, "once per map")
-  local savedProgress = R.progress
-  local have = 2
-  R.progress = { log = { [4641] = { objectives = { {} } } }, LineAt = function() return false, have end }
-  PL.Objectives()
-  have = 3
-  PL.Objectives()
-  local o = last("O")
-  H.ok(o and o[3] == 4641 and o[5] == 3 and o[7] == 1411, "an objective count went up, and where")
-  R.progress = savedProgress
-  UnitGUID, GetQuestID, C_Map.GetMapInfo = g.UnitGUID, g.GetQuestID, g.info
-  C_Map.GetWorldPosFromMapPos, CreateVector2D, IsMounted, GetUnitSpeed = g.wpos, g.V, g.mounted, g.speed
-  slash("record off")
-  local n = #log.entries
-  fire("QUEST_TURNED_IN", 790, 100, 0)
-  H.eq(#log.entries, n, "off: nothing more")
-  H.no(log.on, "off")
-  slash("record clear")
-  H.eq(#BBQuestCharDB.playLog.entries, 0, "cleared")
-  PL.frame._scripts.OnEvent(PL.frame, "PLAYER_LOGIN")
-  H.ok(BBQuestCharDB.playLog.on, "on again at the next login")
-  slash("record on")
-  local cap = PL.CAP
-  PL.CAP = 50
-  for i = 1, 80 do PL.Add("Z", i) end
-  H.ok(#BBQuestCharDB.playLog.entries <= 50, "kept to the cap: " .. #BBQuestCharDB.playLog.entries)
-  H.eq(BBQuestCharDB.playLog.entries[#BBQuestCharDB.playLog.entries][3], 80, "the newest kept")
-  PL.CAP = cap
-  slash("record off")
-  slash("record clear")
-  UnitXP, UnitXPMax = savedXP, savedMax
-end)
-
 T("class quest run: when its giver did not offer the quest, the run stops and says so (not 'done')", function()
   local level = UnitLevel
   UnitLevel = function() return 10 end
@@ -4499,4 +4303,91 @@ T("background opacity: only backgrounds fade, and the slider applies while it is
   st.theme, st.opacity = "journal", 100
   R.ApplyLook()
   H.eq(#NS.errors, errs, "no captured errors: " .. (NS.errors[#NS.errors] and NS.errors[#NS.errors].err or ""))
+end)
+
+T("a quest event while the route is still being planned doesn't lose the new route", function()
+  local slice, log = R.SLICE_MS, LOG
+  LOG = {}
+  R.dirty = true
+  R.Update()
+  R.SLICE_MS = 0.2
+  LOG = { { id = 4641, title = "Your Place In The World", complete = true, obj = {} } }
+  fire("QUEST_ACCEPTED", 4641)
+  local function frame() R.replanDriver._scripts.OnUpdate(R.replanDriver) end
+  while R.job and (R.dirty or R.Evaluating()) do frame() end
+  H.ok(R.job, "the quests are checked, the route is still being planned")
+  fire("QUEST_LOG_UPDATE")
+  while R.job do frame() end
+  H.ok(H.contains(R.route.keys, "turnin:4641"), "the new route is there: " .. table.concat(R.route.keys, ", "))
+  R.SLICE_MS, LOG = slice, log
+  R.dirty = true
+  R.Update()
+end)
+
+T("a group quest the data doesn't know opens in the quest window", function()
+  local log, errs = LOG, #NS.errors
+  LOG = { { id = 999123, title = "New Forever Quest", group = 3, obj = { { "Thing: 0/1", false } } } }
+  R.dirty = true
+  R.Update()
+  H.eq(R.GroupHint(999123), 3, "suggested group is known")
+  NS.UI.Open()
+  BBQ.QuestPanel.SetView("route")
+  BBQ.QuestPanel.Select(999123)
+  R.Update()
+  H.eq(#NS.errors, errs, "no captured errors: " .. (NS.errors[#NS.errors] and NS.errors[#NS.errors].err or ""))
+  BBQ.QuestPanel.Select(nil)
+  NS.UI.frame:Hide()
+  LOG = log
+  R.dirty = true
+  R.Update()
+end)
+
+T("switching dungeon quests off ends the dungeon run", function()
+  local Store = BBQ.Store
+  local before = Store.Settings().include.dungeon
+  R.SetInclude("dungeon", true)
+  R.Update()
+  Store.char.dungeonRun = "Ragefire Chasm"
+  R.SetInclude("dungeon", false)
+  H.eq(Store.char.dungeonRun, nil, "stopped")
+  R.SetInclude("dungeon", before)
+  R.Update()
+end)
+
+T("reset and undo read the flight points again", function()
+  -- the update after it may have built a new one already, it just can't be the old one
+  local old = R.Travel()
+  H.ok(old and R.travel == old, "one from before")
+  R.ResetChar()
+  H.ok(R.travel ~= old, "not after the reset")
+  old = R.Travel()
+  R.UndoReset()
+  H.ok(R.travel ~= old, "not after the undo")
+  R.Update()
+end)
+
+T("combat: no size change, no stale item, and the next-step frame is made afterwards", function()
+  local NA, st = BBQ.NextAction, BBQ.Store.account.settings
+  local f, scale, combat = NA.frame, st.nextScale, false
+  InCombatLockdown = function() return combat end
+  f.IsProtected = function() return true end
+  NA.SetUseItem(4854)
+  combat = true
+  slash("size 1.5")
+  H.eq(st.nextScale, scale, "the size stays")
+  NA.SetUseItem(5000)
+  NA.SetUseItem(4854)
+  combat = false
+  f.useWait._scripts.OnEvent(f.useWait, "PLAYER_REGEN_ENABLED")
+  H.eq(f.use.itemId, 4854, "the item wanted last")
+  NA.SetUseItem(nil)
+  -- logged in during a fight
+  combat, NA.frame = true, nil
+  NA.Refresh(R.route)
+  H.eq(NA.frame, nil, "not made in combat")
+  combat = false
+  NA.createWait._scripts.OnEvent(NA.createWait, "PLAYER_REGEN_ENABLED")
+  H.ok(NA.frame, "made after combat")
+  f:Hide()
+  f.IsProtected, InCombatLockdown = nil, nil
 end)

@@ -685,7 +685,7 @@ Done so far (2026-11-22):
   class run that empties because its giver did not offer the quest now says so, with the giver and /bbq why, instead of
   "done". Tests: realdata "A Taste of Darkness (95771)..." and ui_smoke "class quest run: when its giver did not offer
   the quest..." (both fail without the fix). Checked in game 2026-12-07: works (no errors).
-* Development only, never released (2026-12-07): a play recorder for the developer's own copy (the user: "I don't
+* Development only, never released (2026-12-07, removed 2026-12-31 with its reader, sync script and test): a play recorder for the developer's own copy (the user: "I don't
   want any kind of tracking or recording on for anyone else that uses the addon"; "only for us to use to improve the
   addon"). tools/dev/PlayLog.lua is outside the BBQuest folder that releases zip up; tools/dev/sync_dev.py mirrors
   BBQuest to the game folder and adds the file to that copy's TOC only. On at every login there (the user,
@@ -719,6 +719,11 @@ Done so far (2026-11-22):
   that wait for their dungeon's run are not part of it, and when the route for the rest comes out empty (not for a
   full log), the next zone becomes the level zone at the next update. Test: ui_smoke "zone by level: ..." (fails
   without the fix). Checked in game 2026-12-08: works.
+* After 0.9.21 (2026-12-31): less memory. Shared tables in the model, answers kept per quest, and travel costs cleared
+  between plans (Travel:Trim). In game an 88-minute session ended at 59 MB, where earlier ones reached over 230 MB.
+  Also fixes for repeatable quests, settings changed during planning, stopping a dungeon run, resets, and making or
+  resizing the next-step frame in combat. Tests: flights F5 and F6, ui_smoke (each fails without its fix). Checked in
+  game 2027-01-01: works.
 * After 0.9.20 (2026-12-31): code style cleanup over the whole addon, nothing should look or work differently. Compared
   with the build before it: 1075 of 1087 functions compile to the same bytecode, the other 12 were read side by side
   (and/or chains written as if blocks). Test: play as usual and watch for Lua errors. Not checked in game.
